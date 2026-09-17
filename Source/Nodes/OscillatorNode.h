@@ -1,0 +1,387 @@
+#pragma once
+
+#include "../Graph/Node.h"
+
+#include <array>
+#include <cstdint>
+
+namespace gallium
+{
+
+/**
+    A generator node: one frequency input (constant, signal, or MIDI-driven),
+    a Detune offset on top of it (see detuneInput's own comment for what
+    that does and doesn't cover), one audio output. Fully implemented.
+
+    Frequency has two modes, chosen on the node itself (see
+    Editor/OscillatorNodeComponent):
+      - Hz (default): the frequency input's resolved value is used
+        directly, clamped to [minHz, maxHz].
+      - BPM: which frequencies are reachable is controlled by three
+        independent toggles (any combination, including none, in which
+        case BPM mode falls back to passing the raw value through
+        unclamped): straight note values (1/128 note through 4 whole
+        notes), their triplet equivalents, and their dotted equivalents.
+        See Graph/TempoSync.h for the shared math, used identically by
+        DelayNode's own BPM mode.
+
+    BPM mode has two different ways of turning "which note length" into
+    "what frequency right now", controlled by followLiveTempo (default
+    off) -- and only while the input is a plain on-node constant, not an
+    external connection or MIDI (see below for that case):
+      - off (default): the frequency is computed directly from a *fixed*
+        musical length (anchoredLengthInQuarterNotes, e.g. "exactly one
+        quarter note") and the host's *live* tempo, fresh every block --
+        freq = liveBpm / (60 * length). This is a plain proportional
+        relationship with no search involved, so it updates smoothly and
+        automatically the instant tempo changes, with no possibility of
+        landing on a different note length than the one chosen -- that
+        only changes when the editor calls setAnchoredLength() (a new
+        step picked on the slider) or the mode is re-entered.
+      - on: the *frequency* itself is what's searched for on every block,
+        snapped to the nearest of a full candidate set rebuilt from live
+        tempo every time -- this is closer to a classic "sync" knob that
+        can occasionally jump to a different note length altogether if
+        tempo swings far enough, rather than smoothly tracking one fixed
+        length. Also always used when the input is a connection or MIDI,
+        regardless of this flag: a continuously modulated raw value has no
+        single "chosen length" to anchor to in the first place.
+
+    lastKnownBpm always reflects the live host tempo unconditionally,
+    regardless of any of the above -- it's what the UI reads to build its
+    own display and what a fresh anchoredLengthInQuarterNotes gets derived
+    from.
+
+    **Poly**, off by default, only ever does anything while Frequency is
+    both in Hz mode *and* following MIDI note pitch (frequencyInput's mode
+    is `midi` with `midiType == noteFrequencyHz`) -- the one combination
+    where "more than one frequency at once" is actually a coherent musical
+    idea; it's silently inert in BPM mode or with any other Frequency
+    source, rather than an error, the same way e.g. Live Tempo already
+    only does anything in one specific combination of settings elsewhere
+    in this class. With it on, this single node becomes genuinely
+    polyphonic -- hold a chord, hear a chord -- entirely on its own,
+    without the rest of the graph needing to know or care: every currently
+    held MIDI note (MidiState::getHeldNotes(), not just the single "last
+    note" every other MIDI-driven InputPort still follows) gets its own
+    independent voice (its own phase, at its own pitch), and every active
+    voice's waveform is summed together into this node's one audio
+    output, unscaled by how many notes happen to be held -- a chord is
+    supposed to come out louder than a single note, the same as a real
+    instrument, and `AudioOutputNode` no longer hard-limits its own output
+    at all, so a full chord genuinely does come out louder rather than
+    being squashed back down to what one note alone would measure.
+
+    Up to maxPolyVoices notes at once; holding more than that steals the
+    voice that was assigned longest ago (a standard, simple stealing rule
+    -- see updatePolyVoices()). Voice assignment is "sticky": once a voice
+    is bound to a note, it keeps sounding at exactly that note's own pitch
+    for as long as that note stays held, regardless of what happens to any
+    *other* note -- releasing one note of a chord never bends or reassigns
+    any of the others, only silences the one voice that note itself was
+    using. A newly assigned voice always starts from phase 0 (a clean
+    retrigger on every note-on, the same convention most subtractive
+    synths -- including the one this was modelled on -- use by default),
+    not from wherever some *other* note's voice currently happens to be.
+
+    **The MIDI-follow mute/unmute (and every Poly voice's own note-on/
+    note-off) ramps through a short click-guard envelope, gateRampSeconds
+    long, rather than switching instantly.** Going instantly from silence
+    to renderSample()'s own output (or back) is a real, audible
+    discontinuity almost always, not a rare edge case -- renderSample()
+    at an arbitrary phase is essentially never sitting at exactly 0 the
+    moment a note starts or stops, so an instant jump reaches straight
+    into a click every time rather than occasionally. A linear ramp this
+    short (a millisecond or less, tens of samples at any real sample
+    rate) removes the discontinuity itself without being long enough to
+    read as an actual fade -- see process()/processPoly() for where this
+    is applied, and gateEnvelope's/Voice::gateEnvelope's own comments for
+    the per-voice bookkeeping this needs in Poly mode specifically (a
+    released voice keeps sounding, fading, until its own ramp finishes,
+    rather than being freed for reassignment the instant its note lets go).
+
+    Waveforms are naive (non-band-limited) for now -- good enough to build
+    and test the graph engine against; swapping in PolyBLEP or similar
+    band-limited generation later is purely internal to renderSample() and
+    doesn't touch the node's ports or the rest of the graph.
+
+    renderSample()'s raw waveform math is full-scale (a +-1.0 peak for
+    every shape), then scaled down by outputGain before ever leaving this
+    node -- see outputGain's own comment below for exactly why and how
+    that figure was chosen.
+*/
+class OscillatorNode : public Node
+{
+public:
+    enum class Waveform : int
+    {
+        sine = 0,
+        saw,
+        square,
+        triangle
+    };
+
+    enum class FrequencyMode : int
+    {
+        hz = 0,
+        bpm = 1
+    };
+
+    explicit OscillatorNode (juce::String nodeId);
+
+    void process (const BlockContext& ctx) override;
+    void reset() override;
+
+    void setWaveform (Waveform w) noexcept { waveform.store ((int) w, std::memory_order_relaxed); }
+    Waveform getWaveform() const noexcept { return (Waveform) waveform.load (std::memory_order_relaxed); }
+
+    // Changing mode invalidates any previously anchored length -- see
+    // hasAnchoredLength below -- so BPM mode always starts from a fresh
+    // anchor derived from whatever the input's constant value currently
+    // is, not a stale one from the last time BPM mode was active.
+    void setFrequencyMode (FrequencyMode m) noexcept
+    {
+        frequencyMode.store ((int) m, std::memory_order_relaxed);
+        hasAnchoredLength.store (false, std::memory_order_relaxed);
+    }
+    FrequencyMode getFrequencyMode() const noexcept { return (FrequencyMode) frequencyMode.load (std::memory_order_relaxed); }
+
+    // "4/4" / "Trip" / "Dot" in the editor -- independent, any combination.
+    // Only consulted when getFrequencyMode() == bpm.
+    void setSyncStraight (bool enabled) noexcept { syncStraight.store (enabled, std::memory_order_relaxed); }
+    bool getSyncStraight() const noexcept { return syncStraight.load (std::memory_order_relaxed); }
+    void setSyncTriplet (bool enabled) noexcept { syncTriplet.store (enabled, std::memory_order_relaxed); }
+    bool getSyncTriplet() const noexcept { return syncTriplet.load (std::memory_order_relaxed); }
+    void setSyncDotted (bool enabled) noexcept { syncDotted.store (enabled, std::memory_order_relaxed); }
+    bool getSyncDotted() const noexcept { return syncDotted.load (std::memory_order_relaxed); }
+
+    // Published once per block from process() (audio thread), read by
+    // OscillatorNodeComponent's timer (UI thread) so the BPM-mode step
+    // slider can track a modulated/connected input live, snapped to
+    // whichever step it's currently nearest -- not just the on-node
+    // constant the user last dragged it to.
+    double getLastKnownBpm() const noexcept { return lastKnownBpm.load (std::memory_order_relaxed); }
+    float getLastEffectiveFrequencyHz() const noexcept { return lastEffectiveFrequencyHz.load (std::memory_order_relaxed); }
+
+    void setFollowLiveTempo (bool enabled) noexcept { followLiveTempo.store (enabled, std::memory_order_relaxed); }
+    bool getFollowLiveTempo() const noexcept { return followLiveTempo.load (std::memory_order_relaxed); }
+
+    // See this class's own header comment for what this actually does and
+    // the one specific combination of other settings it requires to do
+    // anything at all. Not an InputPort -- a plain on/off setting, the
+    // same reasoning FilterNode's Slope already documents for why a
+    // handful of node-level settings in this codebase are deliberately
+    // not modulatable InputPorts: there's no meaningful value "between"
+    // off and on the way there is between two Hz values.
+    void setPolyMode (bool enabled) noexcept { polyMode.store (enabled, std::memory_order_relaxed); }
+    bool getPolyMode() const noexcept { return polyMode.load (std::memory_order_relaxed); }
+
+    // The musical length (in quarter notes) the direct, no-search
+    // computation above uses -- e.g. 1.0 for exactly a quarter note. Set
+    // by the editor when the user picks a new step on the slider; falls
+    // back to a lazy one-time self-initialization inside process() if
+    // nothing has set one yet (e.g. right after loading a saved patch,
+    // before the editor has been opened -- audio can run before the UI
+    // ever exists at all).
+    void setAnchoredLength (double lengthInQuarterNotes) noexcept
+    {
+        anchoredLengthInQuarterNotes.store (lengthInQuarterNotes, std::memory_order_relaxed);
+        hasAnchoredLength.store (true, std::memory_order_relaxed);
+    }
+    double getAnchoredLength() const noexcept { return anchoredLengthInQuarterNotes.load (std::memory_order_relaxed); }
+
+    static constexpr float minHz = 0.001f;
+    static constexpr float maxHz = 20000.0f;
+
+    // See this class's own header comment on Poly mode.
+    static constexpr int maxPolyVoices = 8;
+
+    // See this class's own header comment on the click-guard ramp. 1ms --
+    // short enough that it's never audible as an actual fade (at 44.1kHz
+    // that's under 45 samples), long enough that a linear ramp across it
+    // has no meaningful discontinuity of its own left for anything
+    // downstream to pick up on.
+    static constexpr double gateRampSeconds = 0.001;
+
+    // A fixed, uniform gain applied to every waveform's raw output,
+    // regardless of shape -- this node's own renderSample() otherwise
+    // produces a full-scale +-1.0 waveform (0dBFS peak; -3dBFS RMS for a
+    // sine specifically, since a sine's RMS is always peak/sqrt(2)),
+    // which reads as dramatically louder than most synth oscillators are
+    // actually calibrated to by default. -13dB, chosen to match a single
+    // held sine against a widely-used reference synth's own measured
+    // output level for the same (a held sine there reads ~-16dBFS RMS;
+    // this node's unscaled sine reads -3dBFS RMS, so -13dB closes exactly
+    // that gap). Deliberately one linear multiplier shared by every
+    // waveform rather than a separate, per-shape scalar chosen to match
+    // *each* shape's own RMS to the same target -- a square wave, say,
+    // has no crest factor at all (its RMS already equals its peak) and
+    // is expected to still read louder than a sine at the same peak
+    // amplitude, the same way it would out of any other oscillator; this
+    // corrects the overall level this node starts from, not the
+    // relationship between waveforms.
+    static constexpr float outputGain = 0.223872f; // -13dB
+
+    // A plain multiplicative offset on top of whatever Frequency already
+    // resolves to -- in cents (100 cents = 1 semitone), applied
+    // unconditionally whenever FrequencyMode is hz (constant, connection,
+    // midi, or macro -- doesn't matter which), never in bpm mode, since
+    // cents is a pitch concept a tempo-synced rate doesn't have one of.
+    // Resolved once a block, not per-sample -- same reasoning
+    // SamplerNode's Start/End give for why a "shape the sound" parameter
+    // like this doesn't need audio-rate resolution, and it avoids a
+    // std::pow() call every sample for something that's realistically
+    // either a fixed constant or a slow macro move, never a fast
+    // modulation target.
+    //
+    // This is deliberately node-level, not per-Poly-voice: two or three
+    // separate Oscillator nodes, each independently Poly'd and each with
+    // its own Detune, is how you build a unison/ensemble texture here --
+    // e.g. three saws at -7/0/+7 cents, each still getting its own full
+    // 8-note polyphony -- rather than one node spawning several
+    // sub-voices per note internally. The latter (a true built-in
+    // "Voices"/"Spread" unison mode) is a real, larger feature of its
+    // own: it would mean rethinking what maxPolyVoices' fixed pool of 8
+    // actually budgets once each held note wants several voices at once,
+    // not just adding a parameter -- left for later, see the README's
+    // Roadmap.
+    //
+    // Wide range (+-2 octaves) rather than a narrow "unison" span
+    // specifically, so the same mechanism also covers deliberate
+    // intervallic layering (e.g. +1200 cents for an octave-up doubler),
+    // not just subtle detuning -- clamped defensively regardless, same
+    // as every other modulatable range in this codebase.
+    static constexpr float minDetuneCents = -2400.0f;
+    static constexpr float maxDetuneCents = 2400.0f;
+
+    InputPort& frequencyInput;
+    InputPort& detuneInput;
+
+    // A starting-phase override for Poly voices ONLY -- 0..1, wrapped
+    // defensively into that range before use regardless of what's
+    // actually connected (see process.cpp's own comment on why: a
+    // waveform's own renderSample() assumes phase01 is already in
+    // [0, 1), and saw/triangle specifically produce genuinely
+    // out-of-range output otherwise, not just a harmlessly-wrapped one).
+    // Resolved once a block, like detuneInput, and consulted at exactly
+    // one moment: when updatePolyVoices() freshly assigns a voice to a
+    // newly-held note, this input's current resolved value becomes that
+    // voice's starting phase instead of the fixed 0 it would otherwise
+    // get -- the voice then runs on from there exactly as it always did,
+    // via ordinary frequency-driven accumulation. It has no effect
+    // anywhere else: not on an already-running voice, and not at all
+    // outside Poly mode, since the plain mono path has no equivalent
+    // "a voice just started" moment to hook into in the first place (it
+    // never has -- see the README's own "Chords / polyphony" section).
+    //
+    // Left as an ordinary, unopinionated InputPort rather than baking
+    // any particular behavior into this node directly -- deliberately
+    // reversed from an earlier version of this feature that instead
+    // seeded a private juce::Random per node and randomized every voice
+    // unconditionally. That worked, but it made a call this node has no
+    // business making unilaterally: whether phase should be random at
+    // all is a decision for whoever's patching the graph, not something
+    // this node should decide FOR them. Left unpatched (the default),
+    // this resolves to InputPort's own base constant of 0.0 -- identical
+    // to the original, fixed-phase-0 behavior this whole feature started
+    // from. To reproduce what the earlier built-in version did --
+    // decorrelating several detuned unison layers' starting phase so
+    // they don't all begin each note perfectly aligned (see detuneInput's
+    // own comment on why that alignment is audible as a comb/phasing
+    // sweep) -- patch a RandomNode's own raw output through a Range node
+    // (to rescale RandomNode's -1..1 into this input's expected 0..1)
+    // and into this input, once per unison layer, each with its own
+    // RandomNode instance.
+    InputPort& phaseInput;
+
+    OutputPort& audioOutput;
+
+private:
+    static float renderSample (Waveform w, double phase01) noexcept;
+
+    // cents -> a plain multiplicative frequency ratio (2^(cents/1200)) --
+    // the same equal-tempered-cents math noteNumberToSpeedRatio() uses
+    // in Sampler.h for its own note-to-speed conversion, just expressed
+    // directly in cents here rather than starting from a note number.
+    static float centsToRatio (float cents) noexcept;
+
+    // The actual Poly-mode rendering path -- a completely separate loop
+    // from process()'s own default one below, rather than threading extra
+    // branches through it, since the two have almost nothing in common:
+    // Poly never touches frequencyInput.resolve() (which only ever has
+    // one value to give, not a chord's worth) or the single, shared
+    // `phase` member below, only its own per-voice state. detuneRatio is
+    // resolved once by process() itself (see detuneInput's own comment)
+    // and simply passed through -- Poly doesn't need its own copy of
+    // that resolve.
+    void processPoly (const BlockContext& ctx, Waveform w, float detuneRatio) noexcept;
+
+    // Reconciles `voices` against `heldNotes` for the current block:
+    // marks each already-assigned voice's own `held` flag (true iff its
+    // note is still in heldNotes -- see the Voice struct's own comment
+    // for why this doesn't immediately free a voice on release), then
+    // assigns a voice to any held note that doesn't already have one,
+    // stealing whichever voice was assigned longest ago (lowest
+    // assignedAtCounter) if none is genuinely free. Voice assignment is
+    // otherwise "sticky" -- see this class's own header comment -- so a
+    // note that already has a voice is never reassigned just because
+    // some *other* note was released or newly pressed.
+    //
+    // initialPhase: phaseInput's own resolved value for this block,
+    // already wrapped into [0, 1) -- see phaseInput's own comment.
+    // Resolved once by processPoly() itself (the same block-rate
+    // resolution point detuneRatio already uses) and passed in rather
+    // than resolved again in here, since it only actually needs
+    // resolving once per block regardless of how many voices this call
+    // happens to freshly assign.
+    void updatePolyVoices (const juce::Array<int>& heldNotes, float initialPhase) noexcept;
+
+    std::atomic<int> waveform { (int) Waveform::sine };
+    std::atomic<int> frequencyMode { (int) FrequencyMode::hz };
+    std::atomic<bool> syncStraight { true };
+    std::atomic<bool> syncTriplet { false };
+    std::atomic<bool> syncDotted { false };
+
+    std::atomic<double> lastKnownBpm { 120.0 };
+    std::atomic<float> lastEffectiveFrequencyHz { 440.0f };
+
+    std::atomic<bool> followLiveTempo { false };
+    std::atomic<double> anchoredLengthInQuarterNotes { 1.0 };
+    std::atomic<bool> hasAnchoredLength { false };
+
+    std::atomic<bool> polyMode { false };
+
+    double phase = 0.0; // 0..1, audio-thread-only state -- the single, non-Poly voice only
+
+    // 0..1, ramps toward 1 while this (non-Poly) voice should be sounding
+    // and toward 0 while it shouldn't -- see this class's own header
+    // comment on the click-guard ramp. Stays pinned at 1 the entire time
+    // for anything that was never muted to begin with (not tracking MIDI
+    // at all): the only transition it ever makes there is the one, brief
+    // ramp up from its own initial 0 the first time this node ever
+    // processes a block, which is a harmless, arguably desirable safety
+    // margin against whatever this node's very first sample happens to be.
+    double gateEnvelope = 0.0;
+
+    // Poly-mode voice pool -- audio-thread-only, like `phase` above.
+    // noteNumber < 0 means genuinely free (available for a new
+    // assignment, including via stealing); a voice whose own note has
+    // just been released is NOT immediately freed -- `held` goes false,
+    // but noteNumber stays as it was and gateEnvelope keeps being
+    // advanced (now toward 0) until it actually reaches silence, at
+    // which point process() itself sets noteNumber back to -1. This is
+    // what lets a release fade all the way out instead of being cut off
+    // wherever the ramp happened to be the instant the note let go.
+    struct Voice
+    {
+        int noteNumber = -1;
+        bool held = false;
+        double phase = 0.0;
+        uint64_t assignedAtCounter = 0;
+        double gateEnvelope = 0.0;
+    };
+    std::array<Voice, (size_t) maxPolyVoices> voices;
+    uint64_t voiceAssignCounter = 0; // monotonically increasing; see updatePolyVoices()
+};
+
+} // namespace gallium

@@ -1,0 +1,36 @@
+#include "MathNodeComponent.h"
+
+namespace gallium::editor
+{
+
+MathNodeComponent::MathNodeComponent (gallium::MathNode& mathNode)
+    : NodeComponent (mathNode), math (mathNode)
+{
+    opBox.addItem ("Add", 1);
+    opBox.addItem ("Subtract", 2);
+    opBox.addItem ("Multiply", 3);
+    opBox.addItem ("Divide", 4);
+    opBox.addItem ("Modulo", 5);
+    opBox.addItem ("Power", 6);
+    opBox.setSelectedId ((int) math.getOperation() + 1, juce::dontSendNotification);
+    opBox.onChange = [this]
+    {
+        math.setOperation (static_cast<gallium::MathNode::Operation> (opBox.getSelectedId() - 1));
+    };
+    addAndMakeVisible (opBox);
+
+    updateSize();
+}
+
+int MathNodeComponent::getExtraContentHeight() const
+{
+    return 8 + 22 + 6;
+}
+
+void MathNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
+{
+    area.reduce (8, 6);
+    opBox.setBounds (area.removeFromTop (22));
+}
+
+} // namespace gallium::editor

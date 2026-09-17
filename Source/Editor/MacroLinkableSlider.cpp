@@ -1,0 +1,309 @@
+#include "MacroLinkableSlider.h"
+
+#include <cmath>
+
+namespace gallium::editor
+{
+
+MacroLinkableSlider::MacroLinkableSlider (gallium::InputPort& portToControl, MacroLinkController& controller)
+    : port (portToControl), linkController (controller)
+{
+    startTimerHz (20);
+}
+
+MacroLinkableSlider::~MacroLinkableSlider()
+{
+    stopTimer();
+}
+
+void MacroLinkableSlider::forceDetach()
+{
+    if (! isAttached())
+        return;
+
+    port.macroSource = nullptr;
+    port.mode = gallium::InputSourceMode::constant;
+    repaint();
+}
+
+bool MacroLinkableSlider::isAttached() const noexcept
+{
+    return port.mode.load() == gallium::InputSourceMode::macro;
+}
+
+juce::Rectangle<float> MacroLinkableSlider::trackArea() const
+{
+    // Every macro-linkable slider in this project is set up with
+    // TextBoxLeft (see e.g. FilterNodeComponent's own setup), so the
+    // track is simply whatever's left after that -- getTextBoxWidth() is
+    // queried rather than assumed fixed, since different node components
+    // configure slightly different widths.
+    return getLocalBounds().toFloat().withTrimmedLeft ((float) getTextBoxWidth());
+}
+
+float MacroLinkableSlider::xForValue (double value)
+{
+    const auto area = trackArea();
+    const float proportion = (float) valueToProportionOfLength (value);
+    return area.getX() + proportion * area.getWidth();
+}
+
+double MacroLinkableSlider::valueForX (float x)
+{
+    const auto area = trackArea();
+    const float proportion = area.getWidth() > 0.0f
+        ? juce::jlimit (0.0f, 1.0f, (x - area.getX()) / area.getWidth())
+        : 0.0f;
+    return proportionOfLengthToValue ((double) proportion);
+}
+
+MacroLinkableSlider::RangeEdge MacroLinkableSlider::hitTestRangeEdge (juce::Point<float> localPos)
+{
+    if (! isAttached())
+        return RangeEdge::none;
+
+    const float xMin = xForValue ((double) port.macroRangeMin.load());
+    const float xMax = xForValue ((double) port.macroRangeMax.load());
+
+    constexpr float hitRadius = 8.0f;
+    const float distToMin = std::abs (localPos.x - xMin);
+    const float distToMax = std::abs (localPos.x - xMax);
+
+    if (distToMin <= hitRadius && distToMin <= distToMax)
+        return RangeEdge::min;
+    if (distToMax <= hitRadius)
+        return RangeEdge::max;
+    return RangeEdge::none;
+}
+
+void MacroLinkableSlider::attachToArmedMacro()
+{
+    auto* macro = linkController.getArmedMacro();
+    if (macro == nullptr)
+        return;
+
+    // A sensible starting range: a spread either side of whatever value
+    // this slider was actually showing at the moment it was claimed,
+    // rather than always defaulting to a flat 0..1 that might not suit
+    // this specific parameter at all -- same reasoning the old port-click
+    // based version of this feature used for its own starting range.
+    const float current = (float) getValue();
+    const float spread = juce::jmax (1.0f, std::abs (current) * 0.5f);
+
+    port.macroSource = macro;
+    port.macroRangeMin = current - spread;
+    port.macroRangeMax = current + spread;
+    port.mode = gallium::InputSourceMode::macro;
+
+    linkController.setArmedMacro (nullptr); // only one slider can ever claim a single arm gesture
+    repaint();
+}
+
+void MacroLinkableSlider::moveRangeToValueAtX (float x)
+{
+    if (! isAttached())
+        return;
+
+    auto* macro = port.macroSource.load();
+    if (macro == nullptr)
+        return; // shouldn't happen while attached, but resolve() itself never trusts this pointer unchecked either, so neither does this
+
+    const double targetValue = valueForX (x);
+    const double t = (double) macro->value.load();
+    const double lo = (double) port.macroRangeMin.load();
+    const double hi = (double) port.macroRangeMax.load();
+    const double width = hi - lo;
+
+    // Solve for the new lower bound that keeps the macro's own *current*
+    // knob position (t, unchanged by this gesture -- only the window it's
+    // mapped through moves) landing on targetValue within the new
+    // [newLo, newHi] range: newLo + t * width == targetValue. Since
+    // newHi is newLo + this same width, both bounds necessarily shift by
+    // the same amount -- a pure translation, never a resize, regardless
+    // of where t happens to sit.
+    const double newLo = targetValue - t * width;
+
+    port.macroRangeMin = (float) newLo;
+    port.macroRangeMax = (float) (newLo + width);
+
+    // Reflects the drag immediately rather than waiting for the next
+    // timerCallback() tick -- dontSendNotification since this is a
+    // display update following a mode this slider itself already knows
+    // about, not a new user edit that needs its own onValueChange.
+    setValue (targetValue, juce::dontSendNotification);
+    repaint();
+}
+
+void MacroLinkableSlider::showUnassignMenu()
+{
+    juce::PopupMenu menu;
+    menu.addItem (1, "Unassign from Macro");
+
+    // SafePointer guards against this slider (its node deleted, the graph
+    // refreshed) being destroyed while the async menu is still open.
+    menu.showMenuAsync (juce::PopupMenu::Options(),
+        [safeThis = juce::Component::SafePointer<MacroLinkableSlider> (this)] (int result)
+        {
+            if (safeThis == nullptr || result != 1)
+                return;
+
+            safeThis->port.macroSource = nullptr;
+            safeThis->port.mode = gallium::InputSourceMode::constant;
+            safeThis->repaint();
+        });
+}
+
+void MacroLinkableSlider::paint (juce::Graphics& g)
+{
+    juce::Slider::paint (g);
+
+    if (! isAttached())
+        return;
+
+    auto* macro = port.macroSource.load();
+    if (macro == nullptr)
+        return;
+
+    const float xMin = xForValue ((double) port.macroRangeMin.load());
+    const float xMax = xForValue ((double) port.macroRangeMax.load());
+    const float barLeft = juce::jmin (xMin, xMax);
+    const float barRight = juce::jmax (xMin, xMax);
+
+    const auto area = trackArea();
+    constexpr float barHeight = 4.0f;
+    const float barY = area.getBottom() - barHeight - 2.0f;
+
+    g.setColour (macro->colour.withAlpha (0.85f));
+    g.fillRoundedRectangle (barLeft, barY, barRight - barLeft, barHeight, barHeight * 0.5f);
+
+    g.setColour (macro->colour);
+    g.fillEllipse (xMin - 3.0f, barY + barHeight * 0.5f - 3.0f, 6.0f, 6.0f);
+    g.fillEllipse (xMax - 3.0f, barY + barHeight * 0.5f - 3.0f, 6.0f, 6.0f);
+}
+
+void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+    {
+        if (isAttached())
+            showUnassignMenu();
+        return;
+    }
+
+    if (isAttached())
+    {
+        draggingEdge = hitTestRangeEdge (e.position);
+        if (draggingEdge == RangeEdge::none)
+        {
+            draggingBody = true;
+            moveRangeToValueAtX (e.position.x); // snap immediately, same as clicking anywhere on an ordinary slider's own track
+        }
+        return;
+    }
+
+    if (macroLinkingAllowed && linkController.getArmedMacro() != nullptr)
+    {
+        awaitingArmDrag = true;
+        armGestureStartPos = e.position;
+        return; // wait for real movement (see mouseDrag) before treating this as "pick me"
+    }
+
+    juce::Slider::mouseDown (e);
+}
+
+void MacroLinkableSlider::mouseDrag (const juce::MouseEvent& e)
+{
+    if (draggingEdge != RangeEdge::none)
+    {
+        const double newValue = valueForX (e.position.x);
+        if (draggingEdge == RangeEdge::min)
+            port.macroRangeMin = (float) newValue;
+        else
+            port.macroRangeMax = (float) newValue;
+        repaint();
+        return;
+    }
+
+    if (draggingBody)
+    {
+        moveRangeToValueAtX (e.position.x);
+        return;
+    }
+
+    if (awaitingArmDrag)
+    {
+        if (e.position.getDistanceFrom (armGestureStartPos) >= armDragThreshold)
+        {
+            awaitingArmDrag = false;
+            attachToArmedMacro();
+        }
+        return;
+    }
+
+    if (isAttached())
+        return;
+
+    juce::Slider::mouseDrag (e);
+}
+
+void MacroLinkableSlider::mouseUp (const juce::MouseEvent& e)
+{
+    if (draggingEdge != RangeEdge::none)
+    {
+        draggingEdge = RangeEdge::none;
+        return;
+    }
+
+    if (draggingBody)
+    {
+        draggingBody = false;
+        return;
+    }
+
+    if (awaitingArmDrag)
+    {
+        awaitingArmDrag = false; // released without enough movement to count as "pick me"
+        return;
+    }
+
+    if (isAttached())
+        return;
+
+    juce::Slider::mouseUp (e);
+}
+
+void MacroLinkableSlider::timerCallback()
+{
+    const auto mode = port.mode.load();
+
+    if (mode == gallium::InputSourceMode::macro)
+    {
+        // Stays enabled/interactive -- for dragging the range handles or
+        // the slider's own body (both still read this same `mode`, just
+        // via mouseDown/mouseDrag directly rather than this timer) and
+        // right-click-to-unassign. The overlaid range bar is what visually
+        // distinguishes this from a plain, freely-draggable slider, not a
+        // greyed-out disabled look, since one's still genuinely needed here.
+        setEnabled (true);
+
+        if (draggingEdge == RangeEdge::none && ! draggingBody && ! isMouseButtonDown())
+        {
+            if (auto* macro = port.macroSource.load())
+            {
+                const float lo = port.macroRangeMin.load();
+                const float hi = port.macroRangeMax.load();
+                const float t = macro->value.load();
+                setValue ((double) (lo + t * (hi - lo)), juce::dontSendNotification);
+            }
+        }
+        return;
+    }
+
+    // connection/midi: nothing for the user to interact with here, the
+    // signal already takes precedence at the DSP level regardless --
+    // disabling is UI polish so the slider doesn't look draggable while
+    // silently doing nothing. constant: ordinary, freely usable slider.
+    setEnabled (mode == gallium::InputSourceMode::constant);
+}
+
+} // namespace gallium::editor

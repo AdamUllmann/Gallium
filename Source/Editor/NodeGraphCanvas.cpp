@@ -1,0 +1,629 @@
+#include "NodeGraphCanvas.h"
+#include "NodeComponentFactory.h"
+#include "../Nodes/AudioOutputNode.h"
+#include "../Graph/GraphText.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <limits>
+#include <unordered_map>
+
+namespace gallium::editor
+{
+
+NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback)
+    : graph (graphToDisplay), onGraphChanged (std::move (onGraphChangedCallback))
+{
+    // Let clicks/drags/scrolls on empty background fall through to the
+    // pan/zoom viewport (our parent); nodes remain independently clickable
+    // since they opt back in individually.
+    setInterceptsMouseClicks (false, true);
+    refreshFromGraph();
+}
+
+void NodeGraphCanvas::refreshFromGraph()
+{
+    nodeComponents.clear();
+
+    for (auto& n : graph.getNodes())
+    {
+        auto comp = createNodeComponent (*n, linkController);
+        comp->setTopLeftPosition ((int) n->editorPosition.x, (int) n->editorPosition.y);
+        comp->setListener (this);
+        addAndMakeVisible (*comp);
+        nodeComponents.push_back (std::move (comp));
+    }
+
+    // Belt-and-suspenders: don't rely on whatever incidental repainting
+    // JUCE does as a side effect of adding/removing children to correctly
+    // show every cable after a wholesale rebuild (e.g. a text-mode save) --
+    // just repaint the whole canvas outright.
+    repaint();
+}
+
+bool NodeGraphCanvas::canAddNode (gallium::NodeType type) const
+{
+    if (type != gallium::NodeType::audioOutput)
+        return true;
+
+    for (auto& n : graph.getNodes())
+        if (dynamic_cast<gallium::AudioOutputNode*> (n.get()) != nullptr)
+            return false;
+
+    return true;
+}
+
+void NodeGraphCanvas::addNodeAt (gallium::NodeType type, juce::Point<float> worldPos)
+{
+    if (! canAddNode (type))
+        return;
+
+    auto id = graph.generateUniqueId (gallium::nodeTypeToString (type).toLowerCase().replaceCharacter (' ', '-'));
+    auto node = gallium::createNode (type, id);
+    if (node == nullptr)
+        return;
+
+    node->editorPosition = worldPos;
+    graph.addNode (node);
+    refreshFromGraph();
+
+    if (onGraphChanged)
+        onGraphChanged();
+}
+
+NodeComponent* NodeGraphCanvas::findComponentFor (gallium::Node* n) const
+{
+    for (auto& c : nodeComponents)
+        if (&c->getNode() == n)
+            return c.get();
+    return nullptr;
+}
+
+void NodeGraphCanvas::paint (juce::Graphics& g)
+{
+    drawBackgroundGrid (g);
+
+    // Every existing connection, read straight from live InputPort state.
+    for (auto& n : graph.getNodes())
+    {
+        auto* dstComp = findComponentFor (n.get());
+        if (dstComp == nullptr)
+            continue;
+
+        for (int i = 0; i < (int) n->inputs.size(); ++i)
+        {
+            auto& in = *n->inputs[(size_t) i];
+            if (in.mode.load() != gallium::InputSourceMode::connection)
+                continue;
+
+            auto* src = in.sourceNode.load();
+            if (src == nullptr)
+                continue;
+
+            auto* srcComp = findComponentFor (src);
+            if (srcComp == nullptr)
+                continue;
+
+            const int outIdx = in.sourceOutputIndex.load();
+            if (! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+                continue;
+
+            const auto from = srcComp->getPosition().toFloat() + srcComp->getOutputPortCenter (outIdx);
+            const auto to = dstComp->getPosition().toFloat() + dstComp->getInputPortCenter (i);
+            drawCable (g, from, to, juce::Colour (0xff7fb3e0));
+        }
+    }
+
+    // The cable currently being dragged, if any.
+    if (pending.active)
+    {
+        if (auto* anchorComp = findComponentFor (pending.anchorNode))
+        {
+            const auto from = pending.anchorIsOutput
+                                   ? anchorComp->getPosition().toFloat() + anchorComp->getOutputPortCenter (pending.anchorPortIndex)
+                                   : anchorComp->getPosition().toFloat() + anchorComp->getInputPortCenter (pending.anchorPortIndex);
+            drawCable (g, from, pending.currentPos, juce::Colours::white.withAlpha (0.8f));
+        }
+    }
+}
+
+void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
+{
+    // Only draw dots within the region that's actually visible/dirty --
+    // g.getClipBounds() is already in this component's local (world) space,
+    // so this naturally stays cheap regardless of how far the view has
+    // panned, and scales with the current zoom level automatically.
+    constexpr int spacing = 32;
+
+    const auto clip = g.getClipBounds();
+    const int startX = (clip.getX() / spacing - 1) * spacing;
+    const int startY = (clip.getY() / spacing - 1) * spacing;
+
+    g.setColour (juce::Colour (0xff26262e));
+    for (int x = startX; x <= clip.getRight() + spacing; x += spacing)
+        for (int y = startY; y <= clip.getBottom() + spacing; y += spacing)
+            g.fillEllipse ((float) x, (float) y, 2.0f, 2.0f);
+}
+
+void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour) const
+{
+    juce::Path path;
+    path.startNewSubPath (from);
+
+    const float bend = juce::jmax (30.0f, std::abs (to.x - from.x) * 0.5f);
+    path.cubicTo (from.x + bend, from.y, to.x - bend, to.y, to.x, to.y);
+
+    g.setColour (colour);
+    g.strokePath (path, juce::PathStrokeType (2.0f));
+}
+
+void NodeGraphCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (auto* parent = getParentComponent())
+        parent->mouseWheelMove (e.getEventRelativeTo (parent), wheel);
+}
+
+void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, int portIndex, juce::Point<float> canvasPos)
+{
+    auto& sourceNode = source.getNode();
+
+    if (fromOutput)
+    {
+        // Starting fresh from an output -- outputs can fan out to many
+        // inputs, so there's no single existing wire to "pick up" the way
+        // there is for an input.
+        pending.active = true;
+        pending.anchorNode = &sourceNode;
+        pending.anchorIsOutput = true;
+        pending.anchorPortIndex = portIndex;
+        pending.currentPos = canvasPos;
+        repaint();
+        return;
+    }
+
+    auto& in = *sourceNode.inputs[(size_t) portIndex];
+
+    if (in.mode.load() == gallium::InputSourceMode::connection)
+    {
+        // This input is already wired up: pick up that wire at its *true*
+        // origin (the output feeding it) and detach it from this input
+        // right away, so the connection is genuinely gone if you release in
+        // empty space -- same as unplugging a physical patch cable. If you
+        // drop it on another input instead, portDragEnded() reconnects the
+        // same output there.
+        auto* originalSource = in.sourceNode.load();
+        const int originalSourceIndex = in.sourceOutputIndex.load();
+
+        graph.disconnect (sourceNode.id, portIndex);
+        if (onGraphChanged)
+            onGraphChanged();
+
+        pending.active = originalSource != nullptr;
+        pending.anchorNode = originalSource;
+        pending.anchorIsOutput = true;
+        pending.anchorPortIndex = originalSourceIndex;
+        pending.currentPos = canvasPos;
+        repaint();
+        return;
+    }
+
+    // Empty input -- nothing to pick up, so just allow dragging out a brand
+    // new connection from here (dropping on an output completes it).
+    pending.active = true;
+    pending.anchorNode = &sourceNode;
+    pending.anchorIsOutput = false;
+    pending.anchorPortIndex = portIndex;
+    pending.currentPos = canvasPos;
+    repaint();
+}
+
+void NodeGraphCanvas::portDragged (juce::Point<float> canvasPos)
+{
+    if (! pending.active)
+        return;
+
+    pending.currentPos = canvasPos;
+    repaint();
+}
+
+void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
+{
+    if (! pending.active)
+        return;
+
+    pending.active = false;
+    constexpr float hitRadius = 14.0f;
+    bool connected = false;
+
+    // A target on the *same* node as the anchor is allowed -- e.g.
+    // reconnecting one of a node's inputs to another input on that same
+    // node. Nothing here needs to special-case self-connections: a genuine
+    // cycle (including a single-node self-loop) is already caught by
+    // NodeGraph::compile()'s topological sort, which just marks the graph
+    // invalid rather than producing an invalid RenderSequence.
+    for (auto& compPtr : nodeComponents)
+    {
+        if (connected)
+            break;
+
+        auto& comp = *compPtr;
+        auto& targetNode = comp.getNode();
+
+        if (pending.anchorIsOutput)
+        {
+            for (int i = 0; i < comp.getVisibleInputCount() && ! connected; ++i)
+            {
+                const auto portPos = comp.getPosition().toFloat() + comp.getInputPortCenter (i);
+                if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
+                {
+                    graph.connect (pending.anchorNode->id, pending.anchorPortIndex, targetNode.id, i);
+                    connected = true;
+                }
+            }
+        }
+        else
+        {
+            for (int i = 0; i < (int) targetNode.outputs.size() && ! connected; ++i)
+            {
+                const auto portPos = comp.getPosition().toFloat() + comp.getOutputPortCenter (i);
+                if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
+                {
+                    graph.connect (targetNode.id, i, pending.anchorNode->id, pending.anchorPortIndex);
+                    connected = true;
+                }
+            }
+        }
+    }
+
+    // Dropped in empty space: nothing more to do. If this drag picked up an
+    // existing wire, it was already disconnected in portDragStarted(), so
+    // "do nothing here" correctly means "stays disconnected".
+    if (connected && onGraphChanged)
+        onGraphChanged();
+
+    repaint();
+}
+
+bool NodeGraphCanvas::isNodeSelected (NodeComponent& source) const
+{
+    auto* n = &source.getNode();
+    return std::find (selectedNodes.begin(), selectedNodes.end(), n) != selectedNodes.end();
+}
+
+void NodeGraphCanvas::selectOnlyNode (NodeComponent& source)
+{
+    selectedNodes.clear();
+    selectedNodes.push_back (&source.getNode());
+    syncSelectionVisuals();
+}
+
+void NodeGraphCanvas::toggleNodeSelected (NodeComponent& source)
+{
+    auto* n = &source.getNode();
+    auto it = std::find (selectedNodes.begin(), selectedNodes.end(), n);
+
+    if (it != selectedNodes.end())
+        selectedNodes.erase (it);
+    else
+        selectedNodes.push_back (n);
+
+    syncSelectionVisuals();
+}
+
+void NodeGraphCanvas::groupDragStarted()
+{
+    groupDragStartPositions.clear();
+    groupDragStartPositions.reserve (selectedNodes.size());
+    for (auto* n : selectedNodes)
+        groupDragStartPositions.push_back (n->editorPosition);
+}
+
+void NodeGraphCanvas::groupDragged (juce::Point<float> canvasDelta)
+{
+    // Defensive: these are always snapshotted together immediately before
+    // a drag begins (see groupDragStarted()), so this shouldn't ever
+    // actually be out of step -- but silently doing nothing is a far
+    // better failure mode here than indexing out of bounds if it somehow
+    // were.
+    if (groupDragStartPositions.size() != selectedNodes.size())
+        return;
+
+    for (size_t i = 0; i < selectedNodes.size(); ++i)
+    {
+        auto* n = selectedNodes[i];
+        const auto newPos = groupDragStartPositions[i] + canvasDelta;
+        n->editorPosition = newPos;
+
+        if (auto* comp = findComponentFor (n))
+            comp->setTopLeftPosition ((int) newPos.x, (int) newPos.y);
+    }
+
+    repaint(); // cables follow every moved node
+}
+
+void NodeGraphCanvas::deleteNodeRequested (NodeComponent& source)
+{
+    auto& n = source.getNode();
+    if (onRequestDeleteNodeConfirmation)
+        onRequestDeleteNodeConfirmation (n.id, n.displayName);
+}
+
+void NodeGraphCanvas::deleteNodeConfirmed (const juce::String& nodeId)
+{
+    // Scrubbed from the selection *before* the underlying Node is
+    // destroyed below -- selectedNodes holds raw, non-owning pointers
+    // specifically so a node's own removal is the only thing responsible
+    // for keeping them from dangling (see this class's own header comment).
+    if (auto* n = graph.findNode (nodeId))
+        removeFromSelection (n);
+
+    graph.removeNode (nodeId);
+    refreshFromGraph();
+
+    if (onGraphChanged)
+        onGraphChanged();
+}
+
+void NodeGraphCanvas::removeFromSelection (gallium::Node* n)
+{
+    auto it = std::find (selectedNodes.begin(), selectedNodes.end(), n);
+    if (it == selectedNodes.end())
+        return;
+
+    selectedNodes.erase (it);
+    syncSelectionVisuals();
+}
+
+void NodeGraphCanvas::syncSelectionVisuals()
+{
+    for (auto& comp : nodeComponents)
+        comp->setSelected (std::find (selectedNodes.begin(), selectedNodes.end(), &comp->getNode()) != selectedNodes.end());
+
+    repaint();
+}
+
+void NodeGraphCanvas::clearSelection()
+{
+    if (selectedNodes.empty())
+        return;
+
+    selectedNodes.clear();
+    syncSelectionVisuals();
+}
+
+void NodeGraphCanvas::beginMarqueeSelect()
+{
+    // ctrl/cmd-drag is the only gesture that ever reaches this, and every
+    // ctrl-driven selection gesture in this model is additive (matching
+    // ctrl-clicking individual nodes one at a time) -- so the rectangle's
+    // own selection starts from whatever was already selected, not empty.
+    marqueeBaseSelection = selectedNodes;
+}
+
+void NodeGraphCanvas::updateMarqueeSelect (juce::Rectangle<float> worldRect)
+{
+    // Recomputed from the base snapshot every call, not accumulated --
+    // the rectangle can shrink as well as grow as the user drags, and a
+    // node it no longer covers should drop back out, unless it was
+    // already selected before this gesture even started.
+    selectedNodes = marqueeBaseSelection;
+
+    for (auto& comp : nodeComponents)
+    {
+        auto* n = &comp->getNode();
+        if (std::find (selectedNodes.begin(), selectedNodes.end(), n) != selectedNodes.end())
+            continue;
+
+        if (worldRect.intersects (comp->getBounds().toFloat()))
+            selectedNodes.push_back (n);
+    }
+
+    syncSelectionVisuals();
+}
+
+void NodeGraphCanvas::copySelectedToClipboard() const
+{
+    if (selectedNodes.empty())
+        return;
+
+    std::vector<juce::String> ids;
+    for (auto* n : selectedNodes)
+        ids.push_back (n->id);
+
+    const auto containsId = [&ids] (const juce::String& id)
+    {
+        return std::find (ids.begin(), ids.end(), id) != ids.end();
+    };
+
+    // A port reference is always "<nodeId>.<PortName>" -- the *last* dot
+    // is what actually separates the two (matching GraphText.cpp's own
+    // parseAndConnect(), the authoritative definition of this format),
+    // since a port name is never expected to contain one but a node id
+    // isn't strictly forbidden from it.
+    const auto extractNodeId = [] (const juce::String& portRef) -> juce::String
+    {
+        const int dot = portRef.lastIndexOfChar ('.');
+        return dot >= 0 ? portRef.substring (0, dot) : portRef;
+    };
+
+    const juce::String fullJson = gallium::serializeGraphToText (graph);
+    auto parsed = juce::JSON::parse (fullJson);
+
+    juce::Array<juce::var> filteredNodes;
+    if (auto* nodesArray = parsed.getProperty ("nodes", juce::var()).getArray())
+        for (auto& nodeVar : *nodesArray)
+            if (containsId (nodeVar.getProperty ("id", juce::var()).toString()))
+                filteredNodes.add (nodeVar);
+
+    // Only a connection where *both* ends are in the copied set -- a
+    // reference to a node outside the selection wouldn't exist once
+    // pasted, and would otherwise make the whole paste fail to parse
+    // (an unresolved connection target is a parse error, the same as a
+    // hand-written one referencing a node that was never defined).
+    juce::Array<juce::var> filteredConns;
+    if (auto* connsArray = parsed.getProperty ("connections", juce::var()).getArray())
+    {
+        for (auto& connVar : *connsArray)
+        {
+            const juce::String fromId = extractNodeId (connVar.getProperty ("from", juce::var()).toString());
+            const juce::String toId = extractNodeId (connVar.getProperty ("to", juce::var()).toString());
+
+            if (containsId (fromId) && containsId (toId))
+                filteredConns.add (connVar);
+        }
+    }
+
+    juce::DynamicObject::Ptr root = new juce::DynamicObject();
+    root->setProperty ("nodes", filteredNodes);
+    root->setProperty ("connections", filteredConns);
+    // Deliberately no "macros" -- a macro is graph-wide, not part of a
+    // node selection conceptually, and a target outside the copied set
+    // would raise the same "what should this even mean" question a
+    // connection to one does; simplest and most predictable to just never
+    // carry macro attachments across a copy at all.
+
+    juce::SystemClipboard::copyTextToClipboard (juce::JSON::toString (juce::var (root.get())));
+}
+
+void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
+{
+    const juce::String clip = juce::SystemClipboard::getTextFromClipboard();
+    if (clip.isEmpty())
+        return;
+
+    auto clipVar = juce::JSON::parse (clip);
+    auto* nodesArray = clipVar.getProperty ("nodes", juce::var()).getArray();
+    if (nodesArray == nullptr || nodesArray->isEmpty())
+        return; // not a recognisable Gallium graph snippet -- silently do nothing rather than a scary error for e.g. pasting unrelated text
+
+    // A fresh, graph-unique id for every node in the clipboard, written
+    // into this parsed JSON structure *before* any of it is handed to
+    // parseGraphFromText() -- Node::id is `const`, set once at
+    // construction from exactly this JSON, so there's no way to rename a
+    // Node after the fact; the remap has to happen here, at the text
+    // level, or not at all. This graph almost certainly already has
+    // nodes under the ids the copy was made from (pasting back into the
+    // same graph it was copied from is the common case, not an edge
+    // case), and a collision would silently misconnect during parsing
+    // rather than just look wrong, so this isn't optional.
+    std::unordered_map<juce::String, juce::String> idRemap;
+
+    // Ids claimed by this paste so far but not yet added to `graph` --
+    // NodeGraph::generateUniqueId() only ever checks against the *live*
+    // graph, which none of these pasted nodes are in yet (that happens in
+    // a later loop, after parsing), so two pasted nodes sharing the same
+    // old prefix (e.g. two "Math" nodes) would otherwise both land on the
+    // exact same candidate: it's a deterministic scan against state that
+    // hasn't changed between the two calls, so simply retrying it
+    // wouldn't even terminate. Scanning suffixes locally here, the same
+    // way generateUniqueId() itself does but also checking this list, is
+    // what actually avoids that.
+    std::vector<juce::String> reservedThisPaste;
+
+    for (auto& nodeVar : *nodesArray)
+    {
+        const juce::String oldId = nodeVar.getProperty ("id", juce::var()).toString();
+        if (oldId.isEmpty())
+            continue;
+
+        const juce::String prefix = oldId.upToLastOccurrenceOf ("-", false, false);
+
+        juce::String newId;
+        int suffix = 1;
+        do
+        {
+            newId = prefix + "-" + juce::String (suffix++);
+        } while (graph.findNode (newId) != nullptr
+                 || std::find (reservedThisPaste.begin(), reservedThisPaste.end(), newId) != reservedThisPaste.end());
+
+        reservedThisPaste.push_back (newId);
+        idRemap[oldId] = newId;
+
+        if (auto* obj = nodeVar.getDynamicObject())
+            obj->setProperty ("id", newId);
+    }
+
+    // A port reference is always "<nodeId>.<PortName>" -- see
+    // copySelectedToClipboard()'s own comment on why the *last* dot is
+    // what actually separates the two.
+    const auto remapPortRef = [&idRemap] (const juce::String& portRef) -> juce::String
+    {
+        const int dot = portRef.lastIndexOfChar ('.');
+        if (dot < 0)
+            return portRef;
+
+        const auto it = idRemap.find (portRef.substring (0, dot));
+        return it != idRemap.end() ? (it->second + portRef.substring (dot)) : portRef;
+    };
+
+    if (auto* connsArray = clipVar.getProperty ("connections", juce::var()).getArray())
+    {
+        for (auto& connVar : *connsArray)
+        {
+            auto* obj = connVar.getDynamicObject();
+            if (obj == nullptr)
+                continue;
+
+            const juce::String from = connVar.getProperty ("from", juce::var()).toString();
+            const juce::String to = connVar.getProperty ("to", juce::var()).toString();
+
+            obj->setProperty ("from", remapPortRef (from));
+            obj->setProperty ("to", remapPortRef (to));
+        }
+    }
+
+    auto parsed = gallium::parseGraphFromText (juce::JSON::toString (clipVar));
+    if (! parsed.success || parsed.graph == nullptr)
+        return;
+
+    const auto& pastedNodes = parsed.graph->getNodes();
+    if (pastedNodes.empty())
+        return;
+
+    // Re-centre the whole pasted block on worldPos. Node::editorPosition is
+    // deliberately not part of the text format at all (see GraphText.h's
+    // own comment on serializeGraphToText()), so parseGraphFromText() has
+    // already arranged these nodes into a fresh left-to-right layered
+    // layout via layoutNodesInLayers() by this point -- what gets
+    // preserved here is that layout's own shape, not the original
+    // selection's on-screen arrangement (a paste doesn't reproduce the
+    // exact layout a copy was made from, only a JSON-round-trippable set
+    // of nodes/connections, which is everything the format itself was
+    // ever designed to carry).
+    float minX = std::numeric_limits<float>::max();
+    float minY = std::numeric_limits<float>::max();
+    float maxX = std::numeric_limits<float>::lowest();
+    float maxY = std::numeric_limits<float>::lowest();
+    for (auto& n : pastedNodes)
+    {
+        minX = juce::jmin (minX, n->editorPosition.x);
+        minY = juce::jmin (minY, n->editorPosition.y);
+        maxX = juce::jmax (maxX, n->editorPosition.x);
+        maxY = juce::jmax (maxY, n->editorPosition.y);
+    }
+    const juce::Point<float> offset = worldPos - juce::Point<float> ((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
+
+    for (auto& n : pastedNodes)
+    {
+        // n->id is already correct -- generated and written into the JSON
+        // before parseGraphFromText() ever constructed this Node (see
+        // above); there's nothing left to rename here.
+        n->editorPosition += offset;
+        graph.addNode (n);
+    }
+
+    if (onGraphChanged)
+        onGraphChanged();
+
+    refreshFromGraph();
+
+    // Lands already selected, so it's immediately obvious what just
+    // happened and ready to drag into place without an extra click.
+    selectedNodes.clear();
+    for (auto& n : pastedNodes)
+        selectedNodes.push_back (n.get());
+    syncSelectionVisuals();
+}
+
+} // namespace gallium::editor

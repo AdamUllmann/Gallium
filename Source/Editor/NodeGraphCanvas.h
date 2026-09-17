@@ -1,0 +1,177 @@
+#pragma once
+
+#include <JuceHeader.h>
+#include "../Graph/NodeGraph.h"
+#include "../Graph/NodeTypes.h"
+#include "NodeComponent.h"
+#include "MacroLinkController.h"
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace gallium::editor
+{
+
+/**
+    Hosts one NodeComponent per node in the graph, all positioned in plain
+    "world" coordinates (Node::editorPosition). Never moved or resized
+    itself once placed by NodeGraphEditor -- pan/zoom is applied entirely as
+    a transform on this component from the outside (see NodeGraphEditor).
+
+    Also owns:
+      - Drawing every existing cable (read straight from each InputPort's
+        live connection state) and the in-progress cable while a port is
+        being dragged (see NodeComponent::Listener).
+      - Adding new nodes to the graph (addNodeAt()), including the "only one
+        Audio Out" rule (canAddNode()).
+      - The MacroLinkController every macro-linkable slider on every node
+        component here shares (threaded through createNodeComponent()) --
+        see MacroLinkableSlider for the actual attach-by-dragging
+        mechanism this just supplies the "which macro is armed right now"
+        state for.
+      - Which nodes are currently selected (selectedNodes -- raw Node*,
+        never owning; a node's own deletion scrubs it from here before the
+        underlying object goes away, so this can never dangle), and
+        everything built on that: dragging the whole selection as one
+        rigid group, a rubber-band marquee gesture driven from
+        NodeGraphEditor (see beginMarqueeSelect()), and copy/paste via the
+        system clipboard, encoded as the same JSON text format used
+        everywhere else in this project (see Graph/GraphText.h) rather
+        than anything bespoke.
+
+    Any structural graph edit (a new connection, a new node, a paste, a
+    deletion) calls onGraphChanged afterward so the audio engine
+    republishes a fresh RenderSequence -- see
+    GalliumAudioProcessor::notifyGraphChanged(). Selection and dragging on
+    their own never do -- neither one changes anything compile() cares
+    about, only Node::editorPosition (a pure editor/UI concern) and which
+    NodeComponents happen to be highlighted.
+*/
+class NodeGraphCanvas : public juce::Component,
+                         private NodeComponent::Listener
+{
+public:
+    NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback);
+
+    /** Re-reads the graph's current node list and rebuilds child components. Message-thread only. */
+    void refreshFromGraph();
+
+    /** False only for NodeType::audioOutput once one already exists in the graph. */
+    bool canAddNode (gallium::NodeType type) const;
+
+    /** Creates a node of `type` at `worldPos`, adds it to the graph, and notifies the audio engine. No-op if !canAddNode(type). */
+    void addNodeAt (gallium::NodeType type, juce::Point<float> worldPos);
+
+    /** Shared with every MacroLinkableSlider on every node component here -- see MacroToolbar, which arms/disarms this directly. */
+    MacroLinkController& getLinkController() noexcept { return linkController; }
+
+    // -- Selection: driven both from here (a node's own mouseDown, via
+    // NodeComponent::Listener) and from NodeGraphEditor (background
+    // clicks/drags, since a background click is outside every
+    // NodeComponent's own bounds and so never reaches this canvas's
+    // Listener methods at all).
+
+    /** Deselects everything -- called from NodeGraphEditor on a plain (non-ctrl) click on empty canvas space. */
+    void clearSelection();
+
+    /**
+        Starts a rubber-band selection gesture -- always additive to
+        whatever's already selected (ctrl/cmd-drag is the only gesture
+        that reaches this, and ctrl-anything is additive throughout this
+        selection model, matching ctrl-clicking one node at a time).
+        Snapshots the current selection as the base updateMarqueeSelect()
+        adds to, so a shrinking/growing rectangle can be recomputed fresh
+        on every call rather than accumulating duplicates or failing to
+        release a node the rectangle no longer covers.
+    */
+    void beginMarqueeSelect();
+
+    /** worldRect is in the same "world" coordinates as Node::editorPosition -- NodeGraphEditor converts from screen space before calling this. */
+    void updateMarqueeSelect (juce::Rectangle<float> worldRect);
+
+    // -- Copy/paste, via the system clipboard, as the same JSON text
+    // format used for save/load and by the text-mode editor -- see
+    // Graph/GraphText.h. Pasting into a Gallium instance from outside
+    // (hand-written JSON, or a copy from a different instance) works the
+    // same way a normal paste would; pasting something that isn't a
+    // recognisable graph snippet is silently a no-op rather than a
+    // confusing error dialog.
+
+    /** No-op if nothing is currently selected. */
+    void copySelectedToClipboard() const;
+
+    /**
+        worldPos is where the pasted group's own centre lands, and it
+        lands already selected, ready to drag into place. Doesn't
+        reproduce the copied selection's original on-screen arrangement --
+        Node::editorPosition isn't part of the text format this goes
+        through at all (see GraphText.h's own comment on
+        serializeGraphToText()), so what actually gets re-centred here is
+        whatever fresh layered layout parseGraphFromText() already laid
+        the pasted nodes out into, not their original relative positions.
+    */
+    void pasteFromClipboard (juce::Point<float> worldPos);
+
+    /** Fired when a node's own delete button (or a future "delete selection" affordance) is clicked, before anything is actually removed -- GraphEditorPanel shows its own ConfirmationOverlay and calls deleteNodeConfirmed() only if the user confirms. */
+    std::function<void (const juce::String& nodeId, const juce::String& nodeName)> onRequestDeleteNodeConfirmation;
+
+    /** Actually removes the node (scrubbing it from the current selection first) -- called by GraphEditorPanel once the user has confirmed. */
+    void deleteNodeConfirmed (const juce::String& nodeId);
+
+    void paint (juce::Graphics& g) override;
+
+    // See NodeComponent::mouseWheelMove -- keeps forwarding a wheel event
+    // that bubbled up from a node all the way to the viewport that actually
+    // handles zoom.
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+
+private:
+    // NodeComponent::Listener
+    void portDragStarted (NodeComponent& source, bool fromOutput, int portIndex, juce::Point<float> canvasPos) override;
+    void portDragged (juce::Point<float> canvasPos) override;
+    void portDragEnded (juce::Point<float> canvasPos) override;
+    bool isNodeSelected (NodeComponent& source) const override;
+    void selectOnlyNode (NodeComponent& source) override;
+    void toggleNodeSelected (NodeComponent& source) override;
+    void groupDragStarted() override;
+    void groupDragged (juce::Point<float> canvasDelta) override;
+    void deleteNodeRequested (NodeComponent& source) override;
+
+    void syncSelectionVisuals();
+    void removeFromSelection (gallium::Node* n);
+
+    void drawBackgroundGrid (juce::Graphics& g) const;
+    void drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour) const;
+    NodeComponent* findComponentFor (gallium::Node* n) const;
+
+    gallium::NodeGraph& graph;
+    std::function<void()> onGraphChanged;
+    std::vector<std::unique_ptr<NodeComponent>> nodeComponents;
+    MacroLinkController linkController;
+
+    // Raw pointers, never owning -- see this class's own comment on why
+    // that's safe (deletion always scrubs these first).
+    std::vector<gallium::Node*> selectedNodes;
+    std::vector<gallium::Node*> marqueeBaseSelection; // snapshot taken by beginMarqueeSelect()
+    std::vector<juce::Point<float>> groupDragStartPositions; // parallel to selectedNodes, snapshot taken by groupDragStarted()
+
+    /**
+        What's currently being dragged. `anchor` is always the *fixed* end
+        of the wire in progress -- for a drag started on an output, or on an
+        already-connected input (see portDragStarted()), that's the output
+        end of the wire, even though the latter case is picked up from an
+        input; for a drag started on an empty input, it's that input itself.
+    */
+    struct PendingConnection
+    {
+        bool active = false;
+        gallium::Node* anchorNode = nullptr;
+        bool anchorIsOutput = false;
+        int anchorPortIndex = -1;
+        juce::Point<float> currentPos;
+    };
+    PendingConnection pending;
+};
+
+} // namespace gallium::editor

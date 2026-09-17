@@ -1,0 +1,98 @@
+#pragma once
+
+#include "Node.h"
+#include "Macro.h"
+#include "RenderSequence.h"
+
+#include <memory>
+#include <vector>
+
+namespace gallium
+{
+
+/**
+    The mutable, message-thread-only model of the node graph: which nodes
+    exist and how they're wired together. Never touched by the audio thread
+    directly -- see GraphEngine, which compiles this into a RenderSequence
+    and hands that across instead.
+*/
+class NodeGraph
+{
+public:
+    Node& addNode (std::shared_ptr<Node> node);
+    void removeNode (const juce::String& nodeId);
+
+    /** Wires srcNode.outputs[outIdx] -> dstNode.inputs[inIdx], replacing any existing connection there. */
+    bool connect (const juce::String& srcId, int outIdx, const juce::String& dstId, int inIdx);
+    void disconnect (const juce::String& dstId, int inIdx);
+
+    Node* findNode (const juce::String& nodeId) const;
+    const std::vector<std::shared_ptr<Node>>& getNodes() const noexcept { return nodes; }
+
+    /** Removes every node (and therefore every connection) and every macro. Message-thread only -- see GraphText.h for the one place this is used, a wholesale replace after a successful text-mode parse. */
+    void clear();
+
+    /** Generates an id of the form "prefix-N" that doesn't collide with any existing node. */
+    juce::String generateUniqueId (const juce::String& prefix) const;
+
+    /**
+        Compiles the current graph into a RenderSequence via a two-pass
+        topological sort: first with every connection as a normal ordering
+        dependency, then -- only if that finds a cycle -- again, this time
+        not counting a connection as a dependency if it feeds a node whose
+        Node::breaksCyclesAsDelay() is true (Nodes/DelayNode.h is the only
+        current example). A cycle that still can't be resolved even with
+        that relaxation marks the returned sequence invalid (the engine
+        goes silent) rather than crashing or guessing at an order.
+        Message-thread only; the result is what gets handed to the audio
+        thread. See the README's "Feedback loops" section for the full
+        reasoning and the honest caveat on what a Delay-closed loop
+        actually buys you (a legitimate feedback loop, but with some
+        added, host-block-granularity latency beyond the delay's own
+        configured time).
+    */
+    std::shared_ptr<RenderSequence> compile() const;
+
+    // -- Macros -- see Macro.h. Deliberately untouched by compile(): a
+    // macro never creates a node-to-node ordering dependency, only a
+    // value InputPort::resolve() reads live, so nothing about the
+    // topological sort needs to know macros exist at all.
+
+    Macro& addMacro (std::shared_ptr<Macro> macro);
+
+    /**
+        Removes the macro and, first, reverts every InputPort currently
+        attached to it (mode == InputSourceMode::macro, macroSource ==
+        this macro) back to a plain constant -- a linear scan over every
+        node's every input, not a reverse-lookup Macro itself maintains,
+        because attachment/removal is a rare, message-thread-only UI
+        action rather than anything audio-rate, so there's no real cost to
+        keeping the simpler, harder-to-get-wrong approach. This is what
+        guarantees macroSource can never dangle, and is also literally the
+        feature this method exists to provide: "delete a macro, every
+        parameter it was driving reverts to its own default colour/value".
+    */
+    void removeMacro (const juce::String& macroId);
+
+    Macro* findMacro (const juce::String& macroId) const;
+    const std::vector<std::shared_ptr<Macro>>& getMacros() const noexcept { return macros; }
+
+    /** Generates an id of the form "macro-N" that doesn't collide with any existing macro. */
+    juce::String generateUniqueMacroId() const;
+
+    /**
+        Attaches dstNode.inputs[inIdx] to macroId's live value, mapped
+        through [rangeMin, rangeMax] -- replacing whatever source (a
+        constant, a connection, MIDI, or a different macro) was there
+        before, the same "one input, one source" replacement connect()
+        itself already does. False (no-op) if macroId or dstId don't
+        exist, or inIdx is out of range.
+    */
+    bool attachMacroToPort (const juce::String& macroId, const juce::String& dstId, int inIdx, float rangeMin, float rangeMax);
+
+private:
+    std::vector<std::shared_ptr<Node>> nodes;
+    std::vector<std::shared_ptr<Macro>> macros;
+};
+
+} // namespace gallium

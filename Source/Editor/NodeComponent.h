@@ -1,0 +1,169 @@
+#pragma once
+
+#include <JuceHeader.h>
+#include "../Graph/Node.h"
+
+namespace gallium::editor
+{
+
+/**
+    The visual representation of a single Node on the graph canvas: a
+    rounded box with a title bar (a delete button at its own top-right,
+    mirroring the name at top-left), a row per input/output port, and
+    (optionally, via subclassing) inline controls for that node's own
+    parameters -- see OscillatorNodeComponent for the pattern.
+
+    Lives entirely in "world" coordinates -- it never knows pan/zoom exists.
+    That's handled once, up at NodeGraphEditor, via a transform applied to
+    the whole canvas this component is a child of (JUCE cascades that
+    transform to children automatically, for both drawing and for
+    un-transforming incoming mouse coordinates).
+
+    Selection and dragging both go through Listener (NodeGraphCanvas, in
+    practice) rather than being handled locally: dragging always moves
+    *every currently selected node* together, not just this one, so the
+    actual position bookkeeping has to live somewhere that can see the
+    whole selection, not on any single node's own component. A plain
+    click on a node not already selected replaces the selection with just
+    that node first (see mouseDown()); a ctrl/cmd-click toggles this node
+    in the selection without touching any other selected node. Either way,
+    Node::editorPosition is what NodeGraphCanvas actually writes to as a
+    drag proceeds, same as before this existed -- layout still persists
+    across editor open/close exactly the same way.
+
+    Port dots double as connection handles: mouseDown/mouseDrag/mouseUp
+    starting on a port notify Listener instead of starting a drag or a
+    selection change, so the canvas can draw a live cable and complete a
+    connection on release.
+*/
+class NodeComponent : public juce::Component
+{
+public:
+    struct Listener
+    {
+        virtual ~Listener() = default;
+
+        /** canvasPos is already converted into the parent canvas's local ("world") coordinates. */
+        virtual void portDragStarted (NodeComponent& source, bool fromOutput, int portIndex, juce::Point<float> canvasPos) = 0;
+        virtual void portDragged (juce::Point<float> canvasPos) = 0;
+        virtual void portDragEnded (juce::Point<float> canvasPos) = 0;
+
+        // -- Selection and group dragging -- see NodeGraphCanvas, the only
+        // real implementation of this interface, for the actual selection
+        // state these all read/write.
+        virtual bool isNodeSelected (NodeComponent& source) const = 0;
+        virtual void selectOnlyNode (NodeComponent& source) = 0;
+        virtual void toggleNodeSelected (NodeComponent& source) = 0;
+        virtual void groupDragStarted() = 0;
+        virtual void groupDragged (juce::Point<float> canvasDelta) = 0;
+
+        /** The node's own delete button (top-right of its title bar) was clicked. */
+        virtual void deleteNodeRequested (NodeComponent& source) = 0;
+    };
+
+    explicit NodeComponent (gallium::Node& nodeToDisplay);
+    ~NodeComponent() override = default;
+
+    void setListener (Listener* newListener) noexcept { listener = newListener; }
+    gallium::Node& getNode() noexcept { return node; }
+
+    /** Purely a visual flag -- NodeGraphCanvas is what actually decides who's selected and calls this on every affected component afterward. Draws a highlighted border when true. */
+    void setSelected (bool shouldBeSelected);
+    bool isSelected() const noexcept { return selected; }
+
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+
+    // Forwarded up to the canvas/viewport so the mouse wheel still zooms the
+    // whole graph even when the cursor happens to be over a node -- JUCE
+    // doesn't bubble wheel events to parent components on its own.
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+
+    /** Port centre, in this component's own local coordinates. */
+    juce::Point<float> getInputPortCenter (int index) const;
+    juce::Point<float> getOutputPortCenter (int index) const;
+
+    /**
+        How many of node.inputs (counted from the front) currently get a
+        port dot/label, reserved layout space, and are hit-testable --
+        both here and in NodeGraphCanvas's own port-proximity hit-tests
+        for starting/completing a connection, so a hidden input can never
+        be dragged onto by coordinate alone even though getInputPortCenter()
+        itself has no visibility concept and will still compute *some*
+        position for it. Defaults to every input -- override only for a
+        node type that can hide its own trailing input(s) at runtime (see
+        RangeNode's own Mid input for the only current example). Always a
+        prefix count, never a sparse subset: a node hiding an input must
+        keep it last, since nothing here supports skipping over a hidden
+        port in the middle of the list and renumbering the ones after it.
+    */
+    virtual int getVisibleInputCount() const { return (int) node.inputs.size(); }
+
+protected:
+    /** Extra vertical space (below the ports) a subclass wants for its own controls. */
+    virtual int getExtraContentHeight() const { return 0; }
+
+    /** Called from resized() with the leftover area below the ports; add your child components' bounds here. */
+    virtual void layoutExtraContent (juce::Rectangle<int> area) { juce::ignoreUnused (area); }
+
+    /** Subclasses call this once at the end of their constructor, after adding any of their own child controls. */
+    void updateSize();
+
+    /**
+        For a resizable node type only (currently just VisualizerNode):
+        explicitly sets and persists a custom size, clamped to
+        (minCustomWidth, minCustomHeight). Writes straight to
+        Node::editorWidth/editorHeight and re-applies via updateSize(), so
+        a later updateSize() call (e.g. from something else touching this
+        node) keeps using this size rather than recomputing a default one.
+    */
+    void setEditorSize (int width, int height);
+
+    // Default starting width for a freshly constructed node of a type that
+    // doesn't otherwise customize it. Not const: a resizable node type can
+    // change its own value (e.g. in its constructor, before the first
+    // updateSize() call) to start out wider than the default.
+    int nodeWidth = 190;
+
+    static constexpr int minCustomWidth = 160;
+    static constexpr int minCustomHeight = 120;
+
+private:
+    juce::Rectangle<float> portDotBounds (bool isInput, int rowIndex) const;
+    juce::Rectangle<float> portLabelBounds (bool isInput, int rowIndex) const;
+    int getInputPortIndexAt (juce::Point<float> localPos) const;
+    int getOutputPortIndexAt (juce::Point<float> localPos) const;
+    int portAreaHeight() const;
+    juce::Point<float> localToCanvas (juce::Point<float> localPos) const;
+
+    /** Right-click on an input port -- currently offers "Unassign from Macro" when that port is macro-attached, and nothing otherwise. */
+    void showPortContextMenu (int inputPortIndex);
+
+    static constexpr int titleHeight = 28;
+    static constexpr int rowHeight = 20;
+    static constexpr int rowsTopMargin = 10;
+    static constexpr int deleteButtonSize = 18;
+    static constexpr int deleteButtonMargin = 6;
+
+    gallium::Node& node;
+
+    juce::TextButton deleteButton { "x" };
+    bool selected = false;
+
+    // Canvas ("world") coordinates at the moment a body-drag gesture
+    // started -- see mouseDown()/mouseDrag(). Every drag, even of a lone
+    // unselected node, goes through Listener::groupDragStarted()/
+    // groupDragged() now, since a lone node is just a selection of one;
+    // there's no separate single-node code path to keep in sync with the
+    // multi-node one.
+    juce::Point<float> dragStartCanvasPos;
+
+    Listener* listener = nullptr;
+    bool isDraggingPort = false;
+};
+
+} // namespace gallium::editor

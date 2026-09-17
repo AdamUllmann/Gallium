@@ -1,0 +1,301 @@
+#include "MacroToolbar.h"
+
+namespace gallium::editor
+{
+
+namespace
+{
+    // Shared between a freshly-added macro's default colour and the
+    // colour-picker menu -- named rather than shown as literal swatches
+    // (see MacroToolbar::showColourPicker()'s own comment for why: no
+    // custom-icon PopupMenu API this code would rather stake correctness
+    // on sight-unseen).
+    struct NamedColour { const char* name; juce::uint32 argb; };
+
+    constexpr NamedColour macroPalette[] = {
+        { "Blue",   0xff4fa3e0 },
+        { "Orange", 0xffe0a030 },
+        { "Teal",   0xff4fd0a0 },
+        { "Pink",   0xffe0507a },
+        { "Purple", 0xffb060e0 },
+        { "Yellow", 0xffe0d040 },
+        { "Sky",    0xff70c0ff },
+        { "Coral",  0xffff8050 },
+    };
+    constexpr int macroPaletteSize = (int) (sizeof (macroPalette) / sizeof (macroPalette[0]));
+}
+
+// ------------------------------------------------------------------------
+
+MacroWidget::MacroWidget (gallium::Macro& macroToShow, MacroToolbar& ownerToolbar)
+    : macro (macroToShow), owner (ownerToolbar)
+{
+    nameLabel.setJustificationType (juce::Justification::centred);
+    nameLabel.setFont (juce::Font (12.0f, juce::Font::bold));
+    nameLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    nameLabel.setEditable (false, true, false); // double-click to rename; a single click doesn't start editing
+    nameLabel.onTextChange = [this] { macro.name = nameLabel.getText(); };
+    addAndMakeVisible (nameLabel);
+
+    deleteButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff3c3c46));
+    deleteButton.setTooltip ("Delete this macro");
+    deleteButton.onClick = [this] { owner.requestDelete (macro); };
+    addAndMakeVisible (deleteButton);
+
+    valueSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    valueSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    valueSlider.setRange (0.0, 1.0, 0.001);
+    valueSlider.setValue ((double) macro.value.load(), juce::dontSendNotification);
+    // Routed through owner rather than writing macro.value directly --
+    // see MacroToolbar::setMacroValue()'s own comment for why (a host
+    // parameter, where this macro has one, needs to see the change too).
+    valueSlider.onValueChange = [this] { owner.setMacroValue (macro, (float) valueSlider.getValue()); };
+    addAndMakeVisible (valueSlider);
+
+    linkButton.setClickingTogglesState (true);
+    linkButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4fa3e0));
+    linkButton.setTooltip ("Click, then click a parameter's input port to attach it to this macro");
+    linkButton.onClick = [this] { owner.requestLink (macro, linkButton.getToggleState()); };
+    addAndMakeVisible (linkButton);
+
+    colourButton.setTooltip ("Change this macro's colour");
+    colourButton.onClick = [this] { owner.showColourPicker (macro, *this); };
+    addAndMakeVisible (colourButton);
+
+    refreshFromMacro();
+
+    // 20Hz, matching Editor/MacroLinkableSlider's own live-tracking rate
+    // -- see this class's own header comment for why this exists at all.
+    startTimerHz (20);
+}
+
+MacroWidget::~MacroWidget()
+{
+    stopTimer();
+}
+
+void MacroWidget::setLinkActive (bool active)
+{
+    linkButton.setToggleState (active, juce::dontSendNotification);
+}
+
+void MacroWidget::refreshFromMacro()
+{
+    nameLabel.setText (macro.name, juce::dontSendNotification);
+    valueSlider.setColour (juce::Slider::rotarySliderFillColourId, macro.colour);
+    valueSlider.setColour (juce::Slider::thumbColourId, macro.colour);
+    colourButton.setColour (juce::TextButton::buttonColourId, macro.colour);
+    repaint();
+}
+
+void MacroWidget::resized()
+{
+    auto area = getLocalBounds().reduced (4);
+
+    auto topRow = area.removeFromTop (16);
+    deleteButton.setBounds (topRow.removeFromRight (16));
+    nameLabel.setBounds (topRow);
+    area.removeFromTop (2);
+
+    auto bottomRow = area.removeFromBottom (20);
+    area.removeFromBottom (2);
+
+    valueSlider.setBounds (area);
+
+    colourButton.setBounds (bottomRow.removeFromRight (22));
+    bottomRow.removeFromRight (4);
+    linkButton.setBounds (bottomRow);
+}
+
+void MacroWidget::timerCallback()
+{
+    // Don't fight the user's own drag -- same guard
+    // Editor/MacroLinkableSlider's own timerCallback() already uses for
+    // exactly this reason. Outside of a drag, macro.value is always the
+    // right thing to show regardless of *why* it changed -- host
+    // automation playback (via MacroParameterPool::syncFromHost(), once
+    // per audio block), the host's own generic UI for this parameter, or
+    // simply nothing changing at all, in which case this is a harmless
+    // no-op restating the same value juce::Slider already has.
+    if (! valueSlider.isMouseButtonDown())
+        valueSlider.setValue ((double) macro.value.load(), juce::dontSendNotification);
+}
+
+// ------------------------------------------------------------------------
+
+MacroToolbar::MacroToolbar (gallium::NodeGraph& graphToDisplay, MacroLinkController& controller, gallium::MacroParameterPool& macroParameterPoolToUse)
+    : graph (graphToDisplay), linkController (controller), macroParameterPool (macroParameterPoolToUse)
+{
+    // Tooltip/enabled state set below by rebuildWidgets() (the last line
+    // of this constructor), which already has to compute both from
+    // scratch every time it runs -- no reason to duplicate that logic
+    // here just for the very first call.
+    addButton.onClick = [this] { addMacro(); };
+    addAndMakeVisible (addButton);
+
+    // Keeps every widget's own Link button in sync with the controller's
+    // actual armed state, however it changes -- clicking a Link button
+    // here, or a MacroLinkableSlider somewhere on the canvas claiming the
+    // armed macro via a drag gesture and disarming it in the process.
+    linkController.onArmedMacroChanged = [this] (gallium::Macro* activeMacro)
+    {
+        for (auto& w : widgets)
+            w->setLinkActive (&w->macro == activeMacro);
+    };
+
+    rebuildWidgets();
+}
+
+MacroToolbar::~MacroToolbar()
+{
+    // linkController is owned by a sibling component (NodeGraphCanvas,
+    // inside GraphEditorPanel's nodeEditor), constructed -- and therefore
+    // destroyed -- in a different order than this toolbar. Clearing this
+    // here guarantees the callback above can never fire against a
+    // partially- or fully-destroyed MacroToolbar during teardown, even
+    // though in practice nothing calls setArmedMacro() during that brief,
+    // synchronous window anyway.
+    linkController.onArmedMacroChanged = nullptr;
+}
+
+void MacroToolbar::refreshFromGraph()
+{
+    rebuildWidgets();
+}
+
+void MacroToolbar::requestLink (gallium::Macro& macro, bool active)
+{
+    linkController.setArmedMacro (active ? &macro : nullptr);
+}
+
+void MacroToolbar::requestDelete (gallium::Macro& macro)
+{
+    if (onRequestDeleteConfirmation)
+        onRequestDeleteConfirmation (macro.id, macro.name);
+}
+
+void MacroToolbar::deleteMacroConfirmed (const juce::String& macroId)
+{
+    // Before removeMacro() below destroys the Macro object: clears its
+    // slot in the pool first, so the audio thread's own syncFromHost()
+    // (running independently, on its own thread) can never dereference
+    // it after it's gone -- see MacroParameterPool::clearSlot()'s own
+    // comment.
+    if (auto* m = graph.findMacro (macroId))
+        macroParameterPool.clearSlot (m->hostSlot);
+
+    graph.removeMacro (macroId); // reverts every port it was attached to back to a plain constant first -- see NodeGraph::removeMacro()
+    rebuildWidgets();
+
+    if (onMacrosChanged)
+        onMacrosChanged();
+}
+
+void MacroToolbar::setMacroValue (gallium::Macro& macro, float newValue)
+{
+    if (macro.hostSlot >= 0)
+        macroParameterPool.setValueFromUI (macro.hostSlot, newValue); // next block's syncFromHost() reflects this into macro.value
+    else
+        macro.value = newValue; // no host slot (pool was already full when this macro was created) -- still works as a plain, non-automatable macro
+}
+
+void MacroToolbar::showColourPicker (gallium::Macro& macro, MacroWidget& widget)
+{
+    juce::PopupMenu menu;
+    for (int i = 0; i < macroPaletteSize; ++i)
+        menu.addItem (i + 1, macroPalette[(size_t) i].name);
+
+    // Guarded by id/SafePointer rather than capturing `macro`/`widget` by
+    // reference directly: this callback fires asynchronously, well after
+    // this function returns, and neither the macro nor its widget is
+    // guaranteed to still exist by then (the macro could be deleted, or
+    // this whole toolbar rebuilt, while the menu is still open).
+    menu.showMenuAsync (juce::PopupMenu::Options(),
+        [safeThis = juce::Component::SafePointer<MacroToolbar> (this), macroId = macro.id,
+         safeWidget = juce::Component::SafePointer<MacroWidget> (&widget)] (int result)
+        {
+            if (safeThis == nullptr || result < 1 || result > macroPaletteSize)
+                return;
+
+            auto* m = safeThis->graph.findMacro (macroId);
+            if (m == nullptr)
+                return;
+
+            m->colour = juce::Colour (macroPalette[(size_t) (result - 1)].argb);
+
+            if (safeWidget != nullptr)
+                safeWidget->refreshFromMacro();
+
+            if (safeThis->onMacrosChanged)
+                safeThis->onMacrosChanged();
+        });
+}
+
+void MacroToolbar::addMacro()
+{
+    // Shouldn't normally fire -- rebuildWidgets() disables addButton once
+    // the pool is full -- but checked here too rather than trusting the
+    // button's own enabled state as the only guard, the same defensive
+    // habit as checking a precondition inside the function it protects,
+    // not just at its one current call site.
+    if (macroParameterPool.isFull (graph))
+        return;
+
+    auto macro = std::make_shared<gallium::Macro>();
+    macro->id = graph.generateUniqueMacroId();
+    macro->name = "Macro " + macro->id.fromLastOccurrenceOf ("-", false, false);
+    macro->colour = juce::Colour (macroPalette[widgets.size() % (size_t) macroPaletteSize].argb);
+    graph.addMacro (macro);
+
+    // Assigns this new macro (hostSlot still -1) the lowest free slot,
+    // and republishes the pool's slot map to match.
+    macroParameterPool.reconcileSlots (graph);
+
+    rebuildWidgets();
+
+    if (onMacrosChanged)
+        onMacrosChanged();
+}
+
+void MacroToolbar::rebuildWidgets()
+{
+    widgets.clear();
+
+    for (auto& m : graph.getMacros())
+    {
+        auto widget = std::make_unique<MacroWidget> (*m, *this);
+        addAndMakeVisible (*widget);
+        widgets.push_back (std::move (widget));
+    }
+
+    const bool full = macroParameterPool.isFull (graph);
+    addButton.setEnabled (! full);
+    addButton.setTooltip (full
+        ? "Every macro slot (" + juce::String (gallium::Macro::maxMacroSlots) + ") is already in use -- delete one to free a slot"
+        : juce::String ("Add a new macro"));
+
+    resized();
+    repaint();
+}
+
+void MacroToolbar::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colour (0xff1c1c22));
+    g.setColour (juce::Colour (0xff333340));
+    g.drawHorizontalLine (getHeight() - 1, 0.0f, (float) getWidth());
+}
+
+void MacroToolbar::resized()
+{
+    auto area = getLocalBounds().reduced (6);
+
+    for (auto& w : widgets)
+    {
+        w->setBounds (area.removeFromLeft (widgetWidth));
+        area.removeFromLeft (6);
+    }
+
+    addButton.setBounds (area.removeFromLeft (36).reduced (0, 12));
+}
+
+} // namespace gallium::editor

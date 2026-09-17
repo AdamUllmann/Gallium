@@ -1,0 +1,104 @@
+#pragma once
+
+#include <JuceHeader.h>
+
+#include "Graph/GraphEngine.h"
+#include "Graph/NodeGraph.h"
+#include "Graph/TransportState.h"
+#include "Nodes/AudioOutputNode.h"
+#include "MacroParameterPool.h"
+
+/**
+    Gallium's AudioProcessor: the bridge between the DAW and the node graph.
+
+    Declares both an input and an output stereo bus (so an Audio Input node
+    can read from the host, see Nodes/AudioInputNode.h) plus MIDI input (so
+    generator nodes can be MIDI-driven). Whether Gallium registers itself as
+    an Instrument or a plain Effect with the host is a *build-time* choice
+    -- see GALLIUM_BUILD_AS_INSTRUMENT in the top-level CMakeLists.txt and
+    the README's "Getting audio in" section -- not something decided here;
+    this class's own bus declaration and behaviour is identical either way.
+    isBusesLayoutSupported() below tolerates the input bus being disabled
+    (falls back to silence on that input rather than refusing to load),
+    since not every host offers one for every plugin/track combination.
+
+    Also declares a fixed pool of Macro::maxMacroSlots host-automatable
+    parameters (see MacroParameterPool.h) -- the graph itself has no fixed
+    parameter list a host's automation lanes could show, since nodes and
+    macros come and go at runtime as the user edits a patch, so this is
+    the one part of a Gallium patch a DAW can actually automate/record.
+*/
+class GalliumAudioProcessor : public juce::AudioProcessor
+{
+public:
+    GalliumAudioProcessor();
+    ~GalliumAudioProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    void reset() override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // Kept as a raw pointer to the default patch's own Audio Out node for
+    // convenience (e.g. tests, or a future "reset to default patch"
+    // action). The editor itself no longer needs this -- every
+    // NodeComponent binds directly to whichever gallium::Node it's given,
+    // so this works uniformly whether it's this one default node or
+    // anything spawned later.
+    gallium::NodeGraph graph;
+    gallium::AudioOutputNode* defaultAudioOutput = nullptr;
+
+    // The fixed pool of host-automatable macro parameters -- see
+    // MacroParameterPool.h's own comment for the design. Constructed in
+    // this class's own constructor from Macro::maxMacroSlots
+    // AudioParameterFloats, added via addParameter() there (so the host
+    // sees a stable, fixed parameter list from construction on, the way
+    // every plugin format expects), which is why this can't just be a
+    // default-constructed member -- see the constructor's own comment.
+    // Public for the same reason `graph` is: GalliumAudioProcessorEditor
+    // threads a reference to this down into GraphEditorPanel/MacroToolbar,
+    // which are what actually create macros and route their own UI knobs
+    // through it.
+    gallium::MacroParameterPool macroParameterPool;
+
+    /** Called from the UI (message thread) after it adds a node or changes
+        a connection, so the audio engine republishes a fresh RenderSequence
+        reflecting the edit. See GraphEngine's class comment for why this is
+        safe to call concurrently with audio processing. */
+    void notifyGraphChanged();
+
+private:
+    void buildDefaultPatch();
+    void updateTransport();
+
+    gallium::GraphEngine engine;
+    gallium::TransportState transport;
+
+    // A genuine copy of the host's input bus, not an aliasing view into
+    // the same buffer used for output -- see processBlock()'s own comment
+    // for why. Sized once in prepareToPlay(); makeCopyOf(..., true) in
+    // processBlock() then never reallocates in the steady state, so this
+    // stays real-time safe.
+    juce::AudioBuffer<float> inputCopy;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GalliumAudioProcessor)
+};

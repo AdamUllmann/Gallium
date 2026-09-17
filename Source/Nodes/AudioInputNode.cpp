@@ -1,0 +1,41 @@
+#include "AudioInputNode.h"
+
+namespace gallium
+{
+
+AudioInputNode::AudioInputNode (juce::String nodeId)
+    : Node (std::move (nodeId), "Audio Input"),
+      leftOutput (addOutput ("Left")),
+      rightOutput (addOutput ("Right"))
+{
+}
+
+void AudioInputNode::process (const BlockContext& ctx)
+{
+    float* left = leftOutput.buffer.getWritePointer (0);
+    float* right = rightOutput.buffer.getWritePointer (0);
+    const int n = ctx.numSamples;
+
+    if (ctx.hostInput == nullptr || ctx.hostInput->getNumChannels() <= 0)
+    {
+        leftOutput.buffer.clear (0, n);
+        rightOutput.buffer.clear (0, n);
+        return;
+    }
+
+    auto& in = *ctx.hostInput;
+    const int numHostChannels = in.getNumChannels();
+
+    const float* leftSrc = in.getReadPointer (0);
+    for (int i = 0; i < n; ++i)
+        left[i] = leftSrc[i];
+
+    // Falls back to the same (only) channel the host gave us if it only
+    // provided mono -- reading past the end of what's actually there
+    // would be an out-of-bounds access.
+    const float* rightSrc = in.getReadPointer (numHostChannels > 1 ? 1 : 0);
+    for (int i = 0; i < n; ++i)
+        right[i] = rightSrc[i];
+}
+
+} // namespace gallium

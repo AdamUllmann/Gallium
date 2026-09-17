@@ -1,0 +1,107 @@
+#include "NodeTypes.h"
+
+#include <optional>
+
+#include "../Nodes/AudioInputNode.h"
+#include "../Nodes/AudioOutputNode.h"
+#include "../Nodes/ConstantNode.h"
+#include "../Nodes/DelayNode.h"
+#include "../Nodes/FeedbackNode.h"
+#include "../Nodes/FilterNode.h"
+#include "../Nodes/MathNode.h"
+#include "../Nodes/OscillatorNode.h"
+#include "../Nodes/RandomNode.h"
+#include "../Nodes/RangeNode.h"
+#include "../Nodes/SamplerNode.h"
+#include "../Nodes/VisualizerNode.h"
+
+namespace gallium
+{
+
+juce::String nodeTypeToString (NodeType type)
+{
+    switch (type)
+    {
+        case NodeType::oscillator:  return "Oscillator";
+        case NodeType::constant:    return "Constant";
+        case NodeType::audioOutput: return "Audio Out";
+        case NodeType::audioInput:  return "Audio Input";
+        case NodeType::math:        return "Math";
+        case NodeType::filter:      return "Filter";
+        case NodeType::range:       return "Range";
+        case NodeType::delay:       return "Delay";
+        case NodeType::feedback:    return "Feedback";
+        case NodeType::sampler:     return "Sampler";
+        case NodeType::visualizer:  return "Visualizer";
+        case NodeType::random:      return "Random";
+    }
+
+    jassertfalse; // unhandled NodeType
+    return "Unknown";
+}
+
+juce::String nodeTypeToIdentifier (NodeType type)
+{
+    switch (type)
+    {
+        case NodeType::oscillator:  return "Oscillator";
+        case NodeType::constant:    return "Constant";
+        case NodeType::audioOutput: return "AudioOutput";
+        case NodeType::audioInput:  return "AudioInput";
+        case NodeType::math:        return "Math";
+        case NodeType::filter:      return "Filter";
+        case NodeType::range:       return "Range";
+        case NodeType::delay:       return "Delay";
+        case NodeType::feedback:    return "Feedback";
+        case NodeType::sampler:     return "Sampler";
+        case NodeType::visualizer:  return "Visualizer";
+        case NodeType::random:      return "Random";
+    }
+
+    jassertfalse; // unhandled NodeType
+    return "Unknown";
+}
+
+std::optional<NodeType> nodeTypeFromIdentifier (const juce::String& identifier)
+{
+    const auto id = identifier.trim();
+
+    if (id.equalsIgnoreCase ("Oscillator"))                                       return NodeType::oscillator;
+    if (id.equalsIgnoreCase ("Constant"))                                         return NodeType::constant;
+    if (id.equalsIgnoreCase ("AudioOutput") || id.equalsIgnoreCase ("Audio Out"))  return NodeType::audioOutput;
+    if (id.equalsIgnoreCase ("AudioInput") || id.equalsIgnoreCase ("Audio Input")) return NodeType::audioInput;
+    if (id.equalsIgnoreCase ("Math"))                                             return NodeType::math;
+    if (id.equalsIgnoreCase ("Filter"))                                           return NodeType::filter;
+    if (id.equalsIgnoreCase ("Range"))                                            return NodeType::range;
+    if (id.equalsIgnoreCase ("Delay"))                                            return NodeType::delay;
+    if (id.equalsIgnoreCase ("Feedback"))                                         return NodeType::feedback;
+    if (id.equalsIgnoreCase ("Sampler"))                                          return NodeType::sampler;
+    if (id.equalsIgnoreCase ("Visualizer"))                                       return NodeType::visualizer;
+    if (id.equalsIgnoreCase ("Random"))                                           return NodeType::random;
+
+    return std::nullopt;
+}
+
+std::shared_ptr<Node> createNode (NodeType type, const juce::String& id)
+{
+    switch (type)
+    {
+        case NodeType::oscillator:  return std::make_shared<OscillatorNode> (id);
+        case NodeType::constant:    return std::make_shared<ConstantNode> (id);
+        case NodeType::audioOutput: return std::make_shared<AudioOutputNode> (id);
+        case NodeType::audioInput:  return std::make_shared<AudioInputNode> (id);
+        case NodeType::math:        return std::make_shared<MathNode> (id);
+        case NodeType::filter:      return std::make_shared<FilterNode> (id);
+        case NodeType::range:       return std::make_shared<RangeNode> (id);
+        case NodeType::delay:       return std::make_shared<DelayNode> (id);
+        case NodeType::feedback:    return std::make_shared<FeedbackNode> (id);
+        case NodeType::sampler:     return std::make_shared<SamplerNode> (id);
+        case NodeType::visualizer:  return std::make_shared<VisualizerNode> (id);
+        case NodeType::random:      return std::make_shared<RandomNode> (id);
+    }
+
+    jassertfalse; // unhandled NodeType
+    return nullptr;
+}
+
+} // namespace gallium

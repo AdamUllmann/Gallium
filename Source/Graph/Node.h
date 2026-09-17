@@ -1,0 +1,200 @@
+#pragma once
+
+#include <JuceHeader.h>
+#include "BlockContext.h"
+#include "Macro.h"
+
+#include <atomic>
+#include <memory>
+#include <vector>
+
+namespace gallium
+{
+
+class Node;
+
+/** Where an InputPort currently gets its per-block signal from. */
+enum class InputSourceMode : int
+{
+    constant   = 0, // a fixed, user-set value (or, later, a constant expression)
+    connection = 1, // wired to another node's output
+    midi       = 2, // driven live by MIDI (note pitch, velocity, CC, ...)
+    macro      = 3  // driven by a Macro's own knob value, mapped through this port's own [min, max] -- see Macro.h
+};
+
+/** Which MIDI-derived value drives an input when its mode is `midi`. */
+enum class MidiSourceType : int
+{
+    noteFrequencyHz    = 0,
+    noteNumber         = 1,
+    velocity           = 2,
+    pitchBendSemitones = 3,
+    modWheel           = 4,
+    channelPressure    = 5,
+    controller         = 6 // uses InputPort::midiControllerNumber
+};
+
+/**
+    One input socket on a node.
+
+    Per the Dawdle spec, a node's inputs can only have one connection each,
+    and any input can instead be a user constant -- and now, live MIDI. All
+    three modes resolve down to a plain per-sample float array each block via
+    resolve(), so Node subclasses never branch on where their data is coming
+    from; they just call resolve() and get numSamples floats back.
+
+    THREADING: the fields below are written from the message thread (a knob
+    move in the UI, a cable being dragged, host automation) and read from the
+    audio thread every block. Rather than block the audio thread with a lock
+    for what is normally a single scalar update, each field is atomic and
+    there is deliberately no synchronisation beyond that between the two
+    threads: a UI edit becomes audible on the *next* processed block, and
+    that's the full extent of the contract.
+
+    This does mean a connection change (sourceNode + sourceOutputIndex, which
+    logically update together) can theoretically be read as a torn pair for
+    one block if a rewire happens mid-block. That's fine here: resolve()
+    always bounds-checks sourceOutputIndex against whatever sourceNode
+    currently points at before dereferencing, so a torn read can only ever
+    produce one block of silence/fallback, never an out-of-bounds access.
+*/
+struct InputPort
+{
+    juce::String name;
+
+    std::atomic<InputSourceMode> mode { InputSourceMode::constant };
+
+    // -- connection mode --
+    std::atomic<Node*> sourceNode { nullptr };
+    std::atomic<int> sourceOutputIndex { -1 };
+
+    // -- constant mode --
+    // TODO(gallium): the Dawdle spec also allows a *constant expression*
+    // (e.g. "2 * 440"), not just a bare number. A small expression parser
+    // that evaluates down to this same float is a natural follow-up; nothing
+    // else in the engine needs to change to support it.
+    std::atomic<float> constantValue { 0.0f };
+
+    // -- midi mode --
+    std::atomic<MidiSourceType> midiType { MidiSourceType::noteFrequencyHz };
+    std::atomic<int> midiControllerNumber { 1 };
+
+    // -- macro mode -- macroSource mirrors sourceNode above: a raw pointer
+    // into NodeGraph's own std::shared_ptr<Macro> storage, bounds/null-
+    // checked before every dereference in resolve() for the same "a torn
+    // read during a rewire produces silence, never a crash" reason
+    // connection mode's sourceNode does. macroRangeMin/Max are this port's
+    // own mapping of the macro's normalised 0..1 value onto whatever range
+    // actually makes sense for this specific parameter -- see Macro.h.
+    std::atomic<Macro*> macroSource { nullptr };
+    std::atomic<float> macroRangeMin { 0.0f };
+    std::atomic<float> macroRangeMax { 1.0f };
+
+    void prepare (int maxBlockSize);
+
+    /** Returns a pointer to ctx.numSamples resolved, ready-to-read values. */
+    const float* resolve (const BlockContext& ctx);
+
+private:
+    juce::AudioBuffer<float> scratch; // backs constant/midi modes, and silence fallback
+};
+
+/** One output socket on a node. Unlike inputs, an output may feed any number of inputs. */
+struct OutputPort
+{
+    juce::String name;
+    juce::AudioBuffer<float> buffer; // mono, sized to the current max block size
+
+    void prepare (int maxBlockSize);
+};
+
+/**
+    Base class for every node type in the Gallium graph (oscillators, math,
+    filters, the mandatory audio-out node, ...).
+
+    Ports are stored as vector<unique_ptr<Port>> rather than vector<Port>
+    on purpose: InputPort contains atomics, which are neither copyable nor
+    movable, so it cannot live directly in a std::vector (any growth would
+    need to move existing elements). The unique_ptr indirection also buys
+    pointer stability for OutputPort even though it doesn't strictly need
+    it today -- a node that adds several outputs in its constructor would
+    otherwise silently invalidate earlier `OutputPort&` references held by
+    subclasses whenever the vector reallocates. Getting this wrong is exactly
+    the kind of subtle bug worth designing away up front.
+*/
+class Node
+{
+public:
+    Node (juce::String nodeId, juce::String displayName);
+    virtual ~Node() = default;
+
+    /** Called on the message thread whenever sample rate / block size changes. */
+    virtual void prepare (double newSampleRate, int newMaxBlockSize);
+
+    // The sample rate most recently passed to prepare() -- read-only
+    // access for editor code that needs it for its own, message-thread-
+    // side calculations (e.g. FilterNodeComponent's response-curve
+    // display) without being able to affect it. Safe to read from the
+    // message thread: prepare() itself only ever runs there too (see
+    // GraphEngine::rebuild()), never the audio thread, so there's no
+    // cross-thread hazard here at all, just an ordinary member read.
+    double getSampleRate() const noexcept { return sampleRate; }
+
+    /** Called on the audio thread once per block, in topological order. */
+    virtual void process (const BlockContext& ctx) = 0;
+
+    /** Called when playback state resets (e.g. host transport relocate/loop). Optional to override. */
+    virtual void reset() {}
+
+    /**
+        True for nodes whose output this block does not depend on their own
+        input this block -- only on state carried over from previous blocks
+        (a delay line reading from history it already stored, for example).
+
+        NodeGraph::compile() uses this to let a node like this sit inside
+        what would otherwise be an unresolvable feedback loop: if a cycle
+        can be resolved by not treating this node's *incoming* connections
+        as ordering dependencies, compile() does so -- as a second attempt,
+        only after a normal, fully sample-accurate ordering attempt has
+        already failed. If there's no cycle in the graph at all, this has
+        no effect whatsoever: the node behaves exactly like any other,
+        waiting for its input like normal. Doesn't affect this node's own
+        *outgoing* edges either -- whatever depends on its output still
+        correctly waits for it to have run.
+
+        See Nodes/DelayNode.h for the only current example, and
+        NodeGraph::compile() for exactly how this gets used.
+    */
+    virtual bool breaksCyclesAsDelay() const { return false; }
+
+    const juce::String id;
+    const juce::String displayName;
+
+    std::vector<std::unique_ptr<InputPort>> inputs;
+    std::vector<std::unique_ptr<OutputPort>> outputs;
+
+    // Editor bookkeeping only -- position on the (future) node canvas.
+    // Never touched by the audio thread.
+    juce::Point<float> editorPosition;
+
+    // Editor bookkeeping only, same as editorPosition -- a node's chosen
+    // size, for the (currently sole) case of a resizable node type (see
+    // Editor/NodeComponent::setEditorSize()). 0.0f means "not customized,
+    // use the type's own default/computed size" -- most node types never
+    // set this at all. Like editorPosition, this is intentionally *not*
+    // round-tripped through the text format (Graph/GraphText.cpp) -- the
+    // text format doesn't preserve exact layout/visual details for any
+    // node, and there's no reason for a resized height to be the one
+    // exception.
+    float editorWidth = 0.0f;
+    float editorHeight = 0.0f;
+
+protected:
+    InputPort& addInput (const juce::String& portName);
+    OutputPort& addOutput (const juce::String& portName);
+
+    double sampleRate = 44100.0;
+    int maxBlockSize = 512;
+};
+
+} // namespace gallium

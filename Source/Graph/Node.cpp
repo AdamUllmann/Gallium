@@ -1,0 +1,122 @@
+#include "Node.h"
+#include "MidiState.h"
+
+namespace gallium
+{
+
+void InputPort::prepare (int newMaxBlockSize)
+{
+    scratch.setSize (1, newMaxBlockSize, false, false, true);
+}
+
+const float* InputPort::resolve (const BlockContext& ctx)
+{
+    switch (mode.load (std::memory_order_relaxed))
+    {
+        case InputSourceMode::connection:
+        {
+            if (auto* src = sourceNode.load (std::memory_order_relaxed))
+            {
+                const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
+                if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+                    return src->outputs[(size_t) outIdx]->buffer.getReadPointer (0);
+            }
+            // Dangling/mid-rewire connection -- fall back to silence rather
+            // than risk reading from an invalid index.
+            scratch.clear (0, ctx.numSamples);
+            return scratch.getReadPointer (0);
+        }
+
+        case InputSourceMode::midi:
+        {
+            float value = 0.0f;
+
+            if (ctx.midi != nullptr)
+            {
+                switch (midiType.load (std::memory_order_relaxed))
+                {
+                    case MidiSourceType::noteFrequencyHz:    value = ctx.midi->getCurrentNoteFrequencyHz(); break;
+                    case MidiSourceType::noteNumber:         value = (float) ctx.midi->getCurrentNote(); break;
+                    case MidiSourceType::velocity:           value = ctx.midi->getVelocity(); break;
+                    case MidiSourceType::pitchBendSemitones: value = ctx.midi->getPitchBendSemitones(); break;
+                    case MidiSourceType::modWheel:           value = ctx.midi->getModWheel(); break;
+                    case MidiSourceType::channelPressure:    value = ctx.midi->getChannelPressure(); break;
+                    case MidiSourceType::controller:         value = ctx.midi->getCC (midiControllerNumber.load (std::memory_order_relaxed)); break;
+                }
+            }
+
+            juce::FloatVectorOperations::fill (scratch.getWritePointer (0), value, ctx.numSamples);
+            return scratch.getReadPointer (0);
+        }
+
+        case InputSourceMode::macro:
+        {
+            float value = macroRangeMin.load (std::memory_order_relaxed);
+
+            if (auto* macro = macroSource.load (std::memory_order_relaxed))
+            {
+                const float lo = macroRangeMin.load (std::memory_order_relaxed);
+                const float hi = macroRangeMax.load (std::memory_order_relaxed);
+                const float t = macro->value.load (std::memory_order_relaxed);
+                value = lo + t * (hi - lo);
+            }
+            // Dangling macroSource (the macro was removed but this port's
+            // mode was somehow never reset -- shouldn't happen given
+            // NodeGraph::removeMacro()'s own cleanup, but resolve() never
+            // trusts a pointer without checking it first) falls back to
+            // this port's own macroRangeMin, matching the "silence/fallback
+            // rather than a crash" contract every other mode here follows.
+
+            juce::FloatVectorOperations::fill (scratch.getWritePointer (0), value, ctx.numSamples);
+            return scratch.getReadPointer (0);
+        }
+
+        case InputSourceMode::constant:
+        default:
+        {
+            juce::FloatVectorOperations::fill (
+                scratch.getWritePointer (0), constantValue.load (std::memory_order_relaxed), ctx.numSamples);
+            return scratch.getReadPointer (0);
+        }
+    }
+}
+
+void OutputPort::prepare (int newMaxBlockSize)
+{
+    buffer.setSize (1, newMaxBlockSize, false, false, true);
+}
+
+Node::Node (juce::String nodeId, juce::String name)
+    : id (std::move (nodeId)), displayName (std::move (name))
+{
+}
+
+void Node::prepare (double newSampleRate, int newMaxBlockSize)
+{
+    sampleRate = newSampleRate;
+    maxBlockSize = newMaxBlockSize;
+
+    for (auto& in : inputs)
+        in->prepare (newMaxBlockSize);
+
+    for (auto& out : outputs)
+        out->prepare (newMaxBlockSize);
+}
+
+InputPort& Node::addInput (const juce::String& portName)
+{
+    auto port = std::make_unique<InputPort>();
+    port->name = portName;
+    inputs.push_back (std::move (port));
+    return *inputs.back();
+}
+
+OutputPort& Node::addOutput (const juce::String& portName)
+{
+    auto port = std::make_unique<OutputPort>();
+    port->name = portName;
+    outputs.push_back (std::move (port));
+    return *outputs.back();
+}
+
+} // namespace gallium

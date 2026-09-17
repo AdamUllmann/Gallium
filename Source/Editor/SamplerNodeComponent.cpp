@@ -1,0 +1,248 @@
+#include "SamplerNodeComponent.h"
+
+namespace gallium::editor
+{
+
+SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, MacroLinkController& linkController)
+    : NodeComponent (samplerNode), sampler (samplerNode),
+      startSlider (sampler.startInput, linkController),
+      endSlider (sampler.endInput, linkController),
+      waveformDisplay (samplerNode, startSlider, endSlider),
+      speedSlider (sampler.speedInput, linkController)
+{
+    // Wider than the 190px default -- the waveform display and the
+    // side-by-side Start/End sliders both want more breathing room than
+    // this node's earlier, simpler control set did.
+    nodeWidth = 220;
+
+    loadButton.setTooltip ("Load an audio file from your computer");
+    loadButton.onClick = [this]
+    {
+        fileChooser = std::make_unique<juce::FileChooser> (
+            "Load audio file...", juce::File(),
+            "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.wma");
+
+        const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+
+        // A named local, not `this` captured directly inside the async
+        // callback's own init-capture below -- MSVC doesn't reliably
+        // resolve `this` used inside a lambda's init-capture when that
+        // lambda is itself nested inside another lambda that already
+        // captured [this] (as loadButton.onClick's own outer lambda
+        // does here), even though the same *shape* of pattern
+        // (MacroToolbar::showColourPicker()'s own async popup) compiles
+        // fine, since that one isn't nested inside a second lambda.
+        // Constructing this here, as an ordinary statement in a scope
+        // where `this` is completely unambiguous, then capturing this
+        // named variable by value below like any other local, sidesteps
+        // the issue entirely.
+        const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
+
+        fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            const auto file = fc.getResult();
+            if (file == juce::File())
+                return; // dialog cancelled
+
+            // Message-thread decode -- see SamplerNode::loadFile()'s
+            // own comment on why that's an accepted trade-off here
+            // rather than a background-thread loader.
+            safeThis->sampler.loadFile (file);
+            safeThis->refreshFileLabel();
+            safeThis->waveformDisplay.refreshSample();
+        });
+    };
+    addAndMakeVisible (loadButton);
+
+    fileLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
+    fileLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    fileLabel.setJustificationType (juce::Justification::centredLeft);
+    fileLabel.setMinimumHorizontalScale (0.6f); // shrink rather than truncate-with-no-indication when a filename is long
+    addAndMakeVisible (fileLabel);
+    refreshFileLabel();
+
+    addAndMakeVisible (waveformDisplay);
+
+    // Fractional 0..1 across the whole file -- see SamplerNode.h's own
+    // comment on startInput/endInput for why. Percentage display via
+    // textFromValueFunction/valueFromTextFunction rather than changing
+    // the slider's own range to [0,100], so the underlying value stays
+    // identical to what's actually stored on the InputPort -- the same
+    // reasoning OscillatorNodeComponent's own BPM-mode step display
+    // already established for a slider whose displayed number isn't
+    // directly its own stored value.
+    const auto percentToText = [] (double v) { return juce::String (v * 100.0, 1) + "%"; };
+    const auto textToPercent = [] (const juce::String& text) { return text.getDoubleValue() / 100.0; };
+
+    startSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    startSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 20);
+    startSlider.setRange (0.0, 1.0, 0.001);
+    startSlider.textFromValueFunction = percentToText;
+    startSlider.valueFromTextFunction = textToPercent;
+    startSlider.setValue ((double) sampler.startInput.constantValue.load(), juce::dontSendNotification);
+    startSlider.onValueChange = [this] { sampler.startInput.constantValue = (float) startSlider.getValue(); };
+    startSlider.setTooltip ("Crop start -- where this node treats the file as beginning, for every voice regardless of Loop/MIDI/Poly/manual Play.");
+    addAndMakeVisible (startSlider);
+
+    endSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    endSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 20);
+    endSlider.setRange (0.0, 1.0, 0.001);
+    endSlider.textFromValueFunction = percentToText;
+    endSlider.valueFromTextFunction = textToPercent;
+    endSlider.setValue ((double) sampler.endInput.constantValue.load(), juce::dontSendNotification);
+    endSlider.onValueChange = [this] { sampler.endInput.constantValue = (float) endSlider.getValue(); };
+    endSlider.setTooltip ("Crop end -- where this node treats the file as ending, for every voice regardless of Loop/MIDI/Poly/manual Play.");
+    addAndMakeVisible (endSlider);
+
+    speedSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    speedSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 52, 20);
+    speedSlider.setRange ((double) gallium::SamplerNode::minSpeed, (double) gallium::SamplerNode::maxSpeed, 0.01);
+    speedSlider.setValue ((double) sampler.speedInput.constantValue.load(), juce::dontSendNotification);
+    speedSlider.onValueChange = [this] { sampler.speedInput.constantValue = (float) speedSlider.getValue(); };
+    // Deliberately no setMacroLinkingAllowed()/setEnabled() dance here,
+    // unlike OscillatorNodeComponent's own freqSlider -- Speed always
+    // applies as a plain multiplier regardless of MIDI-follow, so this
+    // slider never needs disabling; see SamplerNode.h's own header
+    // comment and this class's own.
+    addAndMakeVisible (speedSlider);
+
+    loopToggle.setButtonText ("Loop");
+    loopToggle.setToggleState (sampler.loop.load(), juce::dontSendNotification);
+    loopToggle.onClick = [this] { sampler.loop = loopToggle.getToggleState(); };
+    addAndMakeVisible (loopToggle);
+
+    const bool startsOnMidi = sampler.followMidiPitch.load();
+    midiToggle.setButtonText ("Follow MIDI");
+    midiToggle.setToggleState (startsOnMidi, juce::dontSendNotification);
+    midiToggle.onClick = [this]
+    {
+        sampler.followMidiPitch = midiToggle.getToggleState();
+        updateSize(); // poly/onlyWhileHeld/retrigger's own visibility depends on this same flag -- see layoutExtraContent()
+    };
+    addAndMakeVisible (midiToggle);
+
+    polyToggle.setButtonText ("Poly");
+    polyToggle.setTooltip ("Hold more than one MIDI note at once and hear all of them -- see SamplerNode.h for exactly what this does.");
+    polyToggle.setToggleState (sampler.polyMode.load(), juce::dontSendNotification);
+    polyToggle.onClick = [this] { sampler.polyMode = polyToggle.getToggleState(); };
+    addChildComponent (polyToggle); // added, but hidden until Follow MIDI is on -- see layoutExtraContent()
+
+    onlyWhileHeldToggle.setButtonText ("Only while held");
+    onlyWhileHeldToggle.setTooltip ("Sound only while a MIDI note is currently held. Off lets a triggered sample keep playing (or looping) through note release.");
+    onlyWhileHeldToggle.setToggleState (sampler.playOnlyWhileMidiHeld.load(), juce::dontSendNotification);
+    onlyWhileHeldToggle.onClick = [this] { sampler.playOnlyWhileMidiHeld = onlyWhileHeldToggle.getToggleState(); };
+    addChildComponent (onlyWhileHeldToggle);
+
+    retriggerToggle.setButtonText ("Retrigger");
+    retriggerToggle.setTooltip ("Every new MIDI note restarts the sample from the beginning, rather than only changing pitch while it keeps playing.");
+    retriggerToggle.setToggleState (sampler.retriggerOnMidi.load(), juce::dontSendNotification);
+    retriggerToggle.onClick = [this] { sampler.retriggerOnMidi = retriggerToggle.getToggleState(); };
+    addChildComponent (retriggerToggle);
+
+    playButton.setTooltip ("Play the file once from the beginning, as is -- independent of MIDI.");
+    playButton.onClick = [this] { sampler.triggerManualPlay(); };
+    addAndMakeVisible (playButton);
+
+    stopButton.setTooltip ("Stop everything currently playing on this node.");
+    stopButton.onClick = [this] { sampler.triggerManualStop(); };
+    addAndMakeVisible (stopButton);
+
+    updateSize();
+
+    // Covers the case this component is constructed for a node that
+    // already has a sample loaded (a saved patch being restored, or
+    // this component being rebuilt after some unrelated graph change)
+    // -- resized() (triggered by updateSize() just above) already calls
+    // rebuildSummary() itself, but this makes the intent explicit rather
+    // than relying on that as a side effect, and guarantees the
+    // waveform is correct even if this component somehow gets its
+    // bounds set before its very first layout pass runs.
+    waveformDisplay.refreshSample();
+}
+
+void SamplerNodeComponent::refreshFileLabel()
+{
+    const auto& file = sampler.getFile();
+
+    if (file == juce::File())
+    {
+        fileLabel.setText ("No file loaded", juce::dontSendNotification);
+        fileLabel.setTooltip ({});
+    }
+    else
+    {
+        fileLabel.setText (file.getFileName(), juce::dontSendNotification);
+        fileLabel.setTooltip (file.getFullPathName());
+    }
+}
+
+int SamplerNodeComponent::getExtraContentHeight() const
+{
+    int height = 8 + 22 + 6   // load button + file label row
+                + 56 + 6      // waveform display
+                + 22 + 6      // start/end crop slider row
+                + 22 + 6      // speed slider
+                + 20 + 6      // loop toggle
+                + 20 + 6;     // midi toggle
+
+    if (sampler.followMidiPitch.load())
+        height += (20 + 6) * 3; // poly, only-while-held, retrigger toggles
+
+    height += 22 + 6; // manual play/stop row
+
+    return height;
+}
+
+void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
+{
+    area.reduce (8, 6);
+
+    auto loadRow = area.removeFromTop (22);
+    loadButton.setBounds (loadRow.removeFromLeft (60));
+    loadRow.removeFromLeft (4);
+    fileLabel.setBounds (loadRow);
+    area.removeFromTop (6);
+
+    waveformDisplay.setBounds (area.removeFromTop (56));
+    area.removeFromTop (6);
+
+    auto cropRow = area.removeFromTop (22);
+    startSlider.setBounds (cropRow.removeFromLeft (cropRow.getWidth() / 2 - 3));
+    cropRow.removeFromLeft (6);
+    endSlider.setBounds (cropRow);
+    area.removeFromTop (6);
+
+    speedSlider.setBounds (area.removeFromTop (22));
+    area.removeFromTop (6);
+
+    loopToggle.setBounds (area.removeFromTop (20));
+    area.removeFromTop (6);
+
+    midiToggle.setBounds (area.removeFromTop (20));
+
+    const bool midiMode = sampler.followMidiPitch.load();
+    polyToggle.setVisible (midiMode);
+    onlyWhileHeldToggle.setVisible (midiMode);
+    retriggerToggle.setVisible (midiMode);
+
+    if (midiMode)
+    {
+        area.removeFromTop (6);
+        polyToggle.setBounds (area.removeFromTop (20));
+        area.removeFromTop (6);
+        onlyWhileHeldToggle.setBounds (area.removeFromTop (20));
+        area.removeFromTop (6);
+        retriggerToggle.setBounds (area.removeFromTop (20));
+    }
+
+    area.removeFromTop (6);
+    auto transportRow = area.removeFromTop (22);
+    playButton.setBounds (transportRow.removeFromLeft (transportRow.getWidth() / 2 - 3));
+    transportRow.removeFromLeft (6);
+    stopButton.setBounds (transportRow);
+}
+
+} // namespace gallium::editor

@@ -1,0 +1,348 @@
+#pragma once
+
+#include "../Graph/Node.h"
+#include "../Graph/MidiState.h"
+
+#include <array>
+#include <atomic>
+#include <memory>
+
+namespace gallium
+{
+
+/**
+    A sample player: loads an arbitrary audio file (any format JUCE's own
+    juce::AudioFormatManager recognises -- WAV/AIFF/FLAC/MP3/OGG cover
+    virtually everything in practice) and plays it back at a modulatable
+    speed, with loop, MIDI-triggered/-pitched playback (mono or Poly),
+    and manual Play/Stop buttons on the node itself.
+
+    **File loading is message-thread only, playback data handed off to
+    the audio thread through a lock-free shared_ptr swap** -- the same
+    "publish an immutable snapshot, swap it under a brief lock" shape
+    GraphEngine itself already uses for a whole compiled RenderSequence
+    (see its own class comment), applied here to just this one node's
+    own decoded buffer. loadFile() (called from the editor's file
+    chooser) decodes on the message thread -- disk I/O and format
+    parsing have no business on the audio thread -- builds a fresh,
+    immutable LoadedSample, and swaps it in under sampleLock, held only
+    long enough for the pointer assignment itself. process() takes the
+    same brief lock once a block to copy out the *current* shared_ptr
+    (bumping its refcount), then does all its real work outside the
+    lock -- so a file load in progress can never block audio processing
+    for longer than a pointer copy, and the audio thread is never reading
+    a buffer that's simultaneously being decoded into.
+
+    **Speed is an ordinary InputPort** (constant slider, a connection, or
+    a macro -- see Graph/Node.h), a plain multiplier on playback rate:
+    1.0 is the file's own natural speed, 2.0 is double speed/up an
+    octave, -1.0 plays it backwards at the same rate. Clamped to
+    [minSpeed, maxSpeed] for the same reason OscillatorNode clamps
+    Frequency -- a defensive bound against whatever an audio-rate
+    modulation signal happens to be doing, not a creative limitation
+    a plain on-node constant would ever bump into.
+
+    **MIDI adds two independent things, both optional and both off by
+    default**, mirroring OscillatorNode's own "Freq follows MIDI" +
+    Poly pairing as closely as a sampler's own, different needs allow:
+    triggering (a note-on starts the sample playing, per
+    retriggerOnMidi's/playOnlyWhileMidiHeld's own rules below) and
+    pitch (the held note transposes playback speed around a fixed
+    reference of midiRootNote (60, middle C) -- speed *= 2^((note +
+    pitchBend - 60) / 12), the same equal-tempered-semitone math
+    virtually every sampler uses for keyboard tracking). Both apply
+    together whenever followMidiPitch is on; there's no way to get
+    triggering without pitch-tracking or vice versa, since a sampler
+    this simple has no separate "root note" control to make the pitch
+    side optional independently -- see this class's own header comment
+    on why 60 is fixed rather than a further parameter here.
+
+    **Manual Play and the MIDI-triggered voice(s) are genuinely
+    independent, not the same voice wearing two hats.** "Stop any/all
+    samples that are playing" (this class's own manual Stop) implies
+    more than one *can* be playing at once -- press Play, then a MIDI
+    note, and both sound together, summed, exactly the way holding a
+    chord sums multiple Poly voices together. Manual Play always plays
+    the file "as is": Speed's own InputPort still applies (it's a
+    always-on property of how this node reads the file, not something
+    MIDI-following specifically owns), but never MIDI pitch-tracking,
+    triggering, or gating -- those are unconditionally MIDI concepts.
+
+    **Start and End crop the file at the lowest level, not a filter
+    layered on top of playback.** Every voice's own read position is
+    relative to Start (0.0 always means "wherever Start currently is",
+    never literal frame 0 of the underlying file -- see advanceVoice()'s
+    own comment); looping wraps at End back to Start, not at the file's
+    own boundaries; "reaching the end" (non-loop) means reaching End.
+    This is deliberate and unconditional -- Loop, MIDI-follow, Poly,
+    manual Play, all of it reads through the exact same crop, computed
+    once in process() before any voice-specific logic runs at all, so
+    there's no separate code path for any combination of settings to
+    accidentally bypass it. Fractional (0..1 across the whole file), so
+    a crop set against one file means the same relative thing against a
+    different one loaded later, rather than needing to be re-entered in
+    frames or seconds every time.
+
+    **Every transition -- a voice starting, stopping, reaching the end of
+    a non-looping file, being stolen -- goes through the same short
+    linear click-guard ramp (gateRampSeconds) OscillatorNode's own MIDI
+    mute/unmute and Poly voices use, for exactly the same reason: an
+    instant jump into or out of wherever renderSample()'s -- here,
+    readInterpolated()'s -- own output happens to be sitting is an
+    audible discontinuity almost every time, not a rare edge case. See
+    OscillatorNode.h's own header comment (the "click-guard" one) for
+    the full reasoning; nothing here differs from it except reading a
+    file's own samples in place of a waveform formula.
+*/
+class SamplerNode : public Node
+{
+public:
+    explicit SamplerNode (juce::String nodeId);
+
+    void process (const BlockContext& ctx) override;
+    void reset() override;
+
+    /**
+        Message thread only: decodes `file` in full via
+        juce::AudioFormatManager into a fresh LoadedSample and publishes
+        it for the audio thread -- see this class's own header comment
+        on the handoff. Kept at the file's own native sample rate and
+        channel count rather than resampled/downmixed at load time;
+        process() itself combines the file's rate against the engine's
+        own (plus Speed) into a single fractional read-rate, the same
+        way a real-time-varying playback speed has to be handled
+        regardless, so there's no separate resampling step to duplicate
+        that logic in.
+
+        Silently leaves the current sample (if any) in place on failure
+        -- an unreadable/missing/corrupt file, or one juce::
+        AudioFormatManager has no reader for -- rather than replacing a
+        working patch with silence; getFile() still updates to `file`
+        either way, so the editor can show what was *attempted* (and,
+        e.g., grey out or flag it) even when the load itself didn't
+        succeed. successfullyLoaded() -- read after calling this --
+        distinguishes the two outcomes.
+    */
+    void loadFile (const juce::File& file);
+
+    const juce::File& getFile() const noexcept { return sampleFile; }
+
+    /** True once loadFile() has ever swapped in a real, decoded sample -- false before the first successful load, or if the most recent loadFile() call failed (see its own comment) and there was never an earlier successful one. */
+    bool hasLoadedSample() const noexcept;
+
+    // -- Manual transport, called from the node's own Play/Stop buttons --
+    // consumed (read and reset) once each by process(), the same
+    // "request flag, audio thread drains it" shape
+    // MacroParameterPool/other cross-thread triggers in this codebase
+    // already use, rather than a lock for what's a single, rare,
+    // message-thread-originated event.
+    void triggerManualPlay() noexcept { manualPlayRequested = true; }
+    void triggerManualStop() noexcept { manualStopRequested = true; }
+
+    std::atomic<bool> loop { false };
+
+    // See this class's own header comment on what MIDI adds. Off by
+    // default -- until checked, this node behaves exactly like a plain,
+    // MIDI-oblivious sample player driven only by Speed and the manual
+    // Play/Stop buttons.
+    std::atomic<bool> followMidiPitch { false };
+
+    // Only ever does anything while followMidiPitch is also on -- same
+    // "silently inert outside the one combination it needs" convention
+    // OscillatorNode's own Poly uses. Each currently-held note gets its
+    // own independent voice (own read position, own gate) rather than
+    // the single, monophonic last-note-priority voice used otherwise.
+    std::atomic<bool> polyMode { false };
+
+    // Only shown/meaningful in the editor while followMidiPitch is on,
+    // same as polyMode -- but, unlike polyMode, applies whether or not
+    // Poly is also on. When true, a voice (the single MIDI voice, or
+    // each Poly voice independently) only sounds while its own note is
+    // currently held, fading via the click-guard the instant it isn't
+    // -- when false, once triggered a voice keeps playing (looping, if
+    // Loop is also on) regardless of the note's own hold state, only
+    // stopping at the file's own end (non-loop), being stolen for a new
+    // note (Poly, once every voice is already in use), or an explicit
+    // manual Stop.
+    std::atomic<bool> playOnlyWhileMidiHeld { false };
+
+    // Only shown/meaningful while followMidiPitch is on, and only ever
+    // affects the single, non-Poly MIDI voice -- a freshly assigned Poly
+    // voice always starts from position 0 regardless of this setting,
+    // the same unconditional "clean retrigger on every note-on"
+    // OscillatorNode's own Poly voices already use, since a *newly
+    // assigned* voice starting anywhere but the beginning has no
+    // sensible alternative meaning. For the single MIDI voice
+    // specifically, which note-to-note keeps the *same* voice rather
+    // than getting a fresh one every time, this is what decides between
+    // "every new note restarts the sample from the top" (true) and "a
+    // new note only changes pitch -- playback position keeps going
+    // unless nothing was already playing" (false).
+    std::atomic<bool> retriggerOnMidi { false };
+
+    static constexpr float minSpeed = -8.0f;
+    static constexpr float maxSpeed = 8.0f;
+
+    // See this class's own header comment on Poly mode.
+    static constexpr int maxPolyVoices = 8;
+
+    // The note MIDI pitch-tracking treats as "unmodified speed" (middle
+    // C) -- see this class's own header comment on why this is a fixed
+    // constant rather than an exposed "root note" control.
+    static constexpr int midiRootNote = 60;
+
+    // See OscillatorNode.h's own gateRampSeconds for the full reasoning
+    // -- identical value, identical purpose, applied to every voice
+    // transition here instead.
+    static constexpr double gateRampSeconds = 0.001;
+
+    InputPort& speedInput;
+
+    // Together, define the region of the file this node treats as "the
+    // sample" for every purpose -- looping wraps within [Start, End),
+    // not the file's own boundaries; "reaching the end" (non-loop) means
+    // reaching End; retriggering (any voice, any trigger source) means
+    // jumping to Start, not literal frame 0 of the underlying file. This
+    // applies identically regardless of Loop/MIDI/Poly/manual Play --
+    // see advanceVoice()'s own comment for exactly how. Fractional
+    // (0..1 across the whole file, not frames or seconds) specifically
+    // so a crop set before a file is loaded, or against one file, still
+    // means the same *relative* thing against a different one loaded
+    // later -- see the editor's own SampleWaveformDisplay for where a
+    // user actually sets these. Start defaults to 0.0, End to 1.0 -- the
+    // entire file, unmodified, until a user explicitly crops it.
+    InputPort& startInput;
+    InputPort& endInput;
+
+    OutputPort& audioOutputLeft;
+    OutputPort& audioOutputRight;
+
+    // An immutable snapshot of one fully-decoded file -- see this
+    // class's own header comment on the handoff. Never mutated once
+    // published; loadFile() always builds a brand new instance rather
+    // than modifying one that might already be in the audio thread's
+    // own hands. Public (unlike the rest of this node's playback
+    // internals) specifically so the editor can read it too --
+    // SampleWaveformDisplay draws from the same buffer this struct
+    // holds, via getCurrentSample()'s own thread-safe handoff below,
+    // rather than a second, separately-maintained copy of the decoded
+    // audio.
+    struct LoadedSample
+    {
+        juce::AudioBuffer<float> buffer;
+        double sampleRate = 44100.0;
+        int numFrames = 0;
+        int numChannels = 0;
+    };
+
+    /**
+        Thread-safe (message thread or audio thread): returns whatever
+        sample is currently published, via the same brief-lock handoff
+        process() itself uses -- see this class's own header comment.
+        nullptr if nothing has been successfully loaded yet. The editor
+        calls this from the message thread to draw the waveform; nothing
+        audio-thread-only about the method itself.
+    */
+    std::shared_ptr<const LoadedSample> getCurrentSample() const;
+
+private:
+    // Audio-thread-only state for one playing (or fading out) instance
+    // of the sample -- shared shape for the manual voice, the single
+    // MIDI voice, and every Poly voice, even though noteNumber/
+    // assignedAtCounter only mean anything for the last of those (see
+    // OscillatorNode.h's own Voice struct for the identical pattern and
+    // the identical reasoning: one shared shape rather than three
+    // near-duplicate ones).
+    struct Voice
+    {
+        double readPosition = 0.0;
+        bool active = false; // still sounding OR still fading out after release -- see OscillatorNode.h's own Voice::gateEnvelope comment for why this isn't simply "== held"
+        bool held = false;   // should this voice be audible right now (target gateEnvelope ramps toward)
+        double gateEnvelope = 0.0;
+        int noteNumber = -1; // Poly voices only
+        uint64_t assignedAtCounter = 0; // Poly voices only -- stealing order, see updatePolyVoices()
+    };
+
+    // Advances `voice` by exactly one sample against `sample`, at
+    // `speedMultiplier` (already including Speed's own resolved value,
+    // any MIDI pitch ratio, and this class's own [minSpeed, maxSpeed]
+    // clamp -- callers compute that once per relevant voice per block,
+    // not fresh in here, since MIDI pitch in particular is resolved
+    // once a block like every other MIDI-derived value in this engine,
+    // not sample-accurately), and accumulates its own gated L/R
+    // contribution into outL/outR. No-op if the voice isn't active.
+    // Handles the gate ramp, the interpolated read, advancing/wrapping
+    // (or, non-loop, detecting the file's end and starting the same
+    // gate ramp back down) and, once a fully faded-out voice is no
+    // longer held, retiring it (active = false) -- all the same
+    // per-voice bookkeeping regardless of which of the three voice
+    // roles above is passed in.
+    //
+    // `voice.readPosition` is always relative to `cropStartFrame` --
+    // 0.0 always means "the start of the (possibly cropped) sample",
+    // never literal frame 0 of the underlying file, so every existing
+    // "reset to 0" (a retrigger, a fresh Poly assignment, manual Play)
+    // stays correct unchanged regardless of where Start/End currently
+    // are -- only this method, and readInterpolated() below it, need
+    // to know the actual file offset at all. Looping and non-loop
+    // end-detection both operate against `cropLengthFrames`, not
+    // `sample.numFrames` -- see process()'s own comment for how those
+    // two are computed from the Start/End InputPorts each block.
+    void advanceVoice (Voice& voice, const LoadedSample& sample, double engineSampleRate,
+                        float speedMultiplier, bool loopNow, double gateIncrement,
+                        int cropStartFrame, int cropLengthFrames,
+                        float& outL, float& outR) const noexcept;
+
+    // Linearly interpolated single-channel read at a fractional frame
+    // position -- the same simple, unapologetically non-band-limited
+    // approach OscillatorNode's own renderSample() already takes for
+    // waveform generation (see its own header comment on why that's a
+    // fine starting point), applied here to file playback instead.
+    // `position` is crop-relative (0 == cropStartFrame) -- wrapping
+    // (`looping`, via std::fmod, so it's correct for a speedMultiplier
+    // of either sign) or clamping both happen entirely within
+    // [0, lengthFrames) in that crop-relative space, including which
+    // neighbouring frame gets interpolated against at either edge (so a
+    // loop wraps against the *other end of the crop*, not the next
+    // frame in the underlying file past End) -- only the final buffer
+    // index, once both neighbours are already resolved, has
+    // `startFrame` added to translate into the file's own frame space.
+    static float readInterpolated (const juce::AudioBuffer<float>& buffer, int channel,
+                                    double position, bool looping, int startFrame, int lengthFrames) noexcept;
+
+    // Reconciles polyVoices against `heldNotes` for the current block --
+    // structurally identical to OscillatorNode::updatePolyVoices() (see
+    // its own comment for the full reasoning on sticky assignment,
+    // oldest-voice stealing, and why a released voice isn't immediately
+    // freed): marks each already-assigned voice's own `held` flag, then
+    // assigns any held note without a voice yet to the lowest genuinely
+    // free one (or steals the oldest already-assigned voice if none is
+    // free), always starting a freshly (re)assigned voice at position 0
+    // -- see retriggerOnMidi's own comment for why that's unconditional
+    // here even though the single MIDI voice's own retrigger is not.
+    void updatePolyVoices (const juce::Array<int>& heldNotes, bool onlyWhileHeld) noexcept;
+
+    static float noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) noexcept;
+
+    juce::AudioFormatManager formatManager; // message-thread only -- constructs/uses AudioFormatReaders during loadFile()
+    juce::File sampleFile;                  // message-thread bookkeeping -- see getFile()
+    std::atomic<bool> lastLoadSucceeded { false };
+
+    // mutable: hasLoadedSample() is logically const but still needs to
+    // take the lock to safely read currentSample -- same reasoning as
+    // GraphEngine::sequenceLock's own mutable.
+    mutable juce::SpinLock sampleLock;
+    std::shared_ptr<const LoadedSample> currentSample;
+
+    Voice manualVoice;
+    Voice midiVoice; // the single, non-Poly MIDI-tracked voice
+    std::array<Voice, (size_t) maxPolyVoices> polyVoices;
+    uint64_t voiceAssignCounter = 0;
+
+    int previousMidiNote = -1; // edge detection for the single MIDI voice's own retrigger -- see process()
+
+    std::atomic<bool> manualPlayRequested { false };
+    std::atomic<bool> manualStopRequested { false };
+};
+
+} // namespace gallium

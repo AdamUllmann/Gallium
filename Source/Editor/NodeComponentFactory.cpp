@@ -1,0 +1,58 @@
+#include "NodeComponentFactory.h"
+#include "OscillatorNodeComponent.h"
+#include "DelayNodeComponent.h"
+#include "FeedbackNodeComponent.h"
+#include "MathNodeComponent.h"
+#include "ConstantNodeComponent.h"
+#include "FilterNodeComponent.h"
+#include "RangeNodeComponent.h"
+#include "VisualizerNodeComponent.h"
+#include "SamplerNodeComponent.h"
+#include "../Nodes/OscillatorNode.h"
+#include "../Nodes/DelayNode.h"
+#include "../Nodes/FeedbackNode.h"
+#include "../Nodes/MathNode.h"
+#include "../Nodes/ConstantNode.h"
+#include "../Nodes/FilterNode.h"
+#include "../Nodes/RangeNode.h"
+#include "../Nodes/VisualizerNode.h"
+#include "../Nodes/SamplerNode.h"
+
+namespace gallium::editor
+{
+
+std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLinkController& linkController)
+{
+    if (auto* osc = dynamic_cast<gallium::OscillatorNode*> (&node))
+        return std::make_unique<OscillatorNodeComponent> (*osc, linkController);
+
+    if (auto* delay = dynamic_cast<gallium::DelayNode*> (&node))
+        return std::make_unique<DelayNodeComponent> (*delay, linkController);
+
+    if (auto* fb = dynamic_cast<gallium::FeedbackNode*> (&node))
+        return std::make_unique<FeedbackNodeComponent> (*fb, linkController);
+
+    if (auto* math = dynamic_cast<gallium::MathNode*> (&node))
+        return std::make_unique<MathNodeComponent> (*math);
+
+    if (auto* constant = dynamic_cast<gallium::ConstantNode*> (&node))
+        return std::make_unique<ConstantNodeComponent> (*constant, linkController);
+
+    if (auto* filter = dynamic_cast<gallium::FilterNode*> (&node))
+        return std::make_unique<FilterNodeComponent> (*filter, linkController);
+
+    if (auto* range = dynamic_cast<gallium::RangeNode*> (&node))
+        return std::make_unique<RangeNodeComponent> (*range, linkController);
+
+    if (auto* viz = dynamic_cast<gallium::VisualizerNode*> (&node))
+        return std::make_unique<VisualizerNodeComponent> (*viz);
+
+    if (auto* sampler = dynamic_cast<gallium::SamplerNode*> (&node))
+        return std::make_unique<SamplerNodeComponent> (*sampler, linkController);
+
+    // Generic fallback (title + ports, no special controls): AudioOutputNode,
+    // AudioInputNode (nothing to configure -- see its own class comment).
+    return std::make_unique<NodeComponent> (node);
+}
+
+} // namespace gallium::editor

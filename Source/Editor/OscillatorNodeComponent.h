@@ -1,0 +1,112 @@
+#pragma once
+
+#include "NodeComponent.h"
+#include "SegmentedModeToggle.h"
+#include "MacroLinkableSlider.h"
+#include "../Nodes/OscillatorNode.h"
+#include "../Graph/TempoSync.h"
+
+#include <vector>
+
+namespace gallium::editor
+{
+
+/**
+    Inline frequency/waveform/MIDI-follow controls, live on the Oscillator
+    node itself -- plus the Hz/BPM frequency-mode toggle, a Poly checkbox
+    shown only while MIDI-follow is on (see OscillatorNode.h's own comment
+    on what that actually does), and, when BPM is selected, a "Live tempo"
+    checkbox and the three independent tempo-sync family toggles ("4/4" /
+    "Trip" / "Dot"). See OscillatorNode.h for what BPM mode actually does,
+    and specifically what the "Live tempo" toggle changes about it.
+
+    In BPM mode, freqSlider stops being a continuous Hz control and
+    becomes a discrete step control instead: its range is an integer index
+    into the current sorted step list (see TempoSync::collectLabeledSteps),
+    and its text box shows the step's label ("1/4", "1/8 t", "1/4.") via
+    Slider::textFromValueFunction rather than a raw number. A running
+    Timer keeps that step list (BPM can change) and the slider's displayed
+    position (the input might be modulated by a connection, not just this
+    on-node constant) both live while BPM mode is active.
+
+    freqSlider is a MacroLinkableSlider (see that class's own comment), but
+    macro-linking is only ever *allowed* in Hz mode -- BPM mode repurposes
+    the same slider to show a discrete step index rather than Hz directly,
+    which a macro range captured from would be meaningless to
+    OscillatorNode::process() (verified against its own source before this
+    was designed: it always interprets a resolved Frequency value as Hz
+    for its search-based snapping, regardless of what produced it).
+    applyFrequencyModeToSlider() sets that allowed/disallowed state on
+    every call, including at construction (safe -- it never touches an
+    existing attachment, just whether a *new* one can start). Actually
+    detaching an existing one only ever happens from freqModeToggle's own
+    onChange, which -- unlike applyFrequencyModeToSlider() -- only ever
+    fires from a genuine user click, never during setup: forcing a detach
+    from inside applyFrequencyModeToSlider() itself would silently destroy
+    a valid macro attachment loaded from a saved patch the instant this
+    component's constructor ran, before the user ever touched anything.
+*/
+class OscillatorNodeComponent : public NodeComponent,
+                                 private juce::Timer
+{
+public:
+    OscillatorNodeComponent (gallium::OscillatorNode& oscillatorNode, MacroLinkController& linkController);
+    ~OscillatorNodeComponent() override;
+
+protected:
+    int getExtraContentHeight() const override;
+    void layoutExtraContent (juce::Rectangle<int> area) override;
+
+private:
+    void timerCallback() override;
+
+    void applyFrequencyModeToSlider();
+    void applySliderValueToNode();
+
+    // deriveAnchorFromConstantValue: true when (re-)entering BPM mode --
+    // derive a fresh anchor from whatever Hz value is currently in the
+    // input. false when just reacting to a sync family toggle change
+    // while already in BPM mode -- re-snap the *existing* anchor to
+    // whichever available step is now nearest it, rather than re-deriving
+    // from the input (which the direct anchored computation, see
+    // OscillatorNode.h, doesn't keep updated once an anchor is set).
+    void rebuildSteps (bool deriveAnchorFromConstantValue);
+
+    gallium::OscillatorNode& osc;
+
+    SegmentedModeToggle freqModeToggle { "Hz", "BPM" };
+    MacroLinkableSlider freqSlider;
+
+    // Only shown/laid out in Hz mode -- see OscillatorNode.h's own comment
+    // on detuneInput for why it has no effect at all in BPM mode.
+    MacroLinkableSlider detuneSlider;
+    juce::ComboBox waveBox;
+    juce::ToggleButton midiToggle;
+
+    // Only shown/laid out while midiToggle is checked -- see
+    // OscillatorNode.h's own comment on Poly mode for exactly what it
+    // does and the one other setting (Hz, not BPM, frequency mode) it
+    // also needs to actually take effect.
+    juce::ToggleButton polyToggle;
+
+    // Only shown/laid out while polyToggle is actually checked -- unlike
+    // detuneSlider's Hz-mode gating (which merely excludes one mode
+    // where it's inert), phaseInput has no effect at all unless Poly
+    // specifically is on, so it's fair to be stricter here than
+    // polyToggle's own visibility condition is about itself -- see
+    // OscillatorNode.h's own comment on phaseInput.
+    MacroLinkableSlider phaseSlider;
+
+    // Only shown/laid out when freqModeToggle selects BPM.
+    juce::ToggleButton followLiveTempoToggle;
+    juce::TextButton syncStraightButton { "4/4" };
+    juce::TextButton syncTripletButton { "Trip" };
+    juce::TextButton syncDottedButton { "Dot" };
+
+    // The current sorted, labeled step list freqSlider walks through in
+    // BPM mode -- rebuilt whenever BPM, or which sync families are
+    // enabled, changes. Empty in Hz mode (unused there).
+    std::vector<gallium::TempoSync::Step> currentSteps;
+};
+
+} // namespace gallium::editor

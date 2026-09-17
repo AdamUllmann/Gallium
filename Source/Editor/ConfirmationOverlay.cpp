@@ -1,0 +1,104 @@
+#include "ConfirmationOverlay.h"
+
+namespace gallium::editor
+{
+
+ConfirmationOverlay::ConfirmationOverlay()
+{
+    titleLabel.setFont (juce::Font (16.0f, juce::Font::bold));
+    titleLabel.setJustificationType (juce::Justification::centred);
+    titleLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    addAndMakeVisible (titleLabel);
+
+    messageLabel.setFont (juce::Font (13.5f));
+    messageLabel.setJustificationType (juce::Justification::topLeft);
+    messageLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    addAndMakeVisible (messageLabel);
+
+    confirmButton.onClick = [this]
+    {
+        setVisible (false);
+        auto cb = callback;
+        callback = nullptr;
+        if (cb)
+            cb (true);
+    };
+    addAndMakeVisible (confirmButton);
+
+    cancelButton.onClick = [this]
+    {
+        setVisible (false);
+        auto cb = callback;
+        callback = nullptr;
+        if (cb)
+            cb (false);
+    };
+    addAndMakeVisible (cancelButton);
+
+    setVisible (false);
+}
+
+void ConfirmationOverlay::show (const juce::String& title, const juce::String& message,
+                                 const juce::String& confirmButtonText, std::function<void (bool)> onResult)
+{
+    titleLabel.setText (title, juce::dontSendNotification);
+    messageLabel.setText (message, juce::dontSendNotification);
+    confirmButton.setButtonText (confirmButtonText);
+    callback = std::move (onResult);
+
+    // Explicit, not assumed -- this same overlay instance might have
+    // just been used for showMessage() below, which hides this.
+    cancelButton.setVisible (true);
+
+    setVisible (true);
+    toFront (true);
+}
+
+void ConfirmationOverlay::showMessage (const juce::String& title, const juce::String& message,
+                                        const juce::String& buttonText, std::function<void()> onDismissed)
+{
+    titleLabel.setText (title, juce::dontSendNotification);
+    messageLabel.setText (message, juce::dontSendNotification);
+    confirmButton.setButtonText (buttonText);
+
+    // Reuses confirmButton's own onClick (always calls cb(true)) --
+    // wrapped so the bool this class's own show() cares about just gets
+    // discarded, since a pure information message only ever has the one
+    // outcome.
+    callback = [onDismissed] (bool) { if (onDismissed) onDismissed(); };
+
+    cancelButton.setVisible (false);
+
+    setVisible (true);
+    toFront (true);
+}
+
+void ConfirmationOverlay::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colours::black.withAlpha (0.65f));
+
+    auto card = getLocalBounds().reduced (juce::jmax (24, getWidth() / 6), juce::jmax (24, getHeight() / 3)).toFloat();
+    g.setColour (juce::Colour (0xff26262e));
+    g.fillRoundedRectangle (card, 10.0f);
+    g.setColour (juce::Colour (0xff45454f));
+    g.drawRoundedRectangle (card.reduced (0.5f), 10.0f, 1.5f);
+}
+
+void ConfirmationOverlay::resized()
+{
+    auto card = getLocalBounds().reduced (juce::jmax (24, getWidth() / 6), juce::jmax (24, getHeight() / 3)).reduced (20);
+
+    titleLabel.setBounds (card.removeFromTop (28));
+    card.removeFromTop (8);
+
+    auto buttonRow = card.removeFromBottom (32);
+    card.removeFromBottom (12);
+
+    messageLabel.setBounds (card);
+
+    confirmButton.setBounds (buttonRow.removeFromRight (150));
+    buttonRow.removeFromRight (10);
+    cancelButton.setBounds (buttonRow.removeFromRight (100));
+}
+
+} // namespace gallium::editor

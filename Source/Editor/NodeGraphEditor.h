@@ -1,0 +1,116 @@
+#pragma once
+
+#include <JuceHeader.h>
+#include "NodeGraphCanvas.h"
+#include "../Graph/CanvasGeometry.h"
+
+#include <functional>
+
+namespace gallium::editor
+{
+
+/**
+    The pannable, zoomable viewport around a NodeGraphCanvas -- this is what
+    PluginEditor embeds. Owns the actual pan/zoom *state*; NodeGraphCanvas
+    (and everything inside it) just gets a transform derived from that state
+    applied to it and otherwise lives in plain, stable "world" coordinates.
+
+    Also handles the right-click "add a node" menu, since it's the one
+    component that both receives background right-clicks (NodeGraphCanvas
+    passes them through) and can cheaply convert the click position into
+    world coordinates for the new node's starting placement. A ctrl/cmd-drag
+    on empty canvas space is a rubber-band multi-select instead (a plain
+    drag there is already panning -- see mouseDown()), and Ctrl+C/Ctrl+V
+    copy/paste the current selection via NodeGraphCanvas -- both delegate
+    the actual selection bookkeeping to the canvas, this component just
+    supplies screen-space mouse/keyboard handling and the screen<->world
+    conversion neither selection nor the add-node menu could do on its own.
+
+    Mouse-wheel zoom eases toward a target via a 60Hz Timer rather than
+    snapping instantly, always zooming toward whatever world point is under
+    the cursor (computed off the *target* transform, not the mid-animation
+    one, so a fast burst of scroll events composes correctly). Panning is
+    intentionally *not* eased -- 1:1 with the mouse, since a laggy drag feels
+    disconnected in a way a laggy zoom doesn't.
+
+    All pan/zoom arithmetic here is done in *this* component's own local
+    coordinates, and this component is deliberately never itself
+    transformed -- only its canvas child is (see resized()/applyTransform()).
+    That keeps "the space the math happens in" stable and unambiguous: if
+    this component were transformed too, mouse coordinates delivered to it
+    mid-drag would already reflect whatever transform this code is busy
+    changing, which self-referentially breaks the arithmetic.
+
+    canvas itself is given a large fixed size at gallium::canvasWorldExtent,
+    positioned at (0,0) -- never offset; see CanvasGeometry.h for why that
+    position specifically has to stay (0,0). currentOrigin/targetOrigin
+    default to gallium::canvasWorldCenter (not (0,0)) so a fresh patch,
+    whose default nodes are placed near that same centre by
+    GalliumAudioProcessor::buildDefaultPatch(), opens with room to pan in
+    every direction rather than starting jammed into one corner of the
+    canvas's valid (non-negative) coordinate range.
+*/
+class NodeGraphEditor : public juce::Component,
+                         private juce::Timer
+{
+public:
+    NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChanged);
+
+    /** Rebuilds node components from the graph's current node list -- call after a wholesale graph replacement (e.g. GraphEditorPanel after a text-mode save). Message-thread only. */
+    void refreshFromGraph();
+
+    /** Passthrough to the underlying canvas -- see NodeGraphCanvas::getLinkController(). */
+    MacroLinkController& getLinkController() noexcept { return canvas.getLinkController(); }
+
+    /** Relayed straight from the underlying canvas -- see NodeGraphCanvas::onRequestDeleteNodeConfirmation. */
+    std::function<void (const juce::String& nodeId, const juce::String& nodeName)> onRequestDeleteNodeConfirmation;
+
+    /** Passthrough to the underlying canvas -- see NodeGraphCanvas::deleteNodeConfirmed(). */
+    void deleteNodeConfirmed (const juce::String& nodeId) { canvas.deleteNodeConfirmed (nodeId); }
+
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    bool keyPressed (const juce::KeyPress& key) override;
+
+private:
+    void timerCallback() override;
+    void applyTransform();
+    void showAddNodeMenu (juce::Point<float> screenPos);
+
+    /** This component's own local ("screen") coordinates -> world coordinates, using the *target* transform -- same convention showAddNodeMenu() already used inline before this was pulled out as its own helper. */
+    juce::Point<float> screenToWorld (juce::Point<float> screenPos) const;
+
+    static constexpr float minZoom = 0.25f;
+    static constexpr float maxZoom = 3.0f;
+    static constexpr float zoomSensitivity = 2.5f; // tune to taste: higher = more zoom per wheel notch
+    static constexpr float easing = 0.25f;         // fraction of remaining distance closed per timer tick
+
+    NodeGraphCanvas canvas;
+
+    bool isPanning = false;
+    juce::Point<float> panStartMouse, panStartOrigin;
+
+    // A ctrl/cmd-drag on empty canvas space -- see mouseDown()/mouseDrag().
+    // Drawn here, in this component's own (untransformed) screen space,
+    // rather than inside canvas: the rectangle should track the cursor
+    // directly regardless of the current zoom level, not get scaled along
+    // with everything canvas itself draws.
+    bool isMarqueeSelecting = false;
+    juce::Point<float> marqueeStartScreen, marqueeCurrentScreen;
+
+    float currentZoom = 1.0f;
+    float targetZoom = 1.0f;
+
+    // World-space point currently at this component's local (0,0). See the
+    // class comment above for why these default to the world's centre
+    // rather than (0,0).
+    juce::Point<float> currentOrigin { gallium::canvasWorldCenter, gallium::canvasWorldCenter };
+    juce::Point<float> targetOrigin { gallium::canvasWorldCenter, gallium::canvasWorldCenter };
+};
+
+} // namespace gallium::editor

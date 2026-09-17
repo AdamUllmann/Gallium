@@ -1,0 +1,393 @@
+#include "OscillatorNode.h"
+#include "../Graph/MidiState.h"
+#include "../Graph/TempoSync.h"
+#include "../Graph/TransportState.h"
+
+#include <cmath>
+
+namespace gallium
+{
+
+OscillatorNode::OscillatorNode (juce::String nodeId)
+    : Node (std::move (nodeId), "Oscillator"),
+      frequencyInput (addInput ("Frequency")),
+      detuneInput (addInput ("Detune")),
+      phaseInput (addInput ("Phase")),
+      audioOutput (addOutput ("Out"))
+{
+    frequencyInput.constantValue = 440.0f;
+    // detuneInput and phaseInput both deliberately left at InputPort's
+    // own base default (0.0f) -- 0 cents / phase 0 are already each
+    // one's correct "no effect" value, so there's nothing to override
+    // here the way frequencyInput needs.
+}
+
+void OscillatorNode::reset()
+{
+    phase = 0.0;
+    gateEnvelope = 0.0;
+
+    for (auto& v : voices)
+    {
+        v.noteNumber = -1;
+        v.held = false;
+        v.phase = 0.0;
+        v.gateEnvelope = 0.0;
+    }
+}
+
+float OscillatorNode::renderSample (Waveform w, double phase01) noexcept
+{
+    float raw = 0.0f;
+
+    switch (w)
+    {
+        case Waveform::sine:
+            raw = (float) std::sin (phase01 * juce::MathConstants<double>::twoPi);
+            break;
+
+        case Waveform::saw:
+            raw = (float) (2.0 * phase01 - 1.0);
+            break;
+
+        case Waveform::square:
+            raw = phase01 < 0.5 ? 1.0f : -1.0f;
+            break;
+
+        case Waveform::triangle:
+            raw = (float) (4.0 * std::abs (phase01 - 0.5) - 1.0);
+            break;
+    }
+
+    return raw * outputGain; // see outputGain's own comment in OscillatorNode.h
+}
+
+float OscillatorNode::centsToRatio (float cents) noexcept
+{
+    return std::pow (2.0f, cents / 1200.0f);
+}
+
+void OscillatorNode::process (const BlockContext& ctx)
+{
+    // Published unconditionally, before anything else below might return
+    // early, so the UI's live BPM-mode readout stays current even while
+    // this oscillator happens to be silent (e.g. MIDI-follow with no note
+    // currently held, see below) rather than freezing until sound resumes.
+    const double liveBpm = ctx.transport != nullptr ? ctx.transport->bpm : 120.0;
+    lastKnownBpm.store (liveBpm, std::memory_order_relaxed);
+
+    // When frequency is set to "follow the held MIDI note", 0 Hz (what
+    // MidiState reports when nothing is held) is NOT the same as silence --
+    // it just freezes the phase, so the oscillator keeps outputting whatever
+    // sample it stopped on (a constant, audible DC-ish value). Since a
+    // note-tracking oscillator has no reason to keep sounding once nothing
+    // is held, mute in that specific case -- through gateEnvelope's own
+    // short ramp (see this class's own header comment), not an instant
+    // on/off. This is still not a general gate/envelope -- a Math-node
+    // multiply against MidiState's velocity (already 0 once nothing's
+    // held) is the more flexible general answer once a proper envelope/
+    // gate node exists; see the README roadmap.
+    const bool trackingMidiNote =
+        frequencyInput.mode.load (std::memory_order_relaxed) == InputSourceMode::midi
+        && frequencyInput.midiType.load (std::memory_order_relaxed) == MidiSourceType::noteFrequencyHz;
+    const bool noteCurrentlyHeld = ctx.midi != nullptr && ctx.midi->isNoteHeld();
+
+    const Waveform w = getWaveform();
+    const FrequencyMode mode = getFrequencyMode();
+
+    // Resolved once a block, unconditionally -- see detuneInput's own
+    // comment on why this doesn't need per-sample resolution, and why
+    // it's computed here, before either the Poly delegation or the
+    // mono early-exits below, so both downstream paths share the exact
+    // same value for this block rather than two separate resolves that
+    // could theoretically disagree.
+    const float detuneCents = juce::jlimit (minDetuneCents, maxDetuneCents, detuneInput.resolve (ctx)[0]);
+    const float detuneRatio = centsToRatio (detuneCents);
+
+    // Poly: a completely separate rendering path -- see this class's own
+    // header comment for exactly which combination of settings activates
+    // it and why every other combination falls straight through to the
+    // existing, single-voice path below unchanged. Bypasses
+    // frequencyInput.resolve() entirely (it only ever has one value to
+    // give, not a chord's worth) and never touches the single, shared
+    // `phase`/`gateEnvelope` members the code below uses, only this
+    // node's own separate per-voice state -- so neither path can leave
+    // the other's state stale or inconsistent for whenever Poly is next
+    // toggled. Checked *before* the mono early-exit just below, since
+    // Poly needs to keep running its own voices' own release fades even
+    // once nothing at all is held any more -- it handles that fast exit
+    // entirely internally, on its own per-voice state, rather than
+    // sharing this path's.
+    if (trackingMidiNote && mode == FrequencyMode::hz && getPolyMode() && ctx.midi != nullptr)
+    {
+        processPoly (ctx, w, detuneRatio);
+        return;
+    }
+
+    const bool gateShouldBeOpen = (! trackingMidiNote) || noteCurrentlyHeld;
+
+    // Fast exit: fully silent already, and staying that way -- the common
+    // case for a MIDI-tracked oscillator with nothing held. Anything
+    // still fading out (gateEnvelope > 0) falls through to the loop below
+    // instead, so a release actually gets to finish its ramp rather than
+    // being cut off exactly where the old hard mute used to be, which is
+    // the discontinuity this whole mechanism exists to remove.
+    if (trackingMidiNote && ! noteCurrentlyHeld && gateEnvelope <= 0.0)
+    {
+        audioOutput.buffer.clear (0, ctx.numSamples);
+        return;
+    }
+
+    const float* freqHz = frequencyInput.resolve (ctx);
+    float* out = audioOutput.buffer.getWritePointer (0);
+
+    const double gateTarget = gateShouldBeOpen ? 1.0 : 0.0;
+    const double gateIncrement = 1.0 / (gateRampSeconds * ctx.sampleRate);
+
+    // Fixed-size stack arrays throughout: no allocation on the audio thread.
+    double freqCandidates[TempoSync::maxCandidates];
+    int numFreqCandidates = 0;
+    bool useAnchoredDirect = false;
+    float anchoredFreq = 0.0f;
+
+    if (mode == FrequencyMode::bpm)
+    {
+        // Direct, no-search computation only applies to a plain on-node
+        // constant with "Live tempo" off -- a connection or MIDI input has
+        // no single "chosen length" to anchor to in the first place, and
+        // gets the search-based path below regardless of the flag.
+        const bool isConstantInput = frequencyInput.mode.load (std::memory_order_relaxed) == InputSourceMode::constant;
+        useAnchoredDirect = isConstantInput && ! getFollowLiveTempo();
+
+        if (useAnchoredDirect)
+        {
+            if (! hasAnchoredLength.load (std::memory_order_relaxed))
+            {
+                // Lazy one-time self-initialization: derive an anchor from
+                // wherever the raw constant currently sits, snapped once
+                // against a live-tempo candidate set. Covers e.g. a saved
+                // patch being loaded and played before its editor has ever
+                // been opened, where nothing else would have set an
+                // anchor yet -- audio can run before any UI exists at all.
+                double initDurations[TempoSync::maxCandidates];
+                const int initN = TempoSync::collectDurationsInSeconds (
+                    liveBpm, getSyncStraight(), getSyncTriplet(), getSyncDotted(), initDurations);
+
+                double initCandidates[TempoSync::maxCandidates];
+                int numInitCandidates = 0;
+                for (int i = 0; i < initN; ++i)
+                    if (initDurations[i] > 0.0)
+                        initCandidates[numInitCandidates++] = 1.0 / initDurations[i];
+
+                const double rawConstant = (double) frequencyInput.constantValue.load (std::memory_order_relaxed);
+                const double snappedFreq = TempoSync::snapToNearest (rawConstant, initCandidates, numInitCandidates);
+                const double derivedLength = (snappedFreq > 0.0 && liveBpm > 0.0) ? (liveBpm / (60.0 * snappedFreq)) : 1.0;
+
+                anchoredLengthInQuarterNotes.store (derivedLength, std::memory_order_relaxed);
+                hasAnchoredLength.store (true, std::memory_order_relaxed);
+            }
+
+            const double anchoredLength = anchoredLengthInQuarterNotes.load (std::memory_order_relaxed);
+            anchoredFreq = anchoredLength > 0.0 ? (float) (liveBpm / (60.0 * anchoredLength)) : 0.0f;
+        }
+        else
+        {
+            double durationsSeconds[TempoSync::maxCandidates];
+            const int n = TempoSync::collectDurationsInSeconds (
+                liveBpm, getSyncStraight(), getSyncTriplet(), getSyncDotted(), durationsSeconds);
+
+            for (int i = 0; i < n; ++i)
+                if (durationsSeconds[i] > 0.0)
+                    freqCandidates[numFreqCandidates++] = 1.0 / durationsSeconds[i];
+        }
+    }
+
+    for (int i = 0; i < ctx.numSamples; ++i)
+    {
+        float effectiveFreq;
+
+        if (mode == FrequencyMode::hz)
+            effectiveFreq = juce::jlimit (minHz, maxHz, freqHz[i] * detuneRatio);
+        else if (useAnchoredDirect)
+            effectiveFreq = anchoredFreq; // fixed for the whole block -- liveBpm and the anchor don't change mid-block
+        else
+            effectiveFreq = (float) TempoSync::snapToNearest ((double) freqHz[i], freqCandidates, numFreqCandidates);
+
+        if (gateEnvelope < gateTarget)
+            gateEnvelope = juce::jmin (gateTarget, gateEnvelope + gateIncrement);
+        else if (gateEnvelope > gateTarget)
+            gateEnvelope = juce::jmax (gateTarget, gateEnvelope - gateIncrement);
+
+        out[i] = renderSample (w, phase) * (float) gateEnvelope;
+
+        phase += (double) effectiveFreq / ctx.sampleRate;
+        phase -= std::floor (phase); // wrap back into [0, 1)
+
+        if (i == ctx.numSamples - 1)
+            lastEffectiveFrequencyHz.store (effectiveFreq, std::memory_order_relaxed);
+    }
+}
+
+void OscillatorNode::updatePolyVoices (const juce::Array<int>& heldNotes, float initialPhase) noexcept
+{
+    // Mark whether each currently-assigned voice's own note is still
+    // held -- process()/processPoly() handles the actual gate ramp and
+    // only ever fully frees a voice (noteNumber -> -1) once that ramp
+    // has completed, so releasing a note here never cuts its voice off
+    // mid-fade; this just decides which direction each voice's own gate
+    // should currently be heading, not how fast it gets there.
+    for (auto& v : voices)
+        if (v.noteNumber >= 0)
+            v.held = heldNotes.contains (v.noteNumber);
+
+    // Assign: any held note that doesn't already have a voice needs one.
+    for (const int note : heldNotes)
+    {
+        bool alreadyHasVoice = false;
+        for (auto& v : voices)
+        {
+            if (v.noteNumber == note)
+            {
+                alreadyHasVoice = true;
+                break;
+            }
+        }
+        if (alreadyHasVoice)
+            continue; // sticky -- see this class's own header comment
+
+        Voice* target = nullptr;
+        for (auto& v : voices)
+        {
+            if (v.noteNumber < 0)
+            {
+                target = &v;
+                break;
+            }
+        }
+
+        // No genuinely free voice (one still finishing its own release
+        // fade doesn't count as free -- see the Voice struct's own
+        // comment): steal whichever one was assigned longest ago (lowest
+        // assignedAtCounter) -- a standard, simple voice-stealing rule,
+        // and the only one of these maxPolyVoices voices that isn't
+        // still sounding a note someone's own finger is still holding
+        // down right now.
+        if (target == nullptr)
+        {
+            for (auto& v : voices)
+                if (target == nullptr || v.assignedAtCounter < target->assignedAtCounter)
+                    target = &v;
+        }
+
+        target->noteNumber = note;
+        target->held = true;
+
+        // Not a fixed 0 -- initialPhase, resolved by processPoly() from
+        // phaseInput (see that input's own header comment). Unpatched,
+        // phaseInput resolves to its own base default of 0.0, so this is
+        // functionally identical to the original, always-0 behavior
+        // unless something's actually been patched into Phase.
+        target->phase = (double) initialPhase;
+        target->gateEnvelope = 0.0; // fresh fade-in -- see this class's own header comment
+        target->assignedAtCounter = ++voiceAssignCounter;
+    }
+}
+
+void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float detuneRatio) noexcept
+{
+    jassert (ctx.midi != nullptr); // only ever called with a non-null ctx.midi -- see process()'s own guard
+
+    // Resolved once here, not inside updatePolyVoices() itself -- see
+    // that function's own comment on why -- and wrapped defensively into
+    // [0, 1) regardless of what's actually connected, since phaseInput's
+    // own comment documents that guarantee and renderSample() genuinely
+    // relies on it (saw/triangle specifically produce out-of-range
+    // output for a phase01 outside that range, not just a harmlessly
+    // wrapped one). Same wrap std::floor() trick the running phase
+    // accumulator itself already uses further down, extended to handle
+    // negative inputs correctly too (e.g. -0.3 wraps to 0.7, not left
+    // negative) the same way that accumulator's own wrap already does.
+    const float rawPhase = phaseInput.resolve (ctx)[0];
+    const float initialPhase = rawPhase - std::floor (rawPhase);
+
+    updatePolyVoices (ctx.midi->getHeldNotes(), initialPhase);
+
+    // Fast exit: no voice active or still fading out -- the common case
+    // once nothing's held and every voice already finished its own
+    // release fade in an earlier block. A voice still mid-fade keeps
+    // noteNumber >= 0 until that fade completes (see the Voice struct's
+    // own comment), so this correctly waits for that rather than cutting
+    // it short the way the old, pre-click-guard version of this function
+    // effectively did.
+    bool anyVoiceActive = false;
+    for (auto& v : voices)
+    {
+        if (v.noteNumber >= 0)
+        {
+            anyVoiceActive = true;
+            break;
+        }
+    }
+
+    if (! anyVoiceActive)
+    {
+        audioOutput.buffer.clear (0, ctx.numSamples);
+        return;
+    }
+
+    float* out = audioOutput.buffer.getWritePointer (0);
+    const float pitchBendSemitones = ctx.midi->getPitchBendSemitones();
+    const double gateIncrement = 1.0 / (gateRampSeconds * ctx.sampleRate);
+
+    // Each active voice's own frequency, resolved once for this whole
+    // block -- pitch bend (like every other MIDI-derived value in this
+    // engine) is only ever resolved once per block, not sample-
+    // accurately, so there's nothing to gain recomputing this per sample.
+    // detuneRatio applies identically to every voice here -- see
+    // detuneInput's own header comment on why a *spread* across voices
+    // (true unison) is a different, larger feature this doesn't attempt.
+    float voiceFreqHz[maxPolyVoices];
+    for (int v = 0; v < maxPolyVoices; ++v)
+    {
+        const int note = voices[(size_t) v].noteNumber;
+        voiceFreqHz[(size_t) v] = note >= 0
+            ? juce::jlimit (minHz, maxHz, MidiState::noteNumberToFrequencyHz (note, pitchBendSemitones) * detuneRatio)
+            : 0.0f;
+    }
+
+    for (int i = 0; i < ctx.numSamples; ++i)
+    {
+        float sum = 0.0f;
+
+        for (int v = 0; v < maxPolyVoices; ++v)
+        {
+            auto& voice = voices[(size_t) v];
+            if (voice.noteNumber < 0)
+                continue; // genuinely free -- contributes nothing, and its own phase deliberately isn't advanced while silent
+
+            const double gateTarget = voice.held ? 1.0 : 0.0;
+            if (voice.gateEnvelope < gateTarget)
+                voice.gateEnvelope = juce::jmin (gateTarget, voice.gateEnvelope + gateIncrement);
+            else if (voice.gateEnvelope > gateTarget)
+                voice.gateEnvelope = juce::jmax (gateTarget, voice.gateEnvelope - gateIncrement);
+
+            sum += renderSample (w, voice.phase) * (float) voice.gateEnvelope;
+
+            voice.phase += (double) voiceFreqHz[(size_t) v] / ctx.sampleRate;
+            voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)
+        }
+
+        out[i] = sum; // unscaled by voice count -- see this class's own header comment
+    }
+
+    // Fully free any voice that's finished fading out after its note was
+    // released -- see the Voice struct's own comment on why this doesn't
+    // happen immediately on release, and updatePolyVoices()'s own comment
+    // on why a voice in this state still counts as "busy" for stealing
+    // purposes until this actually runs.
+    for (auto& v : voices)
+        if (! v.held && v.gateEnvelope <= 0.0)
+            v.noteNumber = -1;
+}
+
+} // namespace gallium

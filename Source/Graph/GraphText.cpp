@@ -1,0 +1,1035 @@
+#include "GraphText.h"
+#include "NodeTypes.h"
+#include "CanvasGeometry.h"
+
+#include <algorithm>
+#include <optional>
+#include <unordered_map>
+#include <utility>
+
+#include "../Nodes/AudioInputNode.h"
+#include "../Nodes/AudioOutputNode.h"
+#include "../Nodes/ConstantNode.h"
+#include "../Nodes/DelayNode.h"
+#include "../Nodes/FeedbackNode.h"
+#include "../Nodes/FilterNode.h"
+#include "../Nodes/MathNode.h"
+#include "../Nodes/OscillatorNode.h"
+#include "../Nodes/RandomNode.h"
+#include "../Nodes/RangeNode.h"
+#include "../Nodes/SamplerNode.h"
+#include "../Nodes/VisualizerNode.h"
+
+namespace gallium
+{
+
+namespace
+{
+    juce::String normaliseKey (const juce::String& key)
+    {
+        return key.toLowerCase().removeCharacters (" _-");
+    }
+
+    // Hand-rolled rather than leaning on juce::Colour::toString()/fromString()
+    // (whose exact byte order/format isn't something worth staking a JSON
+    // schema on from memory) or juce::String::getHexValue32() (a specific
+    // overload this code would rather not depend on sight-unseen) -- both
+    // directions here use nothing but plain character comparisons, so
+    // there's no ambiguity left to get wrong.
+    int hexDigitValue (juce::juce_wchar c)
+    {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return 0;
+    }
+
+    juce::String colourToHexString (juce::Colour c)
+    {
+        auto byteToHex = [] (juce::uint8 b) -> juce::String
+        {
+            const char digits[] = "0123456789abcdef";
+            juce::String s;
+            s += digits[(b >> 4) & 0xF];
+            s += digits[b & 0xF];
+            return s;
+        };
+        return "#" + byteToHex (c.getRed()) + byteToHex (c.getGreen()) + byteToHex (c.getBlue());
+    }
+
+    juce::Colour colourFromHexString (const juce::String& hex, juce::Colour fallback)
+    {
+        auto s = hex.startsWith ("#") ? hex.substring (1) : hex;
+        if (s.length() != 6)
+            return fallback;
+
+        auto byte = [&] (int index) -> juce::uint8
+        {
+            return (juce::uint8) (hexDigitValue (s[index]) * 16 + hexDigitValue (s[index + 1]));
+        };
+        return juce::Colour (byte (0), byte (2), byte (4));
+    }
+
+    // Works for both vector<unique_ptr<InputPort>> and vector<unique_ptr<OutputPort>> --
+    // both port types have a public `name` member.
+    template <typename PortVector>
+    int findPortIndexByName (const PortVector& ports, const juce::String& name)
+    {
+        for (int i = 0; i < (int) ports.size(); ++i)
+            if (ports[(size_t) i]->name.equalsIgnoreCase (name))
+                return i;
+        return -1;
+    }
+
+    NodeType identifyNodeType (const Node& node)
+    {
+        if (dynamic_cast<const OscillatorNode*> (&node) != nullptr)  return NodeType::oscillator;
+        if (dynamic_cast<const ConstantNode*> (&node) != nullptr)    return NodeType::constant;
+        if (dynamic_cast<const AudioOutputNode*> (&node) != nullptr) return NodeType::audioOutput;
+        if (dynamic_cast<const AudioInputNode*> (&node) != nullptr)  return NodeType::audioInput;
+        if (dynamic_cast<const MathNode*> (&node) != nullptr)        return NodeType::math;
+        if (dynamic_cast<const FilterNode*> (&node) != nullptr)      return NodeType::filter;
+        if (dynamic_cast<const RangeNode*> (&node) != nullptr)       return NodeType::range;
+        if (dynamic_cast<const DelayNode*> (&node) != nullptr)       return NodeType::delay;
+        if (dynamic_cast<const FeedbackNode*> (&node) != nullptr)    return NodeType::feedback;
+        if (dynamic_cast<const SamplerNode*> (&node) != nullptr)     return NodeType::sampler;
+        if (dynamic_cast<const VisualizerNode*> (&node) != nullptr)  return NodeType::visualizer;
+        if (dynamic_cast<const RandomNode*> (&node) != nullptr)      return NodeType::random;
+
+        jassertfalse; // every concrete Node subtype should be handled above
+        return NodeType::oscillator;
+    }
+
+    juce::String midiSourceToText (MidiSourceType type, int ccNumber)
+    {
+        switch (type)
+        {
+            case MidiSourceType::noteFrequencyHz:    return "midi";
+            case MidiSourceType::noteNumber:         return "midi:note";
+            case MidiSourceType::velocity:           return "midi:velocity";
+            case MidiSourceType::pitchBendSemitones: return "midi:pitchbend";
+            case MidiSourceType::modWheel:            return "midi:modwheel";
+            case MidiSourceType::channelPressure:     return "midi:pressure";
+            case MidiSourceType::controller:          return "midi:cc" + juce::String (ccNumber);
+        }
+        return "midi";
+    }
+
+    bool applyPropertyToPort (InputPort& port, const juce::var& value, const juce::String& context, juce::String& error)
+    {
+        if (value.isString())
+        {
+            const juce::String s = value.toString();
+
+            if (s.equalsIgnoreCase ("midi"))
+            {
+                port.mode = InputSourceMode::midi;
+                port.midiType = MidiSourceType::noteFrequencyHz;
+                return true;
+            }
+
+            if (s.startsWithIgnoreCase ("midi:"))
+            {
+                const juce::String source = s.substring (5).trim().toLowerCase();
+
+                if (source == "note" || source == "notenumber")
+                    port.midiType = MidiSourceType::noteNumber;
+                else if (source == "velocity")
+                    port.midiType = MidiSourceType::velocity;
+                else if (source == "pitchbend")
+                    port.midiType = MidiSourceType::pitchBendSemitones;
+                else if (source == "modwheel")
+                    port.midiType = MidiSourceType::modWheel;
+                else if (source == "pressure")
+                    port.midiType = MidiSourceType::channelPressure;
+                else if (source.startsWith ("cc"))
+                {
+                    auto numberPart = source.fromFirstOccurrenceOf ("cc", false, false);
+                    if (numberPart.startsWith (":"))
+                        numberPart = numberPart.substring (1);
+                    port.midiType = MidiSourceType::controller;
+                    port.midiControllerNumber = numberPart.trim().getIntValue();
+                }
+                else
+                {
+                    error = context + ": unknown midi source \"" + source
+                          + "\" (try note, velocity, pitchbend, modwheel, pressure, or cc<N>).";
+                    return false;
+                }
+
+                port.mode = InputSourceMode::midi;
+                return true;
+            }
+
+            error = context + ": expected a number or a \"midi\" value, got \"" + s + "\".";
+            return false;
+        }
+
+        if (value.isDouble() || value.isInt() || value.isInt64())
+        {
+            port.mode = InputSourceMode::constant;
+            port.constantValue = (float) (double) value;
+            return true;
+        }
+
+        error = context + ": property value must be a number or a midi string.";
+        return false;
+    }
+
+    bool applyNodeProperty (Node& node, const juce::String& rawKey, const juce::var& value, juce::String& error)
+    {
+        const juce::String key = normaliseKey (rawKey);
+        const juce::String context = "Node \"" + node.id + "\" property \"" + rawKey + "\"";
+
+        // Generic: does this key match one of the node's own input port names?
+        for (auto& in : node.inputs)
+            if (normaliseKey (in->name) == key)
+                return applyPropertyToPort (*in, value, context, error);
+
+        // Node-type-specific properties that aren't ports.
+        // (ConstantNode's "value" used to be handled here as a special
+        // case, back when it was a bare atomic float rather than a real
+        // InputPort -- see ConstantNode.h. Now that it's an InputPort named
+        // "Value", the generic port-matching loop above already handles it,
+        // the same way every other node's own named inputs are handled,
+        // and unlike the old special case it also naturally supports macro
+        // mode: "value" being present or absent among applied properties
+        // here was never enough to distinguish the two anyway, since a
+        // macro attachment is represented separately under "macros"[]
+        // .targets, not as a properties entry at all -- see
+        // serializeMacros() and this same generic loop's own macro case.)
+        if (auto* osc = dynamic_cast<OscillatorNode*> (&node))
+        {
+            if (key == "waveform")
+            {
+                const auto w = value.toString().toLowerCase();
+                if (w == "sine")     { osc->setWaveform (OscillatorNode::Waveform::sine);     return true; }
+                if (w == "saw")      { osc->setWaveform (OscillatorNode::Waveform::saw);      return true; }
+                if (w == "square")   { osc->setWaveform (OscillatorNode::Waveform::square);   return true; }
+                if (w == "triangle") { osc->setWaveform (OscillatorNode::Waveform::triangle); return true; }
+                error = context + ": unknown waveform \"" + value.toString() + "\" (try sine, saw, square, or triangle).";
+                return false;
+            }
+
+            if (key == "freqmode")
+            {
+                const auto m = value.toString().toLowerCase();
+                if (m == "hz")  { osc->setFrequencyMode (OscillatorNode::FrequencyMode::hz);  return true; }
+                if (m == "bpm") { osc->setFrequencyMode (OscillatorNode::FrequencyMode::bpm); return true; }
+                error = context + ": unknown freqmode \"" + value.toString() + "\" (try hz or bpm).";
+                return false;
+            }
+
+            if (key == "syncstraight") { osc->setSyncStraight ((bool) value); return true; }
+            if (key == "synctriplet")  { osc->setSyncTriplet ((bool) value);  return true; }
+            if (key == "syncdotted")   { osc->setSyncDotted ((bool) value);   return true; }
+            if (key == "followlivetempo") { osc->setFollowLiveTempo ((bool) value); return true; }
+            if (key == "poly") { osc->setPolyMode ((bool) value); return true; }
+        }
+        else if (auto* delayNode = dynamic_cast<DelayNode*> (&node))
+        {
+            if (key == "timemode")
+            {
+                const auto m = value.toString().toLowerCase();
+                if (m == "ms" || m == "milliseconds") { delayNode->setTimeMode (DelayNode::TimeMode::milliseconds); return true; }
+                if (m == "bpm")                       { delayNode->setTimeMode (DelayNode::TimeMode::bpm);          return true; }
+                if (m == "samples")                   { delayNode->setTimeMode (DelayNode::TimeMode::samples);      return true; }
+                error = context + ": unknown timemode \"" + value.toString() + "\" (try ms, bpm, or samples).";
+                return false;
+            }
+
+            if (key == "syncstraight") { delayNode->setSyncStraight ((bool) value); return true; }
+            if (key == "synctriplet")  { delayNode->setSyncTriplet ((bool) value);  return true; }
+            if (key == "syncdotted")   { delayNode->setSyncDotted ((bool) value);   return true; }
+            if (key == "followlivetempo") { delayNode->setFollowLiveTempo ((bool) value); return true; }
+        }
+        else if (auto* math = dynamic_cast<MathNode*> (&node))
+        {
+            if (key == "operation")
+            {
+                const auto op = value.toString().toLowerCase();
+                if (op == "add")      { math->setOperation (MathNode::Operation::add);      return true; }
+                if (op == "subtract") { math->setOperation (MathNode::Operation::subtract); return true; }
+                if (op == "multiply") { math->setOperation (MathNode::Operation::multiply); return true; }
+                if (op == "divide")   { math->setOperation (MathNode::Operation::divide);   return true; }
+                if (op == "modulo")   { math->setOperation (MathNode::Operation::modulo);   return true; }
+                if (op == "power")    { math->setOperation (MathNode::Operation::power);    return true; }
+                error = context + ": unknown operation \"" + value.toString() + "\".";
+                return false;
+            }
+        }
+        else if (auto* filter = dynamic_cast<FilterNode*> (&node))
+        {
+            if (key == "filtertype")
+            {
+                const auto t = value.toString().toLowerCase();
+                if (t == "lowpass")  { filter->setType (FilterNode::Type::lowPass);  return true; }
+                if (t == "highpass") { filter->setType (FilterNode::Type::highPass); return true; }
+                if (t == "bandpass") { filter->setType (FilterNode::Type::bandPass); return true; }
+                error = context + ": unknown filter type \"" + value.toString() + "\".";
+                return false;
+            }
+
+            if (key == "slope")
+            {
+                const int db = (int) value;
+                if (db == 6)  { filter->setSlope (FilterNode::Slope::db6);  return true; }
+                if (db == 12) { filter->setSlope (FilterNode::Slope::db12); return true; }
+                if (db == 18) { filter->setSlope (FilterNode::Slope::db18); return true; }
+                if (db == 24) { filter->setSlope (FilterNode::Slope::db24); return true; }
+                error = context + ": \"slope\" must be 6, 12, 18, or 24 (dB/octave).";
+                return false;
+            }
+        }
+        else if (auto* range = dynamic_cast<RangeNode*> (&node))
+        {
+            if (key == "log")
+            {
+                range->setLogMode ((bool) value);
+                return true;
+            }
+        }
+        else if (auto* sampler = dynamic_cast<SamplerNode*> (&node))
+        {
+            // "speed" itself isn't handled here -- it's an ordinary
+            // InputPort (see SamplerNode.h), picked up automatically by
+            // the generic port-name loop above this function, the same
+            // as any other node's modulatable input.
+            if (key == "loop") { sampler->loop = (bool) value; return true; }
+            if (key == "gate") { sampler->playOnlyWhileMidiHeld = (bool) value; return true; }
+            if (key == "midi") { sampler->followMidiPitch = (bool) value; return true; }
+            if (key == "poly") { sampler->polyMode = (bool) value; return true; }
+            if (key == "retrigger") { sampler->retriggerOnMidi = (bool) value; return true; }
+            if (key == "file") { sampler->loadFile (juce::File (value.toString())); return true; }
+        }
+        else if (auto* viz = dynamic_cast<VisualizerNode*> (&node))
+        {
+            if (key == "displaymode")
+            {
+                const auto m = value.toString().toLowerCase();
+                if (m == "oscilloscope" || m == "scope") { viz->setDisplayMode (VisualizerNode::DisplayMode::oscilloscope); return true; }
+                if (m == "spectrum" || m == "spectrogram") { viz->setDisplayMode (VisualizerNode::DisplayMode::spectrum); return true; }
+                if (m == "vectorscope" || m == "vector")  { viz->setDisplayMode (VisualizerNode::DisplayMode::vectorscope); return true; }
+                error = context + ": unknown displaymode \"" + value.toString() + "\" (try oscilloscope, spectrum, or vectorscope).";
+                return false;
+            }
+
+            if (key == "oscupdatehz")    { viz->setOscUpdateHz ((float) (double) value);      return true; }
+            if (key == "oscwindowms")    { viz->setOscWindowMs ((float) (double) value);       return true; }
+            if (key == "oscdbrange")     { viz->setOscDbRangeGain ((float) (double) value);     return true; }
+
+            if (key == "specresolution") { viz->setSpecResolution ((int) value);               return true; }
+            if (key == "specupdatehz")   { viz->setSpecUpdateHz ((float) (double) value);       return true; }
+            if (key == "specdbrange")    { viz->setSpecDbRange ((float) (double) value);        return true; }
+
+            if (key == "vecupdatehz")    { viz->setVecUpdateHz ((float) (double) value);        return true; }
+            if (key == "vecrange")       { viz->setVecRange ((float) (double) value);           return true; }
+            if (key == "vecsamplecount") { viz->setVecSampleCount ((int) value);                return true; }
+        }
+
+        error = context + ": not a recognised property for this node type.";
+        return false;
+    }
+
+    bool parseAndConnect (NodeGraph& graph, const juce::var& connVar, juce::String& error)
+    {
+        if (! connVar.isObject())
+        {
+            error = "Each entry in \"connections\" must be an object with \"from\" and \"to\".";
+            return false;
+        }
+
+        const juce::String from = connVar.getProperty ("from", juce::var()).toString();
+        const juce::String to = connVar.getProperty ("to", juce::var()).toString();
+
+        const int fromDot = from.lastIndexOfChar ('.');
+        const int toDot = to.lastIndexOfChar ('.');
+
+        if (fromDot < 0 || toDot < 0)
+        {
+            error = "Connections must be written as \"nodeId.PortName\" (got \"" + from + "\" -> \"" + to + "\").";
+            return false;
+        }
+
+        const juce::String srcId = from.substring (0, fromDot);
+        const juce::String srcPort = from.substring (fromDot + 1);
+        const juce::String dstId = to.substring (0, toDot);
+        const juce::String dstPort = to.substring (toDot + 1);
+
+        auto* srcNode = graph.findNode (srcId);
+        if (srcNode == nullptr) { error = "Connection references unknown node \"" + srcId + "\"."; return false; }
+
+        auto* dstNode = graph.findNode (dstId);
+        if (dstNode == nullptr) { error = "Connection references unknown node \"" + dstId + "\"."; return false; }
+
+        const int srcIdx = findPortIndexByName (srcNode->outputs, srcPort);
+        if (srcIdx < 0) { error = "Node \"" + srcId + "\" has no output port named \"" + srcPort + "\"."; return false; }
+
+        const int dstIdx = findPortIndexByName (dstNode->inputs, dstPort);
+        if (dstIdx < 0) { error = "Node \"" + dstId + "\" has no input port named \"" + dstPort + "\"."; return false; }
+
+        graph.connect (srcId, srcIdx, dstId, dstIdx);
+        return true;
+    }
+
+    bool parseMacros (NodeGraph& graph, const juce::var& parsed, juce::String& error)
+    {
+        auto* macrosArray = parsed.getProperty ("macros", juce::var()).getArray();
+        if (macrosArray == nullptr)
+            return true; // no "macros" key at all -- perfectly valid, most patches won't have any
+
+        for (auto& macroVar : *macrosArray)
+        {
+            if (! macroVar.isObject())
+            {
+                error = "Each entry in \"macros\" must be an object.";
+                return false;
+            }
+
+            const juce::String id = macroVar.getProperty ("id", juce::var()).toString();
+            if (id.isEmpty())
+            {
+                error = "A macro is missing its \"id\".";
+                return false;
+            }
+
+            if (graph.findMacro (id) != nullptr)
+            {
+                error = "Duplicate macro id \"" + id + "\".";
+                return false;
+            }
+
+            auto macro = std::make_shared<Macro>();
+            macro->id = id;
+            macro->name = macroVar.getProperty ("name", id).toString();
+            macro->colour = colourFromHexString (macroVar.getProperty ("color", juce::var()).toString(), juce::Colour (0xff4fa3e0));
+            macro->value = (float) (double) macroVar.getProperty ("value", 0.0);
+            graph.addMacro (macro);
+
+            auto* targetsArray = macroVar.getProperty ("targets", juce::var()).getArray();
+            if (targetsArray == nullptr)
+                continue;
+
+            for (auto& targetVar : *targetsArray)
+            {
+                if (! targetVar.isObject())
+                {
+                    error = "Macro \"" + id + "\": each entry in \"targets\" must be an object.";
+                    return false;
+                }
+
+                const juce::String targetNodeId = targetVar.getProperty ("node", juce::var()).toString();
+                const juce::String targetInputName = targetVar.getProperty ("input", juce::var()).toString();
+
+                auto* targetNode = graph.findNode (targetNodeId);
+                if (targetNode == nullptr)
+                {
+                    error = "Macro \"" + id + "\": target node \"" + targetNodeId + "\" doesn't exist.";
+                    return false;
+                }
+
+                const int portIdx = findPortIndexByName (targetNode->inputs, targetInputName);
+                if (portIdx < 0)
+                {
+                    error = "Macro \"" + id + "\": node \"" + targetNodeId + "\" has no input named \"" + targetInputName + "\".";
+                    return false;
+                }
+
+                const float rangeMin = (float) (double) targetVar.getProperty ("min", 0.0);
+                const float rangeMax = (float) (double) targetVar.getProperty ("max", 1.0);
+
+                graph.attachMacroToPort (id, targetNodeId, portIdx, rangeMin, rangeMax);
+            }
+        }
+
+        return true;
+    }
+
+    juce::Array<juce::var> serializeMacros (const NodeGraph& graph)
+    {
+        juce::Array<juce::var> macrosArray;
+
+        for (auto& m : graph.getMacros())
+        {
+            juce::DynamicObject::Ptr macroObj = new juce::DynamicObject();
+            macroObj->setProperty ("id", m->id);
+            macroObj->setProperty ("name", m->name);
+            macroObj->setProperty ("color", colourToHexString (m->colour));
+            macroObj->setProperty ("value", (double) m->value.load());
+
+            juce::Array<juce::var> targetsArray;
+
+            for (auto& n : graph.getNodes())
+            {
+                for (int i = 0; i < (int) n->inputs.size(); ++i)
+                {
+                    auto& in = *n->inputs[(size_t) i];
+                    if (in.mode.load() != InputSourceMode::macro || in.macroSource.load() != m.get())
+                        continue;
+
+                    juce::DynamicObject::Ptr targetObj = new juce::DynamicObject();
+                    targetObj->setProperty ("node", n->id);
+                    targetObj->setProperty ("input", in.name);
+                    targetObj->setProperty ("min", (double) in.macroRangeMin.load());
+                    targetObj->setProperty ("max", (double) in.macroRangeMax.load());
+                    targetsArray.add (juce::var (targetObj.get()));
+                }
+            }
+
+            macroObj->setProperty ("targets", targetsArray);
+            macrosArray.add (juce::var (macroObj.get()));
+        }
+
+        return macrosArray;
+    }
+
+    // -- Layered ("graphviz-style") layout, used by layoutNodesInLayers()
+    // below. Three stages, run in order: (1) find and set aside a small
+    // set of "back" edges so what's left is guaranteed cycle-free, (2)
+    // longest-path layering over that cycle-free graph to assign every
+    // node a left-to-right rank, (3) a barycenter sweep to order nodes
+    // *within* each rank, reducing how much cable crossing the final
+    // layout has. This mirrors the well-known Sugiyama-style approach
+    // graphviz's own `dot` uses for a directed graph -- not a literal
+    // port of graphviz's own source, but the same general shape: rank via
+    // longest path after breaking cycles, then minimise crossings within
+    // each rank via barycenter/median ordering, alternating sweep
+    // direction over a few passes.
+
+    enum class DfsVisitState { unvisited, visiting, done };
+
+    /**
+        Depth-first walk from node `i` that sorts every edge reachable from
+        it into `forwardSuccessors` -- every edge except a "back" edge (one
+        that points at a node currently still on *this* call's own DFS
+        stack, i.e. an ancestor of `i` in this walk) is kept. A back edge
+        is, by construction, exactly the edge that closes a cycle -- the
+        one edge in a feedback loop (see the README's "Feedback loops"
+        section) that would otherwise make "longest path from a source"
+        an infinite regress. Dropping it here doesn't touch the graph
+        itself or the connection it represents -- only this function's own
+        local view of which edges longest-path ranking is allowed to
+        follow; every original connection is still drawn once nodes are
+        back on the canvas, this only ever affects layout.
+    */
+    void classifyForwardEdges (int i, const std::vector<std::vector<int>>& successors,
+                                std::vector<DfsVisitState>& state, std::vector<std::vector<int>>& forwardSuccessors)
+    {
+        state[(size_t) i] = DfsVisitState::visiting;
+
+        for (int j : successors[(size_t) i])
+        {
+            if (state[(size_t) j] == DfsVisitState::visiting)
+                continue; // back edge -- closes a cycle to an ancestor still on this walk's own stack; drop it
+
+            forwardSuccessors[(size_t) i].push_back (j);
+
+            if (state[(size_t) j] == DfsVisitState::unvisited)
+                classifyForwardEdges (j, successors, state, forwardSuccessors);
+        }
+
+        state[(size_t) i] = DfsVisitState::done;
+    }
+
+    struct LayeredLayout
+    {
+        // layerOrder[r] is every node index at rank r, left to right
+        // meaning top to bottom within that column -- already ordered by
+        // the barycenter sweep, ready to place directly.
+        std::vector<std::vector<int>> layerOrder;
+    };
+
+    LayeredLayout computeLayeredLayout (const std::vector<std::shared_ptr<Node>>& nodes)
+    {
+        const int n = (int) nodes.size();
+
+        std::unordered_map<Node*, int> indexOf;
+        indexOf.reserve ((size_t) n);
+        for (int i = 0; i < n; ++i)
+            indexOf[nodes[(size_t) i].get()] = i;
+
+        // Full adjacency, both directions, deduplicated per node pair (two
+        // ports both fed from the same source node shouldn't count as two
+        // separate edges for either ranking or ordering purposes) -- built
+        // once here and used for two different things below: the acyclic
+        // "forward" subset of this feeds ranking, but ordering afterward
+        // deliberately uses this *full*, original adjacency, back edges
+        // included, since minimising crossings has no need for
+        // acyclicity, and dropping a real cable from the ordering pass
+        // would just make that cable more likely to cross others than it
+        // needs to.
+        std::vector<std::vector<int>> successors ((size_t) n), predecessors ((size_t) n);
+        for (int i = 0; i < n; ++i)
+        {
+            for (auto& in : nodes[(size_t) i]->inputs)
+            {
+                if (in->mode.load() != InputSourceMode::connection)
+                    continue;
+
+                auto* src = in->sourceNode.load();
+                if (src == nullptr)
+                    continue;
+
+                const auto it = indexOf.find (src);
+                if (it == indexOf.end())
+                    continue; // shouldn't happen -- every sourceNode belongs to this same graph -- but resolve() itself never trusts this pointer unchecked either, so neither does this
+
+                const int srcIdx = it->second;
+                auto& srcSuccessors = successors[(size_t) srcIdx];
+                if (std::find (srcSuccessors.begin(), srcSuccessors.end(), i) == srcSuccessors.end())
+                {
+                    srcSuccessors.push_back (i);
+                    predecessors[(size_t) i].push_back (srcIdx);
+                }
+            }
+        }
+
+        // --- Stage 1 + 2: break cycles, then rank via longest path.
+        std::vector<DfsVisitState> state ((size_t) n, DfsVisitState::unvisited);
+        std::vector<std::vector<int>> forwardSuccessors ((size_t) n);
+        for (int i = 0; i < n; ++i)
+            if (state[(size_t) i] == DfsVisitState::unvisited)
+                classifyForwardEdges (i, successors, state, forwardSuccessors);
+
+        // forwardSuccessors is now guaranteed acyclic, so Kahn's algorithm
+        // over it finishes every node's rank in one pass: a node is only
+        // ever dequeued -- and only ever used to update its own
+        // successors' rank -- once every one of *its* forward
+        // predecessors has already finalised theirs, which is exactly
+        // what "wait until in-degree reaches zero" guarantees.
+        std::vector<int> inDegree ((size_t) n, 0);
+        for (int i = 0; i < n; ++i)
+            for (int j : forwardSuccessors[(size_t) i])
+                ++inDegree[(size_t) j];
+
+        std::vector<int> rank ((size_t) n, 0);
+        std::vector<int> ready;
+        for (int i = 0; i < n; ++i)
+            if (inDegree[(size_t) i] == 0)
+                ready.push_back (i);
+
+        for (size_t qi = 0; qi < ready.size(); ++qi)
+        {
+            const int i = ready[qi];
+            for (int j : forwardSuccessors[(size_t) i])
+            {
+                rank[(size_t) j] = juce::jmax (rank[(size_t) j], rank[(size_t) i] + 1);
+                if (--inDegree[(size_t) j] == 0)
+                    ready.push_back (j);
+            }
+        }
+
+        const int maxRank = rank.empty() ? 0 : *std::max_element (rank.begin(), rank.end());
+
+        // --- Stage 3: order within each rank via a barycenter sweep.
+        LayeredLayout layout;
+        layout.layerOrder.resize ((size_t) maxRank + 1);
+        for (int i = 0; i < n; ++i)
+            layout.layerOrder[(size_t) rank[(size_t) i]].push_back (i);
+
+        std::vector<int> positionInLayer ((size_t) n, 0);
+        const auto refreshPositions = [&]
+        {
+            for (auto& layer : layout.layerOrder)
+                for (int p = 0; p < (int) layer.size(); ++p)
+                    positionInLayer[(size_t) layer[(size_t) p]] = p;
+        };
+        refreshPositions();
+
+        // A handful of passes, alternating both which neighbouring rank
+        // each one anchors against *and* the direction ranks are swept in
+        // to match -- anchoring against predecessors (the rank to the
+        // left) while sweeping left-to-right means each rank sees its
+        // anchor's just-updated position from *this same* pass, not a
+        // stale one from the last; anchoring against successors needs the
+        // sweep reversed for the same reason to hold in that direction.
+        // This is the standard Sugiyama-layout down-sweep/up-sweep pairing,
+        // and the standard compromise between quality and cost: one pass
+        // only ever lets a rank react to whichever neighbour it's
+        // currently sweeping against, so alternating both together is
+        // what gives a change on one side of the graph a chance to ripple
+        // all the way across before this settles.
+        constexpr int orderingIterations = 4;
+        for (int iter = 0; iter < orderingIterations; ++iter)
+        {
+            const bool useSuccessors = (iter % 2) != 0;
+
+            for (int step = 0; step <= maxRank; ++step)
+            {
+                // Sweeping right-to-left (successors) or left-to-right
+                // (predecessors) -- see this loop's own comment above.
+                const int r = useSuccessors ? (maxRank - step) : step;
+                auto& layer = layout.layerOrder[(size_t) r];
+
+                std::vector<std::pair<double, int>> keyed;
+                keyed.reserve (layer.size());
+
+                for (int nodeIdx : layer)
+                {
+                    const auto& neighbours = useSuccessors ? successors[(size_t) nodeIdx] : predecessors[(size_t) nodeIdx];
+
+                    if (neighbours.empty())
+                    {
+                        // No anchor on this side -- hold its current
+                        // position rather than collapsing every
+                        // unanchored node to the same sort key (which
+                        // would otherwise clump them all at one edge of
+                        // the layer regardless of where they'd drifted to
+                        // on some earlier pass).
+                        keyed.push_back ({ (double) positionInLayer[(size_t) nodeIdx], nodeIdx });
+                        continue;
+                    }
+
+                    double sum = 0.0;
+                    for (int nb : neighbours)
+                        sum += (double) positionInLayer[(size_t) nb];
+                    keyed.push_back ({ sum / (double) neighbours.size(), nodeIdx });
+                }
+
+                std::stable_sort (keyed.begin(), keyed.end(),
+                                   [] (const auto& a, const auto& b) { return a.first < b.first; });
+
+                for (int p = 0; p < (int) keyed.size(); ++p)
+                    layer[(size_t) p] = keyed[(size_t) p].second;
+
+                // Refreshed after every rank, not just once per full
+                // sweep, so a later rank in *this same* pass already sees
+                // an earlier rank's just-updated positions rather than
+                // its stale pre-sweep ones.
+                refreshPositions();
+            }
+        }
+
+        return layout;
+    }
+} // namespace
+
+void layoutNodesInLayers (NodeGraph& graph)
+{
+    constexpr float columnWidth = 260.0f;
+    constexpr float rowHeight = 160.0f;
+
+    auto& nodes = graph.getNodes();
+    if (nodes.empty())
+        return;
+
+    const auto layout = computeLayeredLayout (nodes);
+    const int maxRank = (int) layout.layerOrder.size() - 1;
+
+    for (int r = 0; r <= maxRank; ++r)
+    {
+        auto& layer = layout.layerOrder[(size_t) r];
+        const float layerHeight = (float) (layer.size() - 1) * rowHeight;
+
+        for (int p = 0; p < (int) layer.size(); ++p)
+        {
+            const int nodeIdx = layer[(size_t) p];
+            nodes[(size_t) nodeIdx]->editorPosition = {
+                canvasWorldCenter + (float) r * columnWidth - (float) maxRank * columnWidth * 0.5f,
+                canvasWorldCenter + (float) p * rowHeight - layerHeight * 0.5f
+            };
+        }
+    }
+}
+
+ParsedGraphResult parseGraphFromText (const juce::String& text)
+{
+    ParsedGraphResult result;
+
+    juce::var parsed;
+    const auto jsonResult = juce::JSON::parse (text, parsed);
+
+    if (! jsonResult.wasOk())
+    {
+        result.error = "Couldn't parse as JSON: " + jsonResult.getErrorMessage();
+        return result;
+    }
+
+    if (! parsed.isObject())
+    {
+        result.error = "Expected a JSON object with \"nodes\" and \"connections\" at the top level.";
+        return result;
+    }
+
+    auto graph = std::make_unique<NodeGraph>();
+
+    if (auto* nodesArray = parsed.getProperty ("nodes", juce::var()).getArray())
+    {
+        for (auto& nodeVar : *nodesArray)
+        {
+            if (! nodeVar.isObject())
+            {
+                result.error = "Each entry in \"nodes\" must be an object.";
+                return result;
+            }
+
+            const juce::String id = nodeVar.getProperty ("id", juce::var()).toString();
+            const juce::String typeStr = nodeVar.getProperty ("type", juce::var()).toString();
+
+            if (id.isEmpty())
+            {
+                result.error = "A node is missing its \"id\".";
+                return result;
+            }
+
+            if (graph->findNode (id) != nullptr)
+            {
+                result.error = "Duplicate node id \"" + id + "\".";
+                return result;
+            }
+
+            const auto nodeType = nodeTypeFromIdentifier (typeStr);
+            if (! nodeType.has_value())
+            {
+                result.error = "Node \"" + id + "\": unknown type \"" + typeStr + "\".";
+                return result;
+            }
+
+            auto node = createNode (*nodeType, id);
+            if (node == nullptr)
+            {
+                result.error = "Node \"" + id + "\": failed to create.";
+                return result;
+            }
+
+            auto propsVar = nodeVar.getProperty ("properties", juce::var());
+            if (auto* propsObj = propsVar.getDynamicObject())
+            {
+                for (auto& prop : propsObj->getProperties())
+                {
+                    if (! applyNodeProperty (*node, prop.name.toString(), prop.value, result.error))
+                        return result;
+                }
+            }
+
+            graph->addNode (std::move (node));
+        }
+    }
+
+    int audioOutCount = 0;
+    for (auto& n : graph->getNodes())
+        if (dynamic_cast<AudioOutputNode*> (n.get()) != nullptr)
+            ++audioOutCount;
+
+    if (audioOutCount > 1)
+    {
+        result.error = "A patch can only have one Audio Out node (found " + juce::String (audioOutCount) + ").";
+        return result;
+    }
+
+    if (auto* connsArray = parsed.getProperty ("connections", juce::var()).getArray())
+    {
+        for (auto& connVar : *connsArray)
+        {
+            if (! parseAndConnect (*graph, connVar, result.error))
+                return result;
+        }
+    }
+
+    if (! parseMacros (*graph, parsed, result.error))
+        return result;
+
+    layoutNodesInLayers (*graph);
+
+    result.success = true;
+    result.graph = std::move (graph);
+    return result;
+}
+
+juce::String serializeGraphToText (const NodeGraph& graph)
+{
+    juce::DynamicObject::Ptr root = new juce::DynamicObject();
+    juce::Array<juce::var> nodesArray;
+    juce::Array<juce::var> connsArray;
+
+    for (auto& n : graph.getNodes())
+    {
+        juce::DynamicObject::Ptr nodeObj = new juce::DynamicObject();
+        nodeObj->setProperty ("id", n->id);
+        nodeObj->setProperty ("type", nodeTypeToIdentifier (identifyNodeType (*n)));
+
+        juce::DynamicObject::Ptr propsObj = new juce::DynamicObject();
+        bool hasProps = false;
+
+        for (auto& in : n->inputs)
+        {
+            const auto key = normaliseKey (in->name);
+
+            switch (in->mode.load())
+            {
+                case InputSourceMode::constant:
+                    propsObj->setProperty (key, (double) in->constantValue.load());
+                    hasProps = true;
+                    break;
+                case InputSourceMode::midi:
+                    propsObj->setProperty (key, midiSourceToText (in->midiType.load(), in->midiControllerNumber.load()));
+                    hasProps = true;
+                    break;
+                case InputSourceMode::connection:
+                    break; // represented in "connections", not properties
+                case InputSourceMode::macro:
+                    break; // represented in "macros"[].targets, not properties -- see serializeMacros()
+            }
+        }
+
+        // ConstantNode's "value" is written by the generic port loop just
+        // above (its InputPort is named "Value", same as every other
+        // node's own named inputs) -- see the matching comment on the
+        // parse side for why there's no special case for it here anymore.
+        if (auto* osc = dynamic_cast<OscillatorNode*> (n.get()))
+        {
+            const char* w = "sine";
+            switch (osc->getWaveform())
+            {
+                case OscillatorNode::Waveform::sine:     w = "sine";     break;
+                case OscillatorNode::Waveform::saw:      w = "saw";      break;
+                case OscillatorNode::Waveform::square:   w = "square";   break;
+                case OscillatorNode::Waveform::triangle: w = "triangle"; break;
+            }
+            propsObj->setProperty ("waveform", juce::String (w));
+            propsObj->setProperty ("freqmode", osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm ? "bpm" : "hz");
+            propsObj->setProperty ("syncstraight", osc->getSyncStraight());
+            propsObj->setProperty ("synctriplet", osc->getSyncTriplet());
+            propsObj->setProperty ("syncdotted", osc->getSyncDotted());
+            propsObj->setProperty ("followlivetempo", osc->getFollowLiveTempo());
+            propsObj->setProperty ("poly", osc->getPolyMode());
+            hasProps = true;
+        }
+        else if (auto* delayNode = dynamic_cast<DelayNode*> (n.get()))
+        {
+            const char* m = "ms";
+            switch (delayNode->getTimeMode())
+            {
+                case DelayNode::TimeMode::milliseconds: m = "ms";      break;
+                case DelayNode::TimeMode::bpm:           m = "bpm";     break;
+                case DelayNode::TimeMode::samples:       m = "samples"; break;
+            }
+            propsObj->setProperty ("timemode", juce::String (m));
+            propsObj->setProperty ("syncstraight", delayNode->getSyncStraight());
+            propsObj->setProperty ("synctriplet", delayNode->getSyncTriplet());
+            propsObj->setProperty ("syncdotted", delayNode->getSyncDotted());
+            propsObj->setProperty ("followlivetempo", delayNode->getFollowLiveTempo());
+            hasProps = true;
+        }
+        else if (auto* math = dynamic_cast<MathNode*> (n.get()))
+        {
+            const char* op = "add";
+            switch (math->getOperation())
+            {
+                case MathNode::Operation::add:      op = "add";      break;
+                case MathNode::Operation::subtract: op = "subtract"; break;
+                case MathNode::Operation::multiply: op = "multiply"; break;
+                case MathNode::Operation::divide:   op = "divide";   break;
+                case MathNode::Operation::modulo:   op = "modulo";   break;
+                case MathNode::Operation::power:    op = "power";    break;
+            }
+            propsObj->setProperty ("operation", juce::String (op));
+            hasProps = true;
+        }
+        else if (auto* filter = dynamic_cast<FilterNode*> (n.get()))
+        {
+            const char* t = "lowpass";
+            switch (filter->getType())
+            {
+                case FilterNode::Type::lowPass:  t = "lowpass";  break;
+                case FilterNode::Type::highPass: t = "highpass"; break;
+                case FilterNode::Type::bandPass: t = "bandpass"; break;
+            }
+            propsObj->setProperty ("filtertype", juce::String (t));
+
+            int slopeDb = 12;
+            switch (filter->getSlope())
+            {
+                case FilterNode::Slope::db6:  slopeDb = 6;  break;
+                case FilterNode::Slope::db12: slopeDb = 12; break;
+                case FilterNode::Slope::db18: slopeDb = 18; break;
+                case FilterNode::Slope::db24: slopeDb = 24; break;
+            }
+            propsObj->setProperty ("slope", slopeDb);
+
+            hasProps = true;
+        }
+        else if (auto* range = dynamic_cast<RangeNode*> (n.get()))
+        {
+            propsObj->setProperty ("log", range->getLogMode());
+            hasProps = true;
+        }
+        else if (auto* sampler = dynamic_cast<SamplerNode*> (n.get()))
+        {
+            propsObj->setProperty ("loop", sampler->loop.load());
+            propsObj->setProperty ("gate", sampler->playOnlyWhileMidiHeld.load());
+            propsObj->setProperty ("midi", sampler->followMidiPitch.load());
+            propsObj->setProperty ("poly", sampler->polyMode.load());
+            propsObj->setProperty ("retrigger", sampler->retriggerOnMidi.load());
+
+            // Absolute path -- machine/user-specific, same limitation any
+            // plugin that references an external file by path has; a
+            // patch loaded somewhere the file no longer exists at this
+            // exact path simply outputs silence from this node (see
+            // SamplerNode::loadFile()'s own comment) rather than failing
+            // the whole parse. Only written at all once a file has
+            // actually been set -- a fresh Sampler has none yet.
+            if (sampler->getFile() != juce::File())
+                propsObj->setProperty ("file", sampler->getFile().getFullPathName());
+
+            hasProps = true;
+        }
+        else if (auto* viz = dynamic_cast<VisualizerNode*> (n.get()))
+        {
+            const char* m = "oscilloscope";
+            switch (viz->getDisplayMode())
+            {
+                case VisualizerNode::DisplayMode::oscilloscope: m = "oscilloscope"; break;
+                case VisualizerNode::DisplayMode::spectrum:     m = "spectrum";     break;
+                case VisualizerNode::DisplayMode::vectorscope:  m = "vectorscope";  break;
+            }
+            propsObj->setProperty ("displaymode", juce::String (m));
+
+            propsObj->setProperty ("oscupdatehz", (double) viz->getOscUpdateHz());
+            propsObj->setProperty ("oscwindowms", (double) viz->getOscWindowMs());
+            propsObj->setProperty ("oscdbrange", (double) viz->getOscDbRangeGain());
+
+            propsObj->setProperty ("specresolution", viz->getSpecResolution());
+            propsObj->setProperty ("specupdatehz", (double) viz->getSpecUpdateHz());
+            propsObj->setProperty ("specdbrange", (double) viz->getSpecDbRange());
+
+            propsObj->setProperty ("vecupdatehz", (double) viz->getVecUpdateHz());
+            propsObj->setProperty ("vecrange", (double) viz->getVecRange());
+            propsObj->setProperty ("vecsamplecount", viz->getVecSampleCount());
+
+            hasProps = true;
+        }
+
+        if (hasProps)
+            nodeObj->setProperty ("properties", juce::var (propsObj.get()));
+
+        nodesArray.add (juce::var (nodeObj.get()));
+
+        for (auto& in : n->inputs)
+        {
+            if (in->mode.load() != InputSourceMode::connection)
+                continue;
+
+            auto* src = in->sourceNode.load();
+            if (src == nullptr)
+                continue;
+
+            const int outIdx = in->sourceOutputIndex.load();
+            if (! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+                continue;
+
+            juce::DynamicObject::Ptr connObj = new juce::DynamicObject();
+            connObj->setProperty ("from", src->id + "." + src->outputs[(size_t) outIdx]->name);
+            connObj->setProperty ("to", n->id + "." + in->name);
+            connsArray.add (juce::var (connObj.get()));
+        }
+    }
+
+    root->setProperty ("nodes", nodesArray);
+    root->setProperty ("connections", connsArray);
+    root->setProperty ("macros", serializeMacros (graph));
+
+    return juce::JSON::toString (juce::var (root.get()));
+}
+
+} // namespace gallium

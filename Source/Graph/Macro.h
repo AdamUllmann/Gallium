@@ -1,0 +1,94 @@
+#pragma once
+
+#include <JuceHeader.h>
+
+#include <atomic>
+
+namespace gallium
+{
+
+/**
+    A single macro control: one knob that can drive any number of
+    InputPorts across the whole graph at once, each through its own
+    independently-configured [min, max] range.
+
+    Deliberately not a Node -- it doesn't process audio, produce a
+    per-sample signal, or participate in NodeGraph::compile()'s topology
+    at all. It's a message-thread UI concept (Editor/MacroToolbar) with
+    exactly one piece of state the audio thread ever touches: `value`
+    itself, read directly by InputPort::resolve() for any port currently
+    attached to it (InputPort::mode == InputSourceMode::macro).
+
+    Lives in NodeGraph as a std::shared_ptr<Macro>, the same ownership
+    shape as Node, and for the same reason: InputPort::macroSource holds
+    a raw Macro* (mirroring sourceNode's raw Node*), so the object needs a
+    stable address for as long as anything might still be pointing at it.
+    NodeGraph::removeMacro() clears macroSource on every port currently
+    attached before the Macro itself is destroyed, so that pointer can
+    never dangle -- see its own comment for why a plain linear scan over
+    every node's every port, rather than Macro tracking its own reverse
+    list of attachments, is the simpler and equally correct choice here
+    (attachment/removal is a rare, message-thread-only UI action, not
+    something happening at audio rate).
+
+    id is a stable, graph-unique identifier (like Node::id), used to refer
+    to this macro from the text format and from InputPort::resolve()'s
+    callers without needing to pass the object itself around. name and
+    colour are freely editable by the user at any time and purely
+    cosmetic to the audio engine -- NodeComponent reads colour directly
+    to recolour a port dot the moment its InputPort::mode becomes macro
+    (and reverts it the moment removeMacro() sets that mode back to
+    constant), but nothing about how the macro *sounds* depends on either.
+
+    **hostSlot: which of a fixed pool of host-automatable parameters this
+    macro currently owns**, -1 meaning none (see MacroParameterPool.h for
+    the pool itself, and the README's "Host automation" section for the
+    full design). Assigned once, kept stable for this macro's lifetime
+    (not derived from its position in NodeGraph::getMacros(), which can
+    shift as other macros are added/removed), and reconciled --
+    MacroParameterPool::reconcileSlots() -- at every point a macro can
+    come into existence without one already set: MacroToolbar::addMacro(),
+    a state restore whose own hostslot data is missing or conflicts with
+    another macro's (Graph/GraphState.cpp), or a plain-text Save & Apply,
+    whose format doesn't carry hostSlot at all (GraphEditorPanel::
+    performSave()). A macro whose hostSlot is -1 because every slot was
+    already taken when it needed one still works exactly like a macro
+    always did before this feature existed -- settable from its own UI
+    knob, attachable to any InputPort -- just not host-automatable until
+    a slot frees up.
+*/
+struct Macro
+{
+    // A fixed cap, not an implementation detail: this is the actual
+    // number of host-automatable parameter slots GalliumAudioProcessor
+    // declares at construction (see its own comment for why the pool has
+    // to be fixed-size at all), so it's also the real, user-facing limit
+    // on how many macros can exist at once -- MacroToolbar disables its
+    // own "+" button once this many already exist, rather than silently
+    // creating a macro with no hostSlot and no way to ever get one.
+    static constexpr int maxMacroSlots = 16;
+
+    juce::String id;
+    juce::String name;
+    juce::Colour colour { 0xff4fa3e0 };
+
+    // Normalised 0..1 -- what "the knob" is currently set to. Each
+    // attached InputPort maps this into its own [min, max] independently
+    // (see InputPort::macroRangeMin/macroRangeMax), so this single value
+    // can drive several completely different-looking ranges at once.
+    //
+    // While hostSlot >= 0, this is a per-block *cached read* of that
+    // slot's own AudioParameterFloat, refreshed by
+    // MacroParameterPool::syncFromHost() -- not something the UI writes
+    // directly any more (MacroToolbar::setMacroValue() routes a UI drag
+    // through MacroParameterPool::setValueFromUI() instead, precisely so
+    // the host sees it too). Still a plain, directly-written atomic for
+    // the hostSlot == -1 case, same as before this feature existed.
+    std::atomic<float> value { 0.0f };
+
+    // -1 == no host parameter slot currently owned -- see this struct's
+    // own header comment.
+    int hostSlot = -1;
+};
+
+} // namespace gallium

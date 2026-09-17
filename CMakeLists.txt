@@ -1,0 +1,154 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(Gallium VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# -----------------------------------------------------------------------------
+# JUCE is fetched automatically at configure time -- nobody has to install an
+# SDK, clone JUCE manually, or open a project in an IDE to build Gallium.
+#
+# Written against JUCE 8.0.x's CMake + AudioPlayHead APIs. JUCE 9 is out as of
+# this writing; bump GALLIUM_JUCE_TAG if you want it, but skim JUCE's
+# BREAKING_CHANGES.md first, since AudioPlayHead / plugin-client internals do
+# change between majors.
+# -----------------------------------------------------------------------------
+include(FetchContent)
+
+set(GALLIUM_JUCE_TAG "8.0.15" CACHE STRING "JUCE git tag to build Gallium against")
+
+FetchContent_Declare(
+    JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG        ${GALLIUM_JUCE_TAG}
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(JUCE)
+
+# -----------------------------------------------------------------------------
+# Plugin formats.
+#   VST3       -- SDK is bundled inside JUCE, nothing extra required.
+#   Standalone -- lets you run/debug Gallium as a normal desktop app, with no
+#                 DAW involved at all. Genuinely useful during development.
+#   AU         -- macOS only, uses the system AudioUnit SDK (also no download).
+# VST2 is deliberately not offered: its SDK is no longer distributable and
+# Steinberg has discontinued it.
+# -----------------------------------------------------------------------------
+set(GALLIUM_FORMATS VST3 Standalone)
+if(APPLE)
+    list(APPEND GALLIUM_FORMATS AU)
+endif()
+
+# -----------------------------------------------------------------------------
+# Instrument vs Effect: this decides where your DAW will even let you put
+# Gallium, which in turn decides how MIDI and real-time audio input actually
+# reach it. See the README's "Getting audio in" section for the full
+# reasoning and host-specific instructions; short version:
+#
+#   ON (default) -- builds Gallium as an Instrument (VST3 "Instrument"/AU
+#   kAudioUnitType_MusicDevice). This is the slot every host guarantees MIDI
+#   delivery to, which is why it's the default: MIDI is the harder of the
+#   two to get any other way. Audio input isn't out of reach here either --
+#   Ableton Live, Bitwig, Reaper, Cubase, and FL Studio all support routing
+#   audio into a secondary/sidechain input bus on an instrument device,
+#   which is exactly the bus Gallium already declares. It just needs to be
+#   set up in your DAW's own routing UI, which varies by host -- see the
+#   README for where to look in each.
+#
+#   OFF -- builds Gallium as a plain audio Effect (VST3 "Fx"/AU
+#   kAudioUnitType_MusicEffect). Insert it directly on any audio track and
+#   it automatically receives that track's live signal with zero setup --
+#   the more reliable choice if audio input matters more to you than MIDI
+#   for a given patch. MIDI-to-effect routing does exist in several hosts
+#   (Ableton Live 11+'s "MIDI From" on audio tracks, AU's MusicEffect type
+#   on Logic, Reaper's generally flexible routing), just less universally
+#   than MIDI-to-instrument.
+#
+# The two variants get different PRODUCT_NAME/PLUGIN_CODE so they can be
+# installed side by side without one silently overwriting the other --
+# nothing stops you building and keeping both, and picking whichever suits
+# a given patch.
+# -----------------------------------------------------------------------------
+option(GALLIUM_BUILD_AS_INSTRUMENT
+    "Build Gallium as a VST3/AU Instrument instead of an Effect. See the comment above this option in CMakeLists.txt."
+    ON)
+
+if(GALLIUM_BUILD_AS_INSTRUMENT)
+    set(GALLIUM_PRODUCT_NAME     "Gallium")
+    set(GALLIUM_PLUGIN_CODE      "Gal1")
+    set(GALLIUM_IS_SYNTH         TRUE)
+    set(GALLIUM_VST3_CATEGORIES  Instrument Synth)
+    set(GALLIUM_AU_MAIN_TYPE     kAudioUnitType_MusicDevice)
+else()
+    set(GALLIUM_PRODUCT_NAME     "Gallium FX")
+    set(GALLIUM_PLUGIN_CODE      "GalF")
+    set(GALLIUM_IS_SYNTH         FALSE)
+    set(GALLIUM_VST3_CATEGORIES  Fx)
+    # kAudioUnitType_MusicEffect, not the plain kAudioUnitType_Effect --
+    # specifically the AU type for "an effect that also wants MIDI", which
+    # is exactly Gallium's shape here (audio in on the main bus, MIDI for
+    # generator nodes like Oscillator).
+    set(GALLIUM_AU_MAIN_TYPE     kAudioUnitType_MusicEffect)
+endif()
+
+# -----------------------------------------------------------------------------
+# Whether the build tries to auto-copy the finished plugin into the system
+# VST3/AU folder. Defaults OFF: on Windows, that folder
+# (C:\Program Files\Common Files\VST3) needs admin rights to write to, and a
+# plain terminal build will otherwise fail at the very last step -- after
+# everything has already compiled successfully -- with a permission-denied
+# error from the copy itself. Point your DAW at
+# build/Gallium_artefacts/Release/VST3/ as an extra plugin-scan folder
+# instead (most hosts support this in their plugin-path preferences): it
+# needs setting up once, never needs an elevated terminal, and picks up
+# every future rebuild automatically with no copy step at all. Turn this
+# back on with -DGALLIUM_COPY_PLUGIN_AFTER_BUILD=ON if you'd rather have it
+# installed to the standard location (e.g. you're already building from an
+# elevated terminal, or you're on macOS/Linux where this is less commonly a
+# problem).
+# -----------------------------------------------------------------------------
+option(GALLIUM_COPY_PLUGIN_AFTER_BUILD
+    "Auto-copy the built plugin into the system VST3/AU folder. See the comment above this option in CMakeLists.txt."
+    OFF)
+
+juce_add_plugin(Gallium
+    COMPANY_NAME                "GalliumProject"
+    BUNDLE_ID                   "com.galliumproject.gallium"
+    PLUGIN_MANUFACTURER_CODE    Galm
+    PLUGIN_CODE                 ${GALLIUM_PLUGIN_CODE}
+    FORMATS                     ${GALLIUM_FORMATS}
+    PRODUCT_NAME                "${GALLIUM_PRODUCT_NAME}"
+    IS_SYNTH                    ${GALLIUM_IS_SYNTH}
+    NEEDS_MIDI_INPUT             TRUE
+    NEEDS_MIDI_OUTPUT            FALSE
+    IS_MIDI_EFFECT               FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS  FALSE
+    VST3_CATEGORIES              ${GALLIUM_VST3_CATEGORIES}
+    AU_MAIN_TYPE                 ${GALLIUM_AU_MAIN_TYPE}
+    COPY_PLUGIN_AFTER_BUILD      ${GALLIUM_COPY_PLUGIN_AFTER_BUILD}
+)
+
+juce_generate_juce_header(Gallium)
+
+add_subdirectory(Source)
+
+target_compile_definitions(Gallium
+    PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+        JUCE_DISPLAY_SPLASH_SCREEN=0
+        JUCE_STRICT_REFCOUNTEDPOINTER=1
+)
+
+target_link_libraries(Gallium
+    PRIVATE
+        juce::juce_audio_utils
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags
+)

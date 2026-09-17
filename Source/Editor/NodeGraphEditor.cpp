@@ -1,0 +1,244 @@
+#include "NodeGraphEditor.h"
+#include "../Graph/NodeTypes.h"
+
+#include <cmath>
+#include <functional>
+#include <vector>
+
+namespace gallium::editor
+{
+
+NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChanged)
+    : canvas (graphToDisplay, std::move (onGraphChanged))
+{
+    addAndMakeVisible (canvas);
+
+    // Position MUST stay (0,0) -- see the class comment and CanvasGeometry.h
+    // for why. Only the size is large.
+    canvas.setBounds (0, 0, (int) gallium::canvasWorldExtent, (int) gallium::canvasWorldExtent);
+
+    canvas.onRequestDeleteNodeConfirmation = [this] (const juce::String& nodeId, const juce::String& nodeName)
+    {
+        if (onRequestDeleteNodeConfirmation)
+            onRequestDeleteNodeConfirmation (nodeId, nodeName);
+    };
+
+    // Needed for keyPressed() (Ctrl+C/Ctrl+V) to ever actually fire --
+    // grabbed explicitly in mouseDown() below, since JUCE doesn't hand a
+    // component keyboard focus just for being clicked on unless it asks.
+    setWantsKeyboardFocus (true);
+}
+
+void NodeGraphEditor::refreshFromGraph()
+{
+    canvas.refreshFromGraph();
+}
+
+void NodeGraphEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colour (0xff141417));
+
+    if (isMarqueeSelecting)
+    {
+        const float x1 = juce::jmin (marqueeStartScreen.x, marqueeCurrentScreen.x);
+        const float y1 = juce::jmin (marqueeStartScreen.y, marqueeCurrentScreen.y);
+        const float x2 = juce::jmax (marqueeStartScreen.x, marqueeCurrentScreen.x);
+        const float y2 = juce::jmax (marqueeStartScreen.y, marqueeCurrentScreen.y);
+        const juce::Rectangle<float> rect (x1, y1, x2 - x1, y2 - y1);
+
+        g.setColour (juce::Colour (0xff4fa3e0).withAlpha (0.15f));
+        g.fillRect (rect);
+        g.setColour (juce::Colour (0xff4fa3e0));
+        g.drawRect (rect, 1.0f);
+    }
+}
+
+void NodeGraphEditor::resized()
+{
+    // canvas's bounds are fixed (see the constructor) and don't depend on
+    // this viewport's size -- only the transform does.
+    applyTransform();
+}
+
+void NodeGraphEditor::mouseDown (const juce::MouseEvent& e)
+{
+    grabKeyboardFocus(); // so a subsequent Ctrl+C/Ctrl+V (see keyPressed()) actually reaches this component
+
+    if (e.mods.isPopupMenu())
+    {
+        showAddNodeMenu (e.position);
+        return;
+    }
+
+    if (e.mods.isCommandDown())
+    {
+        // A rubber-band multi-select -- a plain drag here is already
+        // panning (see below), so ctrl/cmd is what distinguishes the two,
+        // matching ctrl-click's own role for selecting individual nodes
+        // one at a time.
+        isMarqueeSelecting = true;
+        marqueeStartScreen = e.position;
+        marqueeCurrentScreen = e.position;
+        canvas.beginMarqueeSelect();
+        repaint();
+        return;
+    }
+
+    // A plain click on empty space deselects everything -- distinguishes
+    // "start a fresh pan" from "keep working with my current selection",
+    // which both ctrl-drag (marquee) and ctrl-clicking a node preserve
+    // instead.
+    canvas.clearSelection();
+
+    isPanning = true;
+    panStartMouse = e.position;
+    panStartOrigin = targetOrigin;
+}
+
+void NodeGraphEditor::mouseDrag (const juce::MouseEvent& e)
+{
+    if (isMarqueeSelecting)
+    {
+        marqueeCurrentScreen = e.position;
+
+        const auto worldStart = screenToWorld (marqueeStartScreen);
+        const auto worldCurrent = screenToWorld (marqueeCurrentScreen);
+        const float x1 = juce::jmin (worldStart.x, worldCurrent.x);
+        const float y1 = juce::jmin (worldStart.y, worldCurrent.y);
+        const float x2 = juce::jmax (worldStart.x, worldCurrent.x);
+        const float y2 = juce::jmax (worldStart.y, worldCurrent.y);
+
+        canvas.updateMarqueeSelect (juce::Rectangle<float> (x1, y1, x2 - x1, y2 - y1));
+        repaint();
+        return;
+    }
+
+    if (! isPanning)
+        return;
+
+    const auto screenDelta = e.position - panStartMouse;
+    const auto worldDelta = screenDelta / targetZoom;
+
+    targetOrigin = panStartOrigin - worldDelta;
+    currentOrigin = targetOrigin; // direct 1:1 while dragging -- no easing lag
+
+    applyTransform();
+}
+
+void NodeGraphEditor::mouseUp (const juce::MouseEvent&)
+{
+    if (isMarqueeSelecting)
+    {
+        isMarqueeSelecting = false;
+        repaint(); // clears the rectangle itself; the selection it produced stays as-is
+        return;
+    }
+
+    isPanning = false;
+}
+
+void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    const float newTargetZoom =
+        juce::jlimit (minZoom, maxZoom, targetZoom * std::pow (2.0f, wheel.deltaY * zoomSensitivity));
+
+    // Keep whatever world point is currently under the mouse fixed on
+    // screen as zoom changes. Based on the *target* transform, not the
+    // currently-animating one, so a burst of scroll events composes
+    // correctly instead of fighting the in-progress easing.
+    const auto worldUnderMouse = targetOrigin + e.position / targetZoom;
+    targetZoom = newTargetZoom;
+    targetOrigin = worldUnderMouse - e.position / targetZoom;
+
+    startTimerHz (60);
+}
+
+bool NodeGraphEditor::keyPressed (const juce::KeyPress& key)
+{
+    if (key.getModifiers().isCommandDown() && key.isKeyCode ('C'))
+    {
+        canvas.copySelectedToClipboard();
+        return true;
+    }
+
+    if (key.getModifiers().isCommandDown() && key.isKeyCode ('V'))
+    {
+        // Pastes centred on wherever the middle of the current view
+        // happens to be, not literally under the mouse -- simpler, and
+        // avoids a paste landing somewhere unexpected if the cursor
+        // isn't actually over the canvas when the shortcut is pressed.
+        canvas.pasteFromClipboard (screenToWorld (getLocalBounds().getCentre().toFloat()));
+        return true;
+    }
+
+    return false;
+}
+
+juce::Point<float> NodeGraphEditor::screenToWorld (juce::Point<float> screenPos) const
+{
+    return targetOrigin + screenPos / targetZoom;
+}
+
+void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
+{
+    const auto worldPos = screenToWorld (screenPos);
+
+    const std::vector<gallium::NodeType> types {
+        gallium::NodeType::oscillator,  gallium::NodeType::constant,     gallium::NodeType::audioOutput,
+        gallium::NodeType::audioInput,  gallium::NodeType::math,         gallium::NodeType::filter,
+        gallium::NodeType::range,       gallium::NodeType::delay,       gallium::NodeType::feedback,
+        gallium::NodeType::sampler,     gallium::NodeType::visualizer,  gallium::NodeType::random
+    };
+
+    juce::PopupMenu menu;
+    for (int i = 0; i < (int) types.size(); ++i)
+    {
+        const bool enabled = canvas.canAddNode (types[(size_t) i]);
+        auto label = gallium::nodeTypeToString (types[(size_t) i]);
+        if (! enabled)
+            label += " (only one allowed)";
+        menu.addItem (i + 1, label, enabled);
+    }
+
+    const auto globalPos = localPointToGlobal (screenPos.roundToInt());
+
+    // SafePointer guards against the editor window closing while the async
+    // menu is still open -- the callback can fire well after this function
+    // returns, so `this` (and therefore `canvas`) might not exist anymore.
+    menu.showMenuAsync (
+        juce::PopupMenu::Options().withTargetScreenArea (juce::Rectangle<int> (globalPos.x, globalPos.y, 1, 1)),
+        [safeThis = juce::Component::SafePointer<NodeGraphEditor> (this), types, worldPos] (int result)
+        {
+            if (safeThis == nullptr || result <= 0 || result > (int) types.size())
+                return;
+
+            safeThis->canvas.addNodeAt (types[(size_t) (result - 1)], worldPos);
+        });
+}
+
+void NodeGraphEditor::timerCallback()
+{
+    currentZoom += (targetZoom - currentZoom) * easing;
+    currentOrigin += (targetOrigin - currentOrigin) * easing;
+
+    const bool zoomSettled = std::abs (targetZoom - currentZoom) < 0.001f;
+    const bool originSettled = currentOrigin.getDistanceFrom (targetOrigin) < 0.05f;
+
+    if (zoomSettled && originSettled)
+    {
+        currentZoom = targetZoom;
+        currentOrigin = targetOrigin;
+        stopTimer();
+    }
+
+    applyTransform();
+}
+
+void NodeGraphEditor::applyTransform()
+{
+    canvas.setTransform (juce::AffineTransform::scale (currentZoom)
+                              .translated (-currentOrigin.x * currentZoom, -currentOrigin.y * currentZoom));
+    canvas.repaint();
+}
+
+} // namespace gallium::editor
