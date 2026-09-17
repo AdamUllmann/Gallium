@@ -1789,5 +1789,3 @@ Roughly in the order they'd unblock the most:
   rather than a small addition.
 - Band-limited oscillator waveforms (PolyBLEP or similar) — the naive
   saw/square/triangle here will alias at higher frequencies.
-#   G a l l i u m  
- 
