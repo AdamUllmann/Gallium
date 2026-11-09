@@ -54,7 +54,26 @@ class NodeGraphEditor : public juce::Component,
                          private juce::Timer
 {
 public:
-    NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChanged);
+    NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChanged,
+                     NodeComponentContext context, bool isSubgraphView);
+
+    /** Passthrough to the underlying canvas -- see NodeGraphCanvas::addNewSubgraphAt(). */
+    void addNewSubgraphAt (const juce::String& name, juce::Point<float> worldPos) { canvas.addNewSubgraphAt (name, worldPos); }
+    void addLinkedSubgraphAt (const juce::String& definitionId, juce::Point<float> worldPos) { canvas.addLinkedSubgraphAt (definitionId, worldPos); }
+
+    /** "Subgraphs > New Graph..." in the add-node menu -- GraphEditorPanel asks for a name, then calls addNewSubgraphAt(). */
+    std::function<void (juce::Point<float> worldPos)> onRequestNewGraph;
+
+    /** "Subgraphs > From File..." -- GraphEditorPanel picks and imports a file, then calls addLinkedSubgraphAt(). */
+    std::function<void (juce::Point<float> worldPos)> onRequestImportGraph;
+
+    /** Relayed from the canvas -- see NodeGraphCanvas::onError. */
+    std::function<void (const juce::String& title, const juce::String& message)> onError;
+
+    /** The view's current pan/zoom, so GraphEditorPanel can restore it when you come back to a graph. */
+    struct ViewState { float zoom = 1.0f; juce::Point<float> origin { gallium::canvasWorldCenter, gallium::canvasWorldCenter }; };
+    ViewState getViewState() const noexcept { return { targetZoom, targetOrigin }; }
+    void setViewState (const ViewState& state);
 
     /** Rebuilds node components from the graph's current node list -- call after a wholesale graph replacement (e.g. GraphEditorPanel after a text-mode save). Message-thread only. */
     void refreshFromGraph();

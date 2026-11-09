@@ -21,6 +21,10 @@ target_sources(Gallium
         Editor/FilterResponseGraph.h
         Editor/GraphEditorPanel.cpp
         Editor/GraphEditorPanel.h
+        Editor/GraphExplorer.cpp
+        Editor/GraphExplorer.h
+        Editor/GraphIONodeComponents.cpp
+        Editor/GraphIONodeComponents.h
         Editor/MacroLinkController.h
         Editor/MacroLinkableSlider.cpp
         Editor/MacroLinkableSlider.h
@@ -50,10 +54,14 @@ target_sources(Gallium
         Editor/SamplerNodeComponent.h
         Editor/SampleWaveformDisplay.cpp
         Editor/SampleWaveformDisplay.h
+        Editor/SubgraphNodeComponent.cpp
+        Editor/SubgraphNodeComponent.h
 
         Graph/BlockContext.h
         Graph/CanvasGeometry.h
         Graph/GraphEngine.cpp
+        Graph/GraphLibrary.cpp
+        Graph/GraphLibrary.h
         Graph/GraphEngine.h
         Graph/GraphText.cpp
         Graph/GraphText.h
@@ -70,6 +78,8 @@ target_sources(Gallium
         Graph/NodeGraph.h
         Graph/NodeTypes.cpp
         Graph/NodeTypes.h
+        Graph/Project.cpp
+        Graph/Project.h
         Graph/RenderSequence.h
         Graph/TempoSync.cpp
         Graph/TempoSync.h
@@ -87,6 +97,8 @@ target_sources(Gallium
         Nodes/FeedbackNode.h
         Nodes/FilterNode.cpp
         Nodes/FilterNode.h
+        Nodes/GraphIONodes.cpp
+        Nodes/GraphIONodes.h
         Nodes/MathNode.cpp
         Nodes/MathNode.h
         Nodes/OscillatorNode.cpp
@@ -97,6 +109,8 @@ target_sources(Gallium
         Nodes/RangeNode.h
         Nodes/SamplerNode.cpp
         Nodes/SamplerNode.h
+        Nodes/SubgraphNode.cpp
+        Nodes/SubgraphNode.h
         Nodes/VisualizerNode.cpp
         Nodes/VisualizerNode.h
 )

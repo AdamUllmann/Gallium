@@ -4,6 +4,7 @@
 #include "../Graph/NodeGraph.h"
 #include "../Graph/NodeTypes.h"
 #include "NodeComponent.h"
+#include "NodeComponentFactory.h"
 #include "MacroLinkController.h"
 
 #include <functional>
@@ -52,12 +53,27 @@ class NodeGraphCanvas : public juce::Component,
                          private NodeComponent::Listener
 {
 public:
-    NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback);
+    /** isSubgraphView: this canvas shows a subgraph's inner graph rather than the root -- an Audio Out can't be added there (only the root's reaches the host). */
+    NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback,
+                     NodeComponentContext context, bool isSubgraphView);
+
+    gallium::NodeGraph& getGraph() noexcept { return graph; }
+    bool isShowingSubgraph() const noexcept { return subgraphView; }
+    gallium::Project* getProject() const noexcept { return componentContext.project; }
+
+    /** A node linked to the saved graph `definitionId`, at worldPos. */
+    void addLinkedSubgraphAt (const juce::String& definitionId, juce::Point<float> worldPos);
+
+    /** A brand-new (draft) graph called `name` and a node using it, at worldPos. */
+    void addNewSubgraphAt (const juce::String& name, juce::Point<float> worldPos);
+
+    /** Shown when adding a subgraph fails (e.g. a broken definition) -- GraphEditorPanel puts it in its message overlay. */
+    std::function<void (const juce::String& title, const juce::String& message)> onError;
 
     /** Re-reads the graph's current node list and rebuilds child components. Message-thread only. */
     void refreshFromGraph();
 
-    /** False only for NodeType::audioOutput once one already exists in the graph. */
+    /** False for NodeType::audioOutput once one already exists in the graph, or in a subgraph view; always false for NodeType::subgraph (see addLinkedSubgraphAt()). */
     bool canAddNode (gallium::NodeType type) const;
 
     /** Creates a node of `type` at `worldPos`, adds it to the graph, and notifies the audio engine. No-op if !canAddNode(type). */
@@ -147,6 +163,8 @@ private:
 
     gallium::NodeGraph& graph;
     std::function<void()> onGraphChanged;
+    NodeComponentContext componentContext;
+    bool subgraphView = false;
     std::vector<std::unique_ptr<NodeComponent>> nodeComponents;
     MacroLinkController linkController;
 

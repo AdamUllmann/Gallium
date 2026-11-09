@@ -2,28 +2,121 @@
 #include "../Graph/GraphText.h"
 #include "../Graph/GraphState.h"
 #include "../Graph/DefaultPatch.h"
+#include "../Nodes/AudioOutputNode.h"
+#include "../Nodes/SubgraphNode.h"
 
 namespace gallium::editor
 {
 
-GraphEditorPanel::GraphEditorPanel (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback, gallium::MacroParameterPool& macroParameterPoolToUse)
-    : graph (graphToDisplay),
-      macroParameterPool (macroParameterPoolToUse),
-      onGraphChanged (onGraphChangedCallback),
-      nodeEditor (graphToDisplay, onGraphChangedCallback),
-      macroToolbar (graphToDisplay, nodeEditor.getLinkController(), macroParameterPoolToUse)
+// ---------------------------------------------------------------------------
+// Breadcrumb: "Main > Filter Bank > Band", each segment clickable.
+
+class GraphEditorPanel::Breadcrumb : public juce::Component
 {
-    newButton.setTooltip ("Clear the graph, leaving just an Audio Out node");
+public:
+    explicit Breadcrumb (GraphEditorPanel& ownerPanel) : owner (ownerPanel) {}
+
+    void update()
+    {
+        buttons.clear();
+        separators.clear();
+
+        const auto& path = owner.currentPath;
+        for (int depth = 0; depth <= path.size(); ++depth)
+        {
+            gallium::GraphPath prefix;
+            for (int i = 0; i < depth; ++i)
+                prefix.add (path[i]);
+
+            if (depth > 0)
+            {
+                auto sep = std::make_unique<juce::Label> (juce::String(), juce::String::fromUTF8 ("\xe2\x80\xba")); // ›
+                sep->setColour (juce::Label::textColourId, juce::Colours::grey);
+                sep->setJustificationType (juce::Justification::centred);
+                addAndMakeVisible (*sep);
+                separators.push_back (std::move (sep));
+            }
+
+            auto name = owner.project.getDisplayName (prefix);
+            const auto status = owner.project.getStatus (prefix);
+            if (status == gallium::Project::Status::modified)
+                name += "  (modified)";
+            else if (status == gallium::Project::Status::unsaved)
+                name += "  (unsaved)";
+
+            auto b = std::make_unique<juce::TextButton> (name);
+            const bool isLast = depth == path.size();
+            b->setColour (juce::TextButton::buttonColourId, isLast ? juce::Colour (0xff2f4a66) : juce::Colour (0xff2a2a32));
+            b->setTooltip (isLast ? "The graph you're editing" : "Go back up to this graph");
+            b->onClick = [this, prefix] { owner.showGraphAsync (prefix); };
+            addAndMakeVisible (*b);
+            buttons.push_back (std::move (b));
+        }
+
+        resized();
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+        size_t sepIndex = 0;
+
+        for (size_t i = 0; i < buttons.size(); ++i)
+        {
+            if (i > 0 && sepIndex < separators.size())
+                separators[sepIndex++]->setBounds (area.removeFromLeft (14));
+
+            auto& b = *buttons[i];
+            const int w = juce::jmin (220, b.getBestWidthForHeight (area.getHeight()) + 16);
+            b.setBounds (area.removeFromLeft (juce::jmin (w, area.getWidth())));
+        }
+    }
+
+private:
+    GraphEditorPanel& owner;
+    std::vector<std::unique_ptr<juce::TextButton>> buttons;
+    std::vector<std::unique_ptr<juce::Label>> separators;
+};
+
+// ---------------------------------------------------------------------------
+
+GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::function<void()> onGraphChangedCallback, gallium::MacroParameterPool& macroParameterPoolToUse)
+    : project (projectToEdit),
+      macroParameterPool (macroParameterPoolToUse),
+      notifyEngine (std::move (onGraphChangedCallback)),
+      explorer (projectToEdit)
+{
+    explorerButton.setTooltip ("Show or hide the graph explorer");
+    explorerButton.setClickingTogglesState (true);
+    explorerButton.setToggleState (true, juce::dontSendNotification);
+    explorerButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff35506a));
+    explorerButton.onClick = [this]
+    {
+        explorerVisible = explorerButton.getToggleState();
+        explorer.setVisible (explorerVisible);
+        resized();
+    };
+    addAndMakeVisible (explorerButton);
+
+    newButton.setTooltip ("Start a new project: an empty graph with just an Audio Out node");
     newButton.onClick = [this] { requestNew(); };
     addAndMakeVisible (newButton);
 
-    loadFileButton.setTooltip ("Load a patch from a JSON file on disk");
+    loadFileButton.setTooltip ("Load a project, a graph, or a patch from a JSON file on disk");
     loadFileButton.onClick = [this] { requestLoad(); };
     addAndMakeVisible (loadFileButton);
 
-    saveFileButton.setTooltip ("Save the current patch to a JSON file on disk");
-    saveFileButton.onClick = [this] { requestSaveToFile(); };
+    saveFileButton.setTooltip ("Save the project, or the graph you're in");
+    saveFileButton.onClick = [this] { showSaveMenu(); };
     addAndMakeVisible (saveFileButton);
+
+    breadcrumb = std::make_unique<Breadcrumb> (*this);
+    addAndMakeVisible (*breadcrumb);
+
+    statusLabel.setFont (juce::Font (12.0f));
+    statusLabel.setColour (juce::Label::textColourId, juce::Colours::grey);
+    statusLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (statusLabel);
 
     addAndMakeVisible (modeToggle);
     modeToggle.setTextMode (false, false); // explicit initial state: Nodes, no animation -- see ModeToggle.h, its logical and visual defaults don't agree on their own
@@ -35,23 +128,10 @@ GraphEditorPanel::GraphEditorPanel (gallium::NodeGraph& graphToDisplay, std::fun
             switchToNodeMode();
     };
 
-    // A macro's colour (or removal) changed something a port dot's own
-    // paint() -- and every MacroLinkableSlider's own overlay -- reads, so
-    // repaint so that's reflected immediately rather than waiting for
-    // some unrelated canvas repaint to happen to catch it.
-    macroToolbar.onMacrosChanged = [this] { nodeEditor.repaint(); };
-
-    macroToolbar.onRequestDeleteConfirmation = [this] (const juce::String& macroId, const juce::String& macroName)
-    {
-        requestDeleteMacro (macroId, macroName);
-    };
-    addAndMakeVisible (macroToolbar);
-
-    nodeEditor.onRequestDeleteNodeConfirmation = [this] (const juce::String& nodeId, const juce::String& nodeName)
-    {
-        requestDeleteNode (nodeId, nodeName);
-    };
-    addAndMakeVisible (nodeEditor);
+    explorer.onNavigate = [this] (const gallium::GraphPath& path) { showGraph (path); };
+    explorer.onGraphContextMenu = [this] (const gallium::GraphPath& path, juce::Point<int> pos) { showGraphMenu (path, pos); };
+    explorer.onSavedGraphContextMenu = [this] (const juce::String& id, juce::Point<int> pos) { showSavedGraphMenu (id, pos); };
+    addAndMakeVisible (explorer);
 
     textEditor.setMultiLine (true, true);
     textEditor.setReturnKeyStartsNewLine (true);
@@ -69,6 +149,203 @@ GraphEditorPanel::GraphEditorPanel (gallium::NodeGraph& graphToDisplay, std::fun
     addChildComponent (errorLabel);
 
     addChildComponent (confirmOverlay); // last: on top when shown; starts hidden
+
+    showGraph ({});
+    startTimerHz (4);
+}
+
+GraphEditorPanel::~GraphEditorPanel()
+{
+    stopTimer();
+    macroToolbar.reset(); // before the canvas whose link controller it references
+    nodeEditor.reset();
+}
+
+gallium::NodeGraph& GraphEditorPanel::currentGraph() const
+{
+    if (auto* g = project.resolve (currentPath))
+        return *g;
+    return project.getRoot();
+}
+
+void GraphEditorPanel::paint (juce::Graphics& g)
+{
+    juce::ignoreUnused (g);
+}
+
+// -- Which graph is shown ------------------------------------------------------
+
+void GraphEditorPanel::showGraphAsync (const gallium::GraphPath& path)
+{
+    // Navigation destroys the canvas -- deferred so a click handler inside
+    // it (a Subgraph node's Open button, a breadcrumb button) has returned
+    // before its component goes away.
+    juce::MessageManager::callAsync ([safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path]
+    {
+        if (safeThis != nullptr)
+            safeThis->showGraph (path);
+    });
+}
+
+void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
+{
+    const auto path = project.truncateToValid (requestedPath);
+
+    if (nodeEditor != nullptr)
+        viewStates[currentPath.joinIntoString ("/")] = nodeEditor->getViewState();
+
+    // Leaving text mode without applying is always safe -- see switchToNodeMode().
+    if (textEditor.isVisible())
+        switchToNodeMode();
+
+    macroToolbar.reset();
+    nodeEditor.reset();
+
+    currentPath = path;
+    auto& graph = currentGraph();
+
+    NodeComponentContext context;
+    context.project = &project;
+    context.openSubgraph = [this] (const juce::String& nodeId)
+    {
+        auto childPath = currentPath;
+        childPath.add (nodeId);
+        showGraphAsync (childPath);
+    };
+
+    nodeEditor = std::make_unique<NodeGraphEditor> (graph, [this] { handleGraphEdited(); }, context, isInSubgraph());
+    nodeEditor->onRequestDeleteNodeConfirmation = [this] (const juce::String& nodeId, const juce::String& nodeName)
+    {
+        requestDeleteNode (nodeId, nodeName);
+    };
+    nodeEditor->onRequestNewGraph = [this] (juce::Point<float> worldPos) { requestNewGraphAt (worldPos); };
+    nodeEditor->onRequestImportGraph = [this] (juce::Point<float> worldPos) { requestImportGraphAt (worldPos); };
+    nodeEditor->onError = [this] (const juce::String& title, const juce::String& message) { showError (title, message); };
+
+    macroToolbar = std::make_unique<MacroToolbar> (graph, nodeEditor->getLinkController(),
+                                                   isInSubgraph() ? nullptr : &macroParameterPool);
+
+    // A macro's colour (or removal) changed something a port dot's own
+    // paint() -- and every MacroLinkableSlider's own overlay -- reads, so
+    // repaint so that's reflected immediately. Adding/removing one inside
+    // a subgraph also changes its node's knobs, hence the edit check.
+    macroToolbar->onMacrosChanged = [this]
+    {
+        if (nodeEditor != nullptr)
+            nodeEditor->repaint();
+        handleGraphEdited();
+    };
+    macroToolbar->onRequestDeleteConfirmation = [this] (const juce::String& macroId, const juce::String& macroName)
+    {
+        requestDeleteMacro (macroId, macroName);
+    };
+
+    if (isInSubgraph())
+    {
+        // A subgraph macro's value lives on its Subgraph node's matching
+        // socket -- turning the knob here sets that (when it's a plain
+        // value; a wired/MIDI/macro-driven socket wins).
+        macroToolbar->onSetValue = [this] (gallium::Macro& macro, float value)
+        {
+            if (auto* node = project.resolveNode (currentPath))
+                for (int i = 0; i < (int) node->inputs.size(); ++i)
+                    if (node->getInputKey (i) == "macro:" + macro.id)
+                        if (node->inputs[(size_t) i]->mode.load() == gallium::InputSourceMode::constant)
+                        {
+                            node->inputs[(size_t) i]->constantValue = value;
+                            macro.value = value; // shown immediately, even before the next audio block
+                        }
+        };
+    }
+
+    addAndMakeVisible (*macroToolbar);
+    addAndMakeVisible (*nodeEditor);
+
+    if (auto it = viewStates.find (currentPath.joinIntoString ("/")); it != viewStates.end())
+        nodeEditor->setViewState (it->second);
+
+    breadcrumb->update();
+    explorer.setCurrentPath (currentPath);
+    setStatus ({});
+
+    confirmOverlay.toFront (false);
+    resized();
+}
+
+void GraphEditorPanel::refreshFromGraph()
+{
+    viewStates.clear();
+    showGraph (currentPath);
+}
+
+// -- Edits ----------------------------------------------------------------------
+
+void GraphEditorPanel::handleGraphEdited()
+{
+    const auto check = project.detectEdits (currentPath);
+
+    if (notifyEngine)
+        notifyEngine();
+
+    afterEditCheck (check);
+}
+
+void GraphEditorPanel::afterEditCheck (const gallium::Project::EditCheck& check)
+{
+    // Only ever nodes *above* the graph on screen get replaced or forked,
+    // so the canvas itself never needs rebuilding here -- which matters,
+    // since this can run in the middle of a drag on it.
+    if (check.forked || check.rebuilt || check.renamed)
+    {
+        breadcrumb->update();
+        explorer.refresh();
+        resized();
+    }
+}
+
+void GraphEditorPanel::timerCallback()
+{
+    if (! isInSubgraph())
+        return;
+
+    // Edits that don't announce themselves: a knob turned, a value typed,
+    // a Graph Input renamed.
+    const auto check = project.detectEdits (currentPath);
+
+    if (check.rebuilt && notifyEngine)
+        notifyEngine();
+
+    afterEditCheck (check);
+}
+
+void GraphEditorPanel::setStatus (const juce::String& text)
+{
+    statusLabel.setText (text, juce::dontSendNotification);
+}
+
+void GraphEditorPanel::showError (const juce::String& title, const juce::String& message)
+{
+    confirmOverlay.showMessage (title, message, "OK", nullptr);
+}
+
+// -- Layout ---------------------------------------------------------------------
+
+void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
+{
+    modeToggle.setBounds (row.removeFromRight (140));
+    row.removeFromRight (8);
+
+    explorerButton.setBounds (row.removeFromLeft (64));
+    row.removeFromLeft (10);
+    newButton.setBounds (row.removeFromLeft (52));
+    row.removeFromLeft (6);
+    loadFileButton.setBounds (row.removeFromLeft (52));
+    row.removeFromLeft (6);
+    saveFileButton.setBounds (row.removeFromLeft (56));
+    row.removeFromLeft (14);
+
+    statusLabel.setBounds (row.removeFromRight (juce::jmin (260, row.getWidth() / 3)));
+    breadcrumb->setBounds (row.reduced (0, 4));
 }
 
 void GraphEditorPanel::resized()
@@ -76,17 +353,14 @@ void GraphEditorPanel::resized()
     confirmOverlay.setBounds (getLocalBounds());
 
     auto area = getLocalBounds();
-
-    auto toggleRow = area.removeFromTop (36);
-    modeToggle.setBounds (toggleRow.removeFromRight (140));
-
-    newButton.setBounds (toggleRow.removeFromLeft (56));
-    toggleRow.removeFromLeft (6);
-    loadFileButton.setBounds (toggleRow.removeFromLeft (56));
-    toggleRow.removeFromLeft (6);
-    saveFileButton.setBounds (toggleRow.removeFromLeft (56));
-
+    layoutToolbar (area.removeFromTop (36));
     area.removeFromTop (8);
+
+    if (explorerVisible)
+    {
+        explorer.setBounds (area.removeFromLeft (explorerWidth));
+        area.removeFromLeft (8);
+    }
 
     // 100px, not a smaller round number: MacroWidget's own internal layout
     // (name row, gap, rotary, gap, bottom row, all inside this toolbar's
@@ -94,10 +368,12 @@ void GraphEditorPanel::resized()
     // fixed-height chrome before the rotary knob gets anything at all --
     // verified this arithmetic numerically before picking this number,
     // after an earlier, smaller height here left the knob just 4px tall.
-    macroToolbar.setBounds (area.removeFromTop (100));
+    if (macroToolbar != nullptr)
+        macroToolbar->setBounds (area.removeFromTop (100));
     area.removeFromTop (8);
 
-    nodeEditor.setBounds (area);
+    if (nodeEditor != nullptr)
+        nodeEditor->setBounds (area);
 
     auto errorRow = area.removeFromBottom (44);
     errorLabel.setBounds (errorRow);
@@ -110,18 +386,22 @@ void GraphEditorPanel::resized()
     textEditor.setBounds (area);
 }
 
+// -- Deleting -----------------------------------------------------------------
+
 void GraphEditorPanel::requestDeleteMacro (const juce::String& macroId, const juce::String& macroName)
 {
     pendingMacroDeleteId = macroId;
 
     confirmOverlay.show (
         "Delete macro \"" + macroName + "\"?",
-        "Every parameter currently attached to this macro reverts to its own plain constant value and default colour. This can't be undone.",
+        isInSubgraph()
+            ? "Every parameter attached to it reverts to its own plain value, and its knob disappears from this graph's Subgraph node (along with anything wired into it). This can't be undone."
+            : "Every parameter currently attached to this macro reverts to its own plain constant value and default colour. This can't be undone.",
         "Delete",
         [this] (bool confirmed)
         {
-            if (confirmed)
-                macroToolbar.deleteMacroConfirmed (pendingMacroDeleteId);
+            if (confirmed && macroToolbar != nullptr)
+                macroToolbar->deleteMacroConfirmed (pendingMacroDeleteId);
             pendingMacroDeleteId.clear();
         });
 }
@@ -130,17 +410,34 @@ void GraphEditorPanel::requestDeleteNode (const juce::String& nodeId, const juce
 {
     pendingNodeDeleteId = nodeId;
 
+    juce::String title = nodeName;
+    juce::String detail = "Every connection to or from this node is removed along with it. This can't be undone.";
+
+    if (auto* sub = dynamic_cast<gallium::SubgraphNode*> (currentGraph().findNode (nodeId)))
+    {
+        title = project.getDisplayName ([&] { auto p = currentPath; p.add (sub->id); return p; }());
+        const auto* def = project.getLibrary().find (sub->getDefinitionId());
+        if (def != nullptr && def->draft)
+            detail = "This graph isn't saved, so its contents are deleted along with the node. Every connection to or from it is removed too. This can't be undone.";
+        else
+            detail = "The saved graph stays in the project (Saved Graphs in the explorer); only this node and its connections are removed.";
+    }
+
     confirmOverlay.show (
-        "Delete \"" + nodeName + "\"?",
-        "Every connection to or from this node is removed along with it. This can't be undone.",
-        "Delete",
+        "Delete \"" + title + "\"?", detail, "Delete",
         [this] (bool confirmed)
         {
-            if (confirmed)
-                nodeEditor.deleteNodeConfirmed (pendingNodeDeleteId);
+            if (confirmed && nodeEditor != nullptr)
+            {
+                nodeEditor->deleteNodeConfirmed (pendingNodeDeleteId);
+                project.removeOrphanedDrafts();
+                explorer.refresh();
+            }
             pendingNodeDeleteId.clear();
         });
 }
+
+// -- Text mode ----------------------------------------------------------------
 
 void GraphEditorPanel::requestSwitchToTextMode()
 {
@@ -164,7 +461,8 @@ void GraphEditorPanel::switchToTextModeConfirmed()
     regenerateTextFromGraph();
 
     modeToggle.setTextMode (true, true);
-    nodeEditor.setVisible (false);
+    if (nodeEditor != nullptr)
+        nodeEditor->setVisible (false);
     textEditor.setVisible (true);
     saveButton.setVisible (true);
     errorLabel.setVisible (false);
@@ -173,7 +471,8 @@ void GraphEditorPanel::switchToTextModeConfirmed()
 void GraphEditorPanel::switchToNodeMode()
 {
     modeToggle.setTextMode (false, true);
-    nodeEditor.setVisible (true);
+    if (nodeEditor != nullptr)
+        nodeEditor->setVisible (true);
     textEditor.setVisible (false);
     saveButton.setVisible (false);
     errorLabel.setVisible (false);
@@ -181,7 +480,7 @@ void GraphEditorPanel::switchToNodeMode()
 
 void GraphEditorPanel::regenerateTextFromGraph()
 {
-    textEditor.setText (gallium::serializeGraphToText (graph), juce::dontSendNotification);
+    textEditor.setText (gallium::serializeGraphToText (currentGraph()), juce::dontSendNotification);
 }
 
 void GraphEditorPanel::requestSave()
@@ -203,7 +502,12 @@ void GraphEditorPanel::requestSave()
 
 void GraphEditorPanel::performSave()
 {
-    auto parsed = gallium::parseGraphFromText (textEditor.getText());
+    // Drafts' stored content must match their live instances before the
+    // text is re-parsed: a Subgraph node in the text is rebuilt from the
+    // library, not from the node it replaces.
+    project.syncDrafts();
+
+    auto parsed = gallium::parseGraphFromText (textEditor.getText(), project.makeParseContext());
 
     if (! parsed.success)
     {
@@ -212,54 +516,65 @@ void GraphEditorPanel::performSave()
         return; // graph is untouched -- parseGraphFromText never mutates it
     }
 
+    if (isInSubgraph())
+    {
+        for (auto& n : parsed.graph->getNodes())
+        {
+            if (dynamic_cast<gallium::AudioOutputNode*> (n.get()) != nullptr)
+            {
+                errorLabel.setText ("An Audio Out can't go inside a subgraph -- only the top-level graph's reaches the host. Use Graph Output nodes instead.",
+                                    juce::dontSendNotification);
+                errorLabel.setVisible (true);
+                return;
+            }
+        }
+    }
+
     errorLabel.setVisible (false);
 
-    replaceGraphContents (*parsed.graph);
+    replaceGraphContents (currentGraph(), *parsed.graph, ! isInSubgraph());
+    project.ensureDraftsHaveSingleOwner();
+    project.removeOrphanedDrafts();
 
-    if (onGraphChanged)
-        onGraphChanged();
-
-    refreshFromGraph();
+    handleGraphEdited();
+    showGraph (currentPath);
 }
 
-void GraphEditorPanel::replaceGraphContents (const gallium::NodeGraph& parsedGraph)
+void GraphEditorPanel::replaceGraphContents (gallium::NodeGraph& target, const gallium::NodeGraph& parsedGraph, bool isRoot)
 {
-    // Before graph.clear() below destroys the current macros: clears
+    // Before target.clear() below destroys the current macros: clears
     // every slot in the pool first, so the audio thread's own
     // syncFromHost() can never dereference one of them after they're
     // gone -- see MacroParameterPool::clearAllSlots()'s own comment.
-    macroParameterPool.clearAllSlots();
+    if (isRoot)
+        macroParameterPool.clearAllSlots();
 
-    graph.clear();
+    target.clear();
     for (auto& n : parsedGraph.getNodes())
-        graph.addNode (n);
+        target.addNode (n);
     for (auto& m : parsedGraph.getMacros())
-        graph.addMacro (m);
+    {
+        if (! isRoot)
+            m->hostSlot = -1;
+        target.addMacro (m);
+    }
 
     // Assigns a fresh hostSlot to any macro that came in without one
     // (parseGraphFromText()'s own schema doesn't carry it at all -- see
     // Macro::hostSlot's own comment for why) or with one that's missing/
-    // out of range/collided with another macro's (parseGraphState()'s
-    // own schema does carry it, but a hand-edited or foreign file could
-    // still have something invalid there), and republishes the pool's
-    // slot map to match -- which also repopulates everything
-    // clearAllSlots() above just cleared for any macro that already had
-    // a valid one and survived this round-trip unchanged.
-    macroParameterPool.reconcileSlots (graph);
+    // out of range/collided with another macro's, and republishes the
+    // pool's slot map to match.
+    if (isRoot)
+        macroParameterPool.reconcileSlots (target);
 }
 
-void GraphEditorPanel::refreshFromGraph()
-{
-    nodeEditor.refreshFromGraph();
-    macroToolbar.refreshFromGraph();
-    switchToNodeMode();
-}
+// -- New / Load -----------------------------------------------------------------
 
 void GraphEditorPanel::requestNew()
 {
     confirmOverlay.show (
-        "Start a new, empty patch?",
-        "This replaces the entire current graph with a single Audio Out node. Any unsaved work will be lost. This can't be undone.",
+        "Start a new, empty project?",
+        "This replaces the entire project -- every graph in it -- with a single Audio Out node. Any unsaved work will be lost. This can't be undone.",
         "New",
         [this] (bool confirmed)
         {
@@ -270,25 +585,29 @@ void GraphEditorPanel::requestNew()
 
 void GraphEditorPanel::performNew()
 {
-    // Same macro-slot discipline replaceGraphContents() documents -- see
-    // its own comment -- but there's no parsed source graph to pull
-    // nodes/macros from here, just resetGraphToDefaultPatch()'s own
-    // single node (which has no macros at all), so this doesn't go
-    // through that shared helper.
+    // The canvas shows nodes that are about to be destroyed -- tear it
+    // down first.
+    macroToolbar.reset();
+    nodeEditor.reset();
+
     macroParameterPool.clearAllSlots();
-    gallium::resetGraphToDefaultPatch (graph);
+    gallium::resetGraphToDefaultPatch (project.getRoot());
+    project.clearForNew();
+    lastProjectFile = juce::File();
 
-    if (onGraphChanged)
-        onGraphChanged();
+    if (notifyEngine)
+        notifyEngine();
 
-    refreshFromGraph();
+    viewStates.clear();
+    currentPath.clear();
+    showGraph ({});
 }
 
 void GraphEditorPanel::requestLoad()
 {
     confirmOverlay.show (
-        "Load a different patch?",
-        "This replaces the entire current graph with whatever's in the file you pick. Any unsaved work will be lost. This can't be undone.",
+        "Load a different project?",
+        "This replaces the entire project with whatever's in the file you pick -- a project file, a project folder's project.json, a single graph, or an older patch. Any unsaved work will be lost. This can't be undone.",
         "Load",
         [this] (bool confirmed)
         {
@@ -299,25 +618,15 @@ void GraphEditorPanel::requestLoad()
 
 void GraphEditorPanel::showLoadFileChooser()
 {
-    fileChooser = std::make_unique<juce::FileChooser> ("Load patch...", juce::File(), "*.json");
-    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    fileChooser = std::make_unique<juce::FileChooser> ("Load project...", lastProjectFile, "*.json");
+    const int chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
 
     // A named local, not `this` captured directly inside the async
-    // callback's own init-capture below -- see Editor/SamplerNodeComponent.cpp's
-    // own comment on the specific shape that reliably breaks MSVC (a
-    // lambda's init-capture constructing a SafePointer from `this`,
-    // where that lambda is itself nested inside another lambda that
-    // already captured [this]). This method's own body isn't lexically
-    // nested inside another lambda at all -- it's a plain member
-    // function, merely *called from* requestLoad()'s confirm callback
-    // rather than written inside it -- so this specific case wouldn't
-    // actually hit that bug regardless. Matching the same defensive
-    // shape everywhere costs nothing and removes the question entirely
-    // rather than relying on that distinction being reasoned through
-    // correctly next time this pattern gets copied somewhere new.
+    // callback's own init-capture -- see Editor/SamplerNodeComponent.cpp's
+    // own comment on the specific shape that reliably breaks MSVC.
     const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
 
-    fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+    fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
     {
         if (safeThis == nullptr)
             return;
@@ -332,37 +641,165 @@ void GraphEditorPanel::showLoadFileChooser()
 
 void GraphEditorPanel::performLoad (const juce::File& file)
 {
-    const auto text = file.loadFileAsString();
-    auto parsed = gallium::parseGraphState (text);
+    auto loaded = gallium::Project::loadFile (file);
 
-    if (! parsed.success)
+    if (! loaded.success)
     {
-        confirmOverlay.showMessage (
-            "Couldn't load patch",
-            "\"" + file.getFileName() + "\" couldn't be loaded:\n" + parsed.error,
-            "OK", nullptr);
+        showError ("Couldn't load", "\"" + file.getFileName() + "\" couldn't be loaded:\n" + loaded.error);
         return;
     }
 
-    replaceGraphContents (*parsed.graph);
+    macroToolbar.reset();
+    nodeEditor.reset();
 
-    if (onGraphChanged)
-        onGraphChanged();
+    replaceGraphContents (project.getRoot(), *loaded.root, true);
+    project.adopt (loaded);
+    lastProjectFile = file;
 
-    refreshFromGraph();
+    if (notifyEngine)
+        notifyEngine();
+
+    viewStates.clear();
+    currentPath.clear();
+    showGraph ({});
+    setStatus ("Loaded " + file.getFileName());
 }
 
-void GraphEditorPanel::requestSaveToFile()
-{
-    fileChooser = std::make_unique<juce::FileChooser> ("Save patch as...", juce::File(), "*.json");
-    const int flags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting;
+// -- Save menu & graph actions --------------------------------------------------
 
-    // See showLoadFileChooser()'s own comment on why this named local,
-    // not `this` captured inline, even though this method's own body
-    // isn't nested inside another lambda either.
+void GraphEditorPanel::showSaveMenu()
+{
+    const auto status = project.getStatus (currentPath);
+
+    juce::PopupMenu menu;
+    menu.addItem (1, "Save Project...");
+    menu.addSeparator();
+    menu.addSectionHeader ("This graph: " + project.getDisplayName (currentPath));
+
+    juce::String saveGraphLabel = "Save Graph...";
+    if (status == gallium::Project::Status::modified)      saveGraphLabel = "Save Changes as a New Graph...";
+    else if (status == gallium::Project::Status::saved)    saveGraphLabel = "Save a Copy as a New Graph...";
+
+    menu.addItem (2, saveGraphLabel, isInSubgraph());
+    menu.addItem (3, "Revert to Saved Graph", status == gallium::Project::Status::modified);
+    menu.addItem (4, "Export This Graph to a File...");
+    menu.addItem (5, "Rename This Graph...");
+
+    const auto original = originalStillInUse (currentPath);
+    if (original.isNotEmpty())
+        menu.addItem (6, "Use This Graph Everywhere \"" + project.getLibrary().find (original)->name + "\" Is Used...");
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&saveFileButton),
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path = currentPath, original] (int result)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            switch (result)
+            {
+                case 1: safeThis->requestSaveProject(); break;
+                case 2: safeThis->requestSaveGraph (path); break;
+                case 3: safeThis->requestRevert (path); break;
+                case 4: safeThis->requestExportGraph (path); break;
+                case 5: safeThis->requestRenameGraph (path); break;
+                case 6:
+                    if (auto* node = safeThis->project.resolveNode (path))
+                        safeThis->requestReplaceEverywhere (original, node->getDefinitionId());
+                    break;
+                default: break;
+            }
+        });
+}
+
+void GraphEditorPanel::showGraphMenu (const gallium::GraphPath& path, juce::Point<int> screenPos)
+{
+    const auto status = project.getStatus (path);
+
+    juce::PopupMenu menu;
+    menu.addItem (1, "Open");
+    menu.addItem (5, "Rename...");
+    if (! path.isEmpty())
+    {
+        menu.addItem (2, status == gallium::Project::Status::modified ? "Save Changes as a New Graph..."
+                       : status == gallium::Project::Status::saved   ? "Save a Copy as a New Graph..."
+                                                                     : "Save Graph...");
+        menu.addItem (3, "Revert to Saved Graph", status == gallium::Project::Status::modified);
+    }
+    menu.addItem (4, "Export to a File...");
+
+    const auto original = originalStillInUse (path);
+    if (original.isNotEmpty())
+        menu.addItem (6, "Use This Graph Everywhere \"" + project.getLibrary().find (original)->name + "\" Is Used...");
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ screenPos.x, screenPos.y, 1, 1 }),
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path, original] (int result)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            switch (result)
+            {
+                case 1: safeThis->showGraph (path); break;
+                case 2: safeThis->requestSaveGraph (path); break;
+                case 3: safeThis->requestRevert (path); break;
+                case 4: safeThis->requestExportGraph (path); break;
+                case 5: safeThis->requestRenameGraph (path); break;
+                case 6:
+                    if (auto* node = safeThis->project.resolveNode (path))
+                        safeThis->requestReplaceEverywhere (original, node->getDefinitionId());
+                    break;
+                default: break;
+            }
+        });
+}
+
+void GraphEditorPanel::showSavedGraphMenu (const juce::String& definitionId, juce::Point<int> screenPos)
+{
+    const bool unused = project.countInstances (definitionId) == 0;
+
+    juce::PopupMenu menu;
+    menu.addItem (1, "Rename...");
+    menu.addItem (2, unused ? "Delete" : "Delete (still in use)", unused);
+
+    // "Replace every use of this with ▸ <another saved graph>"
+    juce::PopupMenu replaceWith;
+    std::vector<juce::String> others;
+    for (auto* def : project.getLibrary().getSavedSortedByName())
+    {
+        if (def->id == definitionId)
+            continue;
+        replaceWith.addItem (100 + (int) others.size(), def->name);
+        others.push_back (def->id);
+    }
+    menu.addSubMenu ("Replace Every Use With", replaceWith, ! unused && ! others.empty());
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ screenPos.x, screenPos.y, 1, 1 }),
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), definitionId, others] (int result)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            if (result == 1)
+                safeThis->requestRenameSavedGraph (definitionId);
+            else if (result == 2)
+                safeThis->requestDeleteSavedGraph (definitionId);
+            else if (result >= 100 && result < 100 + (int) others.size())
+                safeThis->requestReplaceEverywhere (definitionId, others[(size_t) (result - 100)]);
+        });
+}
+
+void GraphEditorPanel::requestSaveProject()
+{
+    auto start = lastProjectFile;
+    if (start == juce::File())
+        start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                    .getChildFile (gallium::GraphLibrary::slugify (project.getRootName()) + ".json");
+
+    fileChooser = std::make_unique<juce::FileChooser> ("Save project as...", start, "*.json");
+    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting;
     const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
 
-    fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+    fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
     {
         if (safeThis == nullptr)
             return;
@@ -374,16 +811,281 @@ void GraphEditorPanel::requestSaveToFile()
         if (file.getFileExtension().isEmpty())
             file = file.withFileExtension ("json");
 
-        const auto json = gallium::serializeGraphState (safeThis->graph);
-
-        if (! file.replaceWithText (json))
+        juce::String error;
+        if (! safeThis->project.saveProject (file, error))
         {
-            safeThis->confirmOverlay.showMessage (
-                "Couldn't save patch",
-                "Failed to write to \"" + file.getFullPathName()
-                    + "\" -- check that the location is writable and there's enough disk space.",
-                "OK", nullptr);
+            safeThis->showError ("Couldn't save the project", error);
+            return;
         }
+
+        safeThis->lastProjectFile = file;
+        safeThis->explorer.refresh();
+        safeThis->setStatus ("Saved " + file.getFileName() + " + " + file.getFileNameWithoutExtension() + "/");
+    });
+}
+
+void GraphEditorPanel::requestSaveGraph (const gallium::GraphPath& path)
+{
+    if (path.isEmpty())
+    {
+        requestSaveProject();
+        return;
+    }
+
+    const auto status = project.getStatus (path);
+    const auto current = project.getDisplayName (path);
+    const auto suggestion = status == gallium::Project::Status::unsaved ? project.getLibrary().makeUniqueSavedName (current)
+                                                                        : project.getLibrary().makeUniqueSavedName (current + " 2");
+
+    const juce::String message = status == gallium::Project::Status::unsaved
+        ? "Saves this graph so you can place it again from Subgraphs > Existing Graph. Every node placed from it stays linked to it."
+        : "A saved graph never changes, so these edits are saved as a new graph with its own name. This node is linked to the new graph afterwards; nodes using the original keep it.";
+
+    confirmOverlay.showTextPrompt ("Save graph", message, suggestion, "Save",
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path] (bool confirmed, const juce::String& name)
+        {
+            if (safeThis == nullptr || ! confirmed)
+                return;
+
+            juce::String error;
+            if (! safeThis->project.saveAsNewGraph (path, name, error))
+            {
+                safeThis->showError ("Couldn't save the graph", error);
+                return;
+            }
+
+            safeThis->afterEditCheck ({ false, false, true });
+            safeThis->setStatus ("Saved graph \"" + name + "\"");
+        });
+}
+
+void GraphEditorPanel::requestRevert (const gallium::GraphPath& path)
+{
+    confirmOverlay.show ("Revert to the saved graph?",
+        "Every change made to this copy of \"" + project.getDisplayName (path) + "\" is thrown away, and the node is linked to the saved graph again. This can't be undone.",
+        "Revert",
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path] (bool confirmed)
+        {
+            if (safeThis == nullptr || ! confirmed)
+                return;
+
+            // The graph being reverted -- or one inside it -- may be on screen.
+            safeThis->macroToolbar.reset();
+            safeThis->nodeEditor.reset();
+
+            juce::String error;
+            const bool ok = safeThis->project.revertToSaved (path, error);
+
+            if (safeThis->notifyEngine)
+                safeThis->notifyEngine();
+
+            safeThis->showGraph (safeThis->currentPath);
+
+            if (! ok)
+                safeThis->showError ("Couldn't revert", error);
+        });
+}
+
+void GraphEditorPanel::requestExportGraph (const gallium::GraphPath& path)
+{
+    auto start = (lastProjectFile != juce::File() ? lastProjectFile.getParentDirectory()
+                                                  : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory))
+                     .getChildFile (gallium::GraphLibrary::slugify (project.getDisplayName (path)) + ".json");
+
+    fileChooser = std::make_unique<juce::FileChooser> ("Export graph as...", start, "*.json");
+    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting;
+    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
+
+    fileChooser->launchAsync (chooserFlags, [safeThis, path] (const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        auto file = fc.getResult();
+        if (file == juce::File())
+            return;
+
+        if (file.getFileExtension().isEmpty())
+            file = file.withFileExtension ("json");
+
+        juce::String error;
+        if (! safeThis->project.exportGraph (path, file, error))
+        {
+            safeThis->showError ("Couldn't export the graph", error);
+            return;
+        }
+
+        safeThis->setStatus ("Exported " + file.getFileName());
+    });
+}
+
+void GraphEditorPanel::requestRenameGraph (const gallium::GraphPath& path)
+{
+    if (path.isEmpty())
+    {
+        confirmOverlay.showTextPrompt ("Rename project", "The name of the top-level graph (and of the project).",
+            project.getRootName(), "Rename",
+            [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this)] (bool confirmed, const juce::String& name)
+            {
+                if (safeThis == nullptr || ! confirmed)
+                    return;
+                safeThis->project.setRootName (name);
+                safeThis->afterEditCheck ({ false, true, false });
+            });
+        return;
+    }
+
+    if (auto* node = project.resolveNode (path))
+        requestRenameSavedGraph (node->getDefinitionId());
+}
+
+void GraphEditorPanel::requestRenameSavedGraph (const juce::String& definitionId)
+{
+    const auto* def = project.getLibrary().find (definitionId);
+    if (def == nullptr)
+        return;
+
+    const int uses = project.countInstances (definitionId);
+    const juce::String message = (! def->draft && uses > 1)
+        ? "Renames it everywhere -- all " + juce::String (uses) + " nodes linked to it show the new name. (Renaming doesn't change the graph itself.)"
+        : juce::String ("Renaming doesn't change the graph itself.");
+
+    confirmOverlay.showTextPrompt ("Rename graph", message, def->name, "Rename",
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), definitionId] (bool confirmed, const juce::String& name)
+        {
+            if (safeThis == nullptr || ! confirmed)
+                return;
+
+            juce::String error;
+            if (! safeThis->project.renameDefinition (definitionId, name, error))
+            {
+                safeThis->showError ("Couldn't rename", error);
+                return;
+            }
+
+            safeThis->afterEditCheck ({ false, true, false });
+            if (safeThis->nodeEditor != nullptr)
+                safeThis->nodeEditor->repaint();
+        });
+}
+
+void GraphEditorPanel::requestDeleteSavedGraph (const juce::String& definitionId)
+{
+    const auto* def = project.getLibrary().find (definitionId);
+    if (def == nullptr)
+        return;
+
+    confirmOverlay.show ("Delete saved graph \"" + def->name + "\"?",
+        "It's removed from this project's saved graphs. Nothing uses it, so no node changes. This can't be undone.",
+        "Delete",
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), definitionId] (bool confirmed)
+        {
+            if (safeThis == nullptr || ! confirmed)
+                return;
+
+            juce::String error;
+            if (! safeThis->project.deleteUnusedDefinition (definitionId, error))
+                safeThis->showError ("Couldn't delete", error);
+
+            safeThis->explorer.refresh();
+        });
+}
+
+juce::String GraphEditorPanel::originalStillInUse (const gallium::GraphPath& path) const
+{
+    auto* node = project.resolveNode (path);
+    const auto* def = node != nullptr ? project.getLibrary().find (node->getDefinitionId()) : nullptr;
+    if (def == nullptr || def->draft || def->derivedFrom.isEmpty())
+        return {};
+
+    const auto* original = project.getLibrary().find (def->derivedFrom);
+    if (original == nullptr || original->draft || project.countInstances (original->id) == 0)
+        return {};
+
+    return original->id;
+}
+
+void GraphEditorPanel::requestReplaceEverywhere (const juce::String& fromId, const juce::String& toId)
+{
+    const auto* from = project.getLibrary().find (fromId);
+    const auto* to = project.getLibrary().find (toId);
+    if (from == nullptr || to == nullptr)
+        return;
+
+    const int uses = project.countInstances (fromId);
+
+    confirmOverlay.show ("Use \"" + to->name + "\" everywhere?",
+        "Every node using \"" + from->name + "\" (" + juce::String (uses) + ") switches to \"" + to->name
+            + "\", keeping its knob settings and cables wherever the two graphs have the same sockets. \""
+            + from->name + "\" itself stays in Saved Graphs. Nodes inside another saved graph are left alone.",
+        "Switch",
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), fromId, toId] (bool confirmed)
+        {
+            if (safeThis == nullptr || ! confirmed)
+                return;
+
+            // Nodes on screen may be replaced.
+            safeThis->macroToolbar.reset();
+            safeThis->nodeEditor.reset();
+
+            int skipped = 0;
+            juce::String error;
+            const int switched = safeThis->project.replaceEverywhere (fromId, toId, skipped, error);
+
+            if (safeThis->notifyEngine)
+                safeThis->notifyEngine();
+
+            safeThis->showGraph (safeThis->currentPath);
+
+            if (error.isNotEmpty())
+                safeThis->showError ("Couldn't switch every node", error);
+            else
+                safeThis->setStatus ("Switched " + juce::String (switched) + " node" + (switched == 1 ? "" : "s")
+                                     + (skipped > 0 ? " (" + juce::String (skipped) + " inside saved graphs left alone)" : juce::String()));
+        });
+}
+
+void GraphEditorPanel::requestNewGraphAt (juce::Point<float> worldPos)
+{
+    confirmOverlay.showTextPrompt ("New graph",
+        "A new, empty graph -- just a Graph Input wired to a Graph Output -- placed here as a Subgraph node. Open it to build it; Save it to reuse it.",
+        "New Graph", "Create",
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), worldPos] (bool confirmed, const juce::String& name)
+        {
+            if (safeThis == nullptr || ! confirmed || safeThis->nodeEditor == nullptr)
+                return;
+
+            safeThis->nodeEditor->addNewSubgraphAt (name.isEmpty() ? juce::String ("New Graph") : name, worldPos);
+            safeThis->explorer.refresh();
+        });
+}
+
+void GraphEditorPanel::requestImportGraphAt (juce::Point<float> worldPos)
+{
+    fileChooser = std::make_unique<juce::FileChooser> ("Use a graph from a file...", lastProjectFile, "*.json");
+    const int chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
+
+    fileChooser->launchAsync (chooserFlags, [safeThis, worldPos] (const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        const auto file = fc.getResult();
+        if (file == juce::File())
+            return;
+
+        juce::String definitionId, error;
+        if (! safeThis->project.importGraphFile (file, definitionId, error))
+        {
+            safeThis->showError ("Couldn't use that file", "\"" + file.getFileName() + "\" couldn't be loaded as a graph:\n" + error);
+            return;
+        }
+
+        if (safeThis->nodeEditor != nullptr)
+            safeThis->nodeEditor->addLinkedSubgraphAt (definitionId, worldPos);
+
+        safeThis->explorer.refresh();
     });
 }
 

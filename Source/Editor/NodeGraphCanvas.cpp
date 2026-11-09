@@ -2,6 +2,7 @@
 #include "NodeComponentFactory.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Graph/GraphText.h"
+#include "../Graph/Project.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,8 +13,10 @@
 namespace gallium::editor
 {
 
-NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback)
-    : graph (graphToDisplay), onGraphChanged (std::move (onGraphChangedCallback))
+NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback,
+                                  NodeComponentContext context, bool isSubgraphView)
+    : graph (graphToDisplay), onGraphChanged (std::move (onGraphChangedCallback)),
+      componentContext (std::move (context)), subgraphView (isSubgraphView)
 {
     // Let clicks/drags/scrolls on empty background fall through to the
     // pan/zoom viewport (our parent); nodes remain independently clickable
@@ -24,16 +27,37 @@ NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::funct
 
 void NodeGraphCanvas::refreshFromGraph()
 {
+    // A wholesale rebuild may have replaced node objects (a Subgraph node
+    // whose sockets changed is swapped for a new object under the same id
+    // -- see SubgraphNode::syncInterface()), so drop any selected/pending
+    // pointer that no longer belongs to this graph before it can dangle.
+    const auto stillInGraph = [this] (gallium::Node* n)
+    {
+        for (auto& live : graph.getNodes())
+            if (live.get() == n)
+                return true;
+        return false;
+    };
+    selectedNodes.erase (std::remove_if (selectedNodes.begin(), selectedNodes.end(),
+                                         [&] (gallium::Node* n) { return ! stillInGraph (n); }),
+                         selectedNodes.end());
+    marqueeBaseSelection.clear();
+    groupDragStartPositions.clear();
+    if (pending.active && ! stillInGraph (pending.anchorNode))
+        pending.active = false;
+
     nodeComponents.clear();
 
     for (auto& n : graph.getNodes())
     {
-        auto comp = createNodeComponent (*n, linkController);
+        auto comp = createNodeComponent (*n, linkController, componentContext);
         comp->setTopLeftPosition ((int) n->editorPosition.x, (int) n->editorPosition.y);
         comp->setListener (this);
         addAndMakeVisible (*comp);
         nodeComponents.push_back (std::move (comp));
     }
+
+    syncSelectionVisuals();
 
     // Belt-and-suspenders: don't rely on whatever incidental repainting
     // JUCE does as a side effect of adding/removing children to correctly
@@ -44,8 +68,14 @@ void NodeGraphCanvas::refreshFromGraph()
 
 bool NodeGraphCanvas::canAddNode (gallium::NodeType type) const
 {
+    if (type == gallium::NodeType::subgraph)
+        return false;
+
     if (type != gallium::NodeType::audioOutput)
         return true;
+
+    if (subgraphView)
+        return false;
 
     for (auto& n : graph.getNodes())
         if (dynamic_cast<gallium::AudioOutputNode*> (n.get()) != nullptr)
@@ -68,6 +98,42 @@ void NodeGraphCanvas::addNodeAt (gallium::NodeType type, juce::Point<float> worl
     graph.addNode (node);
     refreshFromGraph();
 
+    if (onGraphChanged)
+        onGraphChanged();
+}
+
+void NodeGraphCanvas::addLinkedSubgraphAt (const juce::String& definitionId, juce::Point<float> worldPos)
+{
+    if (componentContext.project == nullptr)
+        return;
+
+    juce::String error;
+    if (componentContext.project->addLinkedNode (graph, definitionId, worldPos, error) == nullptr)
+    {
+        if (onError)
+            onError ("Couldn't add that graph", error);
+        return;
+    }
+
+    refreshFromGraph();
+    if (onGraphChanged)
+        onGraphChanged();
+}
+
+void NodeGraphCanvas::addNewSubgraphAt (const juce::String& name, juce::Point<float> worldPos)
+{
+    if (componentContext.project == nullptr)
+        return;
+
+    juce::String error;
+    if (componentContext.project->addNewGraphNode (graph, name, worldPos, error) == nullptr)
+    {
+        if (onError)
+            onError ("Couldn't create the graph", error);
+        return;
+    }
+
+    refreshFromGraph();
     if (onGraphChanged)
         onGraphChanged();
 }
@@ -252,7 +318,7 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
 
         if (pending.anchorIsOutput)
         {
-            for (int i = 0; i < comp.getVisibleInputCount() && ! connected; ++i)
+            for (int i = 0; i < juce::jmin (comp.getConnectableInputCount(), (int) targetNode.inputs.size()) && ! connected; ++i)
             {
                 const auto portPos = comp.getPosition().toFloat() + comp.getInputPortCenter (i);
                 if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
@@ -573,7 +639,49 @@ void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
         }
     }
 
-    auto parsed = gallium::parseGraphFromText (juce::JSON::toString (clipVar));
+    // A pasted Subgraph node linked to a saved graph stays linked; one
+    // using a draft (which only ever has one owner) gets its own copy of
+    // that draft -- see Project::definitionForCopy().
+    if (componentContext.project != nullptr)
+    {
+        for (auto& nodeVar : *nodesArray)
+        {
+            if (! nodeVar.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Subgraph"))
+                continue;
+            if (auto* props = nodeVar.getProperty ("properties", juce::var()).getDynamicObject())
+                props->setProperty ("graph", componentContext.project->definitionForCopy (props->getProperty ("graph").toString()));
+        }
+    }
+
+    // An Audio Out can't be pasted into a subgraph, or into a graph that already has one.
+    if (! canAddNode (gallium::NodeType::audioOutput))
+    {
+        juce::StringArray dropped;
+        for (int i = nodesArray->size(); --i >= 0;)
+        {
+            const auto& nodeVar = (*nodesArray)[i];
+            if (gallium::nodeTypeFromIdentifier (nodeVar.getProperty ("type", juce::var()).toString()) == gallium::NodeType::audioOutput)
+            {
+                dropped.add (nodeVar.getProperty ("id", juce::var()).toString());
+                nodesArray->remove (i);
+            }
+        }
+
+        if (nodesArray->isEmpty())
+            return;
+
+        if (auto* connsArray = clipVar.getProperty ("connections", juce::var()).getArray())
+            for (int i = connsArray->size(); --i >= 0;)
+            {
+                const auto to = (*connsArray)[i].getProperty ("to", juce::var()).toString();
+                if (dropped.contains (to.upToLastOccurrenceOf (".", false, false)))
+                    connsArray->remove (i);
+            }
+    }
+
+    const auto parseContext = componentContext.project != nullptr ? componentContext.project->makeParseContext()
+                                                                  : gallium::GraphParseContext();
+    auto parsed = gallium::parseGraphFromText (juce::JSON::toString (clipVar), parseContext);
     if (! parsed.success || parsed.graph == nullptr)
         return;
 

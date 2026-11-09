@@ -1344,6 +1344,215 @@ so selecting a tab always positions its knobs immediately, without
 depending on a resize ever having happened while that particular tab
 was current.
 
+## Subgraphs
+
+A **subgraph** is a graph used as a node. Build something once — a filter
+section, a vocoder band, an effects chain — and drop it into any graph as a
+single **Subgraph** node, as many times as you like, nested as deep as you
+like.
+
+### Making one
+
+Right-click the canvas → **Subgraphs**:
+
+- **New Graph…** — name it, and a Subgraph node appears using a brand-new
+  graph that starts as a Graph Input wired to a Graph Output (so it passes
+  audio straight through until you build something). Click **Open** on the
+  node to go inside.
+- **Existing Graph ▸** — every graph you've saved in this project.
+- **From File…** — any exported graph or project file; its top-level graph
+  (and every graph it uses) is added to this project's saved graphs.
+
+### Sockets: Graph Input, Graph Output, and macros
+
+What a Subgraph node exposes is decided *inside* the graph:
+
+| Inside the graph | On the Subgraph node |
+|---|---|
+| **Graph Input** node | an input socket, named after the node's **Name** |
+| **Graph Output** node | an output socket |
+| **macro** (the toolbar inside the graph) | a **knob**, stacked vertically under the sockets, in the macro's own colour — with its own input dot, so it can be wired too |
+
+- Sockets are ordered by each boundary node's **Order** number (not by where
+  it sits on the canvas), so moving nodes around never reshuffles them.
+- Renaming a Graph Input/Output or a macro renames the socket in place.
+  Adding, removing or reordering one rebuilds the node's sockets; every cable
+  plugged into a socket that still exists stays plugged in.
+- A **macro knob** on the Subgraph node sets that macro inside, exactly like
+  turning it from inside the graph. Wire a signal into its dot and the macro
+  follows the signal *per sample* (clamped to 0–1), so an LFO into a subgraph
+  macro is smooth. Arm one of the parent graph's macros (**Link**) and drag a
+  subgraph knob to put the knob under that macro; right-click to unassign.
+  Knob values belong to each node — two nodes using the same graph can be set
+  differently.
+- An unconnected **Graph Input** outputs its **Default** value. That's also
+  what it does in the top-level graph, where nothing feeds it — so a graph can
+  be built and auditioned at the top level and reused as a subgraph later
+  without rewiring.
+- Only the **top-level** graph's Audio Out reaches the DAW; you can't add one
+  inside a subgraph (use Graph Outputs). Macros inside a subgraph never take
+  one of the 16 host-automation slots — automate them through a top-level
+  macro instead.
+
+### Linked, modified, saved
+
+- A graph you've **saved** (Save ▸ **Save Graph…**) never changes. Every node
+  placed from it is **linked** to it: same graph, independent audio (each
+  node runs its own copy — own oscillator phases, delay lines, sampler
+  playheads).
+- **Editing inside a linked node** — anything: a node, a cable, a value, a
+  position — turns *that one node* into a **modified** copy. Every other node
+  stays linked to the saved original. (Turning a Subgraph node's macro knobs
+  from the outside isn't editing the graph, so it doesn't count.)
+- To keep a modified copy, **Save Changes as a New Graph…** under a new name
+  (a saved graph's name stays with its unchanged content). The node is then
+  linked to the new graph. **Revert to Saved Graph** throws the changes away.
+- A **New Graph** starts **unsaved** until you save it under any name.
+- A saved graph can only contain saved graphs — save (or revert) anything
+  modified inside it first; the Save dialog tells you which.
+
+### Getting around
+
+- **Graphs panel** (left, toggle with **Graphs**): a tree of which graphs
+  are inside which — one row per Subgraph node, nested as they're nested,
+  with *modified* / *unsaved* tags; two nodes using the same graph side by
+  side are numbered #1, #2. Click a row to open it. **Saved Graphs** below
+  lists the library with how many nodes use each. Right-click either for
+  rename / save / revert / export / delete.
+- **Breadcrumb** (top bar): `Main › Filter Bank › Band` — click any part to
+  go back up.
+- **Open** on a Subgraph node steps into it. Each graph remembers its own
+  pan/zoom while the editor is open.
+
+### Saving
+
+**Save ▸ Save Project…** writes the project **both ways**, side by side:
+
+```
+My Patch.json            <- bundle: one self-contained, valid file
+My Patch/
+  project.json           <- the top-level graph + a reference to each graph file
+  graphs/
+    filter-bank.json     <- one file per graph, each valid on its own
+    band.json
+```
+
+Load accepts either one (open `My Patch/project.json` for the folder form),
+**any single graph file** from a `graphs/` folder (it finds the graphs it uses
+next to it), an exported graph, or any patch from before subgraphs existed.
+The DAW session itself stores the bundle, so a session never depends on a
+file outside it.
+
+**Save ▸ Export This Graph to a File…** writes just the graph you're in plus
+the graphs it uses — the way to share or reuse one graph between projects
+(bring it back in with **Subgraphs ▸ From File…**). **Rename This Graph…**
+renames it everywhere (a name isn't part of the graph, so renaming never
+makes a modified copy).
+
+### The file format
+
+A project bundle:
+
+```json
+{
+  "format": "gallium-project",
+  "version": 2,
+  "name": "My Patch",
+  "root": {
+    "id": "main", "name": "My Patch",
+    "nodes": [
+      { "id": "osc-1", "type": "Oscillator", "properties": { "waveform": "saw", "frequency": "midi" } },
+      { "id": "subgraph-1", "type": "Subgraph", "properties": { "graph": "tone", "cutoff": 0.3 } },
+      { "id": "out-1", "type": "AudioOutput" }
+    ],
+    "connections": [
+      { "from": "osc-1.Out", "to": "subgraph-1.In" },
+      { "from": "subgraph-1.Out", "to": "out-1.Left" }
+    ]
+  },
+  "graphs": {
+    "tone": {
+      "format": "gallium-graph", "version": 2,
+      "id": "tone", "name": "Tone", "draft": false,
+      "nodes": [
+        { "id": "graph-input-1", "type": "GraphInput", "properties": { "name": "In", "default": 0, "order": 0 } },
+        { "id": "filter-1", "type": "Filter", "properties": { "filtertype": "lowpass" } },
+        { "id": "graph-output-1", "type": "GraphOutput", "properties": { "name": "Out", "order": 0 } }
+      ],
+      "connections": [
+        { "from": "graph-input-1.Out", "to": "filter-1.Audio In" },
+        { "from": "filter-1.Out", "to": "graph-output-1.In" }
+      ],
+      "macros": [
+        { "id": "macro-1", "name": "Cutoff", "color": "#4fa3e0", "value": 0.5,
+          "targets": [ { "node": "filter-1", "input": "Cutoff", "min": 200, "max": 8000 } ] }
+      ]
+    }
+  }
+}
+```
+
+- `root` and every entry in `graphs` use the ordinary graph schema (see
+  [Text format](#text-format)), plus `x`/`y` positions.
+- A **Subgraph** node's `graph` is the id of the graph it uses (a key of
+  `graphs`). Its other properties set its sockets by name, the same generic
+  rule as every node — `"cutoff": 0.3` sets the Cutoff macro knob; connections
+  and parent macros address sockets as `subgraph-1.Cutoff`.
+- `"draft": true` marks a modified or unsaved graph (one owner only);
+  `derivedfrom` names the saved graph a modified copy came from.
+- In the folder form, `project.json` has the same shape with each `graphs`
+  entry replaced by `{ "file": "graphs/<id>.json" }`, and each of those files
+  is one `gallium-graph` object as above.
+- Graph ids are file-name-safe slugs of the name (`Filter Bank` →
+  `filter-bank`), separate from the name so renaming never breaks a reference.
+- A graph that contains itself, directly or through other graphs, is rejected
+  with an error naming the chain.
+
+The text view (`{;}`) shows whichever graph you're in, in the plain graph
+schema; Subgraph nodes in it refer to graphs by id, and Save & Apply inside a
+subgraph rebuilds just that graph.
+
+### How it runs
+
+Subgraphs aren't run as black boxes. When the graph is compiled
+(`NodeGraph::compile()`), every subgraph is flattened into the one
+topologically sorted render order: a small input stage (resolves the Subgraph
+node's sockets and writes them into the Graph Input nodes and macros inside),
+then the inner nodes, then the Subgraph node itself (copies the Graph Outputs
+out). Nothing else crosses the boundary, so:
+
+- there's **no added latency** for going in or out of a subgraph;
+- a **feedback loop** that leaves a subgraph, goes through a Delay in the
+  parent and comes back in works exactly as it would with the nodes inline,
+  and an undelayed loop is reported as a cycle, as usual;
+- a subgraph output wired back into its own input is fine when nothing inside
+  connects that input to that output.
+
+When a Subgraph node's sockets change, the node is replaced by a new object
+(same id) with every cable and value carried across, while the old one stays
+alive in any render sequence the audio thread is still using — the same
+publish-a-snapshot rule as every other structural edit (see
+[Concurrency](#concurrency-the-part-the-old-version-got-wrong)). Code:
+`Nodes/SubgraphNode.h`, `Nodes/GraphIONodes.h`, `Graph/Project.h` (library,
+linking/forking, files), `Graph/GraphLibrary.h`, `Editor/GraphExplorer.h`,
+`Editor/SubgraphNodeComponent.h`.
+
+### Example
+
+`vocoder_project.json` (and its `vocoder_project/` folder) is the 10-band
+vocoder rebuilt with one saved **Vocoder Band** graph placed ten times. Each
+band node has three knobs — **Center** (0–1 → 140 Hz–6.8 kHz, geometric),
+**Sharpness** and **Smoothing** — and the top-level Band Sharpness / Smoothing
+macros drive the matching knob on all ten. It renders the same audio as the
+flat `vocoder.json` (checked to within 0.12%).
+
+To change all ten bands at once: open any band and edit it (that band becomes a
+modified copy), **Save ▸ Save Changes as a New Graph…** (say "Vocoder Band 2"),
+then **Save ▸ Use This Graph Everywhere "Vocoder Band" Is Used**. Every band
+switches to the new graph, keeping its own Center knob, the top-level macros
+driving it, and its cables. (The same switch is in the Graphs panel: right-click
+a saved graph ▸ **Replace Every Use With ▸**.)
+
 ## Text format
 
 The **{;} | Graph** toggle (top-left of the graph editor) switches between
@@ -1398,6 +1607,9 @@ by an LLM from a plain description, not just built by clicking.
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
 | `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. |
+| `"GraphInput"` | `name`: the socket's name on the Subgraph node using this graph. `default`: what it outputs when nothing feeds it (and a new Subgraph node's starting socket value). `order`: socket order (lower first). See [Subgraphs](#subgraphs). |
+| `"GraphOutput"` | `name`, `order`: as for `GraphInput`. Its one input is `In`. |
+| `"Subgraph"` | `graph`: the id of the graph it uses (from the project's `graphs`). Every other property sets a socket by name — Graph Input sockets and macro knobs alike. Needs a project file (see [Subgraphs](#subgraphs)); a plain graph pasted without one fails with a clear error. |
 | `"Visualizer"` | `displaymode`: `oscilloscope` \| `spectrum` \| `vectorscope` (default `oscilloscope`; `spectrogram` is also accepted when reading, an alias for `spectrum`). `oscupdatehz`, `oscwindowms`, `oscdbrange`: Oscilloscope's three knobs (Hz, ms, dB gain). `specresolution` (512/1024/2048/4096), `specupdatehz`, `specdbrange`: Spectrum's three. `vecupdatehz`, `vecrange`, `vecsamplecount`: Vectorscope's three. See [Visualizer](#visualizer) for what each one does. |
 
 **The generic rule behind most of these:** any property key that matches
@@ -1598,6 +1810,13 @@ Audio Out node all produce a specific error message (shown under the text
 editor) and change nothing.
 
 ## Saving and loading
+
+> **Since subgraphs:** the host session and **Save ▸ Save Project…** now store
+> a *project* — the top-level graph plus every graph its Subgraph nodes use —
+> and Save Project writes it both as one bundle file and as a folder with one
+> file per graph. Load still reads every older single-graph patch. See
+> [Subgraphs › Saving](#saving) for the layouts and the format; everything
+> below still describes how each individual graph is stored inside them.
 
 **`getStateInformation`/`setStateInformation` are fully implemented** —
 a host project save captures the whole patch (every node, its settings,

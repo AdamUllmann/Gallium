@@ -37,13 +37,21 @@ public:
     void showMessage (const juce::String& title, const juce::String& message,
                        const juce::String& buttonText, std::function<void()> onDismissed);
 
+    /** Same card, with a one-line text field (pre-filled with initialText, selected, focused) above the buttons -- for naming things. Return confirms, Escape cancels. onResult receives the trimmed text. */
+    void showTextPrompt (const juce::String& title, const juce::String& message, const juce::String& initialText,
+                          const juce::String& confirmButtonText, std::function<void (bool confirmed, const juce::String& text)> onResult);
+
     void paint (juce::Graphics& g) override;
+    bool keyPressed (const juce::KeyPress& key) override;
     void resized() override;
 
 private:
     juce::Label titleLabel, messageLabel;
     juce::TextButton confirmButton, cancelButton { "Cancel" };
+    juce::TextEditor textField;
     std::function<void (bool)> callback;
+
+    void finish (bool confirmed);
 };
 
 } // namespace gallium::editor

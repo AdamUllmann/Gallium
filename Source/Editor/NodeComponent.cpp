@@ -111,7 +111,7 @@ void NodeComponent::paint (juce::Graphics& g)
     g.setFont (juce::Font (14.5f, juce::Font::bold));
     auto titleTextArea = titleArea.reduced (10.0f, 0.0f);
     titleTextArea.removeFromRight ((float) deleteButtonSize + (float) deleteButtonMargin);
-    g.drawText (node.displayName, titleTextArea, juce::Justification::centredLeft);
+    g.drawText (getTitleText(), titleTextArea, juce::Justification::centredLeft);
 
     g.setFont (juce::Font (12.5f));
 
@@ -174,8 +174,10 @@ juce::Point<float> NodeComponent::getOutputPortCenter (int index) const
 
 int NodeComponent::getInputPortIndexAt (juce::Point<float> localPos) const
 {
-    for (int i = 0; i < getVisibleInputCount(); ++i)
-        if (portDotBounds (true, i).expanded (4.0f).contains (localPos))
+    // Via getInputPortCenter() (virtual), not portDotBounds() directly, so
+    // inputs a subclass draws in its own content are grabbable too.
+    for (int i = 0; i < juce::jmin (getConnectableInputCount(), (int) node.inputs.size()); ++i)
+        if (getInputPortCenter (i).getDistanceFrom (localPos) <= 8.0f)
             return i;
     return -1;
 }

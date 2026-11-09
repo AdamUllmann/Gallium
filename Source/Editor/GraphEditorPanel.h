@@ -5,63 +5,86 @@
 #include "NodeGraphEditor.h"
 #include "MacroToolbar.h"
 #include "ConfirmationOverlay.h"
-#include "../Graph/NodeGraph.h"
+#include "GraphExplorer.h"
+#include "../Graph/Project.h"
 #include "../MacroParameterPool.h"
 
 #include <functional>
+#include <map>
 #include <memory>
+
 namespace gallium::editor
 {
 
 /**
-    Owns the toolbar -- New/Load/Save (to a JSON file on disk) on the
-    left, the "{;} | Graph" toggle on the right -- and switches between
-    the node canvas (NodeGraphEditor) and a plain-text view of the same
-    graph.
+    The whole editor: the toolbar (Graphs toggle, New/Load/Save, the
+    breadcrumb of where you are, the Node/Text toggle), the collapsible
+    graph explorer on the left (see GraphExplorer), the macro toolbar, and
+    either the node canvas or a plain-text view of the graph being shown.
 
-    Text <-> graph conversion goes entirely through Graph/GraphText.* --
-    parseGraphFromText()/serializeGraphToText() -- which never touch the
-    live graph; this class is what actually commits a successful parse into
-    it (performSave()), which is what guarantees a bad paste leaves the
-    running patch untouched: nothing here mutates `graph` until parsing has
-    already fully succeeded.
+    WHICH GRAPH: the panel always shows exactly one graph -- the root, or
+    a subgraph reached through a GraphPath (the Subgraph nodes passed
+    through on the way down). Opening one (a Subgraph node's "Open"
+    button, a row in the explorer, a breadcrumb segment) rebuilds the
+    canvas and macro toolbar for that graph (showGraph()); each graph
+    remembers its own pan/zoom while the editor is open. Inside a
+    subgraph:
+      - the macro toolbar shows *that* graph's macros, which are the
+        knobs on its Subgraph node -- a knob turned here sets that node's
+        socket, and these macros never take a host automation slot;
+      - an Audio Out can't be added (only the root's reaches the host).
 
-    Load/Save go through Graph/GraphState.h instead -- serializeGraphState()/
-    parseGraphState() -- not GraphText's own plain format, specifically so
-    a saved file round-trips node positions/sizes and macro host-parameter
-    slots, not just structure; see GraphState.h's own comment for why that
-    distinction exists at all. replaceGraphContents() is the one place
-    that actually commits a parsed graph (from either source) into the
-    live one, shared by performSave() and performLoad() so the macro-
-    parameter-pool slot bookkeeping (clear before the old macros are
-    destroyed, reconcile for the new ones) only has one implementation to
-    keep correct.
+    EDITS: every edit -- from the canvas, the macro toolbar or text mode --
+    goes through handleGraphEdited(), and a 4 Hz timer covers the ones that
+    don't announce themselves (a knob turn, a rename typed into a Graph
+    Input). Both run Project::detectEdits() on the current path, which
+    forks a linked instance that's been changed and rebuilds Subgraph node
+    sockets to match their inner graph, then republish the audio engine.
 
-    Three separate confirmations exist, all by explicit design: switching
-    Node -> Text warns that saving from text view will regenerate node
-    layout; Save (the text-mode one) warns again, more specifically, right
-    before actually doing it; New and Load both warn that they replace the
-    entire current graph, since either could discard real, unsaved work.
-    Text -> Node (going back without saving) needs no warning -- the live
-    graph is never touched by merely viewing or editing text, only Save
-    touches it, so there's nothing to lose by backing out.
+    SAVING (the Save menu):
+      - Save Project...: the bundle file plus the project folder next to
+        it -- see Project's own class comment for both layouts.
+      - Save Graph... (in a subgraph): saves the graph you're in as a
+        named, reusable graph -- under a new name if it's a modified copy
+        of a saved one, since a saved graph never changes.
+      - Revert to Saved Graph: throws away a modified copy's edits.
+      - Export This Graph...: one self-contained file with just this graph
+        and the graphs it uses.
+      - Rename This Graph...
+    Load accepts any of those files, or a patch from before subgraphs.
+
+    Text mode, New and Load keep the confirmations they always had.
 */
-class GraphEditorPanel : public juce::Component
+class GraphEditorPanel : public juce::Component,
+                         private juce::Timer
 {
 public:
-    GraphEditorPanel (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback, gallium::MacroParameterPool& macroParameterPoolToUse);
+    GraphEditorPanel (gallium::Project& projectToEdit, std::function<void()> onGraphChangedCallback, gallium::MacroParameterPool& macroParameterPoolToUse);
+    ~GraphEditorPanel() override;
 
     void resized() override;
+    void paint (juce::Graphics& g) override;
 
-    /** Refreshes the node canvas and macro toolbar to match whatever's
-        currently in `graph`, and switches to Node mode if currently
-        showing text -- for any external change to `graph` this panel
-        didn't itself make (currently: a host-driven state restore, see
-        PluginProcessor::setStateInformation()), the same refresh
-        performSave() already does for its own, in-panel edits. */
+    /** Rebuilds everything from the project (staying in the same graph if it still exists) and switches to Node mode -- for any change this panel didn't make itself (a host state restore -- see PluginProcessor::setStateInformation()). */
     void refreshFromGraph();
 
+    /** Opens the graph at `path` (or the nearest ancestor of it that still exists). */
+    void showGraph (const gallium::GraphPath& path);
+
 private:
+    class Breadcrumb;
+
+    void timerCallback() override;
+
+    gallium::NodeGraph& currentGraph() const;
+    bool isInSubgraph() const noexcept { return ! currentPath.isEmpty(); }
+
+    /** The one place every edit is reported -- see the class comment. */
+    void handleGraphEdited();
+    void afterEditCheck (const gallium::Project::EditCheck& check);
+    void showGraphAsync (const gallium::GraphPath& path);
+    void setStatus (const juce::String& text);
+
     void requestSwitchToTextMode();
     void switchToTextModeConfirmed();
     void switchToNodeMode();
@@ -71,7 +94,7 @@ private:
     void requestDeleteMacro (const juce::String& macroId, const juce::String& macroName);
     void requestDeleteNode (const juce::String& nodeId, const juce::String& nodeName);
 
-    // -- New/Load/Save to a JSON file on disk --
+    // -- New / Load / Save --
 
     void requestNew();
     void performNew();
@@ -80,55 +103,79 @@ private:
     void showLoadFileChooser();
     void performLoad (const juce::File& file);
 
-    void requestSaveToFile();
+    void showSaveMenu();
+    void showGraphMenu (const gallium::GraphPath& path, juce::Point<int> screenPos);
+    void showSavedGraphMenu (const juce::String& definitionId, juce::Point<int> screenPos);
 
-    /** Replaces `graph`'s entire contents with `parsedGraph`'s own nodes
-        and macros, handling the macro-parameter-pool slot bookkeeping
-        correctly around the destruction of whatever macros `graph`
-        already had -- shared by performSave() (a text-mode commit) and
-        performLoad() (a file load), the only two places this class ever
-        replaces the graph wholesale. Does not call onGraphChanged() or
-        refresh the UI itself -- callers do that afterward, since exactly
-        when/whether to (e.g. performLoad() only reaches this after its
-        own file-read/parse has already succeeded) differs per caller. */
-    void replaceGraphContents (const gallium::NodeGraph& parsedGraph);
+    void requestSaveProject();
+    void requestSaveGraph (const gallium::GraphPath& path);
+    void requestRevert (const gallium::GraphPath& path);
+    void requestExportGraph (const gallium::GraphPath& path);
+    void requestRenameGraph (const gallium::GraphPath& path);
+    void requestRenameSavedGraph (const juce::String& definitionId);
+    void requestDeleteSavedGraph (const juce::String& definitionId);
+    void requestReplaceEverywhere (const juce::String& fromId, const juce::String& toId);
 
-    gallium::NodeGraph& graph;
+    /** For a node linked to a saved graph that was saved from an edited copy of another one: that original, if anything still uses it. */
+    juce::String originalStillInUse (const gallium::GraphPath& path) const;
+
+    void requestNewGraphAt (juce::Point<float> worldPos);
+    void requestImportGraphAt (juce::Point<float> worldPos);
+
+    void showError (const juce::String& title, const juce::String& message);
+
+    /**
+        Replaces `target`'s nodes and macros with `parsedGraph`'s. For the
+        root graph (isRoot), handles the macro-parameter-pool bookkeeping
+        around destroying the old macros; a subgraph's macros never hold
+        host slots. Doesn't notify or refresh -- callers do.
+    */
+    void replaceGraphContents (gallium::NodeGraph& target, const gallium::NodeGraph& parsedGraph, bool isRoot);
+
+    void layoutToolbar (juce::Rectangle<int> row);
+
+    gallium::Project& project;
     gallium::MacroParameterPool& macroParameterPool;
-    std::function<void()> onGraphChanged;
+    std::function<void()> notifyEngine;
 
+    gallium::GraphPath currentPath;
+    std::map<juce::String, NodeGraphEditor::ViewState> viewStates;
+
+    juce::TextButton explorerButton { "Graphs" };
     juce::TextButton newButton { "New" };
     juce::TextButton loadFileButton { "Load" };
     juce::TextButton saveFileButton { "Save" };
+    std::unique_ptr<Breadcrumb> breadcrumb;
+    juce::Label statusLabel;
 
     ModeToggle modeToggle;
-    NodeGraphEditor nodeEditor;
-    MacroToolbar macroToolbar;
+    GraphExplorer explorer;
+    bool explorerVisible = true;
+
+    // Recreated by showGraph() for whichever graph is shown. The macro
+    // toolbar holds a reference to the canvas's MacroLinkController, so
+    // it's always destroyed first.
+    std::unique_ptr<NodeGraphEditor> nodeEditor;
+    std::unique_ptr<MacroToolbar> macroToolbar;
 
     juce::TextEditor textEditor;
     juce::TextButton saveButton { "Save & Apply" };
     juce::Label errorLabel;
 
-    // Set just before confirmOverlay is shown for a macro or node deletion,
-    // read back in the confirm callback -- confirmOverlay itself only
-    // carries a plain bool result, not which macro/node prompted it. Only
-    // one of the two is ever meaningful at a time (whichever deletion is
-    // actually pending), matching how confirmOverlay itself can only ever
-    // be showing one prompt at once.
     juce::String pendingMacroDeleteId;
     juce::String pendingNodeDeleteId;
 
     // juce::FileChooser has to stay alive for the duration of its own
     // async dialog -- see Editor/SamplerNodeComponent.h's own comment on
     // the identical pattern there (including the SafePointer discipline
-    // its own async callbacks need on top of this). Shared by both
-    // showLoadFileChooser() and requestSaveToFile() -- only one file
-    // dialog is ever realistically open at once.
+    // its own async callbacks need on top of this).
     std::unique_ptr<juce::FileChooser> fileChooser;
+    juce::File lastProjectFile;
 
-    // Declared last so it's added last (top of z-order) and paints over
-    // everything else above when shown.
+    // Kept on top of everything: re-raised whenever showGraph() adds new children.
     ConfirmationOverlay confirmOverlay;
+
+    static constexpr int explorerWidth = 230;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GraphEditorPanel)
 };

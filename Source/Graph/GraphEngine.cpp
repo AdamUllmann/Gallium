@@ -15,7 +15,11 @@ void GraphEngine::rebuild (const NodeGraph& graph)
     // Rebuilds are infrequent (structural edits only), so re-preparing every
     // node here rather than tracking a per-node "already prepared" flag is a
     // deliberate simplicity-over-micro-optimisation choice.
-    for (auto& n : graph.getNodes())
+    //
+    // collectRunnableNodes(), not getNodes(): every subgraph's own inner
+    // nodes (and its input stage) are scheduled by compile() too, and need
+    // their buffers sized just the same.
+    for (auto& n : graph.collectRunnableNodes())
         n->prepare (sampleRate, maxBlockSize);
 
     auto seq = graph.compile();

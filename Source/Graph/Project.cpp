@@ -1,0 +1,906 @@
+#include "Project.h"
+#include "GraphState.h"
+#include "CanvasGeometry.h"
+#include "../Nodes/GraphIONodes.h"
+#include "../Nodes/SubgraphNode.h"
+
+#include <functional>
+#include <map>
+#include <set>
+
+namespace gallium
+{
+
+namespace
+{
+    constexpr int projectFormatVersion = 2;
+
+    juce::var deepCopy (const juce::var& v)
+    {
+        return juce::JSON::parse (juce::JSON::toString (v, true));
+    }
+
+    /** Calls fn(graphId) for every Subgraph node in a graph's JSON, and replaces its "graph" property with whatever fn returns. */
+    void rewriteSubgraphRefs (juce::var& content, const std::function<juce::String (const juce::String&)>& fn)
+    {
+        auto* nodesArray = content.getProperty ("nodes", juce::var()).getArray();
+        if (nodesArray == nullptr)
+            return;
+
+        for (auto& nodeVar : *nodesArray)
+        {
+            if (! nodeVar.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Subgraph"))
+                continue;
+
+            if (auto* props = nodeVar.getProperty ("properties", juce::var()).getDynamicObject())
+                props->setProperty ("graph", fn (props->getProperty ("graph").toString()));
+        }
+    }
+
+    juce::StringArray subgraphRefsIn (const juce::var& content)
+    {
+        juce::StringArray refs;
+        auto copy = content; // rewriteSubgraphRefs() mutates; returning the same id makes this a pure read
+        rewriteSubgraphRefs (copy, [&refs] (const juce::String& id) { refs.addIfNotAlreadyThere (id); return id; });
+        return refs;
+    }
+
+    GraphDefinition definitionFromVar (const juce::String& id, const juce::var& v)
+    {
+        GraphDefinition def;
+        def.id = id;
+        def.name = v.getProperty ("name", id).toString();
+        def.draft = (bool) v.getProperty ("draft", false);
+        def.derivedFrom = v.getProperty ("derivedfrom", juce::var()).toString();
+        def.content = v;
+        return def;
+    }
+
+    bool parseJsonFile (const juce::File& f, juce::var& out, juce::String& error)
+    {
+        if (! f.existsAsFile())
+        {
+            error = "Missing file \"" + f.getFullPathName() + "\".";
+            return false;
+        }
+
+        const auto result = juce::JSON::parse (f.loadFileAsString(), out);
+        if (! result.wasOk() || ! out.isObject())
+        {
+            error = "\"" + f.getFileName() + "\" isn't valid JSON: " + result.getErrorMessage();
+            return false;
+        }
+        return true;
+    }
+
+    /** For a lone graph file: pulls in every graph it uses (transitively) from <id>.json files next to it. */
+    void loadSiblingGraphs (const juce::var& content, const juce::File& dir, GraphLibrary& library)
+    {
+        juce::StringArray pending = subgraphRefsIn (content);
+
+        while (! pending.isEmpty())
+        {
+            const auto id = pending[0];
+            pending.remove (0);
+
+            if (library.find (id) != nullptr || dir == juce::File())
+                continue;
+
+            juce::var gv;
+            juce::String ignored;
+            if (! parseJsonFile (dir.getChildFile (id + ".json"), gv, ignored))
+                continue; // reported clearly later, by instantiateSubgraph(), as "uses graph X, which isn't in this project"
+
+            library.add (definitionFromVar (id, gv));
+            for (auto& ref : subgraphRefsIn (gv))
+                pending.addIfNotAlreadyThere (ref);
+        }
+    }
+
+    juce::var withMeta (juce::var graphVar, const juce::String& id, const juce::String& name)
+    {
+        if (auto* obj = graphVar.getDynamicObject())
+        {
+            // Re-inserted at the front for readability: id/name before the node list.
+            juce::DynamicObject::Ptr ordered = new juce::DynamicObject();
+            ordered->setProperty ("id", id);
+            ordered->setProperty ("name", name);
+            for (auto& p : obj->getProperties())
+                ordered->setProperty (p.name, p.value);
+            return juce::var (ordered.get());
+        }
+        return graphVar;
+    }
+}
+
+Project::Project (NodeGraph& rootGraph) : root (rootGraph) {}
+
+GraphParseContext Project::makeParseContext() const
+{
+    GraphParseContext ctx;
+    ctx.library = &library;
+    return ctx;
+}
+
+template <typename Fn>
+void Project::forEachSubgraphNode (const NodeGraph& graph, Fn&& fn) const
+{
+    for (auto& n : graph.getNodes())
+    {
+        if (auto* sub = dynamic_cast<SubgraphNode*> (n.get()))
+        {
+            fn (*sub);
+            forEachSubgraphNode (sub->getInnerGraph(), fn);
+        }
+    }
+}
+
+// -- Navigation ---------------------------------------------------------------
+
+NodeGraph* Project::resolve (const GraphPath& path) const
+{
+    auto* g = &root;
+    for (auto& id : path)
+    {
+        auto* sub = dynamic_cast<SubgraphNode*> (g->findNode (id));
+        if (sub == nullptr)
+            return nullptr;
+        g = &sub->getInnerGraph();
+    }
+    return g;
+}
+
+SubgraphNode* Project::resolveNode (const GraphPath& path) const
+{
+    if (path.isEmpty())
+        return nullptr;
+
+    GraphPath parentPath (path);
+    parentPath.remove (parentPath.size() - 1);
+
+    auto* parent = resolve (parentPath);
+    return parent != nullptr ? dynamic_cast<SubgraphNode*> (parent->findNode (path[path.size() - 1])) : nullptr;
+}
+
+GraphPath Project::truncateToValid (const GraphPath& path) const
+{
+    GraphPath valid;
+    for (auto& id : path)
+    {
+        GraphPath next (valid);
+        next.add (id);
+        if (resolve (next) == nullptr)
+            break;
+        valid = next;
+    }
+    return valid;
+}
+
+juce::String Project::getDisplayName (const GraphPath& path) const
+{
+    if (path.isEmpty())
+        return rootName;
+
+    if (auto* node = resolveNode (path))
+        if (auto* def = library.find (node->getDefinitionId()))
+            return def->name;
+
+    return "(missing graph)";
+}
+
+Project::Status Project::getStatus (const GraphPath& path) const
+{
+    if (path.isEmpty())
+        return Status::root;
+
+    auto* node = resolveNode (path);
+    const auto* def = node != nullptr ? library.find (node->getDefinitionId()) : nullptr;
+
+    if (def == nullptr)
+        return Status::missing;
+    if (! def->draft)
+        return Status::saved;
+    return def->derivedFrom.isNotEmpty() ? Status::modified : Status::unsaved;
+}
+
+int Project::countInstances (const juce::String& definitionId) const
+{
+    int count = 0;
+    forEachSubgraphNode (root, [&] (SubgraphNode& s) { if (s.getDefinitionId() == definitionId) ++count; });
+    return count;
+}
+
+// -- Creating subgraphs ---------------------------------------------------------
+
+std::shared_ptr<SubgraphNode> Project::addNewGraphNode (NodeGraph& parent, const juce::String& graphName,
+                                                         juce::Point<float> position, juce::String& error)
+{
+    // A pass-through to start from: In -> Out, so the new node is useful
+    // (and audible) the moment it's placed, and its two sockets show
+    // where the boundary nodes live.
+    NodeGraph content;
+    auto in = std::make_shared<GraphInputNode> ("graph-input-1");
+    // Near the top-left of where a freshly opened canvas looks (its view
+    // starts with canvasWorldCenter at its own top-left corner).
+    in->editorPosition = { canvasWorldCenter + 60.0f, canvasWorldCenter + 80.0f };
+    auto out = std::make_shared<GraphOutputNode> ("graph-output-1");
+    out->editorPosition = { canvasWorldCenter + 380.0f, canvasWorldCenter + 80.0f };
+    content.addNode (in);
+    content.addNode (out);
+    content.connect (in->id, 0, out->id, 0);
+
+    GraphDefinition def;
+    def.name = graphName.trim().isEmpty() ? juce::String ("New Graph") : graphName.trim();
+    def.id = library.makeUniqueId (def.name);
+    def.draft = true;
+    def.content = graphStateToVar (content);
+    const auto defId = def.id;
+    library.add (std::move (def));
+
+    auto node = addLinkedNode (parent, defId, position, error);
+    if (node == nullptr)
+        library.remove (defId);
+    return node;
+}
+
+std::shared_ptr<SubgraphNode> Project::addLinkedNode (NodeGraph& parent, const juce::String& definitionId,
+                                                       juce::Point<float> position, juce::String& error)
+{
+    auto node = instantiateSubgraph (parent.generateUniqueId ("subgraph"), definitionId, makeParseContext(), error);
+    if (node == nullptr)
+        return nullptr;
+
+    node->editorPosition = position;
+    parent.addNode (node);
+    return node;
+}
+
+juce::String Project::definitionForCopy (const juce::String& definitionId)
+{
+    const auto* def = library.find (definitionId);
+    if (def == nullptr || ! def->draft)
+        return definitionId;
+
+    syncDrafts();
+
+    std::function<juce::String (const juce::String&)> cloneDraft = [&] (const juce::String& id) -> juce::String
+    {
+        const auto* src = library.find (id);
+        if (src == nullptr || ! src->draft)
+            return id; // saved graphs stay linked in the copy too
+
+        GraphDefinition copy;
+        copy.name = src->name;
+        copy.draft = true;
+        copy.derivedFrom = src->derivedFrom;
+        copy.content = deepCopy (src->content);
+        copy.id = library.makeUniqueId (src->name);
+
+        rewriteSubgraphRefs (copy.content, cloneDraft);
+
+        const auto newId = copy.id;
+        library.add (std::move (copy));
+        return newId;
+    };
+
+    return cloneDraft (definitionId);
+}
+
+// -- Edits ----------------------------------------------------------------------
+
+Project::EditCheck Project::detectEdits (const GraphPath& path)
+{
+    EditCheck check;
+
+    for (int depth = path.size(); depth >= 1; --depth)
+    {
+        GraphPath parentPath;
+        for (int i = 0; i < depth - 1; ++i)
+            parentPath.add (path[i]);
+
+        auto* parent = resolve (parentPath);
+        if (parent == nullptr)
+            continue;
+
+        const auto nodeId = path[depth - 1];
+        auto* node = dynamic_cast<SubgraphNode*> (parent->findNode (nodeId));
+        if (node == nullptr)
+            continue;
+
+        if (const auto* def = library.find (node->getDefinitionId()); def != nullptr && ! def->draft)
+        {
+            if (computeGraphSignature (node->getInnerGraph()) != node->baselineSignature)
+            {
+                // Fork: this instance gets its own draft, carrying the
+                // edits; every other instance stays linked to `def`.
+                GraphDefinition draft;
+                draft.name = def->name;
+                draft.draft = true;
+                draft.derivedFrom = def->id;
+                draft.id = library.makeUniqueId (def->name + " edit");
+                draft.content = graphStateToVar (node->getInnerGraph());
+                node->setDefinitionId (draft.id);
+                library.add (std::move (draft));
+                check.forked = true;
+            }
+        }
+
+        switch (SubgraphNode::syncInterface (*parent, nodeId))
+        {
+            case SubgraphNode::SyncResult::rebuilt:   check.rebuilt = true; break;
+            case SubgraphNode::SyncResult::renamed:   check.renamed = true; break;
+            case SubgraphNode::SyncResult::unchanged: break;
+        }
+    }
+
+    return check;
+}
+
+bool Project::saveAsNewGraph (const GraphPath& path, const juce::String& newName, juce::String& error)
+{
+    auto* node = resolveNode (path);
+    if (node == nullptr)
+    {
+        error = "The top-level graph is saved with Save Project -- Save Graph is for subgraphs.";
+        return false;
+    }
+
+    const auto name = newName.trim();
+    if (name.isEmpty())
+    {
+        error = "Give the graph a name.";
+        return false;
+    }
+
+    if (library.isSavedNameTaken (name))
+    {
+        error = "There's already a saved graph called \"" + name + "\". A saved graph never changes, so edits are saved under a new name -- pick a different one.";
+        return false;
+    }
+
+    juce::StringArray unsavedInside;
+    forEachSubgraphNode (node->getInnerGraph(), [&] (SubgraphNode& s)
+    {
+        const auto* d = library.find (s.getDefinitionId());
+        if (d == nullptr || d->draft)
+            unsavedInside.addIfNotAlreadyThere (d != nullptr ? d->name : s.getDefinitionId());
+    });
+
+    if (! unsavedInside.isEmpty())
+    {
+        error = "It contains subgraphs that aren't saved yet: " + unsavedInside.joinIntoString (", ")
+              + ". Save (or revert) those first -- a saved graph can only contain saved graphs.";
+        return false;
+    }
+
+    const auto oldId = node->getDefinitionId();
+    const auto* oldDef = library.find (oldId);
+    const bool oldWasDraft = oldDef != nullptr && oldDef->draft;
+
+    GraphDefinition def;
+    def.name = name;
+    def.id = library.makeUniqueId (name);
+    def.draft = false;
+    def.content = graphStateToVar (node->getInnerGraph());
+    // Lineage, for "use this graph everywhere the original was used".
+    if (oldDef != nullptr)
+        def.derivedFrom = oldDef->draft ? oldDef->derivedFrom : oldDef->id;
+    const auto newId = def.id;
+    library.add (std::move (def));
+
+    node->setDefinitionId (newId);
+    node->baselineSignature = computeGraphSignature (node->getInnerGraph());
+
+    if (oldWasDraft)
+        library.remove (oldId);
+
+    return true;
+}
+
+bool Project::revertToSaved (const GraphPath& path, juce::String& error)
+{
+    auto* node = resolveNode (path);
+    const auto* def = node != nullptr ? library.find (node->getDefinitionId()) : nullptr;
+
+    if (def == nullptr || ! def->draft || def->derivedFrom.isEmpty())
+    {
+        error = "This graph isn't a modified copy of a saved graph, so there's nothing to revert to.";
+        return false;
+    }
+
+    if (library.find (def->derivedFrom) == nullptr)
+    {
+        error = "The saved graph it was copied from is no longer in this project.";
+        return false;
+    }
+
+    GraphPath parentPath (path);
+    parentPath.remove (parentPath.size() - 1);
+    auto* parent = resolve (parentPath);
+    if (parent == nullptr)
+        return false;
+
+    auto fresh = instantiateSubgraph (node->id, def->derivedFrom, makeParseContext(), error);
+    if (fresh == nullptr)
+        return false;
+
+    SubgraphNode::swapInto (*parent, *node, fresh);
+    removeOrphanedDrafts();
+    return true;
+}
+
+int Project::replaceEverywhere (const juce::String& fromId, const juce::String& toId, int& skipped, juce::String& error)
+{
+    skipped = 0;
+    const auto* to = library.find (toId);
+    if (to == nullptr || to->draft || library.find (fromId) == nullptr || fromId == toId)
+    {
+        error = "Pick two different saved graphs.";
+        return 0;
+    }
+
+    // Collect first, swap after: swapping replaces node objects mid-walk otherwise.
+    std::vector<std::pair<NodeGraph*, juce::String>> targets;
+
+    std::function<void (NodeGraph&, bool)> walk = [&] (NodeGraph& g, bool insideSaved)
+    {
+        for (auto& n : g.getNodes())
+        {
+            auto* sub = dynamic_cast<SubgraphNode*> (n.get());
+            if (sub == nullptr)
+                continue;
+
+            if (sub->getDefinitionId() == fromId)
+            {
+                if (insideSaved)
+                    ++skipped;
+                else
+                    targets.push_back ({ &g, sub->id });
+            }
+
+            const auto* d = library.find (sub->getDefinitionId());
+            walk (sub->getInnerGraph(), insideSaved || (d != nullptr && ! d->draft));
+        }
+    };
+    walk (root, false);
+
+    int replaced = 0;
+    for (auto& [graph, nodeId] : targets)
+    {
+        auto* old = dynamic_cast<SubgraphNode*> (graph->findNode (nodeId));
+        if (old == nullptr)
+            continue;
+
+        auto fresh = instantiateSubgraph (nodeId, toId, makeParseContext(), error);
+        if (fresh == nullptr)
+            return replaced;
+
+        SubgraphNode::swapInto (*graph, *old, fresh);
+        ++replaced;
+    }
+
+    return replaced;
+}
+
+bool Project::renameDefinition (const juce::String& definitionId, const juce::String& newName, juce::String& error)
+{
+    auto* def = library.find (definitionId);
+    const auto name = newName.trim();
+
+    if (def == nullptr || name.isEmpty())
+    {
+        error = "Give the graph a name.";
+        return false;
+    }
+
+    if (! def->draft && library.isSavedNameTaken (name, definitionId))
+    {
+        error = "There's already a saved graph called \"" + name + "\".";
+        return false;
+    }
+
+    def->name = name;
+    return true;
+}
+
+bool Project::deleteUnusedDefinition (const juce::String& definitionId, juce::String& error)
+{
+    if (countInstances (definitionId) > 0)
+    {
+        error = "It's still used in this project -- delete those nodes first.";
+        return false;
+    }
+
+    for (auto& [id, def] : library.getAll())
+        if (id != definitionId && subgraphRefsIn (def.content).contains (definitionId))
+        {
+            error = "The saved graph \"" + def.name + "\" uses it.";
+            return false;
+        }
+
+    library.remove (definitionId);
+    return true;
+}
+
+bool Project::ensureDraftsHaveSingleOwner()
+{
+    std::set<juce::String> seen;
+    bool changed = false;
+
+    forEachSubgraphNode (root, [&] (SubgraphNode& s)
+    {
+        const auto* def = library.find (s.getDefinitionId());
+        if (def == nullptr || ! def->draft)
+            return;
+
+        if (seen.insert (def->id).second)
+            return; // first owner keeps it
+
+        GraphDefinition copy;
+        copy.name = def->name;
+        copy.draft = true;
+        copy.derivedFrom = def->derivedFrom;
+        copy.content = graphStateToVar (s.getInnerGraph());
+        copy.id = library.makeUniqueId (def->name);
+        s.setDefinitionId (copy.id);
+        seen.insert (copy.id);
+        library.add (std::move (copy));
+        changed = true;
+    });
+
+    return changed;
+}
+
+void Project::syncDrafts()
+{
+    forEachSubgraphNode (root, [this] (SubgraphNode& s)
+    {
+        if (auto* def = library.find (s.getDefinitionId()); def != nullptr && def->draft)
+            def->content = graphStateToVar (s.getInnerGraph());
+    });
+}
+
+void Project::removeOrphanedDrafts()
+{
+    std::set<juce::String> used;
+    forEachSubgraphNode (root, [&used] (SubgraphNode& s) { used.insert (s.getDefinitionId()); });
+
+    juce::StringArray orphans;
+    for (auto& [id, def] : library.getAll())
+        if (def.draft && used.find (id) == used.end())
+            orphans.add (id);
+
+    for (auto& id : orphans)
+        library.remove (id);
+}
+
+// -- Files ------------------------------------------------------------------------
+
+juce::var Project::makeGraphFileVar (const GraphDefinition& def) const
+{
+    juce::DynamicObject::Ptr obj = new juce::DynamicObject();
+    obj->setProperty ("format", "gallium-graph");
+    obj->setProperty ("version", projectFormatVersion);
+    obj->setProperty ("id", def.id);
+    obj->setProperty ("name", def.name);
+    obj->setProperty ("draft", def.draft);
+    if (def.derivedFrom.isNotEmpty())
+        obj->setProperty ("derivedfrom", def.derivedFrom);
+
+    for (auto* key : { "nodes", "connections", "macros" })
+    {
+        const auto v = def.content.getProperty (key, juce::var());
+        obj->setProperty (key, v.isVoid() ? juce::var (juce::Array<juce::var>()) : v);
+    }
+
+    return juce::var (obj.get());
+}
+
+juce::var Project::toBundleVar()
+{
+    syncDrafts();
+    removeOrphanedDrafts();
+
+    juce::DynamicObject::Ptr graphs = new juce::DynamicObject();
+    for (auto& [id, def] : library.getAll())
+        graphs->setProperty (id, makeGraphFileVar (def));
+
+    juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
+    bundle->setProperty ("format", "gallium-project");
+    bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("name", rootName);
+    bundle->setProperty ("root", withMeta (graphStateToVar (root), "main", rootName));
+    bundle->setProperty ("graphs", juce::var (graphs.get()));
+    return juce::var (bundle.get());
+}
+
+juce::String Project::toHostStateText()
+{
+    return juce::JSON::toString (toBundleVar());
+}
+
+bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
+{
+    const auto bundle = toBundleVar();
+
+    if (! bundleFile.replaceWithText (juce::JSON::toString (bundle)))
+    {
+        error = "Couldn't write \"" + bundleFile.getFullPathName() + "\" -- check the location is writable.";
+        return false;
+    }
+
+    // The folder copy: <name>/project.json + <name>/graphs/<id>.json.
+    const auto folder = bundleFile.getParentDirectory().getChildFile (bundleFile.getFileNameWithoutExtension());
+    if (folder.existsAsFile())
+    {
+        error = "Saved \"" + bundleFile.getFileName() + "\", but couldn't write the project folder: a file called \""
+              + folder.getFileName() + "\" is in the way.";
+        return false;
+    }
+
+    const auto graphsDir = folder.getChildFile ("graphs");
+    if (! graphsDir.createDirectory().wasOk())
+    {
+        error = "Saved \"" + bundleFile.getFileName() + "\", but couldn't create \"" + graphsDir.getFullPathName() + "\".";
+        return false;
+    }
+
+    // Graph files from an earlier save of this project that no longer
+    // exist (a deleted or renamed-on-save draft) would otherwise linger --
+    // only ever removes files that are recognisably Gallium graph files.
+    for (auto& f : graphsDir.findChildFiles (juce::File::findFiles, false, "*.json"))
+    {
+        if (library.find (f.getFileNameWithoutExtension()) != nullptr)
+            continue;
+        juce::var v;
+        juce::String ignored;
+        if (parseJsonFile (f, v, ignored) && v.getProperty ("format", juce::var()).toString() == "gallium-graph")
+            f.deleteFile();
+    }
+
+    juce::DynamicObject::Ptr refs = new juce::DynamicObject();
+    for (auto& [id, def] : library.getAll())
+    {
+        const auto f = graphsDir.getChildFile (id + ".json");
+        if (! f.replaceWithText (juce::JSON::toString (makeGraphFileVar (def))))
+        {
+            error = "Couldn't write \"" + f.getFullPathName() + "\".";
+            return false;
+        }
+
+        juce::DynamicObject::Ptr ref = new juce::DynamicObject();
+        ref->setProperty ("file", "graphs/" + id + ".json");
+        refs->setProperty (id, juce::var (ref.get()));
+    }
+
+    juce::DynamicObject::Ptr manifest = new juce::DynamicObject();
+    manifest->setProperty ("format", "gallium-project");
+    manifest->setProperty ("version", projectFormatVersion);
+    manifest->setProperty ("name", rootName);
+    manifest->setProperty ("root", bundle.getProperty ("root", juce::var()));
+    manifest->setProperty ("graphs", juce::var (refs.get()));
+
+    const auto manifestFile = folder.getChildFile ("project.json");
+    if (! manifestFile.replaceWithText (juce::JSON::toString (juce::var (manifest.get()))))
+    {
+        error = "Couldn't write \"" + manifestFile.getFullPathName() + "\".";
+        return false;
+    }
+
+    return true;
+}
+
+bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::String& error)
+{
+    auto* graph = resolve (path);
+    if (graph == nullptr)
+    {
+        error = "That graph no longer exists.";
+        return false;
+    }
+
+    syncDrafts();
+
+    // Every definition used anywhere under this graph -- each has a live
+    // instance in this subtree, so walking the live nodes finds them all.
+    juce::StringArray used;
+    forEachSubgraphNode (*graph, [&used] (SubgraphNode& s) { used.addIfNotAlreadyThere (s.getDefinitionId()); });
+
+    juce::DynamicObject::Ptr graphs = new juce::DynamicObject();
+    for (auto& id : used)
+        if (auto* def = library.find (id))
+            graphs->setProperty (id, makeGraphFileVar (*def));
+
+    const auto name = getDisplayName (path);
+
+    juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
+    bundle->setProperty ("format", "gallium-project");
+    bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("name", name);
+    bundle->setProperty ("root", withMeta (graphStateToVar (*graph), "main", name));
+    bundle->setProperty ("graphs", juce::var (graphs.get()));
+
+    if (! file.replaceWithText (juce::JSON::toString (juce::var (bundle.get()))))
+    {
+        error = "Couldn't write \"" + file.getFullPathName() + "\" -- check the location is writable.";
+        return false;
+    }
+    return true;
+}
+
+Project::LoadResult Project::load (const juce::String& text, const juce::File& baseDirectory)
+{
+    LoadResult r;
+
+    juce::var v;
+    const auto json = juce::JSON::parse (text, v);
+    if (! json.wasOk())
+    {
+        r.error = "Couldn't parse as JSON: " + json.getErrorMessage();
+        return r;
+    }
+    if (! v.isObject())
+    {
+        r.error = "Expected a JSON object at the top level.";
+        return r;
+    }
+
+    const auto format = v.getProperty ("format", juce::var()).toString();
+    juce::var rootVar;
+
+    if (format.isEmpty())
+    {
+        // A patch from before subgraphs existed: just a graph.
+        rootVar = v;
+        r.rootName = v.getProperty ("name", juce::var()).toString();
+    }
+    else if (format == "gallium-graph")
+    {
+        rootVar = v;
+        r.rootName = v.getProperty ("name", juce::var()).toString();
+        loadSiblingGraphs (v, baseDirectory, r.library);
+    }
+    else if (format == "gallium-project")
+    {
+        if (auto* graphs = v.getProperty ("graphs", juce::var()).getDynamicObject())
+        {
+            for (auto& entry : graphs->getProperties())
+            {
+                juce::var gv = entry.value;
+
+                if (gv.hasProperty ("file"))
+                {
+                    if (baseDirectory == juce::File())
+                    {
+                        r.error = "Graph \"" + entry.name.toString() + "\" is stored in a separate file, which can't be found from here.";
+                        return r;
+                    }
+
+                    if (! parseJsonFile (baseDirectory.getChildFile (gv.getProperty ("file", {}).toString()), gv, r.error))
+                        return r;
+                }
+
+                if (! gv.isObject())
+                {
+                    r.error = "Graph \"" + entry.name.toString() + "\" isn't a JSON object.";
+                    return r;
+                }
+
+                r.library.add (definitionFromVar (entry.name.toString(), gv));
+            }
+        }
+
+        rootVar = v.getProperty ("root", juce::var());
+        if (rootVar.hasProperty ("file") && ! rootVar.hasProperty ("nodes"))
+            if (! parseJsonFile (baseDirectory.getChildFile (rootVar.getProperty ("file", {}).toString()), rootVar, r.error))
+                return r;
+
+        r.rootName = v.getProperty ("name", rootVar.getProperty ("name", juce::var())).toString();
+    }
+    else
+    {
+        r.error = "Unrecognised file format \"" + format + "\".";
+        return r;
+    }
+
+    if (! rootVar.isObject())
+    {
+        r.error = "The project has no root graph.";
+        return r;
+    }
+
+    GraphParseContext ctx;
+    ctx.library = &r.library;
+
+    auto parsed = parseGraphStateVar (rootVar, ctx);
+    if (! parsed.success)
+    {
+        r.error = parsed.error;
+        return r;
+    }
+
+    r.root = std::move (parsed.graph);
+    if (r.rootName.trim().isEmpty())
+        r.rootName = "Main";
+    r.success = true;
+    return r;
+}
+
+Project::LoadResult Project::loadFile (const juce::File& file)
+{
+    auto r = load (file.loadFileAsString(), file.getParentDirectory());
+    if (r.success && r.rootName == "Main" && file.getFileNameWithoutExtension() != "project")
+        r.rootName = file.getFileNameWithoutExtension();
+    return r;
+}
+
+void Project::adopt (LoadResult& loaded)
+{
+    library = std::move (loaded.library);
+    setRootName (loaded.rootName);
+}
+
+bool Project::importGraphFile (const juce::File& file, juce::String& definitionId, juce::String& error)
+{
+    auto loaded = loadFile (file);
+    if (! loaded.success)
+    {
+        error = loaded.error;
+        return false;
+    }
+
+    // Pass 1: pick a non-clashing id for every incoming graph (reserving
+    // each as it's picked, so two incoming graphs can't pick the same one).
+    std::map<juce::String, juce::String> remap;
+    for (auto& [oldId, def] : loaded.library.getAll())
+    {
+        const auto newId = library.find (oldId) == nullptr ? oldId : library.makeUniqueId (def.name);
+        remap[oldId] = newId;
+        GraphDefinition placeholder;
+        placeholder.id = newId;
+        placeholder.draft = true; // placeholders don't reserve a saved *name*
+        library.add (std::move (placeholder));
+    }
+
+    const auto mapRef = [&remap] (const juce::String& id)
+    {
+        auto it = remap.find (id);
+        return it != remap.end() ? it->second : id;
+    };
+
+    // Pass 2: the real definitions, every one saved, references rewritten.
+    for (auto& [oldId, src] : loaded.library.getAll())
+    {
+        GraphDefinition def;
+        def.id = remap[oldId];
+        def.name = library.makeUniqueSavedName (src.name);
+        def.draft = false;
+        def.content = deepCopy (src.content);
+        rewriteSubgraphRefs (def.content, mapRef);
+        library.add (std::move (def));
+    }
+
+    GraphDefinition top;
+    top.name = library.makeUniqueSavedName (loaded.rootName);
+    top.id = library.makeUniqueId (top.name);
+    top.draft = false;
+    top.content = graphStateToVar (*loaded.root);
+    rewriteSubgraphRefs (top.content, mapRef);
+
+    if (auto* macros = top.content.getProperty ("macros", juce::var()).getArray())
+        for (auto& m : *macros)
+            if (auto* obj = m.getDynamicObject())
+                obj->removeProperty ("hostslot"); // a subgraph's macros are driven by its node, never by a host slot
+
+    definitionId = top.id;
+    library.add (std::move (top));
+    return true;
+}
+
+void Project::clearForNew()
+{
+    library.clear();
+    rootName = "Main";
+}
+
+} // namespace gallium

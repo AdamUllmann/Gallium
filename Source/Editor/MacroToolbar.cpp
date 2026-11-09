@@ -123,7 +123,7 @@ void MacroWidget::timerCallback()
 
 // ------------------------------------------------------------------------
 
-MacroToolbar::MacroToolbar (gallium::NodeGraph& graphToDisplay, MacroLinkController& controller, gallium::MacroParameterPool& macroParameterPoolToUse)
+MacroToolbar::MacroToolbar (gallium::NodeGraph& graphToDisplay, MacroLinkController& controller, gallium::MacroParameterPool* macroParameterPoolToUse)
     : graph (graphToDisplay), linkController (controller), macroParameterPool (macroParameterPoolToUse)
 {
     // Tooltip/enabled state set below by rebuildWidgets() (the last line
@@ -182,7 +182,8 @@ void MacroToolbar::deleteMacroConfirmed (const juce::String& macroId)
     // it after it's gone -- see MacroParameterPool::clearSlot()'s own
     // comment.
     if (auto* m = graph.findMacro (macroId))
-        macroParameterPool.clearSlot (m->hostSlot);
+        if (macroParameterPool != nullptr)
+            macroParameterPool->clearSlot (m->hostSlot);
 
     graph.removeMacro (macroId); // reverts every port it was attached to back to a plain constant first -- see NodeGraph::removeMacro()
     rebuildWidgets();
@@ -193,8 +194,19 @@ void MacroToolbar::deleteMacroConfirmed (const juce::String& macroId)
 
 void MacroToolbar::setMacroValue (gallium::Macro& macro, float newValue)
 {
+    if (macroParameterPool == nullptr)
+    {
+        // A subgraph's macro: its value really lives on the Subgraph
+        // node's matching input in the parent graph.
+        if (onSetValue)
+            onSetValue (macro, newValue);
+        else
+            macro.value = newValue;
+        return;
+    }
+
     if (macro.hostSlot >= 0)
-        macroParameterPool.setValueFromUI (macro.hostSlot, newValue); // next block's syncFromHost() reflects this into macro.value
+        macroParameterPool->setValueFromUI (macro.hostSlot, newValue); // next block's syncFromHost() reflects this into macro.value
     else
         macro.value = newValue; // no host slot (pool was already full when this macro was created) -- still works as a plain, non-automatable macro
 }
@@ -238,7 +250,7 @@ void MacroToolbar::addMacro()
     // button's own enabled state as the only guard, the same defensive
     // habit as checking a precondition inside the function it protects,
     // not just at its one current call site.
-    if (macroParameterPool.isFull (graph))
+    if (isFull())
         return;
 
     auto macro = std::make_shared<gallium::Macro>();
@@ -248,8 +260,10 @@ void MacroToolbar::addMacro()
     graph.addMacro (macro);
 
     // Assigns this new macro (hostSlot still -1) the lowest free slot,
-    // and republishes the pool's slot map to match.
-    macroParameterPool.reconcileSlots (graph);
+    // and republishes the pool's slot map to match. (A subgraph's macros
+    // never get one -- see the constructor.)
+    if (macroParameterPool != nullptr)
+        macroParameterPool->reconcileSlots (graph);
 
     rebuildWidgets();
 
@@ -268,7 +282,7 @@ void MacroToolbar::rebuildWidgets()
         widgets.push_back (std::move (widget));
     }
 
-    const bool full = macroParameterPool.isFull (graph);
+    const bool full = isFull();
     addButton.setEnabled (! full);
     addButton.setTooltip (full
         ? "Every macro slot (" + juce::String (gallium::Macro::maxMacroSlots) + ") is already in use -- delete one to free a slot"
@@ -276,6 +290,14 @@ void MacroToolbar::rebuildWidgets()
 
     resized();
     repaint();
+}
+
+bool MacroToolbar::isFull() const
+{
+    // The same cap applies inside a subgraph -- there, every macro is a
+    // knob on the Subgraph node, and 16 is already a very tall node.
+    return macroParameterPool != nullptr ? macroParameterPool->isFull (graph)
+                                         : (int) graph.getMacros().size() >= gallium::Macro::maxMacroSlots;
 }
 
 void MacroToolbar::paint (juce::Graphics& g)

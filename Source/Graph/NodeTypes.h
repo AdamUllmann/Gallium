@@ -40,7 +40,10 @@ enum class NodeType
     feedback,
     sampler,
     visualizer,
-    random
+    random,
+    graphInput,
+    graphOutput,
+    subgraph // never created by createNode() -- a Subgraph node needs a graph definition; see Graph/Project.h
 };
 
 /** Human-readable name for UI display (e.g. "Audio Out", with a space). */
@@ -56,7 +59,7 @@ juce::String nodeTypeToIdentifier (NodeType type);
 /** Case-insensitive reverse of nodeTypeToIdentifier(); also accepts nodeTypeToString()'s spaced form, since text pasted from elsewhere may use either. */
 std::optional<NodeType> nodeTypeFromIdentifier (const juce::String& identifier);
 
-/** Creates a fresh instance of `type` with the given graph-unique id. */
+/** Creates a fresh instance of `type` with the given graph-unique id. Returns nullptr for NodeType::subgraph, which can only be made from a graph definition (Project::createSubgraphNode()). */
 std::shared_ptr<Node> createNode (NodeType type, const juce::String& id);
 
 } // namespace gallium

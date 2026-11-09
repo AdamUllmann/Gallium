@@ -1,5 +1,6 @@
 #include "NodeGraphEditor.h"
 #include "../Graph/NodeTypes.h"
+#include "../Graph/Project.h"
 
 #include <cmath>
 #include <functional>
@@ -8,9 +9,16 @@
 namespace gallium::editor
 {
 
-NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChanged)
-    : canvas (graphToDisplay, std::move (onGraphChanged))
+NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChanged,
+                                  NodeComponentContext context, bool isSubgraphView)
+    : canvas (graphToDisplay, std::move (onGraphChanged), std::move (context), isSubgraphView)
 {
+    canvas.onError = [this] (const juce::String& title, const juce::String& message)
+    {
+        if (onError)
+            onError (title, message);
+    };
+
     addAndMakeVisible (canvas);
 
     // Position MUST stay (0,0) -- see the class comment and CanvasGeometry.h
@@ -32,6 +40,13 @@ NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::funct
 void NodeGraphEditor::refreshFromGraph()
 {
     canvas.refreshFromGraph();
+}
+
+void NodeGraphEditor::setViewState (const ViewState& state)
+{
+    currentZoom = targetZoom = juce::jlimit (minZoom, maxZoom, state.zoom);
+    currentOrigin = targetOrigin = state.origin;
+    applyTransform();
 }
 
 void NodeGraphEditor::paint (juce::Graphics& g)
@@ -187,18 +202,47 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
         gallium::NodeType::oscillator,  gallium::NodeType::constant,     gallium::NodeType::audioOutput,
         gallium::NodeType::audioInput,  gallium::NodeType::math,         gallium::NodeType::filter,
         gallium::NodeType::range,       gallium::NodeType::delay,       gallium::NodeType::feedback,
-        gallium::NodeType::sampler,     gallium::NodeType::visualizer,  gallium::NodeType::random
+        gallium::NodeType::sampler,     gallium::NodeType::visualizer,  gallium::NodeType::random,
+        gallium::NodeType::graphInput,  gallium::NodeType::graphOutput
     };
 
     juce::PopupMenu menu;
     for (int i = 0; i < (int) types.size(); ++i)
     {
-        const bool enabled = canvas.canAddNode (types[(size_t) i]);
-        auto label = gallium::nodeTypeToString (types[(size_t) i]);
+        const auto type = types[(size_t) i];
+
+        if (type == gallium::NodeType::graphInput)
+            menu.addSeparator(); // the boundary nodes, grouped: they're what give a graph its sockets as a subgraph
+
+        const bool enabled = canvas.canAddNode (type);
+        auto label = gallium::nodeTypeToString (type);
         if (! enabled)
-            label += " (only one allowed)";
+            label += canvas.isShowingSubgraph() ? " (top-level graph only)" : " (only one allowed)";
         menu.addItem (i + 1, label, enabled);
     }
+
+    // Subgraphs, kept apart from ordinary nodes: a new graph, a saved one,
+    // or one from a file.
+    static constexpr int newGraphItem = 1000, fromFileItem = 1001, savedGraphBase = 2000; // static: usable inside the async callback below without capturing (MSVC is picky about that)
+    std::vector<juce::String> savedIds;
+
+    menu.addSeparator();
+    menu.addSectionHeader ("Subgraphs");
+    menu.addItem (newGraphItem, "New Graph...");
+
+    juce::PopupMenu existing;
+    if (auto* project = canvas.getProject())
+    {
+        for (auto* def : project->getLibrary().getSavedSortedByName())
+        {
+            const int uses = project->countInstances (def->id);
+            existing.addItem (savedGraphBase + (int) savedIds.size(),
+                              def->name + (uses > 0 ? "  (" + juce::String (uses) + " in use)" : juce::String()));
+            savedIds.push_back (def->id);
+        }
+    }
+    menu.addSubMenu ("Existing Graph", existing, ! savedIds.empty());
+    menu.addItem (fromFileItem, "From File...");
 
     const auto globalPos = localPointToGlobal (screenPos.roundToInt());
 
@@ -207,9 +251,32 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     // returns, so `this` (and therefore `canvas`) might not exist anymore.
     menu.showMenuAsync (
         juce::PopupMenu::Options().withTargetScreenArea (juce::Rectangle<int> (globalPos.x, globalPos.y, 1, 1)),
-        [safeThis = juce::Component::SafePointer<NodeGraphEditor> (this), types, worldPos] (int result)
+        [safeThis = juce::Component::SafePointer<NodeGraphEditor> (this), types, worldPos, savedIds] (int result)
         {
-            if (safeThis == nullptr || result <= 0 || result > (int) types.size())
+            if (safeThis == nullptr || result <= 0)
+                return;
+
+            if (result == newGraphItem)
+            {
+                if (safeThis->onRequestNewGraph)
+                    safeThis->onRequestNewGraph (worldPos);
+                return;
+            }
+
+            if (result == fromFileItem)
+            {
+                if (safeThis->onRequestImportGraph)
+                    safeThis->onRequestImportGraph (worldPos);
+                return;
+            }
+
+            if (result >= savedGraphBase && result < savedGraphBase + (int) savedIds.size())
+            {
+                safeThis->canvas.addLinkedSubgraphAt (savedIds[(size_t) (result - savedGraphBase)], worldPos);
+                return;
+            }
+
+            if (result > (int) types.size())
                 return;
 
             safeThis->canvas.addNodeAt (types[(size_t) (result - 1)], worldPos);

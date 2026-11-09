@@ -89,6 +89,27 @@ struct Macro
     // -1 == no host parameter slot currently owned -- see this struct's
     // own header comment.
     int hostSlot = -1;
+
+    // -- Subgraph macros only (see Nodes/SubgraphNode.h) --
+    //
+    // A macro that lives inside a subgraph isn't driven by its own knob
+    // or by a host parameter: it's driven by the matching input on the
+    // Subgraph node in the parent graph, which can be a knob, a wired
+    // signal, MIDI or a parent macro. SubgraphInputStage writes that
+    // input's resolved, 0..1-clamped block into `signal` every block
+    // (audio thread, before any inner node that reads this macro runs --
+    // NodeGraph::compile() orders it that way) and sets signalActive, so
+    // InputPort::resolve() can map it per sample rather than per block --
+    // an LFO wired into a subgraph macro stays smooth instead of stepping
+    // once per host buffer. `value` is still updated too (to the block's
+    // first sample) so knobs/UI that poll it keep showing something
+    // sensible. Root-graph macros never set signalActive, so their
+    // behaviour is exactly what it was before subgraphs existed.
+    //
+    // Sized by SubgraphInputStage::prepare() on the message thread, with
+    // avoidReallocating, the same convention every port buffer uses.
+    juce::AudioBuffer<float> signal;
+    std::atomic<bool> signalActive { false };
 };
 
 } // namespace gallium

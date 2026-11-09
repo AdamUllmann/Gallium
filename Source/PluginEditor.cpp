@@ -2,13 +2,13 @@
 
 GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor& p)
     : AudioProcessorEditor (&p), processor (p),
-      graphEditorPanel (p.graph, [&p] { p.notifyGraphChanged(); }, p.macroParameterPool)
+      graphEditorPanel (p.project, [&p] { p.notifyGraphChanged(); }, p.macroParameterPool)
 {
     addAndMakeVisible (graphEditorPanel);
 
     setResizable (true, true);
-    setResizeLimits (560, 460, 2000, 1400);
-    setSize (900, 680);
+    setResizeLimits (640, 460, 2400, 1600);
+    setSize (1140, 720); // wider than before: room for the graph explorer on the left
 }
 
 void GalliumAudioProcessorEditor::paint (juce::Graphics& g)

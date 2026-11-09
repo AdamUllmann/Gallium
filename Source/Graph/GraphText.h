@@ -1,11 +1,30 @@
 #pragma once
 
 #include "NodeGraph.h"
+#include "GraphLibrary.h"
 
 #include <memory>
 
 namespace gallium
 {
+
+class SubgraphNode;
+
+/**
+    What a parse needs to know beyond the text itself: the project's graph
+    library, so a "Subgraph" node can be built from the definition it
+    names (see Graph/GraphLibrary.h). With no library, a patch containing
+    a Subgraph node fails to parse with a clear error rather than loading
+    half a graph. `instantiating` is internal bookkeeping -- the chain of
+    definitions currently being built, so a graph that (directly or
+    indirectly) contains itself is reported instead of recursing forever;
+    callers leave it null.
+*/
+struct GraphParseContext
+{
+    const GraphLibrary* library = nullptr;
+    juce::StringArray* instantiating = nullptr;
+};
 
 struct ParsedGraphResult
 {
@@ -25,7 +44,21 @@ struct ParsedGraphResult
     a usable graph is via a fully-populated result.graph, only when
     result.success is true.
 */
-ParsedGraphResult parseGraphFromText (const juce::String& text);
+ParsedGraphResult parseGraphFromText (const juce::String& text, const GraphParseContext& context = {});
+
+/** parseGraphFromText() for an already-parsed JSON object. applyLayout == false skips the fresh layered layout (for callers that overlay saved positions anyway -- see Graph/GraphState.h). */
+ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseContext& context, bool applyLayout = true);
+
+/**
+    Builds a live Subgraph node `nodeId` from the library definition
+    `definitionId`: parses the definition's content (positions included)
+    into a fresh inner graph, recursively building any Subgraph nodes
+    inside it, and records the node's baselineSignature. Fails -- with
+    `error` set -- if there's no library, no such definition, the
+    definition doesn't parse, or it contains itself.
+*/
+std::shared_ptr<SubgraphNode> instantiateSubgraph (const juce::String& nodeId, const juce::String& definitionId,
+                                                   const GraphParseContext& context, juce::String& error);
 
 /**
     Serialises `graph`'s structure -- nodes, their type-specific properties,
@@ -36,6 +69,9 @@ ParsedGraphResult parseGraphFromText (const juce::String& text);
     recover a layout the format never captured.
 */
 juce::String serializeGraphToText (const NodeGraph& graph);
+
+/** serializeGraphToText() without the final JSON-to-string step. */
+juce::var serializeGraphToVar (const NodeGraph& graph);
 
 /**
     Arranges every node in `graph` into left-to-right layers by data-flow

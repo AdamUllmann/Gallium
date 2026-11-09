@@ -26,6 +26,19 @@ public:
     bool connect (const juce::String& srcId, int outIdx, const juce::String& dstId, int inIdx);
     void disconnect (const juce::String& dstId, int inIdx);
 
+    /** Swaps `replacement` into the slot held by the node with `nodeId` (same position in getNodes()), returning the old node. Doesn't touch any connection -- see SubgraphNode::syncInterface(), the one caller, which rewires them first. */
+    std::shared_ptr<Node> replaceNode (const juce::String& nodeId, std::shared_ptr<Node> replacement);
+
+    /**
+        Every node the audio engine will actually run for this graph,
+        subgraphs included: each Subgraph node contributes its input stage,
+        then its inner graph's runnable nodes (recursively), then itself.
+        An Audio Out inside a subgraph is left out -- only the root graph's
+        one reaches the host. Used by GraphEngine::rebuild() to prepare()
+        everything compile() will schedule.
+    */
+    std::vector<std::shared_ptr<Node>> collectRunnableNodes() const;
+
     Node* findNode (const juce::String& nodeId) const;
     const std::vector<std::shared_ptr<Node>>& getNodes() const noexcept { return nodes; }
 
@@ -50,6 +63,15 @@ public:
         actually buys you (a legitimate feedback loop, but with some
         added, host-block-granularity latency beyond the delay's own
         configured time).
+
+        Subgraphs are flattened into the same sort rather than run as
+        black boxes (see Nodes/SubgraphNode.h): a Subgraph node's input
+        stage waits on whatever feeds the Subgraph node's inputs; inner
+        Graph Input nodes, and inner nodes reading an inner macro, wait on
+        the stage; the Subgraph node itself waits on its inner Graph
+        Output nodes. Nothing else crosses the boundary, so a cable that
+        leaves a subgraph and comes back in is ordered exactly as it would
+        be if those nodes sat inline.
     */
     std::shared_ptr<RenderSequence> compile() const;
 

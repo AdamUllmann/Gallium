@@ -81,7 +81,15 @@ private:
 class MacroToolbar : public juce::Component
 {
 public:
-    MacroToolbar (gallium::NodeGraph& graphToDisplay, MacroLinkController& linkController, gallium::MacroParameterPool& macroParameterPoolToUse);
+    /**
+        macroParameterPoolToUse is the host-automation pool for the root
+        graph's macros -- or nullptr for a subgraph's toolbar, whose macros
+        never own a host slot: they're driven by the Subgraph node's own
+        knobs in the parent graph instead (see Nodes/SubgraphNode.h), so a
+        knob turned here is routed through onSetValue to that node's
+        matching input rather than written to the macro directly.
+    */
+    MacroToolbar (gallium::NodeGraph& graphToDisplay, MacroLinkController& linkController, gallium::MacroParameterPool* macroParameterPoolToUse);
     ~MacroToolbar() override;
 
     /** Rebuilds every widget from the graph's current macro list -- call after a wholesale graph replacement (e.g. GraphEditorPanel after a text-mode save). */
@@ -92,6 +100,9 @@ public:
 
     /** Fired after anything here changes a macro's colour, or after a macro is added/removed -- the canvas needs to repaint (port dot colours, and every MacroLinkableSlider's own overlay) whenever this fires. */
     std::function<void()> onMacrosChanged;
+
+    /** Subgraph toolbars only (no host pool): where a knob turned here actually goes -- see the constructor. Unset: written to the macro directly. */
+    std::function<void (gallium::Macro&, float)> onSetValue;
 
     /** Fired when a widget's delete ("x") button is clicked, before anything is actually removed -- GraphEditorPanel shows its own ConfirmationOverlay and calls deleteMacroConfirmed() only if the user confirms. */
     std::function<void (const juce::String& macroId, const juce::String& macroName)> onRequestDeleteConfirmation;
@@ -121,7 +132,9 @@ private:
 
     gallium::NodeGraph& graph;
     MacroLinkController& linkController;
-    gallium::MacroParameterPool& macroParameterPool;
+    gallium::MacroParameterPool* macroParameterPool; // nullptr for a subgraph's toolbar
+
+    bool isFull() const;
     std::vector<std::unique_ptr<MacroWidget>> widgets;
     juce::TextButton addButton { "+" };
 

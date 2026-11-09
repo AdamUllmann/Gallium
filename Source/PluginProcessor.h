@@ -4,6 +4,7 @@
 
 #include "Graph/GraphEngine.h"
 #include "Graph/NodeGraph.h"
+#include "Graph/Project.h"
 #include "Graph/TransportState.h"
 #include "Nodes/AudioOutputNode.h"
 #include "MacroParameterPool.h"
@@ -66,6 +67,12 @@ public:
     // anything spawned later.
     gallium::NodeGraph graph;
     gallium::AudioOutputNode* defaultAudioOutput = nullptr;
+
+    // Everything about the patch beyond the live root graph: the library
+    // of graphs its Subgraph nodes are made from, the project name, and
+    // project-file reading/writing -- see Graph/Project.h. Declared after
+    // `graph`, which it refers to.
+    gallium::Project project { graph };
 
     // The fixed pool of host-automatable macro parameters -- see
     // MacroParameterPool.h's own comment for the design. Constructed in

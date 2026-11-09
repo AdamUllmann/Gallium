@@ -1,4 +1,7 @@
 #include "NodeGraph.h"
+#include "../Nodes/AudioOutputNode.h"
+#include "../Nodes/GraphIONodes.h"
+#include "../Nodes/SubgraphNode.h"
 
 #include <algorithm>
 #include <unordered_map>
@@ -96,15 +99,67 @@ void NodeGraph::disconnect (const juce::String& dstId, int inIdx)
     in.mode = InputSourceMode::constant;
 }
 
+namespace
+{
+    /** One schedulable entry of the flattened graph -- see NodeGraph::compile(). */
+    struct FlatEntry
+    {
+        std::shared_ptr<Node> node;
+        juce::String sortKey;                  // "sub-1/osc-2" -- unique across the whole flattened graph, used for deterministic ordering
+        SubgraphNode* enclosing = nullptr;     // the Subgraph node this entry sits directly inside (nullptr at the root)
+        SubgraphNode* stageOwner = nullptr;    // set only for a SubgraphInputStage entry: whose inputs it resolves
+    };
+
+    void flattenInto (const NodeGraph& graph, const juce::String& prefix, SubgraphNode* enclosing, std::vector<FlatEntry>& out)
+    {
+        for (auto& n : graph.getNodes())
+        {
+            // Only the root graph's Audio Out reaches the host.
+            if (enclosing != nullptr && dynamic_cast<AudioOutputNode*> (n.get()) != nullptr)
+                continue;
+
+            if (auto* sub = dynamic_cast<SubgraphNode*> (n.get()))
+            {
+                out.push_back ({ sub->getInputStage(), prefix + n->id + "/<", enclosing, sub });
+                flattenInto (sub->getInnerGraph(), prefix + n->id + "/", sub, out);
+                out.push_back ({ n, prefix + n->id, enclosing, nullptr });
+                continue;
+            }
+
+            out.push_back ({ n, prefix + n->id, enclosing, nullptr });
+        }
+    }
+}
+
+std::vector<std::shared_ptr<Node>> NodeGraph::collectRunnableNodes() const
+{
+    std::vector<FlatEntry> flat;
+    flattenInto (*this, {}, nullptr, flat);
+
+    std::vector<std::shared_ptr<Node>> result;
+    result.reserve (flat.size());
+    for (auto& e : flat)
+        result.push_back (e.node);
+    return result;
+}
+
 std::shared_ptr<RenderSequence> NodeGraph::compile() const
 {
     auto seq = std::make_shared<RenderSequence>();
 
-    std::unordered_map<Node*, std::shared_ptr<Node>> byPtr;
-    for (auto& n : nodes)
-        byPtr[n.get()] = n;
+    std::vector<FlatEntry> flat;
+    flattenInto (*this, {}, nullptr, flat);
 
-    auto byId = [] (Node* a, Node* b) { return a->id < b->id; };
+    std::unordered_map<Node*, size_t> indexOf;
+    for (size_t i = 0; i < flat.size(); ++i)
+        indexOf[flat[i].node.get()] = i;
+
+    std::unordered_map<SubgraphNode*, Node*> stageOf;
+    for (auto& e : flat)
+        if (e.stageOwner != nullptr)
+            stageOf[e.stageOwner] = e.node.get();
+
+    const auto byKey = [&flat] (size_t a, size_t b) { return flat[a].sortKey < flat[b].sortKey; };
 
     // Two attempts. The first treats every connection as a normal ordering
     // dependency -- this is what runs for the overwhelming majority of
@@ -119,69 +174,112 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     // and is reported as such.
     for (const bool allowDelayBreak : { false, true })
     {
-        std::unordered_map<Node*, int> inDegree;
-        std::unordered_map<Node*, std::vector<Node*>> dependents;
+        std::vector<int> inDegree (flat.size(), 0);
+        std::vector<std::vector<size_t>> dependents (flat.size());
 
-        for (auto& n : nodes)
-            inDegree[n.get()] = 0;
-
-        for (auto& n : nodes)
+        const auto addEdge = [&] (Node* from, size_t to)
         {
-            if (allowDelayBreak && n->breaksCyclesAsDelay())
+            const auto it = indexOf.find (from);
+            if (it == indexOf.end())
+                return; // dangling/mid-rewire source -- resolve() already falls back to silence for it
+            dependents[it->second].push_back (to);
+            ++inDegree[to];
+        };
+
+        for (size_t i = 0; i < flat.size(); ++i)
+        {
+            auto& e = flat[i];
+
+            if (e.stageOwner != nullptr)
+            {
+                // The stage resolves the Subgraph node's own inputs, so it
+                // (not the Subgraph node) waits on whatever feeds them.
+                for (auto& in : e.stageOwner->inputs)
+                    if (in->mode.load (std::memory_order_relaxed) == InputSourceMode::connection)
+                        if (auto* src = in->sourceNode.load (std::memory_order_relaxed))
+                            addEdge (src, i);
+                continue;
+            }
+
+            if (auto* sub = dynamic_cast<SubgraphNode*> (e.node.get()))
+            {
+                // Runs after everything that produces its outputs.
+                for (auto& outNode : sub->getOutputNodes())
+                    addEdge (outNode.get(), i);
+                continue;
+            }
+
+            if (allowDelayBreak && e.node->breaksCyclesAsDelay())
                 continue; // this node's own inputs don't create ordering dependencies this attempt
 
-            for (auto& in : n->inputs)
+            Node* enclosingStage = nullptr;
+            if (e.enclosing != nullptr)
             {
-                if (in->mode.load (std::memory_order_relaxed) != InputSourceMode::connection)
-                    continue;
+                const auto it = stageOf.find (e.enclosing);
+                if (it != stageOf.end())
+                    enclosingStage = it->second;
+            }
 
-                auto* src = in->sourceNode.load (std::memory_order_relaxed);
-                if (src != nullptr && byPtr.find (src) != byPtr.end())
+            if (enclosingStage != nullptr && dynamic_cast<GraphInputNode*> (e.node.get()) != nullptr)
+                addEdge (enclosingStage, i);
+
+            bool readsEnclosingMacro = false;
+
+            for (auto& in : e.node->inputs)
+            {
+                const auto mode = in->mode.load (std::memory_order_relaxed);
+
+                if (mode == InputSourceMode::connection)
                 {
-                    dependents[src].push_back (n.get());
-                    inDegree[n.get()]++;
+                    if (auto* src = in->sourceNode.load (std::memory_order_relaxed))
+                        addEdge (src, i);
+                }
+                else if (mode == InputSourceMode::macro)
+                {
+                    readsEnclosingMacro = true;
                 }
             }
+
+            // Inside a subgraph every macro belongs to that subgraph, and
+            // its per-block signal is written by the stage.
+            if (readsEnclosingMacro && enclosingStage != nullptr)
+                addEdge (enclosingStage, i);
         }
 
-        // Kahn's algorithm, with the ready set kept sorted by id so the
+        // Kahn's algorithm, with the ready set kept sorted by key so the
         // result is deterministic run to run (helpful for debugging and
         // for any future "why did this glitch" diffing between two
         // compiled sequences).
-        std::vector<Node*> ready;
-        for (auto& [node, degree] : inDegree)
-            if (degree == 0)
-                ready.push_back (node);
-        std::sort (ready.begin(), ready.end(), byId);
+        std::vector<size_t> ready;
+        for (size_t i = 0; i < flat.size(); ++i)
+            if (inDegree[i] == 0)
+                ready.push_back (i);
+        std::sort (ready.begin(), ready.end(), byKey);
 
-        std::vector<Node*> order;
-        order.reserve (nodes.size());
+        std::vector<size_t> order;
+        order.reserve (flat.size());
 
         while (! ready.empty())
         {
-            Node* n = ready.front();
+            const size_t n = ready.front();
             ready.erase (ready.begin());
             order.push_back (n);
 
-            auto it = dependents.find (n);
-            if (it == dependents.end())
-                continue;
-
-            for (auto* dep : it->second)
+            for (auto dep : dependents[n])
             {
                 if (--inDegree[dep] == 0)
                 {
-                    auto pos = std::lower_bound (ready.begin(), ready.end(), dep, byId);
+                    auto pos = std::lower_bound (ready.begin(), ready.end(), dep, byKey);
                     ready.insert (pos, dep);
                 }
             }
         }
 
-        if (order.size() == nodes.size())
+        if (order.size() == flat.size())
         {
             seq->order.reserve (order.size());
-            for (auto* n : order)
-                seq->order.push_back (byPtr[n]);
+            for (auto i : order)
+                seq->order.push_back (flat[i].node);
             return seq;
         }
 
@@ -195,6 +293,22 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     seq->error = "Cycle detected in the node graph -- audio is muted until it's resolved. "
                  "(A Delay node can legitimately close a feedback loop; anything else in a cycle can't.)";
     return seq;
+}
+
+std::shared_ptr<Node> NodeGraph::replaceNode (const juce::String& nodeId, std::shared_ptr<Node> replacement)
+{
+    for (auto& n : nodes)
+    {
+        if (n->id == nodeId)
+        {
+            auto old = n;
+            n = std::move (replacement);
+            return old;
+        }
+    }
+
+    jassertfalse; // no such node
+    return nullptr;
 }
 
 Macro& NodeGraph::addMacro (std::shared_ptr<Macro> macro)

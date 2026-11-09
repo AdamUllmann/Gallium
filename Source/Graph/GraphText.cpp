@@ -1,4 +1,5 @@
 #include "GraphText.h"
+#include "GraphState.h"
 #include "NodeTypes.h"
 #include "CanvasGeometry.h"
 
@@ -13,11 +14,13 @@
 #include "../Nodes/DelayNode.h"
 #include "../Nodes/FeedbackNode.h"
 #include "../Nodes/FilterNode.h"
+#include "../Nodes/GraphIONodes.h"
 #include "../Nodes/MathNode.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/RandomNode.h"
 #include "../Nodes/RangeNode.h"
 #include "../Nodes/SamplerNode.h"
+#include "../Nodes/SubgraphNode.h"
 #include "../Nodes/VisualizerNode.h"
 
 namespace gallium
@@ -95,6 +98,9 @@ namespace
         if (dynamic_cast<const SamplerNode*> (&node) != nullptr)     return NodeType::sampler;
         if (dynamic_cast<const VisualizerNode*> (&node) != nullptr)  return NodeType::visualizer;
         if (dynamic_cast<const RandomNode*> (&node) != nullptr)      return NodeType::random;
+        if (dynamic_cast<const GraphInputNode*> (&node) != nullptr)  return NodeType::graphInput;
+        if (dynamic_cast<const GraphOutputNode*> (&node) != nullptr) return NodeType::graphOutput;
+        if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)    return NodeType::subgraph;
 
         jassertfalse; // every concrete Node subtype should be handled above
         return NodeType::oscillator;
@@ -301,6 +307,25 @@ namespace
             if (key == "poly") { sampler->polyMode = (bool) value; return true; }
             if (key == "retrigger") { sampler->retriggerOnMidi = (bool) value; return true; }
             if (key == "file") { sampler->loadFile (juce::File (value.toString())); return true; }
+        }
+        else if (auto* gin = dynamic_cast<GraphInputNode*> (&node))
+        {
+            if (key == "name")    { gin->portName = value.toString(); return true; }
+            if (key == "default") { gin->defaultValue = (float) (double) value; return true; }
+            if (key == "order")   { gin->order = (int) value; return true; }
+        }
+        else if (auto* gout = dynamic_cast<GraphOutputNode*> (&node))
+        {
+            if (key == "name")  { gout->portName = value.toString(); return true; }
+            if (key == "order") { gout->order = (int) value; return true; }
+        }
+        else if (dynamic_cast<SubgraphNode*> (&node) != nullptr)
+        {
+            // Consumed up front, before the node even exists -- see
+            // parseGraphFromVar(). Accepted (and ignored) here so the
+            // generic per-property loop doesn't reject it.
+            if (key == "graph")
+                return true;
         }
         else if (auto* viz = dynamic_cast<VisualizerNode*> (&node))
         {
@@ -732,18 +757,74 @@ void layoutNodesInLayers (NodeGraph& graph)
     }
 }
 
-ParsedGraphResult parseGraphFromText (const juce::String& text)
+ParsedGraphResult parseGraphFromText (const juce::String& text, const GraphParseContext& context)
 {
-    ParsedGraphResult result;
-
     juce::var parsed;
     const auto jsonResult = juce::JSON::parse (text, parsed);
 
     if (! jsonResult.wasOk())
     {
+        ParsedGraphResult result;
         result.error = "Couldn't parse as JSON: " + jsonResult.getErrorMessage();
         return result;
     }
+
+    return parseGraphFromVar (parsed, context, true);
+}
+
+std::shared_ptr<SubgraphNode> instantiateSubgraph (const juce::String& nodeId, const juce::String& definitionId,
+                                                   const GraphParseContext& context, juce::String& error)
+{
+    if (context.library == nullptr)
+    {
+        error = "Node \"" + nodeId + "\" is a Subgraph, which needs the project its graph lives in -- load the whole project file instead.";
+        return nullptr;
+    }
+
+    const auto* def = context.library->find (definitionId);
+    if (def == nullptr)
+    {
+        error = "Subgraph node \"" + nodeId + "\" uses graph \"" + definitionId + "\", which isn't in this project.";
+        return nullptr;
+    }
+
+    juce::StringArray localStack;
+    auto* stack = context.instantiating != nullptr ? context.instantiating : &localStack;
+
+    if (stack->contains (definitionId))
+    {
+        error = "Graph \"" + def->name + "\" contains itself (through " + stack->joinIntoString (" > ") + " > " + definitionId + ").";
+        return nullptr;
+    }
+
+    GraphParseContext inner;
+    inner.library = context.library;
+    inner.instantiating = stack;
+
+    stack->add (definitionId);
+    auto parsed = parseGraphStateVar (def->content, inner);
+    stack->removeString (definitionId);
+
+    if (! parsed.success)
+    {
+        error = "In graph \"" + def->name + "\": " + parsed.error;
+        return nullptr;
+    }
+
+    // A subgraph's macros are driven by its node's knobs/inputs, never by
+    // a host automation slot -- even if the definition came from a file
+    // that was once a top-level patch with slots of its own.
+    for (auto& m : parsed.graph->getMacros())
+        m->hostSlot = -1;
+
+    auto node = std::make_shared<SubgraphNode> (nodeId, definitionId, std::shared_ptr<NodeGraph> (parsed.graph.release()));
+    node->baselineSignature = computeGraphSignature (node->getInnerGraph());
+    return node;
+}
+
+ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseContext& context, bool applyLayout)
+{
+    ParsedGraphResult result;
 
     if (! parsed.isObject())
     {
@@ -785,14 +866,37 @@ ParsedGraphResult parseGraphFromText (const juce::String& text)
                 return result;
             }
 
-            auto node = createNode (*nodeType, id);
+            auto propsVar = nodeVar.getProperty ("properties", juce::var());
+
+            std::shared_ptr<Node> node;
+
+            if (*nodeType == NodeType::subgraph)
+            {
+                // Its sockets come from the graph it uses, so that has to
+                // be known -- and built -- before any other property (a
+                // socket value) or connection can be applied to it.
+                const auto graphId = propsVar.getProperty ("graph", juce::var()).toString();
+                if (graphId.isEmpty())
+                {
+                    result.error = "Subgraph node \"" + id + "\" is missing its \"graph\" property (which graph it uses).";
+                    return result;
+                }
+
+                node = instantiateSubgraph (id, graphId, context, result.error);
+                if (node == nullptr)
+                    return result;
+            }
+            else
+            {
+                node = createNode (*nodeType, id);
+            }
+
             if (node == nullptr)
             {
                 result.error = "Node \"" + id + "\": failed to create.";
                 return result;
             }
 
-            auto propsVar = nodeVar.getProperty ("properties", juce::var());
             if (auto* propsObj = propsVar.getDynamicObject())
             {
                 for (auto& prop : propsObj->getProperties())
@@ -829,7 +933,8 @@ ParsedGraphResult parseGraphFromText (const juce::String& text)
     if (! parseMacros (*graph, parsed, result.error))
         return result;
 
-    layoutNodesInLayers (*graph);
+    if (applyLayout)
+        layoutNodesInLayers (*graph);
 
     result.success = true;
     result.graph = std::move (graph);
@@ -837,6 +942,11 @@ ParsedGraphResult parseGraphFromText (const juce::String& text)
 }
 
 juce::String serializeGraphToText (const NodeGraph& graph)
+{
+    return juce::JSON::toString (serializeGraphToVar (graph));
+}
+
+juce::var serializeGraphToVar (const NodeGraph& graph)
 {
     juce::DynamicObject::Ptr root = new juce::DynamicObject();
     juce::Array<juce::var> nodesArray;
@@ -1000,6 +1110,25 @@ juce::String serializeGraphToText (const NodeGraph& graph)
             hasProps = true;
         }
 
+        else if (auto* gin = dynamic_cast<GraphInputNode*> (n.get()))
+        {
+            propsObj->setProperty ("name", gin->portName);
+            propsObj->setProperty ("default", (double) gin->defaultValue.load());
+            propsObj->setProperty ("order", gin->order);
+            hasProps = true;
+        }
+        else if (auto* gout = dynamic_cast<GraphOutputNode*> (n.get()))
+        {
+            propsObj->setProperty ("name", gout->portName);
+            propsObj->setProperty ("order", gout->order);
+            hasProps = true;
+        }
+        else if (auto* sub = dynamic_cast<SubgraphNode*> (n.get()))
+        {
+            propsObj->setProperty ("graph", sub->getDefinitionId());
+            hasProps = true;
+        }
+
         if (hasProps)
             nodeObj->setProperty ("properties", juce::var (propsObj.get()));
 
@@ -1029,7 +1158,7 @@ juce::String serializeGraphToText (const NodeGraph& graph)
     root->setProperty ("connections", connsArray);
     root->setProperty ("macros", serializeMacros (graph));
 
-    return juce::JSON::toString (juce::var (root.get()));
+    return juce::var (root.get());
 }
 
 } // namespace gallium

@@ -8,6 +8,8 @@
 #include "RangeNodeComponent.h"
 #include "VisualizerNodeComponent.h"
 #include "SamplerNodeComponent.h"
+#include "SubgraphNodeComponent.h"
+#include "GraphIONodeComponents.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/DelayNode.h"
 #include "../Nodes/FeedbackNode.h"
@@ -21,8 +23,17 @@
 namespace gallium::editor
 {
 
-std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLinkController& linkController)
+std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLinkController& linkController, const NodeComponentContext& context)
 {
+    if (auto* sub = dynamic_cast<gallium::SubgraphNode*> (&node))
+        return std::make_unique<SubgraphNodeComponent> (*sub, linkController, context);
+
+    if (auto* gin = dynamic_cast<gallium::GraphInputNode*> (&node))
+        return std::make_unique<GraphInputNodeComponent> (*gin);
+
+    if (auto* gout = dynamic_cast<gallium::GraphOutputNode*> (&node))
+        return std::make_unique<GraphOutputNodeComponent> (*gout);
+
     if (auto* osc = dynamic_cast<gallium::OscillatorNode*> (&node))
         return std::make_unique<OscillatorNodeComponent> (*osc, linkController);
 

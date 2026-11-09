@@ -83,9 +83,19 @@ public:
     // doesn't bubble wheel events to parent components on its own.
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
 
-    /** Port centre, in this component's own local coordinates. */
-    juce::Point<float> getInputPortCenter (int index) const;
+    /** Port centre, in this component's own local coordinates. Virtual so a node that draws some of its own inputs somewhere other than the standard port rows (Subgraph's macro knobs) can say where. */
+    virtual juce::Point<float> getInputPortCenter (int index) const;
     juce::Point<float> getOutputPortCenter (int index) const;
+
+    /**
+        How many inputs (from the front) can be dragged from/dropped onto --
+        normally the same as getVisibleInputCount(), but a node that draws
+        some inputs in its own extra content (rather than as standard port
+        rows) can make those connectable too, by returning more here and
+        overriding getInputPortCenter() for them. NodeGraphCanvas uses this
+        for its drop hit-test.
+    */
+    virtual int getConnectableInputCount() const { return getVisibleInputCount(); }
 
     /**
         How many of node.inputs (counted from the front) currently get a
@@ -104,6 +114,12 @@ public:
     virtual int getVisibleInputCount() const { return (int) node.inputs.size(); }
 
 protected:
+    /** What the title bar shows -- the node's type name by default. */
+    virtual juce::String getTitleText() const { return node.displayName; }
+
+    /** Standard input-port dot geometry for row `rowIndex` -- for subclasses positioning their own extra port dots consistently. */
+    static constexpr float portDotSize = 8.0f;
+
     /** Extra vertical space (below the ports) a subclass wants for its own controls. */
     virtual int getExtraContentHeight() const { return 0; }
 

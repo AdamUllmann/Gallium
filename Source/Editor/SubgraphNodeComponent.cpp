@@ -1,0 +1,314 @@
+#include "SubgraphNodeComponent.h"
+#include "../Graph/Project.h"
+
+namespace gallium::editor
+{
+
+// ---------------------------------------------------------------------------
+// MacroPortKnob
+
+MacroPortKnob::MacroPortKnob (gallium::SubgraphNode& nodeToControl, int index, MacroLinkController& controller)
+    : node (nodeToControl), inputIndex (index), linkController (controller)
+{
+    setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    setRange (0.0, 1.0, 0.001);
+    setValue ((double) port().constantValue.load(), juce::dontSendNotification);
+    setPopupDisplayEnabled (true, true, nullptr);
+
+    onValueChange = [this]
+    {
+        if (port().mode.load() == gallium::InputSourceMode::constant)
+            port().constantValue = (float) getValue();
+    };
+
+    const auto c = getMacroColour();
+    setColour (juce::Slider::rotarySliderFillColourId, c);
+    setColour (juce::Slider::thumbColourId, c);
+
+    startTimerHz (20);
+}
+
+MacroPortKnob::~MacroPortKnob()
+{
+    stopTimer();
+}
+
+juce::Colour MacroPortKnob::getMacroColour() const
+{
+    if (auto* m = node.getMacroForInput (inputIndex))
+        return m->colour;
+    return juce::Colour (0xff808090);
+}
+
+void MacroPortKnob::timerCallback()
+{
+    const auto c = getMacroColour();
+    if (findColour (juce::Slider::rotarySliderFillColourId) != c)
+    {
+        setColour (juce::Slider::rotarySliderFillColourId, c);
+        setColour (juce::Slider::thumbColourId, c);
+    }
+
+    const auto mode = port().mode.load();
+    setEnabled (mode == gallium::InputSourceMode::constant || mode == gallium::InputSourceMode::macro);
+
+    if (isMouseButtonDown())
+        return;
+
+    if (mode == gallium::InputSourceMode::constant)
+    {
+        setValue ((double) port().constantValue.load(), juce::dontSendNotification);
+        return;
+    }
+
+    // Driven by something else: show what the inner macro actually
+    // received this block (SubgraphInputStage keeps Macro::value current).
+    if (auto* m = node.getMacroForInput (inputIndex))
+        setValue ((double) m->value.load(), juce::dontSendNotification);
+
+    repaint();
+}
+
+void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
+{
+    const auto mode = port().mode.load();
+
+    if (e.mods.isPopupMenu())
+    {
+        if (mode != gallium::InputSourceMode::macro)
+            return;
+
+        juce::PopupMenu menu;
+        menu.addItem (1, "Unassign from Macro");
+        menu.showMenuAsync (juce::PopupMenu::Options(),
+            [safeThis = juce::Component::SafePointer<MacroPortKnob> (this)] (int result)
+            {
+                if (safeThis == nullptr || result != 1)
+                    return;
+                auto& p = safeThis->port();
+                p.macroSource = nullptr;
+                p.mode = gallium::InputSourceMode::constant;
+                safeThis->repaint();
+            });
+        return;
+    }
+
+    if (mode == gallium::InputSourceMode::macro)
+        return; // follows its parent macro -- nothing to drag
+
+    if (mode == gallium::InputSourceMode::constant && linkController.getArmedMacro() != nullptr)
+    {
+        awaitingArmDrag = true;
+        armStart = e.position;
+        return;
+    }
+
+    juce::Slider::mouseDown (e);
+}
+
+void MacroPortKnob::mouseDrag (const juce::MouseEvent& e)
+{
+    if (awaitingArmDrag)
+    {
+        if (e.position.getDistanceFrom (armStart) >= 4.0f)
+        {
+            awaitingArmDrag = false;
+
+            if (auto* parentMacro = linkController.getArmedMacro())
+            {
+                // The full knob range: the parent macro sweeps this inner
+                // macro from 0 to 1, exactly as if you'd turned this knob.
+                auto& p = port();
+                p.macroSource = parentMacro;
+                p.macroRangeMin = 0.0f;
+                p.macroRangeMax = 1.0f;
+                p.mode = gallium::InputSourceMode::macro;
+                linkController.setArmedMacro (nullptr);
+
+                if (auto* parent = getParentComponent())
+                    parent->repaint();
+            }
+        }
+        return;
+    }
+
+    if (port().mode.load() != gallium::InputSourceMode::constant)
+        return;
+
+    juce::Slider::mouseDrag (e);
+}
+
+void MacroPortKnob::mouseUp (const juce::MouseEvent& e)
+{
+    if (awaitingArmDrag)
+    {
+        awaitingArmDrag = false;
+        return;
+    }
+
+    if (port().mode.load() != gallium::InputSourceMode::constant)
+        return;
+
+    juce::Slider::mouseUp (e);
+}
+
+void MacroPortKnob::paint (juce::Graphics& g)
+{
+    juce::Slider::paint (g);
+
+    // A ring in the *parent* macro's colour while one drives this knob.
+    if (port().mode.load() == gallium::InputSourceMode::macro)
+        if (auto* parentMacro = port().macroSource.load())
+        {
+            g.setColour (parentMacro->colour);
+            g.drawEllipse (getLocalBounds().toFloat().reduced (1.5f), 2.0f);
+        }
+}
+
+// ---------------------------------------------------------------------------
+// SubgraphNodeComponent
+
+SubgraphNodeComponent::SubgraphNodeComponent (gallium::SubgraphNode& nodeToShow, MacroLinkController& linkController, const NodeComponentContext& ctx)
+    : NodeComponent (nodeToShow), subgraph (nodeToShow), context (ctx)
+{
+    nodeWidth = 210;
+
+    openButton.setTooltip ("Open this subgraph in the editor");
+    openButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff35506a));
+    openButton.onClick = [this]
+    {
+        if (context.openSubgraph)
+            context.openSubgraph (subgraph.id);
+    };
+    addAndMakeVisible (openButton);
+
+    for (int i = subgraph.getNumSignalInputs(); i < (int) subgraph.inputs.size(); ++i)
+    {
+        auto knob = std::make_unique<MacroPortKnob> (subgraph, i, linkController);
+        addAndMakeVisible (*knob);
+        knobs.push_back (std::move (knob));
+    }
+
+    lastTitle = getTitleText();
+    lastStatus = getStatusText();
+
+    updateSize();
+    startTimerHz (4); // picks up renames / status changes made elsewhere (the explorer, the graph inside)
+}
+
+SubgraphNodeComponent::~SubgraphNodeComponent()
+{
+    stopTimer();
+}
+
+juce::String SubgraphNodeComponent::getTitleText() const
+{
+    if (context.project != nullptr)
+        if (auto* def = context.project->getLibrary().find (subgraph.getDefinitionId()))
+            return def->name;
+
+    return subgraph.getDefinitionId();
+}
+
+juce::String SubgraphNodeComponent::getStatusText() const
+{
+    if (context.project == nullptr)
+        return {};
+
+    const auto* def = context.project->getLibrary().find (subgraph.getDefinitionId());
+    if (def == nullptr)
+        return "Missing graph";
+
+    if (def->draft)
+        return def->derivedFrom.isNotEmpty() ? "Modified - not saved" : "New - not saved";
+
+    const int uses = context.project->countInstances (def->id);
+    return uses > 1 ? "Linked - used " + juce::String (uses) + " times" : juce::String ("Saved graph");
+}
+
+void SubgraphNodeComponent::timerCallback()
+{
+    const auto title = getTitleText();
+    const auto status = getStatusText();
+
+    if (title != lastTitle || status != lastStatus)
+    {
+        lastTitle = title;
+        lastStatus = status;
+        repaint();
+    }
+}
+
+int SubgraphNodeComponent::getExtraContentHeight() const
+{
+    return statusRowHeight + openRowHeight + 8 + (int) knobs.size() * macroRowHeight + 6;
+}
+
+juce::Rectangle<int> SubgraphNodeComponent::macroRowBounds (int macroRow) const
+{
+    const int top = extraTop + statusRowHeight + openRowHeight + 8 + macroRow * macroRowHeight;
+    return { 0, top, getWidth(), macroRowHeight };
+}
+
+juce::Rectangle<float> SubgraphNodeComponent::macroDotBounds (int macroRow) const
+{
+    const auto row = macroRowBounds (macroRow).toFloat();
+    return { 4.0f, row.getCentreY() - 4.0f, 8.0f, 8.0f };
+}
+
+void SubgraphNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
+{
+    extraTop = area.getY();
+
+    area.removeFromTop (statusRowHeight);
+    openButton.setBounds (area.removeFromTop (openRowHeight).reduced (8, 0));
+
+    for (int i = 0; i < (int) knobs.size(); ++i)
+    {
+        const auto row = macroRowBounds (i);
+        const int size = macroRowHeight - 2;
+        knobs[(size_t) i]->setBounds (row.getRight() - 6 - size, row.getY() + 1, size, size);
+    }
+}
+
+juce::Point<float> SubgraphNodeComponent::getInputPortCenter (int index) const
+{
+    const int macroRow = index - subgraph.getNumSignalInputs();
+    if (macroRow < 0)
+        return NodeComponent::getInputPortCenter (index);
+    return macroDotBounds (macroRow).getCentre();
+}
+
+void SubgraphNodeComponent::paint (juce::Graphics& g)
+{
+    NodeComponent::paint (g);
+
+    g.setFont (juce::Font (11.5f, juce::Font::italic));
+    g.setColour (juce::Colours::grey);
+    g.drawText (lastStatus, juce::Rectangle<int> (10, extraTop, getWidth() - 20, statusRowHeight),
+                juce::Justification::centredLeft);
+
+    g.setFont (juce::Font (12.5f));
+
+    for (int i = 0; i < (int) knobs.size(); ++i)
+    {
+        const int inputIndex = subgraph.getNumSignalInputs() + i;
+        auto& in = *subgraph.inputs[(size_t) inputIndex];
+        const auto* parentMacro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
+
+        g.setColour (parentMacro != nullptr ? parentMacro->colour : juce::Colour (0xffe0a030));
+        g.fillEllipse (macroDotBounds (i));
+
+        auto row = macroRowBounds (i);
+        auto label = row.withTrimmedLeft (18).withTrimmedRight (macroRowHeight + 6);
+
+        // A small swatch in the inner macro's colour, then its name.
+        g.setColour (knobs[(size_t) i]->getMacroColour());
+        g.fillRoundedRectangle (juce::Rectangle<float> ((float) label.getX(), (float) row.getCentreY() - 5.0f, 4.0f, 10.0f), 2.0f);
+        g.setColour (juce::Colours::lightgrey);
+        g.drawText (in.name, label.withTrimmedLeft (9), juce::Justification::centredLeft);
+    }
+}
+
+} // namespace gallium::editor

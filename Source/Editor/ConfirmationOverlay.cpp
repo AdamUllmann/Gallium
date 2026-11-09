@@ -15,25 +15,19 @@ ConfirmationOverlay::ConfirmationOverlay()
     messageLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
     addAndMakeVisible (messageLabel);
 
-    confirmButton.onClick = [this]
-    {
-        setVisible (false);
-        auto cb = callback;
-        callback = nullptr;
-        if (cb)
-            cb (true);
-    };
+    confirmButton.onClick = [this] { finish (true); };
     addAndMakeVisible (confirmButton);
 
-    cancelButton.onClick = [this]
-    {
-        setVisible (false);
-        auto cb = callback;
-        callback = nullptr;
-        if (cb)
-            cb (false);
-    };
+    cancelButton.onClick = [this] { finish (false); };
     addAndMakeVisible (cancelButton);
+
+    textField.setFont (juce::Font (15.0f));
+    textField.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff1c1c22));
+    textField.onReturnKey = [this] { finish (true); };
+    textField.onEscapeKey = [this] { finish (false); };
+    addChildComponent (textField);
+
+    setWantsKeyboardFocus (true);
 
     setVisible (false);
 }
@@ -49,6 +43,7 @@ void ConfirmationOverlay::show (const juce::String& title, const juce::String& m
     // Explicit, not assumed -- this same overlay instance might have
     // just been used for showMessage() below, which hides this.
     cancelButton.setVisible (true);
+    textField.setVisible (false);
 
     setVisible (true);
     toFront (true);
@@ -68,9 +63,63 @@ void ConfirmationOverlay::showMessage (const juce::String& title, const juce::St
     callback = [onDismissed] (bool) { if (onDismissed) onDismissed(); };
 
     cancelButton.setVisible (false);
+    textField.setVisible (false);
 
     setVisible (true);
     toFront (true);
+}
+
+void ConfirmationOverlay::showTextPrompt (const juce::String& title, const juce::String& message, const juce::String& initialText,
+                                           const juce::String& confirmButtonText, std::function<void (bool, const juce::String&)> onResult)
+{
+    titleLabel.setText (title, juce::dontSendNotification);
+    messageLabel.setText (message, juce::dontSendNotification);
+    confirmButton.setButtonText (confirmButtonText);
+    cancelButton.setVisible (true);
+
+    textField.setText (initialText, juce::dontSendNotification);
+    textField.setVisible (true);
+
+    callback = [this, onResult] (bool confirmed)
+    {
+        if (onResult)
+            onResult (confirmed, textField.getText().trim());
+    };
+
+    setVisible (true);
+    toFront (true);
+    resized();
+    textField.grabKeyboardFocus();
+    textField.selectAll();
+}
+
+void ConfirmationOverlay::finish (bool confirmed)
+{
+    setVisible (false);
+    auto cb = callback;
+    callback = nullptr;
+    if (cb)
+        cb (confirmed);
+}
+
+bool ConfirmationOverlay::keyPressed (const juce::KeyPress& key)
+{
+    if (! isVisible())
+        return false;
+
+    if (key == juce::KeyPress::escapeKey)
+    {
+        finish (false);
+        return true;
+    }
+
+    if (key == juce::KeyPress::returnKey)
+    {
+        finish (true);
+        return true;
+    }
+
+    return false;
 }
 
 void ConfirmationOverlay::paint (juce::Graphics& g)
@@ -93,6 +142,12 @@ void ConfirmationOverlay::resized()
 
     auto buttonRow = card.removeFromBottom (32);
     card.removeFromBottom (12);
+
+    if (textField.isVisible())
+    {
+        textField.setBounds (card.removeFromBottom (30));
+        card.removeFromBottom (8);
+    }
 
     messageLabel.setBounds (card);
 

@@ -13,15 +13,30 @@ namespace
 
 juce::String serializeGraphState (const NodeGraph& graph)
 {
-    const juce::String structuralJson = serializeGraphToText (graph);
+    return juce::JSON::toString (graphStateToVar (graph));
+}
 
-    juce::var parsed;
-    juce::JSON::parse (structuralJson, parsed);
+juce::String computeGraphSignature (const NodeGraph& graph)
+{
+    auto v = graphStateToVar (graph);
 
-    // serializeGraphToText() always produces a well-formed JSON object --
-    // nothing about parsing its own output back can fail in practice, so
-    // this is asserted rather than treated as a real error case the way
-    // parseGraphState()'s own JSON-parsing does.
+    if (auto* macrosArray = v.getProperty ("macros", juce::var()).getArray())
+        for (auto& m : *macrosArray)
+            if (auto* obj = m.getDynamicObject())
+            {
+                obj->removeProperty ("value");
+                obj->removeProperty ("hostslot");
+            }
+
+    return juce::JSON::toString (v, true);
+}
+
+juce::var graphStateToVar (const NodeGraph& graph)
+{
+    // A fresh object tree every call (serializeGraphToVar() builds new
+    // DynamicObjects), so overlaying extra fields on it below can't leak
+    // into anything else.
+    juce::var parsed = serializeGraphToVar (graph);
     jassert (parsed.isObject());
 
     if (auto* nodesArray = parsed.getProperty ("nodes", juce::var()).getArray())
@@ -74,10 +89,25 @@ juce::String serializeGraphState (const NodeGraph& graph)
         }
     }
 
-    return juce::JSON::toString (parsed);
+    return parsed;
 }
 
-ParsedGraphResult parseGraphState (const juce::String& text)
+ParsedGraphResult parseGraphState (const juce::String& text, const GraphParseContext& context)
+{
+    juce::var parsed;
+    const auto jsonResult = juce::JSON::parse (text, parsed);
+
+    if (! jsonResult.wasOk())
+    {
+        ParsedGraphResult result;
+        result.error = "Couldn't parse as JSON: " + jsonResult.getErrorMessage();
+        return result;
+    }
+
+    return parseGraphStateVar (parsed, context);
+}
+
+ParsedGraphResult parseGraphStateVar (const juce::var& parsed, const GraphParseContext& context)
 {
     // Structural parse (nodes/connections/macros) plus a fallback layout
     // for anything this format's own position fields, below, don't end up
@@ -85,12 +115,9 @@ ParsedGraphResult parseGraphState (const juce::String& text)
     // rather than reimplemented. If this fails, there's no graph to layer
     // position data onto, so the caller's ParsedGraphResult is already
     // the right thing to return as-is.
-    auto result = parseGraphFromText (text);
+    auto result = parseGraphFromVar (parsed, context, true);
     if (! result.success)
         return result;
-
-    juce::var parsed;
-    juce::JSON::parse (text, parsed);
 
     // Shouldn't happen -- parseGraphFromText() above already parsed this
     // exact text as JSON successfully. Nothing more to overlay if it

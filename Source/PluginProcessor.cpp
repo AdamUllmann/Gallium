@@ -179,7 +179,10 @@ juce::AudioProcessorEditor* GalliumAudioProcessor::createEditor()
 
 void GalliumAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    const juce::String json = gallium::serializeGraphState (graph);
+    // The whole project -- root graph plus every graph its subgraphs use --
+    // as one self-contained bundle (see Graph/Project.h), so a DAW session
+    // never depends on any file outside itself.
+    const juce::String json = project.toHostStateText();
     juce::MemoryOutputStream stream (destData, true);
     stream.writeString (json);
 }
@@ -189,7 +192,9 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     juce::MemoryInputStream stream (data, (size_t) sizeInBytes, false);
     const juce::String json = stream.readString();
 
-    auto parsed = gallium::parseGraphState (json);
+    // Accepts both the project bundle and a plain graph saved by a version
+    // of Gallium from before subgraphs existed.
+    auto parsed = gallium::Project::load (json, juce::File());
     if (! parsed.success)
         return; // corrupt or foreign state -- leave the current graph untouched rather than half-apply it
 
@@ -202,10 +207,11 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     macroParameterPool.clearAllSlots();
 
     graph.clear();
-    for (auto& n : parsed.graph->getNodes())
+    for (auto& n : parsed.root->getNodes())
         graph.addNode (n);
-    for (auto& m : parsed.graph->getMacros())
+    for (auto& m : parsed.root->getMacros())
         graph.addMacro (m);
+    project.adopt (parsed);
 
     // Fixes up hostSlot for any macro whose own saved slot (see
     // Graph/GraphState.cpp) was missing, out of range, or collided with

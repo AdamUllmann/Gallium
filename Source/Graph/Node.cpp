@@ -57,6 +57,20 @@ const float* InputPort::resolve (const BlockContext& ctx)
             {
                 const float lo = macroRangeMin.load (std::memory_order_relaxed);
                 const float hi = macroRangeMax.load (std::memory_order_relaxed);
+
+                // A subgraph macro, driven per sample by the parent
+                // Subgraph node's matching input -- see Macro::signal.
+                if (macro->signalActive.load (std::memory_order_relaxed)
+                    && macro->signal.getNumSamples() >= ctx.numSamples)
+                {
+                    const float* t = macro->signal.getReadPointer (0);
+                    float* out = scratch.getWritePointer (0);
+                    const float span = hi - lo;
+                    for (int i = 0; i < ctx.numSamples; ++i)
+                        out[i] = lo + t[i] * span;
+                    return scratch.getReadPointer (0);
+                }
+
                 const float t = macro->value.load (std::memory_order_relaxed);
                 value = lo + t * (hi - lo);
             }

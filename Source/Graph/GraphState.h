@@ -34,6 +34,9 @@ namespace gallium
 */
 juce::String serializeGraphState (const NodeGraph& graph);
 
+/** serializeGraphState() without the final JSON-to-string step -- what project files and graph definitions store. */
+juce::var graphStateToVar (const NodeGraph& graph);
+
 /**
     The reverse of serializeGraphState(): parses `text` via
     parseGraphFromText() first -- so state data that's missing its
@@ -46,6 +49,19 @@ juce::String serializeGraphState (const NodeGraph& graph);
     itself: success/error/graph, and the returned graph is a fresh,
     self-contained instance that never touches any existing one.
 */
-ParsedGraphResult parseGraphState (const juce::String& text);
+ParsedGraphResult parseGraphState (const juce::String& text, const GraphParseContext& context = {});
+
+/** parseGraphState() for an already-parsed JSON object. */
+ParsedGraphResult parseGraphStateVar (const juce::var& parsed, const GraphParseContext& context);
+
+/**
+    A canonical text form of `graph` used purely to answer "has this
+    changed?": everything graphStateToVar() records (structure, values,
+    layout), *except* each macro's own value and host slot. Inside a
+    subgraph a macro's value is whatever the parent Subgraph node's knob
+    is set to, so turning that knob mustn't count as editing the graph.
+    See Project::detectEdits().
+*/
+juce::String computeGraphSignature (const NodeGraph& graph);
 
 } // namespace gallium
