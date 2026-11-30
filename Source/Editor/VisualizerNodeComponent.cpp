@@ -25,26 +25,21 @@ namespace
 
 VisualizerNodeComponent::KnobControl::KnobControl()
 {
-    captionLabel.setJustificationType (juce::Justification::centred);
-    captionLabel.setFont (juce::Font (10.0f));
-    captionLabel.getProperties().set ("skinColour", "textSecondary");
-    addAndMakeVisible (captionLabel);
-
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 56, 14);
+    slider.getProperties().set ("knobPadding", 4); // the default 10 leaves these small knobs tiny
     addAndMakeVisible (slider);
 }
 
 void VisualizerNodeComponent::KnobControl::setCaption (const juce::String& text)
 {
-    captionLabel.setText (text, juce::dontSendNotification);
+    // Drawn by the slider itself, like every other node's knob and slider captions.
+    setSliderCaption (slider, text);
 }
 
 void VisualizerNodeComponent::KnobControl::resized()
 {
-    auto area = getLocalBounds();
-    captionLabel.setBounds (area.removeFromTop (14));
-    slider.setBounds (area);
+    slider.setBounds (getLocalBounds());
 }
 
 // ------------------------------------------------------------------------

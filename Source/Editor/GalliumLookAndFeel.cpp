@@ -198,12 +198,14 @@ juce::Typeface::Ptr GalliumLookAndFeel::getTypefaceForFont (const juce::Font& fo
 void GalliumLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
                                            float rotaryStartAngle, float rotaryEndAngle, juce::Slider& slider)
 {
-    // The same circle LookAndFeel_V4 uses (bounds reduced by 10, radius from
-    // the shorter side), so a knob is exactly the size it always was.
     drawSliderCaption (g, slider);
 
+    // The same circle LookAndFeel_V4 uses (bounds reduced by 10, radius from
+    // the shorter side), so a knob is exactly the size it always was --
+    // unless the slider asks for less room around it ("knobPadding").
     const auto& s = S();
-    const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (10.0f);
+    const float padding = (float) (int) slider.getProperties().getWithDefault ("knobPadding", 10);
+    const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (padding);
     const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
     if (radius <= 1.0f)
         return;
@@ -441,7 +443,18 @@ void GalliumLookAndFeel::drawSliderCaption (juce::Graphics& g, juce::Slider& sli
 
     g.setFont (font);
     g.setColour (s.colours.textDim.withMultipliedAlpha (slider.isEnabled() ? 1.0f : 0.6f));
-    g.drawText (upper ? caption.toUpperCase() : caption, area, justification, true);
+    // Capitals, except unit words whose case carries meaning ("dB", "Hz").
+    auto text = caption;
+    if (upper)
+    {
+        auto words = juce::StringArray::fromTokens (caption, " ", "");
+        for (auto& w : words)
+            if (! (w == "dB" || w == "Hz" || w == "kHz" || w == "ms"))
+                w = w.toUpperCase();
+        text = words.joinIntoString (" ");
+    }
+
+    g.drawText (text, area, justification, true);
 }
 
 // -- Text --------------------------------------------------------------------------------

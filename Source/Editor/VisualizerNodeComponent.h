@@ -43,7 +43,6 @@ private:
 
         void setCaption (const juce::String& text);
 
-        juce::Label captionLabel;
         juce::Slider slider;
 
     private:
