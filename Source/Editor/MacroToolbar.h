@@ -139,7 +139,7 @@ private:
     std::vector<std::unique_ptr<MacroWidget>> widgets;
     juce::TextButton addButton { "+" };
 
-    static constexpr int widgetWidth = 118;
+    static constexpr int widgetWidth = 88; // square: the bar's 100px height less its 6px margins
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MacroToolbar)
 };

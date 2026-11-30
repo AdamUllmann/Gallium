@@ -33,6 +33,7 @@ void setSliderCaption (juce::Slider& slider, const juce::String& caption);
       - "skinRole" on a button: "primary", "delete", "swatch", "open", "current"
       - "skinColour" on a label: the key of a skin colour for its text ("textDim", ...)
       - "caption" on a slider: see setSliderCaption()
+      - "fontSize" on a drop-down: its text size, when the default (which grows with its height) is too big
       - "knobPadding" on a rotary slider: space around the knob in px (LookAndFeel_V4's 10 by default)
 */
 class GalliumLookAndFeel : public juce::LookAndFeel_V4
@@ -65,6 +66,7 @@ public:
 
     void drawComboBox (juce::Graphics&, int width, int height, bool isButtonDown,
                        int buttonX, int buttonY, int buttonW, int buttonH, juce::ComboBox&) override;
+    juce::Font getComboBoxFont (juce::ComboBox&) override;
 
     void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
     void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive,

@@ -688,6 +688,14 @@ void GalliumLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height,
     g.strokePath (chevron, roundStroke (1.6f));
 }
 
+juce::Font GalliumLookAndFeel::getComboBoxFont (juce::ComboBox& box)
+{
+    if (const auto size = box.getProperties().getWithDefault ("fontSize", juce::var()); ! size.isVoid())
+        return juce::Font (juce::FontOptions ((float) size));
+
+    return LookAndFeel_V4::getComboBoxFont (box);
+}
+
 void GalliumLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
 {
     g.fillAll (findColour (juce::PopupMenu::backgroundColourId));

@@ -44,6 +44,7 @@ MacroWidget::MacroWidget (gallium::Macro& macroToShow, MacroToolbar& ownerToolba
 
     valueSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     valueSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    valueSlider.getProperties().set ("knobPadding", 4); // the default 10 leaves the knob tiny
     valueSlider.setRange (0.0, 1.0, 0.001);
     valueSlider.setValue ((double) macro.value.load(), juce::dontSendNotification);
     // Routed through owner rather than writing macro.value directly --

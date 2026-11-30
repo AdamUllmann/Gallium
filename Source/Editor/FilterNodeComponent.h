@@ -11,8 +11,8 @@ namespace gallium::editor
 
 /**
     Inline type selector (Lowpass/Highpass/Bandpass), Cutoff/Resonance
-    sliders, a Slope knob, and a live frequency-response graph, all on the
-    Filter node itself.
+    sliders, a Slope drop-down, and a live frequency-response graph, all on
+    the Filter node itself.
 
     Cutoff and Resonance are both ordinary InputPorts, same as any other
     modulatable input in Gallium, and both sliders here are
@@ -25,14 +25,9 @@ namespace gallium::editor
     used to.
 
     Slope is deliberately *not* an InputPort (see FilterNode.h for the
-    full reasoning) -- slopeKnob is a plain, non-macro-linkable
-    juce::Slider in rotary style, the same rotary look Macro's own value
-    knob uses (MacroToolbar.cpp), stepped to exactly its four valid
-    settings (6/12/18/24 dB/octave) via a discrete range plus
-    textFromValueFunction, the same "labelled discrete step" pattern
-    Oscillator's/Delay's own BPM-mode sliders already use, just rotary
-    rather than linear here specifically because it isn't a modulatable
-    InputPort the way those are.
+    full reasoning), so it's a plain drop-down of its four settings
+    (6/12/18/24 dB/octave) sharing the type selector's row: a setting you
+    pick, not a signal, and it keeps the node compact.
 */
 class FilterNodeComponent : public NodeComponent
 {
@@ -49,7 +44,7 @@ private:
     SegmentedModeToggle typeToggle { "LP", "HP", "BP" };
     MacroLinkableSlider cutoffSlider;
     MacroLinkableSlider resonanceSlider;
-    juce::Slider slopeKnob;
+    juce::ComboBox slopeBox;
     FilterResponseGraph responseGraph;
 };
 

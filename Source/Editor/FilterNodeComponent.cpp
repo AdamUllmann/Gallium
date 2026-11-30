@@ -36,42 +36,18 @@ FilterNodeComponent::FilterNodeComponent (gallium::FilterNode& filterNode, Macro
     resonanceSlider.onValueChange = [this] { filter.resonanceInput.constantValue = (float) resonanceSlider.getValue(); };
     addAndMakeVisible (resonanceSlider);
 
-    // Not an InputPort, so a plain juce::Slider, not a MacroLinkableSlider
-    // -- see this class's and FilterNode's own comments for why. Rotary,
-    // matching Macro's own value knob (MacroToolbar.cpp) -- the one other
-    // rotary control already in this codebase -- specifically because
-    // this is the first *node-level* control that isn't a continuous
-    // InputPort, and a knob reads as "a setting", visually distinct from
-    // the linear sliders above it that all represent a modulatable signal.
-    slopeKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    slopeKnob.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 64, 18);
-    setSliderCaption (slopeKnob, "Slope");
-    slopeKnob.setRange (0.0, 3.0, 1.0); // four discrete steps: db6/db12/db18/db24
-    slopeKnob.textFromValueFunction = [] (double v) -> juce::String
+    // Not an InputPort (see FilterNode.h), so a plain drop-down of its
+    // four settings. Item ids are the Slope enum's values plus one.
+    slopeBox.addItemList ({ "6 dB", "12 dB", "18 dB", "24 dB" }, 1);
+    slopeBox.setSelectedId ((int) filter.getSlope() + 1, juce::dontSendNotification);
+    slopeBox.setTooltip ("Slope: how steeply the filter cuts off, in dB per octave");
+    slopeBox.getProperties().set ("fontSize", 12.5f);
+    slopeBox.onChange = [this]
     {
-        switch ((int) v)
-        {
-            case 0:  return "6 dB";
-            case 1:  return "12 dB";
-            case 2:  return "18 dB";
-            default: return "24 dB";
-        }
+        if (const int id = slopeBox.getSelectedId(); id > 0)
+            filter.setSlope (static_cast<gallium::FilterNode::Slope> (id - 1));
     };
-    slopeKnob.valueFromTextFunction = [] (const juce::String& text) -> double
-    {
-        const auto t = text.trim();
-        if (t.startsWith ("6"))  return 0.0;
-        if (t.startsWith ("12")) return 1.0;
-        if (t.startsWith ("18")) return 2.0;
-        if (t.startsWith ("24")) return 3.0;
-        return 1.0; // unrecognised typed text -- fall back to the default (db12) rather than reject it
-    };
-    slopeKnob.setValue ((double) (int) filter.getSlope(), juce::dontSendNotification);
-    slopeKnob.onValueChange = [this]
-    {
-        filter.setSlope (static_cast<gallium::FilterNode::Slope> ((int) slopeKnob.getValue()));
-    };
-    addAndMakeVisible (slopeKnob);
+    addAndMakeVisible (slopeBox);
 
     addAndMakeVisible (responseGraph);
 
@@ -80,33 +56,26 @@ FilterNodeComponent::FilterNodeComponent (gallium::FilterNode& filterNode, Macro
 
 int FilterNodeComponent::getExtraContentHeight() const
 {
-    return 8 + 22 + 6    // type toggle
+    return 8 + 22 + 6             // type toggle and slope drop-down
             + sliderRowHeight + 6 // cutoff slider
             + sliderRowHeight + 6 // resonance slider
-            + 64 + sliderCaptionHeight + 6 // slope knob (rotary, needs more vertical room than a linear slider)
-            + 54;         // response graph
+            + 54;                 // response graph
 }
 
 void FilterNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
     area.reduce (8, 6);
 
-    typeToggle.setBounds (area.removeFromTop (22));
+    auto typeRow = area.removeFromTop (22);
+    slopeBox.setBounds (typeRow.removeFromRight (72));
+    typeRow.removeFromRight (6);
+    typeToggle.setBounds (typeRow);
     area.removeFromTop (6);
 
     cutoffSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
     resonanceSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-
-    // Knob sized to a modest square and left-aligned rather than
-    // stretched across the full node width -- a rotary control stretched
-    // to fill a wide rectangle just looks like a small knob adrift in
-    // empty space, not a deliberate use of the width the way a linear
-    // slider's text box does.
-    auto knobRow = area.removeFromTop (64 + sliderCaptionHeight);
-    slopeKnob.setBounds (knobRow.removeFromLeft (64));
     area.removeFromTop (6);
 
     responseGraph.setBounds (area.removeFromTop (54));
