@@ -130,7 +130,7 @@ licence lets you share it.
 | `card` | `#26262d` | Macro cards in the macro bar |
 | `text` | `#eeeef2` | Main text |
 | `textSecondary` | `#c4c4cc` | Port names, captions, secondary text |
-| `textDim` | `#85858f` | Hints, status text, section headers |
+| `textDim` | `#85858f` | Hints, status text, section headers, knob and slider captions |
 | `accent` | `#4fa3e0` | Focus outlines, ticked checkboxes, accents |
 | `accentText` | `#ffffff` | Text drawn on an accent-coloured fill |
 | `warning` | `#e0a030` | "modified" markers, warnings |
@@ -217,6 +217,7 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `toggleOutline` | 0 | 0 – 3 | Outline width around segmented selectors (0 = none) |
 | `toggleGloss` | 0 | 0 – 0.5 | Shading on the selected segment (0 = flat) |
 | `valueFontSize` | 13 | 8 – 18 | Largest font size for a knob or slider's value box; smaller boxes shrink it to fit |
+| `captionFontSize` | 9 | 6 – 10 | Font size of the small name above a knob or slider (see style.captions) |
 
 ### style
 
@@ -228,7 +229,7 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `ports` | `ring` | ring: an input set to a constant is drawn as a hollow ring, a driven one as a dot. dot: always a dot |
 | `grid` | `dots` | The canvas background pattern |
 | `deleteButton` | `boxed` | boxed: delete buttons have a fill and outline. plain: just the cross, with a fill on hover |
-
+| `captions` | `upper` | How the small names above knobs and sliders are written: upper: CAPITALS, slightly spaced. normal: as written ("Freq") |
 
 ## For developers
 

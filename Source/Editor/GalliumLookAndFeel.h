@@ -7,6 +7,17 @@ namespace gallium::skin { struct Skin; }
 namespace gallium::editor
 {
 
+/** Height reserved at the top of a slider that has a caption. Part of the
+    layout -- node components size their slider rows with it -- so it's
+    the same in every skin. */
+inline constexpr int sliderCaptionHeight = 10;
+
+/** Gives a slider a small caption naming what it controls ("Freq", "Res"),
+    drawn above its value box (or above the knob, for a rotary slider with
+    its value box below). The slider's bounds must include
+    sliderCaptionHeight extra pixels at the top for it. */
+void setSliderCaption (juce::Slider& slider, const juce::String& caption);
+
 /**
     Draws JUCE's standard widgets -- knobs, sliders, buttons, text boxes,
     checkboxes, drop-downs, menus, scrollbars, tooltips -- from the active
@@ -21,6 +32,7 @@ namespace gallium::editor
     Components can ask for a variant through their properties:
       - "skinRole" on a button: "primary", "delete", "swatch", "open", "current"
       - "skinColour" on a label: the key of a skin colour for its text ("textDim", ...)
+      - "caption" on a slider: see setSliderCaption()
 */
 class GalliumLookAndFeel : public juce::LookAndFeel_V4
 {
@@ -37,6 +49,7 @@ public:
     void drawLinearSlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos,
                            float minSliderPos, float maxSliderPos, juce::Slider::SliderStyle, juce::Slider&) override;
     juce::Label* createSliderTextBox (juce::Slider&) override;
+    juce::Slider::SliderLayout getSliderLayout (juce::Slider&) override;
 
     juce::Font getLabelFont (juce::Label&) override;
     void drawLabel (juce::Graphics&, juce::Label&) override;
@@ -67,6 +80,8 @@ public:
     void drawCornerResizer (juce::Graphics&, int w, int h, bool isMouseOver, bool isMouseDragging) override;
 
 private:
+    void drawSliderCaption (juce::Graphics&, juce::Slider&);
+
     juce::Typeface::Ptr interRegular, interSemiBold, interItalic;  // built in, loaded once
     juce::Typeface::Ptr regular, bold, italic;                     // the active skin's; null = use `family`
     juce::String family;                                           // an installed family, or empty for the platform default

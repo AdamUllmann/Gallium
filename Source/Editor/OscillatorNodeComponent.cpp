@@ -36,6 +36,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     // near 0 (the common case) is still available via the text box.
     detuneSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     detuneSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
+    setSliderCaption (detuneSlider, "Detune");
     detuneSlider.setRange ((double) gallium::OscillatorNode::minDetuneCents, (double) gallium::OscillatorNode::maxDetuneCents, 1.0);
     detuneSlider.setTextValueSuffix (" cents");
     detuneSlider.setValue (osc.detuneInput.constantValue.load(), juce::dontSendNotification);
@@ -87,6 +88,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
 
     phaseSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     phaseSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
+    setSliderCaption (phaseSlider, "Phase");
     phaseSlider.setRange (0.0, 1.0, 0.001);
     phaseSlider.setTooltip ("Starting phase for a freshly-triggered Poly voice, 0..1 around one cycle -- see OscillatorNode.h's own comment on Phase for what this is actually for.");
     phaseSlider.setValue (osc.phaseInput.constantValue.load(), juce::dontSendNotification);
@@ -211,6 +213,7 @@ void OscillatorNodeComponent::applyFrequencyModeToSlider()
     // again during this component's own construction (via the call at the
     // bottom of the constructor) can't destroy anything.
     freqSlider.setMacroLinkingAllowed (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz);
+    setSliderCaption (freqSlider, osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz ? "Freq" : "Rate");
 
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
     {
@@ -273,19 +276,19 @@ void OscillatorNodeComponent::applySliderValueToNode()
 int OscillatorNodeComponent::getExtraContentHeight() const
 {
     int height = 8 + 22 + 6   // frequency mode toggle
-                + 22 + 6      // frequency slider
+                + sliderRowHeight + 6 // frequency slider
                 + 22 + 6      // waveform combo
                 + 20 + 6;     // midi toggle
 
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
-        height += 22 + 6; // detune slider -- see detuneSlider's own comment on why Hz-only
+        height += sliderRowHeight + 6; // detune slider -- see detuneSlider's own comment on why Hz-only
 
     if (osc.frequencyInput.mode.load() == gallium::InputSourceMode::midi)
     {
         height += 20 + 6; // poly toggle
 
         if (osc.getPolyMode())
-            height += 22 + 6; // phase slider -- see phaseSlider's own comment on why Poly-only
+            height += sliderRowHeight + 6; // phase slider -- see phaseSlider's own comment on why Poly-only
     }
 
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm)
@@ -302,14 +305,14 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     freqModeToggle.setBounds (area.removeFromTop (22));
     area.removeFromTop (6);
 
-    freqSlider.setBounds (area.removeFromTop (22));
+    freqSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
     const bool hzMode = osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz;
     detuneSlider.setVisible (hzMode);
     if (hzMode)
     {
-        detuneSlider.setBounds (area.removeFromTop (22));
+        detuneSlider.setBounds (area.removeFromTop (sliderRowHeight));
         area.removeFromTop (6);
     }
 
@@ -330,7 +333,7 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
         if (polyOn)
         {
             area.removeFromTop (6);
-            phaseSlider.setBounds (area.removeFromTop (22));
+            phaseSlider.setBounds (area.removeFromTop (sliderRowHeight));
         }
     }
     else

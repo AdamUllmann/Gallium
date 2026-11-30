@@ -16,6 +16,7 @@ ConstantNodeComponent::ConstantNodeComponent (gallium::ConstantNode& constantNod
 {
     valueSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     valueSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 64, 20);
+    setSliderCaption (valueSlider, "Value");
     valueSlider.setRange (-sliderRangeLimit, sliderRangeLimit, 0.001);
     valueSlider.setValue (constant.valueInput.constantValue.load(), juce::dontSendNotification);
     valueSlider.onValueChange = [this]
@@ -29,13 +30,13 @@ ConstantNodeComponent::ConstantNodeComponent (gallium::ConstantNode& constantNod
 
 int ConstantNodeComponent::getExtraContentHeight() const
 {
-    return 8 + 22 + 6;
+    return 8 + sliderRowHeight + 6;
 }
 
 void ConstantNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
     area.reduce (8, 6);
-    valueSlider.setBounds (area.removeFromTop (22));
+    valueSlider.setBounds (area.removeFromTop (sliderRowHeight));
 }
 
 } // namespace gallium::editor

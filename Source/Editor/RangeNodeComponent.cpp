@@ -59,12 +59,15 @@ RangeNodeComponent::RangeNodeComponent (gallium::RangeNode& rangeNode, MacroLink
     addAndMakeVisible (logToggle);
 
     setUpValueSlider (minSlider, range.minInput, [this] { range.minInput.constantValue = (float) minSlider.getValue(); });
+    setSliderCaption (minSlider, "Min");
     addAndMakeVisible (minSlider);
 
     setUpValueSlider (maxSlider, range.maxInput, [this] { range.maxInput.constantValue = (float) maxSlider.getValue(); });
+    setSliderCaption (maxSlider, "Max");
     addAndMakeVisible (maxSlider);
 
     setUpValueSlider (midSlider, range.midInput, [this] { range.midInput.constantValue = (float) midSlider.getValue(); });
+    setSliderCaption (midSlider, "Mid");
     addChildComponent (midSlider); // hidden until Log is checked -- see layoutExtraContent()
 
     updateSize();
@@ -81,11 +84,11 @@ int RangeNodeComponent::getVisibleInputCount() const
 int RangeNodeComponent::getExtraContentHeight() const
 {
     int height = 8 + 20 + 6   // log checkbox
-                + 22 + 6      // min slider
-                + 22;         // max slider
+                + sliderRowHeight + 6 // min slider
+                + sliderRowHeight;    // max slider
 
     if (range.getLogMode())
-        height += 6 + 22;     // mid slider
+        height += 6 + sliderRowHeight; // mid slider
 
     return height;
 }
@@ -97,10 +100,10 @@ void RangeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     logToggle.setBounds (area.removeFromTop (20));
     area.removeFromTop (6);
 
-    minSlider.setBounds (area.removeFromTop (22));
+    minSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
-    maxSlider.setBounds (area.removeFromTop (22));
+    maxSlider.setBounds (area.removeFromTop (sliderRowHeight));
 
     const bool logMode = range.getLogMode();
     midSlider.setVisible (logMode);
@@ -108,7 +111,7 @@ void RangeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     if (logMode)
     {
         area.removeFromTop (6);
-        midSlider.setBounds (area.removeFromTop (22));
+        midSlider.setBounds (area.removeFromTop (sliderRowHeight));
     }
 }
 

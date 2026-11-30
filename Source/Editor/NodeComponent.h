@@ -2,9 +2,13 @@
 
 #include <JuceHeader.h>
 #include "../Graph/Node.h"
+#include "GalliumLookAndFeel.h"
 
 namespace gallium::editor
 {
+
+/** Height of a node's slider row: a 22px slider plus the caption above it (see setSliderCaption). */
+inline constexpr int sliderRowHeight = 22 + sliderCaptionHeight;
 
 /**
     The visual representation of a single Node on the graph canvas: a

@@ -14,6 +14,11 @@ namespace
         return c.getProperties().getWithDefault ("skinRole", juce::var()).toString();
     }
 
+    juce::String captionOf (const juce::Component& c)
+    {
+        return c.getProperties().getWithDefault ("caption", juce::var()).toString();
+    }
+
     bool isValueBox (const juce::Label& label)
     {
         return dynamic_cast<const juce::Slider*> (label.getParentComponent()) != nullptr;
@@ -47,6 +52,16 @@ namespace
             warnings.add ("couldn't load font file " + file.getFileName());
         return tf;
     }
+}
+
+void setSliderCaption (juce::Slider& slider, const juce::String& caption)
+{
+    if (captionOf (slider) == caption)
+        return;
+
+    slider.getProperties().set ("caption", caption);
+    slider.resized(); // re-runs getSliderLayout()
+    slider.repaint();
 }
 
 GalliumLookAndFeel::GalliumLookAndFeel()
@@ -185,6 +200,8 @@ void GalliumLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int 
 {
     // The same circle LookAndFeel_V4 uses (bounds reduced by 10, radius from
     // the shorter side), so a knob is exactly the size it always was.
+    drawSliderCaption (g, slider);
+
     const auto& s = S();
     const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (10.0f);
     const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
@@ -288,6 +305,8 @@ void GalliumLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int 
                                            float minSliderPos, float maxSliderPos, juce::Slider::SliderStyle style,
                                            juce::Slider& slider)
 {
+    drawSliderCaption (g, slider);
+
     if (slider.isBar() || slider.isTwoValue() || slider.isThreeValue())
     {
         LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, sliderPos, minSliderPos, maxSliderPos, style, slider);
@@ -367,6 +386,62 @@ juce::Label* GalliumLookAndFeel::createSliderTextBox (juce::Slider& slider)
     // Squeeze a long value a little before it's cut short with "...".
     label->setMinimumHorizontalScale (0.8f);
     return label;
+}
+
+juce::Slider::SliderLayout GalliumLookAndFeel::getSliderLayout (juce::Slider& slider)
+{
+    auto layout = LookAndFeel_V4::getSliderLayout (slider);
+    if (captionOf (slider).isEmpty())
+        return layout;
+
+    // The caption gets a strip across the top; the value box and the
+    // knob or track share what's left, laid out as they would be without it.
+    constexpr int top = sliderCaptionHeight;
+    const auto position = slider.getTextBoxPosition();
+
+    if (position == juce::Slider::TextBoxLeft || position == juce::Slider::TextBoxRight)
+    {
+        layout.textBoxBounds.setY (top + (slider.getHeight() - top - layout.textBoxBounds.getHeight()) / 2);
+        layout.sliderBounds.setTop (juce::jmax (layout.sliderBounds.getY(), top));
+    }
+    else
+    {
+        if (position == juce::Slider::TextBoxAbove)
+            layout.textBoxBounds.translate (0, top);
+        layout.sliderBounds.setTop (layout.sliderBounds.getY() + top);
+    }
+
+    return layout;
+}
+
+void GalliumLookAndFeel::drawSliderCaption (juce::Graphics& g, juce::Slider& slider)
+{
+    const auto caption = captionOf (slider);
+    if (caption.isEmpty())
+        return;
+
+    const auto& s = S();
+    const bool upper = s.style.captions == skin::CaptionStyle::upper;
+    const auto position = slider.getTextBoxPosition();
+    auto area = juce::Rectangle<int> (0, 0, slider.getWidth(), sliderCaptionHeight);
+    auto justification = juce::Justification::centred;
+
+    // Over the value box, lined up with its text, when the box is beside
+    // the track; centred over the knob otherwise.
+    if (position == juce::Slider::TextBoxLeft || position == juce::Slider::TextBoxRight)
+    {
+        const auto box = getSliderLayout (slider).textBoxBounds;
+        area = area.withLeft (box.getX() + 3);
+        justification = juce::Justification::centredLeft;
+    }
+
+    auto font = juce::Font (juce::FontOptions (s.shape.captionFontSize, upper ? juce::Font::bold : juce::Font::plain));
+    if (upper)
+        font = font.withExtraKerningFactor (0.06f);
+
+    g.setFont (font);
+    g.setColour (s.colours.textDim.withMultipliedAlpha (slider.isEnabled() ? 1.0f : 0.6f));
+    g.drawText (upper ? caption.toUpperCase() : caption, area, justification, true);
 }
 
 // -- Text --------------------------------------------------------------------------------

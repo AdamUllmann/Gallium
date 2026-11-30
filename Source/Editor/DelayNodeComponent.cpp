@@ -24,6 +24,7 @@ DelayNodeComponent::DelayNodeComponent (gallium::DelayNode& delayNode, MacroLink
 
     timeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     timeSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
+    setSliderCaption (timeSlider, "Time");
     timeSlider.onValueChange = [this] { applySliderValueToNode(); };
     addAndMakeVisible (timeSlider);
 
@@ -230,7 +231,7 @@ void DelayNodeComponent::applySliderValueToNode()
 int DelayNodeComponent::getExtraContentHeight() const
 {
     int height = 8 + 22 + 6   // time mode toggle
-                + 22 + 6;     // time slider
+                + sliderRowHeight + 6; // time slider
 
     if (delay.getTimeMode() == gallium::DelayNode::TimeMode::bpm)
         height += 20 + 6      // "Live tempo" checkbox
@@ -246,7 +247,7 @@ void DelayNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     timeModeToggle.setBounds (area.removeFromTop (22));
     area.removeFromTop (6);
 
-    timeSlider.setBounds (area.removeFromTop (22));
+    timeSlider.setBounds (area.removeFromTop (sliderRowHeight));
 
     const bool bpmMode = delay.getTimeMode() == gallium::DelayNode::TimeMode::bpm;
     followLiveTempoToggle.setVisible (bpmMode);

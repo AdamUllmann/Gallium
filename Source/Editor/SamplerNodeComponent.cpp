@@ -79,6 +79,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
 
     startSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     startSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 20);
+    setSliderCaption (startSlider, "Start");
     startSlider.setRange (0.0, 1.0, 0.001);
     startSlider.textFromValueFunction = percentToText;
     startSlider.valueFromTextFunction = textToPercent;
@@ -89,6 +90,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
 
     endSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     endSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 20);
+    setSliderCaption (endSlider, "End");
     endSlider.setRange (0.0, 1.0, 0.001);
     endSlider.textFromValueFunction = percentToText;
     endSlider.valueFromTextFunction = textToPercent;
@@ -99,6 +101,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
 
     speedSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     speedSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 52, 20);
+    setSliderCaption (speedSlider, "Speed");
     speedSlider.setRange ((double) gallium::SamplerNode::minSpeed, (double) gallium::SamplerNode::maxSpeed, 0.01);
     speedSlider.setValue ((double) sampler.speedInput.constantValue.load(), juce::dontSendNotification);
     speedSlider.onValueChange = [this] { sampler.speedInput.constantValue = (float) speedSlider.getValue(); };
@@ -183,8 +186,8 @@ int SamplerNodeComponent::getExtraContentHeight() const
 {
     int height = 8 + 22 + 6   // load button + file label row
                 + 56 + 6      // waveform display
-                + 22 + 6      // start/end crop slider row
-                + 22 + 6      // speed slider
+                + sliderRowHeight + 6 // start/end crop slider row
+                + sliderRowHeight + 6 // speed slider
                 + 20 + 6      // loop toggle
                 + 20 + 6;     // midi toggle
 
@@ -209,13 +212,13 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     waveformDisplay.setBounds (area.removeFromTop (56));
     area.removeFromTop (6);
 
-    auto cropRow = area.removeFromTop (22);
+    auto cropRow = area.removeFromTop (sliderRowHeight);
     startSlider.setBounds (cropRow.removeFromLeft (cropRow.getWidth() / 2 - 3));
     cropRow.removeFromLeft (6);
     endSlider.setBounds (cropRow);
     area.removeFromTop (6);
 
-    speedSlider.setBounds (area.removeFromTop (22));
+    speedSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
     loopToggle.setBounds (area.removeFromTop (20));

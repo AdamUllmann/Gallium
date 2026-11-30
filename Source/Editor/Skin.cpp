@@ -45,6 +45,10 @@ namespace
               "boxed: delete buttons have a fill and outline. plain: just the cross, with a fill on hover",
               [] (const Skin& s) { return (int) s.style.deleteButton; },
               [] (Skin& s, int v) { s.style.deleteButton = (DeleteStyle) v; } },
+            { "captions", { "upper", "normal" },
+              "How the small names above knobs and sliders are written: upper: CAPITALS, slightly spaced. normal: as written (\"Freq\")",
+              [] (const Skin& s) { return (int) s.style.captions; },
+              [] (Skin& s, int v) { s.style.captions = (CaptionStyle) v; } },
         };
         return list;
     }

@@ -18,6 +18,7 @@ FilterNodeComponent::FilterNodeComponent (gallium::FilterNode& filterNode, Macro
 
     cutoffSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     cutoffSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
+    setSliderCaption (cutoffSlider, "Cutoff");
     cutoffSlider.setRange ((double) gallium::FilterNode::minCutoffHz, (double) gallium::FilterNode::maxCutoffHz, 0.01);
     cutoffSlider.setSkewFactorFromMidPoint (1000.0);
     cutoffSlider.setTextValueSuffix (" Hz");
@@ -27,6 +28,7 @@ FilterNodeComponent::FilterNodeComponent (gallium::FilterNode& filterNode, Macro
 
     resonanceSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     resonanceSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
+    setSliderCaption (resonanceSlider, "Res");
     resonanceSlider.setRange ((double) gallium::FilterNode::minResonance, (double) gallium::FilterNode::maxResonance, 0.001);
     resonanceSlider.setSkewFactorFromMidPoint (1.0);
     resonanceSlider.setTextValueSuffix (" Q");
@@ -43,6 +45,7 @@ FilterNodeComponent::FilterNodeComponent (gallium::FilterNode& filterNode, Macro
     // the linear sliders above it that all represent a modulatable signal.
     slopeKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slopeKnob.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 64, 18);
+    setSliderCaption (slopeKnob, "Slope");
     slopeKnob.setRange (0.0, 3.0, 1.0); // four discrete steps: db6/db12/db18/db24
     slopeKnob.textFromValueFunction = [] (double v) -> juce::String
     {
@@ -78,9 +81,9 @@ FilterNodeComponent::FilterNodeComponent (gallium::FilterNode& filterNode, Macro
 int FilterNodeComponent::getExtraContentHeight() const
 {
     return 8 + 22 + 6    // type toggle
-            + 22 + 6      // cutoff slider
-            + 22 + 6      // resonance slider
-            + 64 + 6      // slope knob (rotary, needs more vertical room than a linear slider)
+            + sliderRowHeight + 6 // cutoff slider
+            + sliderRowHeight + 6 // resonance slider
+            + 64 + sliderCaptionHeight + 6 // slope knob (rotary, needs more vertical room than a linear slider)
             + 54;         // response graph
 }
 
@@ -91,10 +94,10 @@ void FilterNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     typeToggle.setBounds (area.removeFromTop (22));
     area.removeFromTop (6);
 
-    cutoffSlider.setBounds (area.removeFromTop (22));
+    cutoffSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
-    resonanceSlider.setBounds (area.removeFromTop (22));
+    resonanceSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
     // Knob sized to a modest square and left-aligned rather than
@@ -102,7 +105,7 @@ void FilterNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     // to fill a wide rectangle just looks like a small knob adrift in
     // empty space, not a deliberate use of the width the way a linear
     // slider's text box does.
-    auto knobRow = area.removeFromTop (64);
+    auto knobRow = area.removeFromTop (64 + sliderCaptionHeight);
     slopeKnob.setBounds (knobRow.removeFromLeft (64));
     area.removeFromTop (6);
 

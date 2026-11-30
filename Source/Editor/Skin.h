@@ -34,7 +34,7 @@ namespace gallium::skin
     X (card,               0xff26262d, "Macro cards in the macro bar") \
     X (text,               0xffeeeef2, "Main text") \
     X (textSecondary,      0xffc4c4cc, "Port names, captions, secondary text") \
-    X (textDim,            0xff85858f, "Hints, status text, section headers") \
+    X (textDim,            0xff85858f, "Hints, status text, section headers, knob and slider captions") \
     X (accent,             0xff4fa3e0, "Focus outlines, ticked checkboxes, accents") \
     X (accentText,         0xffffffff, "Text drawn on an accent-coloured fill") \
     X (warning,            0xffe0a030, "\"modified\" markers, warnings") \
@@ -114,7 +114,8 @@ namespace gallium::skin
     X (portHalo,         0.18f, 0.0f, 1.0f, "Faint ring around port dots") \
     X (toggleOutline,    0.0f, 0.0f,  3.0f, "Outline width around segmented selectors (0 = none)") \
     X (toggleGloss,      0.0f, 0.0f,  0.5f, "Shading on the selected segment (0 = flat)") \
-    X (valueFontSize,   13.0f, 8.0f, 18.0f, "Largest font size for a knob or slider's value box; smaller boxes shrink it to fit")
+    X (valueFontSize,   13.0f, 8.0f, 18.0f, "Largest font size for a knob or slider's value box; smaller boxes shrink it to fit") \
+    X (captionFontSize,  9.0f, 6.0f, 10.0f, "Font size of the small name above a knob or slider (see style.captions)")
 
 enum class KnobStyle    { wheel, arc, flat };
 enum class ThumbStyle   { raised, flat, bar };
@@ -122,6 +123,7 @@ enum class TitleStyle   { line, fill, plain };
 enum class PortStyle    { ring, dot };
 enum class GridStyle    { dots, lines, none };
 enum class DeleteStyle  { boxed, plain };
+enum class CaptionStyle { upper, normal };
 
 struct Skin
 {
@@ -163,6 +165,7 @@ struct Skin
         PortStyle ports { PortStyle::ring };
         GridStyle grid { GridStyle::dots };
         DeleteStyle deleteButton { DeleteStyle::boxed };
+        CaptionStyle captions { CaptionStyle::upper };
     } style;
 
     /** The skin file this was read from (empty for a built-in skin). Font files are relative to it. */
