@@ -44,8 +44,9 @@ endif()
 # -----------------------------------------------------------------------------
 # Instrument vs Effect: this decides where your DAW will even let you put
 # Gallium, which in turn decides how MIDI and real-time audio input actually
-# reach it. See the README's "Getting audio in" section for the full
-# reasoning and host-specific instructions; short version:
+# reach it. See "Getting audio in" in docs/USAGE.md for host-specific
+# instructions, and in docs/NOTES_BY_CLAUDE.md for the full reasoning;
+# short version:
 #
 #   ON (default) -- builds Gallium as an Instrument (VST3 "Instrument"/AU
 #   kAudioUnitType_MusicDevice). This is the slot every host guarantees MIDI
@@ -54,8 +55,8 @@ endif()
 #   Ableton Live, Bitwig, Reaper, Cubase, and FL Studio all support routing
 #   audio into a secondary/sidechain input bus on an instrument device,
 #   which is exactly the bus Gallium already declares. It just needs to be
-#   set up in your DAW's own routing UI, which varies by host -- see the
-#   README for where to look in each.
+#   set up in your DAW's own routing UI, which varies by host -- see
+#   docs/USAGE.md for where to look in each.
 #
 #   OFF -- builds Gallium as a plain audio Effect (VST3 "Fx"/AU
 #   kAudioUnitType_MusicEffect). Insert it directly on any audio track and

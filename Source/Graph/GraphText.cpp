@@ -529,8 +529,8 @@ namespace
         that points at a node currently still on *this* call's own DFS
         stack, i.e. an ancestor of `i` in this walk) is kept. A back edge
         is, by construction, exactly the edge that closes a cycle -- the
-        one edge in a feedback loop (see the README's "Feedback loops"
-        section) that would otherwise make "longest path from a source"
+        one edge in a feedback loop (see the "Feedback loops"
+        section of docs/NOTES_BY_CLAUDE.md) that would otherwise make "longest path from a source"
         an infinite regress. Dropping it here doesn't touch the graph
         itself or the connection it represents -- only this function's own
         local view of which edges longest-path ranking is allowed to

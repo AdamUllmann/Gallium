@@ -33,7 +33,7 @@ namespace gallium
       - Values are resolved once per block (not sample-accurately). A note
         that starts mid-block is heard from the start of the *next* block.
         Sample-accurate MIDI is a worthwhile follow-up once the graph engine
-        needs it (see README roadmap).
+        needs it (see the Roadmap in docs/NOTES_BY_CLAUDE.md).
 */
 class MidiState
 {

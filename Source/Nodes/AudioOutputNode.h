@@ -24,8 +24,8 @@ namespace gallium
     does unconditionally is replace a non-finite (NaN/Inf) sample with
     silence -- not loudness protection, just making sure a value that
     should never legitimately occur in the first place (e.g. from an
-    unstable hand-wired feedback loop, see the README's "Feedback loops"
-    section) can't reach the host as one.
+    unstable hand-wired feedback loop, see the "Feedback loops"
+    section of docs/NOTES_BY_CLAUDE.md) can't reach the host as one.
 
     Fully implemented per the initial scope. A future revision could expand
     beyond stereo (see the Dawdle spec's "we might add more later"); doing

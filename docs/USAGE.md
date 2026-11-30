@@ -1,0 +1,321 @@
+# How to use Gallium
+
+Gallium plays whatever patch is on its canvas. A patch is a set of nodes
+connected by cables, ending at an **Audio Out** node. This page walks
+through everything you can do with one.
+
+- [The editor](#the-editor)
+- [Building a patch](#building-a-patch)
+- [Setting inputs](#setting-inputs)
+- [Nodes](#nodes)
+- [Playing with MIDI](#playing-with-midi)
+- [Getting audio in](#getting-audio-in)
+- [Macros and DAW automation](#macros-and-daw-automation)
+- [Tempo sync](#tempo-sync)
+- [Sampler](#sampler)
+- [Visualizer](#visualizer)
+- [Feedback loops](#feedback-loops)
+- [Text view](#text-view)
+- [Saving and loading](#saving-and-loading)
+- [Subgraphs](#subgraphs)
+
+## The editor
+
+![The Gallium editor](images/editor.png)
+
+1. **Graphs** — shows or hides the graph explorer.
+2. **Graph explorer** — every graph in your patch, nested the way they're nested (see [Subgraphs](#subgraphs)).
+3. **New / Load / Save** — start over, open a patch file, or save one.
+4. **Breadcrumb** — which graph you're looking at. Click a part to go back up.
+5. **{;} / Graph** — switch between the canvas and the patch as JSON text.
+6. **Macro toolbar** — knobs that can each control many parameters at once.
+7. **Canvas** — where the nodes live.
+
+A new instance starts with a single, unconnected Audio Out node, so it's
+silent until you build something.
+
+## Building a patch
+
+![The add-node menu](images/add-node-menu.png)
+
+| To | Do this |
+|---|---|
+| Add a node | Right-click empty canvas and pick a node type. |
+| Connect two nodes | Drag from an output dot (right side, blue) to an input dot (left side). |
+| Rewire or disconnect | Drag a cable away from the input it's plugged into, then drop it on another input, or on empty space to remove it. |
+| Move nodes | Drag a node. Dragging any selected node moves the whole selection. |
+| Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. |
+| Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
+| Delete a node | Click the **x** on its title bar and confirm. |
+| Pan / zoom | Drag empty canvas / scroll the mouse wheel. |
+
+There's no undo, which is why deleting always asks first.
+
+Your patch needs exactly one Audio Out, and it only makes sound once something
+is connected to its **Left** and **Right** inputs. To hear a first note: add an
+**Oscillator**, tick **Freq follows MIDI**, wire **Out** to both Audio Out
+inputs, and play a key.
+
+## Setting inputs
+
+Every input on every node can be driven in one of four ways:
+
+- **A value** — drag the slider on the node, or type a number into its box.
+- **A cable** — connect another node's output. A connected input ignores its slider.
+- **MIDI** — see [Playing with MIDI](#playing-with-midi).
+- **A macro** — see [Macros](#macros-and-daw-automation).
+
+Signals are just numbers, so a cable can carry audio or a slow control value
+alike. Feed an oscillator into a filter's **Cutoff** and you get audio-rate
+modulation; feed a slow one through a **Range** node and you get an LFO sweep.
+
+## Nodes
+
+![A selection of nodes](images/nodes.png)
+
+| Node | What it does |
+|---|---|
+| **Oscillator** | Sine, saw, square or triangle. **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. |
+| **Constant** | Outputs one value. Useful for feeding the same number into several inputs. |
+| **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. |
+| **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph on the node shows its response. |
+| **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**. |
+| **Delay** | A clean delay line up to 2 seconds, in ms, samples or tempo-synced. |
+| **Feedback** | A delay with its own feedback built in — an echo in one node. **Feedback** is limited to ±0.98 so it can never run away. |
+| **Random** | White noise: a new random value from −1 to 1 every sample. |
+| **Sampler** | Plays an audio file. See [Sampler](#sampler). |
+| **Audio Input** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
+| **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
+| **Audio Out** | Where the patch reaches your speakers. One per patch. |
+| **Graph Input / Graph Output** | The sockets of a subgraph. See [Subgraphs](#subgraphs). |
+
+Gallium doesn't limit levels: a hot signal reaches your DAW at full volume, so
+keep a **Math** multiply (or a Volume macro) before Audio Out.
+
+## Playing with MIDI
+
+- **Oscillator → Freq follows MIDI** plays the pitch of the key you hold.
+  Tick **Poly** as well to play chords (up to 8 notes per oscillator).
+- **Unison** — stack several Poly oscillators playing the same notes, each with
+  a different **Detune** (say −12, 0, +12 cents), and add them together with
+  Math nodes. To stop the copies lining up into a flanging sound, give each one
+  a random starting phase: **Random → Range (0 to 1) → Phase**.
+- **Sampler → Follow MIDI** triggers and transposes a sample from the keyboard
+  (see [Sampler](#sampler)).
+
+Other MIDI sources are available from the [text view](#text-view), by setting
+an input to one of these values instead of a number:
+
+| Value | Gives |
+|---|---|
+| `"midi"` | The held note's frequency in Hz |
+| `"midi:note"` | The held note number, 0–127 |
+| `"midi:velocity"` | Velocity, 0–1 |
+| `"midi:pitchbend"` | Pitch bend in semitones |
+| `"midi:modwheel"` | Mod wheel, 0–1 |
+| `"midi:pressure"` | Channel pressure, 0–1 |
+| `"midi:cc74"` | Any controller number, 0–1 |
+
+For example, `"b": "midi:velocity"` on a Math multiply makes a node respond to
+how hard you play. Only the Oscillator's and Sampler's Poly modes are
+polyphonic; everything else follows the most recent note.
+
+## Getting audio in
+
+The **Audio Input** node outputs whatever your DAW routes into Gallium. Which
+build you use decides how easy that is:
+
+- **Gallium** (the instrument, default) always receives MIDI. To feed it audio
+  too, route a track into its sidechain input — in Ableton Live, Bitwig,
+  Reaper and Cubase this is in the device's sidechain or routing settings. In
+  FL Studio, load Gallium inside **Patcher** and wire audio into it there.
+- **Gallium FX** (the effect, built with `-DGALLIUM_BUILD_AS_INSTRUMENT=OFF`)
+  goes on an audio track's insert slot and receives that track's audio with no
+  setup. Not every host sends MIDI to an effect.
+
+To check it's working: wire Audio Input **Left/Right** straight to Audio Out,
+and you should hear the input passing through.
+
+## Macros and DAW automation
+
+![Macros controlling a filter](images/macros.png)
+
+A macro is one knob that can move any number of parameters at once, each over
+its own range.
+
+1. Click **+** in the macro toolbar to add one. Double-click its name to rename
+   it; click the colour swatch to change its colour.
+2. Click the macro's **Link** button. It lights up.
+3. Drag any slider on a node a little. It's now attached: a bar in the macro's
+   colour appears on the slider, showing the range the macro sweeps.
+4. Turn the macro. Every attached slider moves with it.
+
+To adjust an attachment, drag either end of the coloured bar to change the
+range, or drag the slider itself to slide the whole range up or down.
+Right-click the slider and choose **Unassign from Macro** to detach it. The
+macro's **x** deletes it and returns everything it controlled to a plain value.
+
+**DAW automation:** each macro in the top-level graph appears in your DAW as
+**Macro 1** … **Macro 16**. Automate those, and the macro moves exactly as if you
+turned it. A parameter that isn't attached to a macro can't be automated, so
+attach anything you want to automate to a macro first.
+
+## Tempo sync
+
+![Oscillator and Delay in BPM mode](images/tempo-sync.png)
+
+The Oscillator's **Hz / BPM** switch and the Delay's **ms / BPM / Samples**
+switch put them in time with your DAW. In BPM mode the slider steps through note
+lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
+
+- **4/4**, **Trip** and **Dot** choose which note lengths the slider offers:
+  straight, triplet, dotted, or any mix.
+- The rate follows tempo changes automatically, staying on the note length you
+  picked. Tick **Live tempo** instead to re-pick the nearest length every time
+  the tempo changes, like a hardware sync knob.
+
+A slow BPM-synced oscillator makes a tempo-locked LFO: wire it through a
+**Range** node into a filter's Cutoff for a rhythmic wobble.
+
+## Sampler
+
+![The Sampler node](images/sampler.png)
+
+1. Click **Load…** and pick a WAV, AIFF, FLAC, OGG or MP3 file.
+2. Click **Play** to hear it, **Stop** to silence it. Tick **Loop** to repeat it.
+3. **Start** and **End** crop the file; the waveform dims the parts that are cut
+   off. **Speed** changes playback rate — 2 is an octave up, negative plays it
+   backwards.
+
+To play it from the keyboard, tick **Follow MIDI**. Middle C plays it at normal
+speed and other keys transpose it. Then:
+
+- **Poly** — each key gets its own copy, so you can play chords.
+- **Only while held** — the sample stops when you let go of the key.
+- **Retrigger** — every new note starts the sample from the beginning.
+
+Play/Stop and MIDI work independently and can sound at the same time.
+
+Patches store the sample's file path, not the audio itself, so on another
+computer you'll need to load the file again.
+
+## Visualizer
+
+![The three visualizer modes](images/visualizer.png)
+
+Wire any signal into **Left** (and **Right**), then pick a tab:
+
+- **Oscilloscope** — the waveform over time. **Window** sets how much time is shown.
+- **Spectrum** — level against frequency. **Resolution** trades speed for detail.
+- **Vectorscope** — Left against Right, for checking stereo width and phase.
+
+Each mode has an **Update** knob for its refresh rate and a range knob for
+zoom. Drag the grip in the bottom-right corner to resize the node.
+
+## Feedback loops
+
+Wiring a node's output back into an earlier node is fine as long as the loop
+goes through a **Delay** node. Any other loop mutes the audio until you break it.
+A loop through a Delay can add up to one audio buffer of extra delay on top of
+the Delay's own time. That's inaudible on echoes, but for a tight comb filter or
+flanger use the **Feedback** node, which has its feedback built in.
+
+## Text view
+
+![The text view](images/text-view.png)
+
+Click the **{;}** side of the toggle to see the graph you're in as JSON. Edit it,
+paste in a patch someone shared, or ask an AI to write one, then click **Save &
+Apply**. If the text has a mistake, the error is shown and nothing changes.
+
+Applying text lays the nodes out fresh, so it replaces your arrangement on the
+canvas.
+
+A patch looks like this:
+
+```json
+{
+  "nodes": [
+    { "id": "osc-1", "type": "Oscillator", "properties": { "waveform": "saw", "frequency": "midi", "poly": true } },
+    { "id": "filter-1", "type": "Filter", "properties": { "filtertype": "lowpass", "cutoff": 1200, "resonance": 1.5 } },
+    { "id": "out-1", "type": "AudioOutput" }
+  ],
+  "connections": [
+    { "from": "osc-1.Out", "to": "filter-1.Audio In" },
+    { "from": "filter-1.Out", "to": "out-1.Left" },
+    { "from": "filter-1.Out", "to": "out-1.Right" }
+  ],
+  "macros": [
+    { "id": "macro-1", "name": "Cutoff", "color": "#4fa3e0", "value": 0.5,
+      "targets": [ { "node": "filter-1", "input": "Cutoff", "min": 200, "max": 6000 } ] }
+  ]
+}
+```
+
+Any input can be set in `properties` by its name in lowercase without spaces
+(`"Audio In"` becomes `audioin`), to a number or one of the MIDI values above.
+The full list of node properties is in the
+[development notes](NOTES_BY_CLAUDE.md#node-types-and-their-properties).
+
+## Saving and loading
+
+Your DAW saves the whole patch with your project automatically, including where
+every node sits.
+
+To save to a file, use **Save ▸ Save Project…**. It writes the patch twice, side
+by side: as one `.json` file, and as a folder with a separate file for each
+subgraph. **Load** opens either one, a single subgraph file, or a patch from an
+older version of Gallium. **New** clears everything back to an empty patch.
+
+## Subgraphs
+
+A subgraph is a graph used as a node: build something once — a filter section,
+a vocoder band — and drop it into any patch as often as you like.
+
+![Two Tone Shaper subgraph nodes: one linked to the saved graph, one modified](images/subgraph-nodes.png)
+
+**Make one:** right-click the canvas and choose **Subgraphs ▸ New Graph…**, then
+give it a name. It starts with a Graph Input wired to a Graph Output, so it
+passes sound straight through. Click **Open** on the node to go inside and
+build it.
+
+**Inputs, outputs and knobs** come from inside the graph:
+
+- each **Graph Input** node becomes an input on the subgraph node, named by its
+  **Name** box, with **Default** as its value when nothing is plugged in;
+- each **Graph Output** node becomes an output;
+- each **macro** inside becomes a knob on the node, in the macro's colour.
+  Turn it, wire a signal into its dot, or attach a macro from the outer graph.
+
+**Order** on a Graph Input or Output sets where its socket sits on the node.
+Only the top-level graph can have an Audio Out.
+
+![Inside a subgraph](images/subgraph-inside.png)
+
+**Reuse:** **Save ▸ Save Graph…** saves the subgraph by name. It then appears
+under **Subgraphs ▸ Existing Graph** for placing again. Every node placed from
+a saved graph is *linked*: they share the same design, while each keeps its own
+knob settings and makes its own sound.
+
+**Editing a linked node** changes only that one: it becomes a *modified* copy
+and the others stay as they were. Then, from the **Save** menu:
+
+![The Save menu inside a modified subgraph](images/save-menu.png)
+
+
+- **Save Changes as a New Graph…** keeps your edit under a new name (a saved
+  graph never changes, so the original keeps its name);
+- **Use This Graph Everywhere "…" Is Used** switches every node using the
+  original over to your new version, keeping their knob settings and cables;
+- **Revert to Saved Graph** throws the edit away.
+
+**Getting around:**
+
+![The graph explorer](images/explorer.png)
+
+- The **graph explorer** on the left shows which graphs are inside which.
+  Click one to open it; right-click to rename, save, revert, export or delete.
+  **Saved Graphs** at the bottom lists your library and how often each is used.
+- The **breadcrumb** at the top takes you back up.
+- **Save ▸ Export This Graph to a File…** saves one subgraph on its own, and
+  **Subgraphs ▸ From File…** brings it into another patch.

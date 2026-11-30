@@ -21,5 +21,5 @@ echo.
 echo Build finished.
 echo Look under build\Gallium_artefacts\Release\ for VST3 / Standalone binaries.
 echo Not auto-copied anywhere by default -- point your DAW at the VST3 folder above as an
-echo extra plugin-scan path (see the README's Building section), or pass
+echo extra plugin-scan path (see Installation in README.md), or pass
 echo -DGALLIUM_COPY_PLUGIN_AFTER_BUILD=ON next time to have CMake install it for you.

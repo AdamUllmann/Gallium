@@ -58,7 +58,8 @@ public:
         that relaxation marks the returned sequence invalid (the engine
         goes silent) rather than crashing or guessing at an order.
         Message-thread only; the result is what gets handed to the audio
-        thread. See the README's "Feedback loops" section for the full
+        thread. See the "Feedback loops" section of
+        docs/NOTES_BY_CLAUDE.md for the full
         reasoning and the honest caveat on what a Delay-closed loop
         actually buys you (a legitimate feedback loop, but with some
         added, host-block-granularity latency beyond the delay's own

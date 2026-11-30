@@ -44,7 +44,7 @@ using GraphPath = juce::StringArray;
          the original name stays with the original content); "Revert"
          throws the changes away and relinks the instance.
 
-    FILES (the README's "Subgraphs" section has worked examples):
+    FILES (the "Subgraphs" section of docs/NOTES_BY_CLAUDE.md has worked examples):
       - Project bundle (.json): one valid, self-contained file holding
         the root graph and every definition inline.
       - Project folder: <name>/project.json (the root graph, plus a

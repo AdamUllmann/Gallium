@@ -56,8 +56,8 @@ namespace gallium
 
     Fully implemented. This is also the one node type that can legitimately
     sit inside a feedback loop -- see Node::breaksCyclesAsDelay() and
-    NodeGraph::compile() for how, and the README's "Feedback loops" section
-    for the honest caveat on what that actually buys you (a delay used to
+    NodeGraph::compile() for how, and the "Feedback loops" section of
+    docs/NOTES_BY_CLAUDE.md for the honest caveat on what that actually buys you (a delay used to
     close a loop picks up up to one extra host-block-period of latency
     beyond its configured time; a delay used in a plain, non-looping chain
     is fully sample-accurate with no caveat at all).

@@ -12,8 +12,8 @@ namespace
     // this node no longer forces every sample into [-1, 1] at all, only
     // ever replaces a non-finite value (which should never legitimately
     // occur, but could from e.g. an unstable hand-wired feedback loop --
-    // see the README's "Feedback loops" section) with silence, rather
-    // than let it reach the host.
+    // see the "Feedback loops" section of
+    // docs/NOTES_BY_CLAUDE.md) with silence, rather than let it reach the host.
     float sanitize (float x) noexcept
     {
         return std::isfinite (x) ? x : 0.0f;

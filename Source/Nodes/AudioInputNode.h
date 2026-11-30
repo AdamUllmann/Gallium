@@ -14,8 +14,8 @@ namespace gallium
     way a delay or EQ plugin would.
 
     Which signal actually reaches that bus is entirely your DAW's own
-    decision, not this node's -- see the README's "Getting audio in"
-    section for what that does and doesn't mean. As an Instrument
+    decision, not this node's -- see the "Getting audio in"
+    section of docs/NOTES_BY_CLAUDE.md for what that does and doesn't mean. As an Instrument
     (Gallium's default build; see GALLIUM_BUILD_AS_INSTRUMENT in the
     top-level CMakeLists.txt), most hosts won't route anything into this
     bus at all, which isn't an error condition, just the normal case for
