@@ -1,4 +1,5 @@
 #include "MacroToolbar.h"
+#include "Skin.h"
 
 namespace gallium::editor
 {
@@ -32,12 +33,11 @@ MacroWidget::MacroWidget (gallium::Macro& macroToShow, MacroToolbar& ownerToolba
 {
     nameLabel.setJustificationType (juce::Justification::centred);
     nameLabel.setFont (juce::Font (12.0f, juce::Font::bold));
-    nameLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     nameLabel.setEditable (false, true, false); // double-click to rename; a single click doesn't start editing
     nameLabel.onTextChange = [this] { macro.name = nameLabel.getText(); };
     addAndMakeVisible (nameLabel);
 
-    deleteButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff3c3c46));
+    deleteButton.getProperties().set ("skinRole", "delete");
     deleteButton.setTooltip ("Delete this macro");
     deleteButton.onClick = [this] { owner.requestDelete (macro); };
     addAndMakeVisible (deleteButton);
@@ -53,12 +53,12 @@ MacroWidget::MacroWidget (gallium::Macro& macroToShow, MacroToolbar& ownerToolba
     addAndMakeVisible (valueSlider);
 
     linkButton.setClickingTogglesState (true);
-    linkButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4fa3e0));
     linkButton.setTooltip ("Click, then click a parameter's input port to attach it to this macro");
     linkButton.onClick = [this] { owner.requestLink (macro, linkButton.getToggleState()); };
     addAndMakeVisible (linkButton);
 
     colourButton.setTooltip ("Change this macro's colour");
+    colourButton.getProperties().set ("skinRole", "swatch");
     colourButton.onClick = [this] { owner.showColourPicker (macro, *this); };
     addAndMakeVisible (colourButton);
 
@@ -86,6 +86,22 @@ void MacroWidget::refreshFromMacro()
     valueSlider.setColour (juce::Slider::thumbColourId, macro.colour);
     colourButton.setColour (juce::TextButton::buttonColourId, macro.colour);
     repaint();
+}
+
+void MacroWidget::paint (juce::Graphics& g)
+{
+    // A card behind the controls, with a strip of the macro's colour along its top.
+    const auto& skin = gallium::skin::get();
+    const auto card = getLocalBounds().toFloat().reduced (0.5f);
+    const float corner = skin.shape.controlCorner;
+
+    g.setColour (skin.colours.card);
+    g.fillRoundedRectangle (card, corner);
+    g.setColour (skin.colours.panelBorder);
+    g.drawRoundedRectangle (card, corner, 1.0f);
+
+    g.setColour (macro.colour.withMultipliedAlpha (0.85f));
+    g.fillRoundedRectangle (card.getX() + corner + 2.0f, card.getY() + 1.0f, card.getWidth() - (corner + 2.0f) * 2.0f, 2.0f, 1.0f);
 }
 
 void MacroWidget::resized()
@@ -302,8 +318,8 @@ bool MacroToolbar::isFull() const
 
 void MacroToolbar::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff1c1c22));
-    g.setColour (juce::Colour (0xff333340));
+    g.fillAll (gallium::skin::get().colours.panel);
+    g.setColour (gallium::skin::get().colours.panelBorder);
     g.drawHorizontalLine (getHeight() - 1, 0.0f, (float) getWidth());
 }
 

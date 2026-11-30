@@ -1,4 +1,5 @@
 #include "NodeComponent.h"
+#include "Skin.h"
 
 namespace gallium::editor
 {
@@ -15,7 +16,7 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
     // explicitly grabbed (see NodeGraphEditor::mouseDown()).
     setWantsKeyboardFocus (true);
 
-    deleteButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff3c3c46));
+    deleteButton.getProperties().set ("skinRole", "delete");
     deleteButton.setTooltip ("Delete this node");
     deleteButton.onClick = [this]
     {
@@ -98,16 +99,44 @@ void NodeComponent::resized()
 
 void NodeComponent::paint (juce::Graphics& g)
 {
+    const auto& skin = gallium::skin::get();
+    const auto& c = skin.colours;
     auto bounds = getLocalBounds().toFloat();
+    const float corner = juce::jmin (skin.shape.nodeCorner, (float) titleHeight);
 
-    g.setColour (juce::Colour (0xff2a2a32));
-    g.fillRoundedRectangle (bounds, 8.0f);
+    juce::Path body;
+    body.addRoundedRectangle (bounds, corner);
+    gallium::skin::fillShaded (g, body, bounds, c.nodeBody, skin.shape.lighting * 0.5f);
 
+    // Title bar: rounded at the top like the node, square where it meets the body.
     auto titleArea = bounds.removeFromTop ((float) titleHeight);
-    g.setColour (juce::Colour (0xff3c3c46));
-    g.fillRect (titleArea);
+    juce::Path title;
+    title.addRoundedRectangle (titleArea.getX(), titleArea.getY(), titleArea.getWidth(), titleArea.getHeight(),
+                               corner, corner, true, true, false, false);
 
-    g.setColour (juce::Colours::white);
+    const auto category = skin.categoryColourFor (node.displayName);
+    const auto titleColour = skin.style.nodeTitle == gallium::skin::TitleStyle::fill
+                                 ? c.nodeTitle.interpolatedWith (category, juce::jmax (0.35f, skin.shape.titleTint))
+                                 : c.nodeTitle;
+    gallium::skin::fillShaded (g, title, titleArea, titleColour, skin.shape.lighting);
+
+    if (skin.style.nodeTitle == gallium::skin::TitleStyle::line)
+    {
+        // The category colour along the top edge, fading down into the title.
+        g.saveState();
+        g.reduceClipRegion (title);
+        g.setGradientFill (juce::ColourGradient (category.withMultipliedAlpha (skin.shape.titleTint), 0.0f, titleArea.getY(),
+                                                 category.withAlpha (0.0f), 0.0f, titleArea.getBottom(), false));
+        g.fillRect (titleArea);
+        g.setColour (category);
+        g.fillRect (titleArea.withHeight (2.0f));
+        g.restoreState();
+    }
+
+    g.setColour (c.shadow.withMultipliedAlpha (0.3f));
+    g.drawHorizontalLine ((int) titleArea.getBottom() - 1, titleArea.getX(), titleArea.getRight());
+
+    g.setColour (c.nodeTitleText);
     g.setFont (juce::Font (14.5f, juce::Font::bold));
     auto titleTextArea = titleArea.reduced (10.0f, 0.0f);
     titleTextArea.removeFromRight ((float) deleteButtonSize + (float) deleteButtonMargin);
@@ -120,29 +149,30 @@ void NodeComponent::paint (juce::Graphics& g)
         auto& in = *node.inputs[(size_t) i];
         const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
 
-        g.setColour (macro != nullptr ? macro->colour : juce::Colour (0xffe0a030));
-        g.fillEllipse (portDotBounds (true, i));
-        g.setColour (juce::Colours::lightgrey);
+        gallium::skin::drawPortDot (g, portDotBounds (true, i), macro != nullptr ? macro->colour : c.portIn,
+                                    in.mode.load() != gallium::InputSourceMode::constant);
+        g.setColour (c.textSecondary);
         g.drawText (in.name, portLabelBounds (true, i), juce::Justification::centredLeft);
     }
 
     for (int i = 0; i < (int) node.outputs.size(); ++i)
     {
-        g.setColour (juce::Colour (0xff4fa3e0));
-        g.fillEllipse (portDotBounds (false, i));
-        g.setColour (juce::Colours::lightgrey);
+        gallium::skin::drawPortDot (g, portDotBounds (false, i), c.portOut, true);
+        g.setColour (c.textSecondary);
         g.drawText (node.outputs[(size_t) i]->name, portLabelBounds (false, i), juce::Justification::centredRight);
     }
 
     if (selected)
     {
-        g.setColour (juce::Colour (0xff4fa3e0));
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 8.0f, 2.0f);
+        g.setColour (c.selection.withMultipliedAlpha (0.25f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.5f), corner, 3.0f);
+        g.setColour (c.selection);
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), corner, 1.5f);
     }
-    else
+    else if (skin.shape.nodeBorder > 0.0f)
     {
-        g.setColour (juce::Colour (0xff50505c));
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 8.0f, 1.0f);
+        g.setColour (c.nodeBorder);
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (skin.shape.nodeBorder * 0.5f), corner, skin.shape.nodeBorder);
     }
 }
 

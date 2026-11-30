@@ -1,4 +1,5 @@
 #include "GraphExplorer.h"
+#include "Skin.h"
 #include "../Nodes/SubgraphNode.h"
 
 namespace gallium::editor
@@ -6,10 +7,6 @@ namespace gallium::editor
 
 namespace
 {
-    const juce::Colour rowHighlight { 0xff2f4a66 };
-    const juce::Colour dimText { 0xff8a8a96 };
-    const juce::Colour modifiedText { 0xffe0a030 };
-
     juce::String statusSuffix (gallium::Project::Status status)
     {
         switch (status)
@@ -49,8 +46,8 @@ public:
 
     void paintItem (juce::Graphics& g, int width, int height) override
     {
-        g.setColour (dimText);
-        g.setFont (juce::Font (11.0f, juce::Font::bold));
+        g.setColour (gallium::skin::get().colours.textDim);
+        g.setFont (juce::Font (11.0f, juce::Font::bold).withExtraKerningFactor (0.06f));
         g.drawText (text.toUpperCase(), 4, 0, width - 8, height, juce::Justification::bottomLeft);
     }
 
@@ -102,11 +99,13 @@ public:
 
     void paintItem (juce::Graphics& g, int width, int height) override
     {
+        const auto& skin = gallium::skin::get();
         const bool isCurrent = path == owner.currentPath;
         if (isCurrent)
         {
-            g.setColour (rowHighlight);
-            g.fillRoundedRectangle (juce::Rectangle<float> (0.0f, 1.0f, (float) width, (float) height - 2.0f), 4.0f);
+            g.setColour (skin.colours.highlight);
+            g.fillRoundedRectangle (juce::Rectangle<float> (0.0f, 1.0f, (float) width, (float) height - 2.0f),
+                                    juce::jmin (skin.shape.controlCorner, 6.0f));
         }
 
         const auto status = owner.project.getStatus (path);
@@ -115,7 +114,7 @@ public:
 
         // A tiny glyph: a filled square for the root, an outlined one for a subgraph.
         auto glyph = area.removeFromLeft (14).withSizeKeepingCentre (8, 8).toFloat();
-        g.setColour (path.isEmpty() ? juce::Colour (0xff4fa3e0) : juce::Colour (0xff9a9aaa));
+        g.setColour (path.isEmpty() ? skin.colours.accent : skin.categories.subgraph);
         if (path.isEmpty())
             g.fillRoundedRectangle (glyph, 2.0f);
         else
@@ -125,13 +124,13 @@ public:
         if (statusText.isNotEmpty())
         {
             g.setFont (juce::Font (11.0f, juce::Font::italic));
-            g.setColour (status == gallium::Project::Status::missing ? juce::Colours::orangered : modifiedText);
+            g.setColour (status == gallium::Project::Status::missing ? skin.colours.danger : skin.colours.warning);
             g.drawText (statusText, area.removeFromRight (60), juce::Justification::centredRight);
         }
 
         g.setFont (juce::Font (13.0f, isCurrent ? juce::Font::bold : juce::Font::plain));
         const auto name = owner.project.getDisplayName (path);
-        g.setColour (juce::Colours::white);
+        g.setColour (skin.colours.text);
         g.drawText (name, area, juce::Justification::centredLeft, true);
 
         if (instanceSuffix.isNotEmpty())
@@ -140,7 +139,7 @@ public:
             glyphs.addLineOfText (g.getCurrentFont(), name, 0.0f, 0.0f);
             const int nameWidth = (int) std::ceil (glyphs.getBoundingBox (0, -1, true).getWidth());
             g.setFont (juce::Font (11.0f));
-            g.setColour (dimText);
+            g.setColour (gallium::skin::get().colours.textDim);
             g.drawText (instanceSuffix, area.withTrimmedLeft (nameWidth + 6), juce::Justification::centredLeft, true);
         }
     }
@@ -183,12 +182,12 @@ public:
         const int uses = owner.project.countInstances (id);
 
         g.setFont (juce::Font (11.0f));
-        g.setColour (dimText);
+        g.setColour (gallium::skin::get().colours.textDim);
         g.drawText (uses == 1 ? juce::String ("1 use") : juce::String (uses) + " uses", area.removeFromRight (56),
                     juce::Justification::centredRight);
 
         g.setFont (juce::Font (12.5f));
-        g.setColour (juce::Colours::lightgrey);
+        g.setColour (gallium::skin::get().colours.textSecondary);
         g.drawText (def->name, area, juce::Justification::centredLeft, true);
     }
 
@@ -236,14 +235,11 @@ GraphExplorer::GraphExplorer (gallium::Project& projectToShow) : project (projec
 {
     titleLabel.setText ("Graphs", juce::dontSendNotification);
     titleLabel.setFont (juce::Font (13.0f, juce::Font::bold));
-    titleLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible (titleLabel);
 
     tree.setRootItemVisible (false);
     tree.setDefaultOpenness (true);
     tree.setIndentSize (14);
-    tree.setColour (juce::TreeView::backgroundColourId, juce::Colours::transparentBlack);
-    tree.setColour (juce::TreeView::linesColourId, juce::Colour (0xff3a3a46));
     addAndMakeVisible (tree);
 
     rebuild();
@@ -368,8 +364,8 @@ void GraphExplorer::timerCallback()
 
 void GraphExplorer::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff18181d));
-    g.setColour (juce::Colour (0xff333340));
+    g.fillAll (gallium::skin::get().colours.panel);
+    g.setColour (gallium::skin::get().colours.panelBorder);
     g.drawVerticalLine (getWidth() - 1, 0.0f, (float) getHeight());
 }
 

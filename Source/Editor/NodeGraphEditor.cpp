@@ -1,4 +1,5 @@
 #include "NodeGraphEditor.h"
+#include "Skin.h"
 #include "../Graph/NodeTypes.h"
 #include "../Graph/Project.h"
 
@@ -51,7 +52,7 @@ void NodeGraphEditor::setViewState (const ViewState& state)
 
 void NodeGraphEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff141417));
+    g.fillAll (gallium::skin::get().colours.canvas);
 
     if (isMarqueeSelecting)
     {
@@ -61,9 +62,10 @@ void NodeGraphEditor::paint (juce::Graphics& g)
         const float y2 = juce::jmax (marqueeStartScreen.y, marqueeCurrentScreen.y);
         const juce::Rectangle<float> rect (x1, y1, x2 - x1, y2 - y1);
 
-        g.setColour (juce::Colour (0xff4fa3e0).withAlpha (0.15f));
+        const auto colour = gallium::skin::get().colours.selection;
+        g.setColour (colour.withMultipliedAlpha (0.13f));
         g.fillRect (rect);
-        g.setColour (juce::Colour (0xff4fa3e0));
+        g.setColour (colour);
         g.drawRect (rect, 1.0f);
     }
 }

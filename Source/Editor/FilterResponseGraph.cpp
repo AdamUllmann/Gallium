@@ -1,4 +1,5 @@
 #include "FilterResponseGraph.h"
+#include "Skin.h"
 
 #include <cmath>
 
@@ -115,8 +116,9 @@ void FilterResponseGraph::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
 
-    g.setColour (juce::Colour (0xff1c1c22));
-    g.fillRoundedRectangle (bounds, 4.0f);
+    const auto& skin = gallium::skin::get();
+    const float corner = juce::jmin (skin.shape.fieldCorner, 6.0f);
+    gallium::skin::drawDisplayBackground (g, bounds, corner);
 
     const auto dbToY = [&] (float db)
     {
@@ -126,17 +128,36 @@ void FilterResponseGraph::paint (juce::Graphics& g)
 
     // 0dB reference -- the one gridline actually worth calling out, since
     // it's what "no change at this frequency" means.
-    g.setColour (juce::Colour (0xff3c3c46));
+    g.setColour (skin.colours.displayGrid.interpolatedWith (skin.colours.displayText, 0.35f));
     const float zeroY = dbToY (0.0f);
     g.drawHorizontalLine ((int) zeroY, bounds.getX(), bounds.getRight());
 
     // Cutoff marker -- a faint vertical line at the current Cutoff, so
     // it's clear which frequency the curve's own shape is centred on.
     const float cutoffX = bounds.getX() + frequencyToX (lastCutoff, bounds.getWidth());
+    g.setColour (skin.colours.displayGrid);
     g.drawVerticalLine ((int) cutoffX, bounds.getY(), bounds.getBottom());
 
-    g.setColour (juce::Colour (0xff4fa3e0));
-    g.strokePath (responsePath, juce::PathStrokeType (1.5f));
+    // The curve, with a soft fill down to the floor beneath it.
+    if (! responsePath.isEmpty())
+    {
+        const auto pathBounds = responsePath.getBounds();
+        juce::Path fill (responsePath);
+        fill.lineTo (pathBounds.getRight(), bounds.getBottom());
+        fill.lineTo (pathBounds.getX(), bounds.getBottom());
+        fill.closeSubPath();
+
+        g.saveState();
+        g.reduceClipRegion (bounds.reduced (1.0f).toNearestInt());
+        g.setGradientFill (juce::ColourGradient (skin.colours.trace.withMultipliedAlpha (0.3f), 0.0f, bounds.getY(),
+                                                 skin.colours.trace.withMultipliedAlpha (0.02f), 0.0f, bounds.getBottom(), false));
+        g.fillPath (fill);
+        g.restoreState();
+    }
+
+    g.setColour (skin.colours.trace);
+    g.strokePath (responsePath, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    gallium::skin::drawDisplayBorder (g, bounds, corner);
 }
 
 } // namespace gallium::editor

@@ -1,4 +1,5 @@
 #include "NodeGraphCanvas.h"
+#include "Skin.h"
 #include "NodeComponentFactory.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Graph/GraphText.h"
@@ -150,6 +151,17 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
 {
     drawBackgroundGrid (g);
 
+    // Shadows under the nodes (which paint themselves on top), for the
+    // ones near the area being repainted.
+    if (gallium::skin::get().shape.shadow > 0.0f)
+    {
+        const auto clip = g.getClipBounds().toFloat().expanded (24.0f);
+        const float corner = gallium::skin::get().shape.nodeCorner;
+        for (auto& c : nodeComponents)
+            if (c->isVisible() && clip.intersects (c->getBounds().toFloat()))
+                gallium::skin::drawShadow (g, c->getBounds().toFloat(), corner);
+    }
+
     // Every existing connection, read straight from live InputPort state.
     for (auto& n : graph.getNodes())
     {
@@ -177,7 +189,7 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
 
             const auto from = srcComp->getPosition().toFloat() + srcComp->getOutputPortCenter (outIdx);
             const auto to = dstComp->getPosition().toFloat() + dstComp->getInputPortCenter (i);
-            drawCable (g, from, to, juce::Colour (0xff7fb3e0));
+            drawCable (g, from, to, gallium::skin::get().colours.cable);
         }
     }
 
@@ -189,7 +201,7 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
             const auto from = pending.anchorIsOutput
                                    ? anchorComp->getPosition().toFloat() + anchorComp->getOutputPortCenter (pending.anchorPortIndex)
                                    : anchorComp->getPosition().toFloat() + anchorComp->getInputPortCenter (pending.anchorPortIndex);
-            drawCable (g, from, pending.currentPos, juce::Colours::white.withAlpha (0.8f));
+            drawCable (g, from, pending.currentPos, gallium::skin::get().colours.cableActive);
         }
     }
 }
@@ -206,10 +218,41 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
     const int startX = (clip.getX() / spacing - 1) * spacing;
     const int startY = (clip.getY() / spacing - 1) * spacing;
 
-    g.setColour (juce::Colour (0xff26262e));
-    for (int x = startX; x <= clip.getRight() + spacing; x += spacing)
-        for (int y = startY; y <= clip.getBottom() + spacing; y += spacing)
-            g.fillEllipse ((float) x, (float) y, 2.0f, 2.0f);
+    const auto& skin = gallium::skin::get();
+    const int majorEvery = juce::roundToInt (skin.shape.gridMajorEvery);
+    auto isMajor = [majorEvery] (int v) { return majorEvery > 0 && juce::negativeAwareModulo (v / spacing, majorEvery) == 0; };
+    const float size = skin.shape.gridDot;
+
+    switch (skin.style.grid)
+    {
+        case gallium::skin::GridStyle::none:
+            break;
+
+        case gallium::skin::GridStyle::lines:
+            for (int x = startX; x <= clip.getRight() + spacing; x += spacing)
+            {
+                g.setColour (isMajor (x) ? skin.colours.gridMajor : skin.colours.grid);
+                g.fillRect ((float) x - size * 0.25f, (float) clip.getY(), size * 0.5f, (float) clip.getHeight());
+            }
+            for (int y = startY; y <= clip.getBottom() + spacing; y += spacing)
+            {
+                g.setColour (isMajor (y) ? skin.colours.gridMajor : skin.colours.grid);
+                g.fillRect ((float) clip.getX(), (float) y - size * 0.25f, (float) clip.getWidth(), size * 0.5f);
+            }
+            break;
+
+        case gallium::skin::GridStyle::dots:
+        default:
+            for (int x = startX; x <= clip.getRight() + spacing; x += spacing)
+                for (int y = startY; y <= clip.getBottom() + spacing; y += spacing)
+                {
+                    const bool major = isMajor (x) && isMajor (y);
+                    const float d = major ? size * 1.25f : size;
+                    g.setColour (major ? skin.colours.gridMajor : skin.colours.grid);
+                    g.fillEllipse ((float) x + (size - d) * 0.5f, (float) y + (size - d) * 0.5f, d, d);
+                }
+            break;
+    }
 }
 
 void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour) const
@@ -220,8 +263,23 @@ void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juc
     const float bend = juce::jmax (30.0f, std::abs (to.x - from.x) * 0.5f);
     path.cubicTo (from.x + bend, from.y, to.x - bend, to.y, to.x, to.y);
 
+    const auto& shape = gallium::skin::get().shape;
+    const auto stroke = [] (float w) { return juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); };
+
+    // A dark outline so a cable reads over nodes and other cables, a soft
+    // glow, then the cable.
+    if (shape.cableOutline > 0.0f)
+    {
+        g.setColour (gallium::skin::get().colours.shadow.withMultipliedAlpha (shape.cableOutline));
+        g.strokePath (path, stroke (shape.cableWidth + 2.5f));
+    }
+    if (shape.cableGlow > 0.0f)
+    {
+        g.setColour (colour.withMultipliedAlpha (shape.cableGlow));
+        g.strokePath (path, stroke (shape.cableWidth * 3.0f));
+    }
     g.setColour (colour);
-    g.strokePath (path, juce::PathStrokeType (2.0f));
+    g.strokePath (path, stroke (shape.cableWidth));
 }
 
 void NodeGraphCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)

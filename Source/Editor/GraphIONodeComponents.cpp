@@ -9,7 +9,7 @@ namespace
     {
         label.setText (text, juce::dontSendNotification);
         label.setFont (juce::Font (12.0f));
-        label.setColour (juce::Label::textColourId, juce::Colours::grey);
+        label.getProperties().set ("skinColour", "textDim");
         parent.addAndMakeVisible (label);
     }
 
@@ -17,7 +17,6 @@ namespace
     {
         editor.setText (text, juce::dontSendNotification);
         editor.setFont (juce::Font (13.0f));
-        editor.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff1c1c22));
         editor.setSelectAllWhenFocused (true);
         parent.addAndMakeVisible (editor);
     }

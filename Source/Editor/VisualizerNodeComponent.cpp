@@ -1,9 +1,18 @@
 #include "VisualizerNodeComponent.h"
+#include "Skin.h"
 
 #include <cmath>
 
 namespace gallium::editor
 {
+
+namespace
+{
+    // Display grid and label colours from the skin.
+    juce::Colour gridColour() { return gallium::skin::get().colours.displayGrid; }
+    juce::Colour strongGrid() { const auto& c = gallium::skin::get().colours; return c.displayGrid.interpolatedWith (c.displayText, 0.35f); }
+    juce::Colour axisText()   { return gallium::skin::get().colours.displayText; }
+}
 
 namespace
 {
@@ -18,7 +27,7 @@ VisualizerNodeComponent::KnobControl::KnobControl()
 {
     captionLabel.setJustificationType (juce::Justification::centred);
     captionLabel.setFont (juce::Font (10.0f));
-    captionLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    captionLabel.getProperties().set ("skinColour", "textSecondary");
     addAndMakeVisible (captionLabel);
 
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
@@ -254,7 +263,8 @@ void VisualizerNodeComponent::DisplayPanel::timerCallback()
 
 void VisualizerNodeComponent::DisplayPanel::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff15151b));
+    const float corner = juce::jmin (gallium::skin::get().shape.fieldCorner, 6.0f);
+    gallium::skin::drawDisplayBackground (g, getLocalBounds().toFloat(), corner);
 
     switch (node.getDisplayMode())
     {
@@ -263,8 +273,7 @@ void VisualizerNodeComponent::DisplayPanel::paint (juce::Graphics& g)
         case gallium::VisualizerNode::DisplayMode::vectorscope:  paintVectorscope (g);  break;
     }
 
-    g.setColour (juce::Colour (0xff3c3c46));
-    g.drawRect (getLocalBounds(), 1);
+    gallium::skin::drawDisplayBorder (g, getLocalBounds().toFloat(), corner);
 }
 
 void VisualizerNodeComponent::DisplayPanel::paintOscilloscope (juce::Graphics& g)
@@ -313,23 +322,23 @@ void VisualizerNodeComponent::DisplayPanel::paintOscilloscope (juce::Graphics& g
         const juce::String label = juce::String ((int) std::round (topEdgeDbfs - dbBelowEdge)) + "dB";
 
         const float yTop = plot.getCentreY() - fraction * plot.getHeight() * 0.45f;
-        g.setColour (juce::Colours::white.withAlpha (i == 0 ? 0.14f : 0.06f));
+        g.setColour (i == 0 ? strongGrid() : gridColour());
         g.drawHorizontalLine ((int) yTop, plot.getX(), plot.getRight());
-        g.setColour (juce::Colours::lightgrey.withAlpha (0.8f));
+        g.setColour (axisText());
         g.drawText (label, juce::Rectangle<float> (0.0f, yTop - 6.0f, leftMargin - 3.0f, 12.0f), juce::Justification::centredRight);
 
         if (i > 0)
         {
             const float yBottom = plot.getCentreY() + fraction * plot.getHeight() * 0.45f;
-            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            g.setColour (gridColour());
             g.drawHorizontalLine ((int) yBottom, plot.getX(), plot.getRight());
-            g.setColour (juce::Colours::lightgrey.withAlpha (0.8f));
+            g.setColour (axisText());
             g.drawText (label, juce::Rectangle<float> (0.0f, yBottom - 6.0f, leftMargin - 3.0f, 12.0f), juce::Justification::centredRight);
         }
     }
 
     // The zero-crossing itself, unlabelled -- dB has no finite value there.
-    g.setColour (juce::Colours::white.withAlpha (0.16f));
+    g.setColour (strongGrid());
     g.drawHorizontalLine ((int) plot.getCentreY(), plot.getX(), plot.getRight());
 
     // X-axis: elapsed time across the current Window, evenly divided --
@@ -346,11 +355,11 @@ void VisualizerNodeComponent::DisplayPanel::paintOscilloscope (juce::Graphics& g
 
         if (i > 0 && i < numTimeDivisions)
         {
-            g.setColour (juce::Colours::white.withAlpha (0.05f));
+            g.setColour (gridColour());
             g.drawVerticalLine ((int) x, plot.getY(), plot.getBottom());
         }
 
-        g.setColour (juce::Colours::lightgrey.withAlpha (0.8f));
+        g.setColour (axisText());
         g.drawText (label + "ms", juce::Rectangle<float> (x - 18.0f, plot.getBottom() + 1.0f, 36.0f, bottomMargin - 1.0f), juce::Justification::centred);
     }
 
@@ -372,8 +381,8 @@ void VisualizerNodeComponent::DisplayPanel::paintOscilloscope (juce::Graphics& g
         g.strokePath (path, juce::PathStrokeType (1.5f));
     };
 
-    drawChannel (leftBuffer, juce::Colour (0xffe0a030));  // warm -- Left
-    drawChannel (rightBuffer, juce::Colour (0xff4fa3e0)); // cool -- Right
+    drawChannel (leftBuffer, gallium::skin::get().colours.traceAlt); // Left
+    drawChannel (rightBuffer, gallium::skin::get().colours.trace);   // Right
 }
 
 void VisualizerNodeComponent::DisplayPanel::paintVectorscope (juce::Graphics& g)
@@ -409,11 +418,11 @@ void VisualizerNodeComponent::DisplayPanel::paintVectorscope (juce::Graphics& g)
         const float x = centre.x + offset;
         const float y = centre.y - offset; // Mid increases upward on screen
 
-        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.setColour (gridColour());
         g.drawVerticalLine ((int) x, bounds.getY(), bounds.getBottom());
         g.drawHorizontalLine ((int) y, bounds.getX(), bounds.getRight());
 
-        g.setColour (juce::Colours::lightgrey.withAlpha (0.7f));
+        g.setColour (axisText());
         // Side (X) ticks along the bottom edge; Mid (Y) ticks along the left edge.
         g.drawText (label, juce::Rectangle<float> (x - 18.0f, bounds.getBottom() - 11.0f, 36.0f, 11.0f), juce::Justification::centred);
         g.drawText (label, juce::Rectangle<float> (bounds.getX() + 1.0f, y - 5.5f, 30.0f, 11.0f), juce::Justification::centredLeft);
@@ -421,14 +430,14 @@ void VisualizerNodeComponent::DisplayPanel::paintVectorscope (juce::Graphics& g)
 
     // The zero-crossing crosshair, drawn on top of the tick grid so it
     // reads as the primary reference.
-    g.setColour (juce::Colours::white.withAlpha (0.16f));
+    g.setColour (strongGrid());
     g.drawVerticalLine ((int) centre.x, bounds.getY(), bounds.getBottom());
     g.drawHorizontalLine ((int) centre.y, bounds.getX(), bounds.getRight());
 
     // Rotated 45 degrees (mid/side rather than plain Left/Right X-Y) so
     // mono content -- Left equals Right -- reads as a vertical line, the
     // conventional "goniometer" orientation most stereo scopes use.
-    g.setColour (juce::Colour (0xff4fd0a0).withAlpha (0.55f));
+    g.setColour (gallium::skin::get().colours.traceVector.withMultipliedAlpha (0.55f));
     for (int i = 0; i < n; ++i)
     {
         const float mid = (leftBuffer[i] + rightBuffer[i]) * invSqrt2;
@@ -537,11 +546,11 @@ void VisualizerNodeComponent::DisplayPanel::paintSpectrum (juce::Graphics& g)
 
         if (i > 0) // top edge (0dB) already framed by the panel's own border
         {
-            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            g.setColour (gridColour());
             g.drawHorizontalLine ((int) y, plot.getX(), plot.getRight());
         }
 
-        g.setColour (juce::Colours::lightgrey.withAlpha (0.8f));
+        g.setColour (axisText());
         g.drawText (juce::String ((int) std::round (db)) + "dB",
                      juce::Rectangle<float> (0.0f, y - 6.0f, leftMargin - 3.0f, 12.0f),
                      juce::Justification::centredRight);
@@ -559,9 +568,9 @@ void VisualizerNodeComponent::DisplayPanel::paintSpectrum (juce::Graphics& g)
             continue;
 
         const float x = freqToX (label.freq);
-        g.setColour (juce::Colours::white.withAlpha (0.08f));
+        g.setColour (gridColour());
         g.drawVerticalLine ((int) x, plot.getY(), plot.getBottom());
-        g.setColour (juce::Colours::lightgrey.withAlpha (0.8f));
+        g.setColour (axisText());
         g.drawText (label.text, juce::Rectangle<float> (x - 16.0f, plot.getBottom() + 1.0f, 32.0f, bottomMargin - 1.0f), juce::Justification::centred);
     }
 
@@ -590,11 +599,13 @@ void VisualizerNodeComponent::DisplayPanel::paintSpectrum (juce::Graphics& g)
     fill.lineTo (plot.getRight(), plot.getBottom());
     fill.closeSubPath();
 
-    g.setColour (juce::Colour (0xff4fa3e0).withAlpha (0.25f));
+    const auto trace = gallium::skin::get().colours.trace;
+    g.setGradientFill (juce::ColourGradient (trace.withMultipliedAlpha (0.35f), 0.0f, plot.getY(),
+                                             trace.withMultipliedAlpha (0.05f), 0.0f, plot.getBottom(), false));
     g.fillPath (fill);
 
-    g.setColour (juce::Colour (0xff70c0ff));
-    g.strokePath (curve, juce::PathStrokeType (1.5f));
+    g.setColour (trace);
+    g.strokePath (curve, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 // ------------------------------------------------------------------------
@@ -603,14 +614,13 @@ void VisualizerNodeComponent::DisplayPanel::paintSpectrum (juce::Graphics& g)
 
 void VisualizerNodeComponent::ResizeGrip::paint (juce::Graphics& g)
 {
-    g.setColour (juce::Colours::lightgrey.withAlpha (0.5f));
+    g.setColour (gallium::skin::get().colours.textDim);
     const auto b = getLocalBounds().toFloat();
 
+    // A triangle of dots, like the window's own resize corner.
     for (int i = 0; i < 3; ++i)
-    {
-        const float offset = (float) i * 4.0f + 3.0f;
-        g.drawLine (b.getRight() - offset, b.getBottom(), b.getRight(), b.getBottom() - offset, 1.5f);
-    }
+        for (int j = 0; j <= i; ++j)
+            g.fillEllipse (b.getRight() - 4.6f - (float) j * 4.0f, b.getBottom() - 4.6f - (float) (i - j) * 4.0f, 2.2f, 2.2f);
 }
 
 void VisualizerNodeComponent::ResizeGrip::mouseDown (const juce::MouseEvent& e)

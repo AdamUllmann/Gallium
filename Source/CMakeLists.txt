@@ -19,6 +19,8 @@ target_sources(Gallium
         Editor/FilterNodeComponent.h
         Editor/FilterResponseGraph.cpp
         Editor/FilterResponseGraph.h
+        Editor/GalliumLookAndFeel.cpp
+        Editor/GalliumLookAndFeel.h
         Editor/GraphEditorPanel.cpp
         Editor/GraphEditorPanel.h
         Editor/GraphExplorer.cpp
@@ -48,6 +50,10 @@ target_sources(Gallium
         Editor/RangeNodeComponent.h
         Editor/SegmentedModeToggle.cpp
         Editor/SegmentedModeToggle.h
+        Editor/Skin.cpp
+        Editor/Skin.h
+        Editor/SkinManager.cpp
+        Editor/SkinManager.h
         Editor/VisualizerNodeComponent.cpp
         Editor/VisualizerNodeComponent.h
         Editor/SamplerNodeComponent.cpp

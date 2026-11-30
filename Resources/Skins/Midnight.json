@@ -1,0 +1,30 @@
+{
+  "format": "gallium-skin",
+  "version": 1,
+  "name": "Midnight",
+  "author": "Gallium",
+  "description": "Near-black with a blue cast, softer outlines and glossier controls.",
+  "colours": {
+    "window": "#0e0f12", "canvas": "#111216", "grid": "#23252c", "gridMajor": "#2e3039",
+    "panel": "#16171b", "panelBorder": "#25272e", "card": "#1b1c21",
+    "text": "#eceef2", "textSecondary": "#a9acb6", "textDim": "#6f727c",
+    "accent": "#4fa3e0", "highlight": "#1d3144", "selection": "#4fa3e0",
+    "button": "#272930", "buttonBorder": "#3a3c46", "buttonText": "#dfe1e6",
+    "buttonOn": "#33536f", "buttonPrimary": "#3b7aa8", "subgraphButton": "#5e3546",
+    "field": "#121317", "fieldBorder": "#2e3038",
+    "track": "#2a2c34", "value": "#4fa3e0", "knob": "#2e3038", "thumb": "#e9ebf0",
+    "toggle": "#121317", "toggleSelected": "#5aaee8", "toggleText": "#a9acb6",
+    "nodeBody": "#1e1f24", "nodeTitle": "#2a2c33", "nodeTitleText": "#eceef2", "nodeBorder": "#34363f",
+    "cable": "#6eaee6", "cableActive": "#7cc0f2",
+    "display": "#121317", "displayBorder": "#2e3038", "displayGrid": "#23252c", "displayText": "#6f727c",
+    "trace": "#7cc0f2",
+    "menu": "#1a1b20", "menuBorder": "#2e3038", "menuHighlight": "#1f3447", "menuHeader": "#6f727c",
+    "tooltip": "#202228", "scrollbar": "#3a3c46", "overlay": "#050608b3", "dialog": "#1e1f24"
+  },
+  "shape": {
+    "nodeCorner": 8, "controlCorner": 4, "fieldCorner": 3,
+    "lighting": 0.08, "shadow": 0.55, "cableGlow": 0.16,
+    "toggleOutline": 1, "toggleGloss": 0.15
+  },
+  "style": { "deleteButton": "plain" }
+}

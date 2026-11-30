@@ -1,4 +1,5 @@
 #include "ModeToggle.h"
+#include "Skin.h"
 
 #include <cmath>
 
@@ -52,23 +53,22 @@ void ModeToggle::paint (juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
 
-    g.setColour (juce::Colour (0xff2a2a32));
-    g.fillRoundedRectangle (bounds, bounds.getHeight() * 0.5f);
+    const auto& colours = gallium::skin::get().colours;
+    gallium::skin::drawToggleTrack (g, bounds);
 
     const float pillWidth = bounds.getWidth() * 0.5f;
     const float pillX = currentSlide * (bounds.getWidth() - pillWidth);
     auto pillBounds = juce::Rectangle<float> (pillX, 0.0f, pillWidth, bounds.getHeight()).reduced (2.0f);
 
-    g.setColour (juce::Colour (0xff4fa3e0));
-    g.fillRoundedRectangle (pillBounds, pillBounds.getHeight() * 0.5f);
+    gallium::skin::drawToggleSelection (g, pillBounds);
 
     g.setFont (juce::Font (13.0f, juce::Font::bold));
 
     auto textHalf = bounds.removeFromLeft (bounds.getWidth() * 0.5f);
-    g.setColour (textModeActive ? juce::Colours::white : juce::Colours::lightgrey);
+    g.setColour (textModeActive ? colours.toggleTextSelected : colours.toggleText);
     g.drawText ("{;}", textHalf, juce::Justification::centred);
 
-    g.setColour (! textModeActive ? juce::Colours::white : juce::Colours::lightgrey);
+    g.setColour (! textModeActive ? colours.toggleTextSelected : colours.toggleText);
     g.drawText ("Graph", bounds, juce::Justification::centred);
 }
 

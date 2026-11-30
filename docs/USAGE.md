@@ -18,6 +18,7 @@ through everything you can do with one.
 - [Text view](#text-view)
 - [Saving and loading](#saving-and-loading)
 - [Subgraphs](#subgraphs)
+- [Skins](#skins)
 
 ## The editor
 
@@ -30,6 +31,7 @@ through everything you can do with one.
 5. **{;} / Graph** — switch between the canvas and the patch as JSON text.
 6. **Macro toolbar** — knobs that can each control many parameters at once.
 7. **Canvas** — where the nodes live.
+8. **Skin** — change how Gallium looks (see [Skins](#skins)).
 
 A new instance starts with a single, unconnected Audio Out node, so it's
 silent until you build something.
@@ -319,3 +321,17 @@ and the others stay as they were. Then, from the **Save** menu:
 - The **breadcrumb** at the top takes you back up.
 - **Save ▸ Export This Graph to a File…** saves one subgraph on its own, and
   **Subgraphs ▸ From File…** brings it into another patch.
+
+## Skins
+
+Click **Skin** at the top right to change how Gallium looks. There are
+five built-in skins (Dark, Midnight, Light, Classic and Neon), and you
+can make your own: **Skin → New skin from "…"** saves a copy of the
+current skin as a file you can edit, and Gallium updates as you save it.
+Skins change colours, the font and how controls are drawn, never where
+anything is.
+
+![Four of the built-in skins](images/skins.png)
+
+To use a skin someone sent you, click **Skin → Install a skin file…**.
+[Skins](SKINS.md) covers making and sharing skins, and lists every setting.

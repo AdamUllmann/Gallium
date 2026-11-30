@@ -1,0 +1,778 @@
+#include "GalliumLookAndFeel.h"
+#include "Skin.h"
+#include "GalliumBinaryData.h"
+
+namespace gallium::editor
+{
+
+namespace
+{
+    const skin::Skin& S() { return skin::get(); }
+
+    juce::String roleOf (const juce::Component& c)
+    {
+        return c.getProperties().getWithDefault ("skinRole", juce::var()).toString();
+    }
+
+    bool isValueBox (const juce::Label& label)
+    {
+        return dynamic_cast<const juce::Slider*> (label.getParentComponent()) != nullptr;
+    }
+
+    /** A rounded rectangle whose left or right corners can stay square, for buttons joined to a neighbour. */
+    juce::Path roundedRect (juce::Rectangle<float> r, float corner, bool roundLeft, bool roundRight)
+    {
+        juce::Path p;
+        p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), corner, corner,
+                               roundLeft, roundRight, roundLeft, roundRight);
+        return p;
+    }
+
+    juce::PathStrokeType roundStroke (float width)
+    {
+        return { width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded };
+    }
+
+    juce::Typeface::Ptr loadFontFile (const juce::File& file, juce::StringArray& warnings)
+    {
+        juce::MemoryBlock data;
+        if (! file.existsAsFile() || ! file.loadFileAsData (data) || data.isEmpty())
+        {
+            warnings.add ("font file not found: " + file.getFullPathName());
+            return nullptr;
+        }
+
+        auto tf = juce::Typeface::createSystemTypefaceFor (data.getData(), data.getSize());
+        if (tf == nullptr)
+            warnings.add ("couldn't load font file " + file.getFileName());
+        return tf;
+    }
+}
+
+GalliumLookAndFeel::GalliumLookAndFeel()
+{
+    interRegular  = juce::Typeface::createSystemTypefaceFor (GalliumBinaryData::InterRegular_ttf,  GalliumBinaryData::InterRegular_ttfSize);
+    interSemiBold = juce::Typeface::createSystemTypefaceFor (GalliumBinaryData::InterSemiBold_ttf, GalliumBinaryData::InterSemiBold_ttfSize);
+    interItalic   = juce::Typeface::createSystemTypefaceFor (GalliumBinaryData::InterItalic_ttf,   GalliumBinaryData::InterItalic_ttfSize);
+}
+
+void GalliumLookAndFeel::applySkin (const skin::Skin& s, juce::StringArray& warnings)
+{
+    // -- Font ------------------------------------------------------------------
+    regular = bold = italic = nullptr;
+    family = {};
+
+    const auto& f = s.font;
+    if (f.file.isNotEmpty() && s.sourceFile != juce::File())
+    {
+        regular = loadFontFile (s.sourceFile.getSiblingFile (f.file), warnings);
+        bold    = f.boldFile.isNotEmpty()   ? loadFontFile (s.sourceFile.getSiblingFile (f.boldFile), warnings)   : regular;
+        italic  = f.italicFile.isNotEmpty() ? loadFontFile (s.sourceFile.getSiblingFile (f.italicFile), warnings) : regular;
+    }
+    else if (f.file.isNotEmpty())
+    {
+        warnings.add ("font.file only works in a skin file in the skins folder");
+    }
+
+    if (regular == nullptr)
+    {
+        if (f.family.isEmpty() || f.family.equalsIgnoreCase ("Inter"))
+        {
+            regular = interRegular;
+            bold = interSemiBold;
+            italic = interItalic;
+        }
+        else if (! f.family.equalsIgnoreCase ("System"))
+        {
+            if (! juce::Font::findAllTypefaceNames().contains (f.family, true))
+                warnings.add ("font \"" + f.family + "\" isn't installed; using the system font");
+            else
+                family = f.family;
+        }
+    }
+
+    // -- Colours of JUCE's own widgets ---------------------------------------------
+    const auto& c = s.colours;
+
+    setColourScheme ({ c.window, c.button, c.menu, c.fieldBorder, c.text,
+                       c.button, c.accentText, c.menuHighlight, c.menuText });
+
+    setColour (juce::ResizableWindow::backgroundColourId, c.window);
+    setColour (juce::DocumentWindow::textColourId, c.text);
+
+    setColour (juce::TextButton::buttonColourId, c.button);
+    setColour (juce::TextButton::buttonOnColourId, c.buttonOn);
+    setColour (juce::TextButton::textColourOffId, c.buttonText);
+    setColour (juce::TextButton::textColourOnId, c.accentText);
+
+    setColour (juce::ToggleButton::textColourId, c.text);
+    setColour (juce::ToggleButton::tickColourId, c.accentText);
+    setColour (juce::ToggleButton::tickDisabledColourId, c.fieldBorder);
+
+    setColour (juce::Slider::backgroundColourId, c.track);
+    setColour (juce::Slider::trackColourId, c.value);
+    setColour (juce::Slider::thumbColourId, c.thumb);
+    setColour (juce::Slider::rotarySliderFillColourId, c.value);
+    setColour (juce::Slider::rotarySliderOutlineColourId, c.track);
+    setColour (juce::Slider::textBoxTextColourId, c.text);
+    setColour (juce::Slider::textBoxBackgroundColourId, c.field);
+    setColour (juce::Slider::textBoxOutlineColourId, c.fieldBorder);
+    setColour (juce::Slider::textBoxHighlightColourId, c.accent.withAlpha (0.4f));
+
+    setColour (juce::Label::textColourId, c.text);
+    setColour (juce::Label::backgroundColourId, juce::Colours::transparentBlack);
+    setColour (juce::Label::outlineColourId, juce::Colours::transparentBlack);
+    setColour (juce::Label::textWhenEditingColourId, c.text);
+    setColour (juce::Label::backgroundWhenEditingColourId, c.field);
+    setColour (juce::Label::outlineWhenEditingColourId, c.accent);
+
+    setColour (juce::TextEditor::backgroundColourId, c.field);
+    setColour (juce::TextEditor::outlineColourId, c.fieldBorder);
+    setColour (juce::TextEditor::focusedOutlineColourId, c.accent);
+    setColour (juce::TextEditor::textColourId, c.text);
+    setColour (juce::TextEditor::highlightColourId, c.accent.withAlpha (0.35f));
+    setColour (juce::TextEditor::highlightedTextColourId, c.text);
+    setColour (juce::CaretComponent::caretColourId, c.accent);
+
+    setColour (juce::ComboBox::backgroundColourId, c.field);
+    setColour (juce::ComboBox::outlineColourId, c.fieldBorder);
+    setColour (juce::ComboBox::textColourId, c.text);
+    setColour (juce::ComboBox::arrowColourId, c.textSecondary);
+    setColour (juce::ComboBox::focusedOutlineColourId, c.accent);
+
+    setColour (juce::PopupMenu::backgroundColourId, c.menu);
+    setColour (juce::PopupMenu::textColourId, c.menuText);
+    setColour (juce::PopupMenu::headerTextColourId, c.menuHeader);
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, c.menuHighlight);
+    setColour (juce::PopupMenu::highlightedTextColourId, c.menuText);
+
+    setColour (juce::ScrollBar::thumbColourId, c.scrollbar);
+    setColour (juce::ScrollBar::trackColourId, juce::Colours::transparentBlack);
+
+    setColour (juce::TreeView::backgroundColourId, juce::Colours::transparentBlack);
+    setColour (juce::TreeView::linesColourId, c.panelBorder);
+    setColour (juce::TreeView::selectedItemBackgroundColourId, juce::Colours::transparentBlack);
+
+    setColour (juce::TooltipWindow::backgroundColourId, c.tooltip);
+    setColour (juce::TooltipWindow::textColourId, c.text);
+    setColour (juce::TooltipWindow::outlineColourId, c.menuBorder);
+}
+
+juce::Typeface::Ptr GalliumLookAndFeel::getTypefaceForFont (const juce::Font& font)
+{
+    // Only the default sans-serif face is replaced; a font that asks for a
+    // specific family (the text view's monospaced one) keeps it.
+    if (font.getTypefaceName() == juce::Font::getDefaultSansSerifFontName())
+    {
+        if (regular != nullptr)
+            return font.isBold() ? bold : (font.isItalic() ? italic : regular);
+
+        if (family.isNotEmpty())
+        {
+            auto named = font;
+            named.setTypefaceName (family);
+            return LookAndFeel_V4::getTypefaceForFont (named);
+        }
+    }
+
+    return LookAndFeel_V4::getTypefaceForFont (font);
+}
+
+// -- Knobs and sliders -------------------------------------------------------------
+
+void GalliumLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+                                           float rotaryStartAngle, float rotaryEndAngle, juce::Slider& slider)
+{
+    // The same circle LookAndFeel_V4 uses (bounds reduced by 10, radius from
+    // the shorter side), so a knob is exactly the size it always was.
+    const auto& s = S();
+    const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (10.0f);
+    const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
+    if (radius <= 1.0f)
+        return;
+
+    const auto centre = bounds.getCentre();
+    const float alpha = slider.isEnabled() ? 1.0f : 0.5f;
+    const auto valueColour = slider.findColour (juce::Slider::rotarySliderFillColourId).withMultipliedAlpha (alpha);
+    const auto trackColour = slider.findColour (juce::Slider::rotarySliderOutlineColourId).withMultipliedAlpha (alpha);
+    const float toAngle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
+    const auto direction = juce::Point<float> (std::sin (toAngle), -std::cos (toAngle));
+
+    auto arc = [&] (float r, float from, float to)
+    {
+        juce::Path p;
+        p.addCentredArc (centre.x, centre.y, r, r, 0.0f, from, to, true);
+        return p;
+    };
+
+    if (s.style.knob == skin::KnobStyle::arc)
+    {
+        // LookAndFeel_V4's own proportions: a thick arc and a dot on its end.
+        const float lineW = juce::jmin (8.0f, radius * 0.5f);
+        const float arcR = radius - lineW * 0.5f;
+
+        g.setColour (trackColour);
+        g.strokePath (arc (arcR, rotaryStartAngle, rotaryEndAngle), roundStroke (lineW));
+
+        if (slider.isEnabled())
+        {
+            g.setColour (valueColour);
+            g.strokePath (arc (arcR, rotaryStartAngle, toAngle), roundStroke (lineW));
+        }
+
+        const float thumbW = lineW * 2.0f;
+        const auto thumb = centre + direction * arcR;
+        g.setColour (s.colours.knobPointer.withMultipliedAlpha (alpha));
+        g.fillEllipse (juce::Rectangle<float> (thumbW, thumbW).withCentre (thumb));
+        return;
+    }
+
+    const float trackW = juce::jmax (2.0f, radius * s.shape.knobTrack);
+    const float arcR = radius - trackW * 0.5f;
+
+    g.setColour (trackColour);
+    g.strokePath (arc (arcR, rotaryStartAngle, rotaryEndAngle), roundStroke (trackW));
+
+    if (sliderPos > 0.0f)
+    {
+        const auto valueArc = arc (arcR, rotaryStartAngle, toAngle);
+        if (s.shape.knobGlow > 0.0f)
+        {
+            g.setColour (valueColour.withMultipliedAlpha (s.shape.knobGlow));
+            g.strokePath (valueArc, roundStroke (trackW * 2.6f));
+        }
+        g.setColour (valueColour);
+        g.strokePath (valueArc, roundStroke (trackW));
+    }
+
+    // The cap inside the ring.
+    const float capR = radius - trackW - juce::jmax (1.5f, radius * 0.12f);
+    if (capR <= 1.5f)
+        return;
+
+    const auto cap = juce::Rectangle<float> (capR * 2.0f, capR * 2.0f).withCentre (centre);
+    const auto capColour = s.colours.knob.withMultipliedAlpha (alpha);
+    const auto pointerColour = s.colours.knobPointer.withMultipliedAlpha (alpha * 0.95f);
+
+    if (s.style.knob == skin::KnobStyle::wheel)
+    {
+        if (s.shape.shadow > 0.0f)
+        {
+            g.setColour (s.colours.shadow.withMultipliedAlpha (0.7f * s.shape.shadow * alpha));
+            g.fillEllipse (cap.translated (0.0f, 1.0f).expanded (0.5f));
+        }
+
+        juce::Path disc;
+        disc.addEllipse (cap);
+        skin::fillShaded (g, disc, cap, capColour, s.shape.lighting * 1.6f);
+
+        if (s.shape.lighting > 0.0f)
+        {
+            g.setColour (juce::Colours::white.withAlpha (juce::jmin (0.15f, s.shape.lighting * 1.5f) * alpha));
+            g.drawEllipse (cap.reduced (0.5f), 1.0f);
+        }
+
+        g.setColour (pointerColour);
+        g.drawLine ({ centre + direction * (capR * 0.25f), centre + direction * (capR * 0.82f) }, juce::jmax (1.5f, radius * 0.11f));
+    }
+    else // flat: a plain disc, pointer to the rim
+    {
+        g.setColour (capColour);
+        g.fillEllipse (cap);
+        g.setColour (pointerColour);
+        g.drawLine ({ centre + direction * (capR * 0.4f), centre + direction * capR }, juce::jmax (1.5f, radius * 0.12f));
+    }
+}
+
+void GalliumLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+                                           float minSliderPos, float maxSliderPos, juce::Slider::SliderStyle style,
+                                           juce::Slider& slider)
+{
+    if (slider.isBar() || slider.isTwoValue() || slider.isThreeValue())
+    {
+        LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, sliderPos, minSliderPos, maxSliderPos, style, slider);
+        return;
+    }
+
+    const auto& s = S();
+    const bool horizontal = slider.isHorizontal();
+    const float alpha = slider.isEnabled() ? 1.0f : 0.5f;
+
+    // LookAndFeel_V4's end points, so the thumb sits where it always has.
+    const juce::Point<float> start (horizontal ? (float) x : (float) x + (float) width * 0.5f,
+                                    horizontal ? (float) y + (float) height * 0.5f : (float) (height + y));
+    const juce::Point<float> end (horizontal ? (float) (width + x) : start.x, horizontal ? start.y : (float) y);
+    const juce::Point<float> thumb (horizontal ? sliderPos : start.x, horizontal ? start.y : sliderPos);
+
+    const auto trackColour = slider.findColour (juce::Slider::backgroundColourId).withMultipliedAlpha (alpha);
+    const auto fillColour = slider.findColour (juce::Slider::trackColourId).withMultipliedAlpha (alpha);
+    const auto thumbColour = slider.findColour (juce::Slider::thumbColourId).withMultipliedAlpha (alpha);
+
+    juce::Path track;
+    track.startNewSubPath (start);
+    track.lineTo (end);
+    g.setColour (trackColour);
+    g.strokePath (track, roundStroke (s.shape.sliderTrack));
+
+    juce::Path value;
+    value.startNewSubPath (start);
+    value.lineTo (thumb);
+    g.setColour (fillColour);
+    g.strokePath (value, roundStroke (s.shape.sliderTrack));
+
+    // Same diameter as LookAndFeel_V4's thumb.
+    const float d = (float) getSliderThumbRadius (slider) + 1.0f;
+    const auto shadowColour = s.colours.shadow.withMultipliedAlpha (s.shape.shadow * alpha);
+
+    switch (s.style.sliderThumb)
+    {
+        case skin::ThumbStyle::bar:
+        {
+            const auto bar = horizontal ? juce::Rectangle<float> (d * 0.5f, d * 1.25f).withCentre (thumb)
+                                        : juce::Rectangle<float> (d * 1.25f, d * 0.5f).withCentre (thumb);
+            g.setColour (shadowColour);
+            g.fillRoundedRectangle (bar.translated (0.0f, 1.0f).expanded (0.5f), 2.5f);
+            g.setColour (thumbColour);
+            g.fillRoundedRectangle (bar, 2.0f);
+            break;
+        }
+
+        case skin::ThumbStyle::flat:
+        {
+            const auto dot = juce::Rectangle<float> (d, d).withCentre (thumb);
+            g.setColour (thumbColour);
+            g.fillEllipse (dot);
+            break;
+        }
+
+        case skin::ThumbStyle::raised:
+        default:
+        {
+            const auto cap = juce::Rectangle<float> (d, d).withCentre (thumb);
+            g.setColour (shadowColour);
+            g.fillEllipse (cap.translated (0.0f, 1.0f).expanded (1.0f));
+            juce::Path disc;
+            disc.addEllipse (cap);
+            skin::fillShaded (g, disc, cap, thumbColour, juce::jmax (0.1f, s.shape.lighting * 3.0f));
+            g.setColour (fillColour);
+            g.fillEllipse (cap.reduced (d * 0.33f));
+            break;
+        }
+    }
+}
+
+juce::Label* GalliumLookAndFeel::createSliderTextBox (juce::Slider& slider)
+{
+    auto* label = LookAndFeel_V4::createSliderTextBox (slider);
+    // Squeeze a long value a little before it's cut short with "...".
+    label->setMinimumHorizontalScale (0.8f);
+    return label;
+}
+
+// -- Text --------------------------------------------------------------------------------
+
+juce::Font GalliumLookAndFeel::getLabelFont (juce::Label& label)
+{
+    // A knob or slider's value box: size the text to the box, with room
+    // above and below, rather than a fixed size that fills short boxes to
+    // the edges. Also used for the text editor that opens on a double-click.
+    if (isValueBox (label))
+        return juce::Font (juce::FontOptions (juce::jmin (S().shape.valueFontSize, (float) label.getHeight() * 0.7f)));
+
+    return LookAndFeel_V4::getLabelFont (label);
+}
+
+void GalliumLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
+{
+    const auto& s = S();
+    const auto bounds = label.getLocalBounds().toFloat();
+    const auto background = label.findColour (juce::Label::backgroundColourId);
+    const auto outline = label.findColour (juce::Label::outlineColourId);
+    const bool boxed = isValueBox (label) || ! outline.isTransparent();
+    const float corner = juce::jmin (s.shape.fieldCorner, bounds.getHeight() * 0.5f);
+
+    if (! background.isTransparent())
+    {
+        g.setColour (background);
+        if (boxed)
+            g.fillRoundedRectangle (bounds.reduced (0.5f), corner);
+        else
+            g.fillAll();
+    }
+
+    if (! label.isBeingEdited())
+    {
+        auto text = label.findColour (juce::Label::textColourId);
+        if (const auto role = label.getProperties().getWithDefault ("skinColour", juce::var()).toString(); role.isNotEmpty())
+            text = s.colourNamed (role).value_or (text);
+
+        auto font = getLabelFont (label);
+        const auto area = getLabelBorderSize (label).subtractedFrom (label.getLocalBounds());
+
+        // A value too long for its box gets smaller text rather than "...".
+        if (isValueBox (label))
+        {
+            const float needed = juce::GlyphArrangement::getStringWidth (font, label.getText());
+            if (needed > (float) area.getWidth() && needed > 0.0f)
+                font = font.withHeight (juce::jmax (8.5f, font.getHeight() * (float) area.getWidth() / needed));
+        }
+
+        g.setColour (text.withMultipliedAlpha (label.isEnabled() ? 1.0f : 0.5f));
+        g.setFont (font);
+
+        g.drawFittedText (label.getText(), area, label.getJustificationType(),
+                          juce::jmax (1, (int) ((float) area.getHeight() / font.getHeight())),
+                          label.getMinimumHorizontalScale());
+    }
+
+    if (boxed && ! outline.isTransparent())
+    {
+        g.setColour (label.isBeingEdited() ? s.colours.accent : outline);
+        g.drawRoundedRectangle (bounds.reduced (0.5f), corner, 1.0f);
+    }
+}
+
+void GalliumLookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
+{
+    const auto r = juce::Rectangle<float> ((float) width, (float) height).reduced (0.5f);
+    g.setColour (editor.findColour (juce::TextEditor::backgroundColourId));
+    g.fillRoundedRectangle (r, juce::jmin (S().shape.fieldCorner, r.getHeight() * 0.5f));
+}
+
+void GalliumLookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
+{
+    if (! editor.isEnabled())
+        return;
+
+    const auto r = juce::Rectangle<float> ((float) width, (float) height).reduced (0.5f);
+    const float corner = juce::jmin (S().shape.fieldCorner, r.getHeight() * 0.5f);
+    const bool focused = editor.hasKeyboardFocus (true) && ! editor.isReadOnly();
+
+    g.setColour (editor.findColour (focused ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId));
+    g.drawRoundedRectangle (r, corner, focused ? 1.5f : 1.0f);
+}
+
+// -- Buttons -------------------------------------------------------------------------
+
+void GalliumLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour& backgroundColour,
+                                               bool isMouseOverButton, bool isButtonDown)
+{
+    const auto& s = S();
+    const auto role = roleOf (button);
+    const float bw = s.shape.buttonBorder;
+    const auto bounds = button.getLocalBounds().toFloat().reduced (juce::jmax (0.5f, bw * 0.5f));
+    const float corner = juce::jmin (s.shape.controlCorner, bounds.getHeight() * 0.5f);
+    const auto shape = roundedRect (bounds, corner, ! button.isConnectedOnLeft(), ! button.isConnectedOnRight());
+
+    if (role == "delete" && s.style.deleteButton == skin::DeleteStyle::plain && ! isMouseOverButton && ! isButtonDown)
+        return;
+
+    auto base = backgroundColour;
+    if (role == "primary")      base = s.colours.buttonPrimary;
+    else if (role == "open")    base = s.colours.subgraphButton;
+    else if (role == "current") base = s.colours.highlight;
+    else if (role == "delete")  base = (isMouseOverButton || isButtonDown) ? s.colours.danger : s.colours.button;
+
+    if (! button.isEnabled())
+        base = base.withMultipliedAlpha (0.5f);
+    else if (isButtonDown)
+        base = base.darker (0.15f);
+    else if (isMouseOverButton && role != "delete")
+        base = base.brighter (0.1f);
+
+    skin::fillShaded (g, shape, bounds, base, role == "swatch" ? 0.0f : s.shape.lighting);
+
+    if (bw > 0.0f)
+    {
+        auto border = s.colours.buttonBorder;
+        if (role == "swatch")
+            border = juce::Colours::white.withAlpha (isMouseOverButton ? 0.6f : 0.2f);
+        else if (role == "delete" && (isMouseOverButton || isButtonDown))
+            border = s.colours.danger.brighter (0.2f);
+        else if (button.getToggleState() || role == "primary" || role == "current" || role == "open")
+            border = base.brighter (0.35f);
+        else if (isMouseOverButton)
+            border = border.brighter (0.2f);
+
+        g.setColour (border.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+        g.strokePath (shape, juce::PathStrokeType (bw));
+    }
+}
+
+void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool isMouseOverButton, bool)
+{
+    const auto& s = S();
+    const auto role = roleOf (button);
+    auto colour = button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId);
+
+    if (role == "primary" || role == "open")
+        colour = s.colours.accentText;
+    if (role == "current")
+        colour = s.colours.text;
+    if (role == "delete")
+        colour = isMouseOverButton ? s.colours.accentText : s.colours.textSecondary;
+
+    g.setColour (colour.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+
+    // A delete button's "x" is drawn as a cross, centred.
+    if (role == "delete" && button.getButtonText() == "x")
+    {
+        const auto c = button.getLocalBounds().toFloat().getCentre();
+        const float r = juce::jmin ((float) button.getWidth(), (float) button.getHeight()) * 0.17f;
+        juce::Path cross;
+        cross.startNewSubPath (c.x - r, c.y - r);
+        cross.lineTo (c.x + r, c.y + r);
+        cross.startNewSubPath (c.x + r, c.y - r);
+        cross.lineTo (c.x - r, c.y + r);
+        g.strokePath (cross, roundStroke (1.4f));
+        return;
+    }
+
+    // LookAndFeel_V2's text layout, unchanged.
+    const auto font = getTextButtonFont (button, button.getHeight());
+    g.setFont (font);
+
+    const int yIndent = juce::jmin (4, button.proportionOfHeight (0.3f));
+    const int cornerSize = juce::jmin (button.getHeight(), button.getWidth()) / 2;
+    const int fontHeight = juce::roundToInt (font.getHeight() * 0.6f);
+    const int leftIndent = juce::jmin (fontHeight, 2 + cornerSize / (button.isConnectedOnLeft() ? 4 : 2));
+    const int rightIndent = juce::jmin (fontHeight, 2 + cornerSize / (button.isConnectedOnRight() ? 4 : 2));
+    const int textWidth = button.getWidth() - leftIndent - rightIndent;
+
+    if (textWidth > 0)
+        g.drawFittedText (button.getButtonText(), leftIndent, yIndent, textWidth, button.getHeight() - yIndent * 2,
+                          juce::Justification::centred, 2);
+}
+
+void GalliumLookAndFeel::drawTickBox (juce::Graphics& g, juce::Component&, float x, float y, float w, float h,
+                                      bool ticked, bool isEnabled, bool isMouseOverButton, bool)
+{
+    const auto& s = S();
+    const auto box = juce::Rectangle<float> (x, y, w, h).reduced (1.0f);
+    const float alpha = isEnabled ? 1.0f : 0.45f;
+    const float corner = juce::jmin (s.shape.fieldCorner, box.getHeight() * 0.35f);
+
+    if (ticked)
+    {
+        juce::Path p;
+        p.addRoundedRectangle (box, corner);
+        skin::fillShaded (g, p, box, s.colours.accent.withMultipliedAlpha (alpha), s.shape.lighting * 1.5f);
+
+        juce::Path tick;
+        tick.startNewSubPath (box.getX() + box.getWidth() * 0.26f, box.getCentreY() + box.getHeight() * 0.02f);
+        tick.lineTo (box.getX() + box.getWidth() * 0.44f, box.getY() + box.getHeight() * 0.70f);
+        tick.lineTo (box.getX() + box.getWidth() * 0.76f, box.getY() + box.getHeight() * 0.32f);
+        g.setColour (s.colours.accentText.withMultipliedAlpha (alpha));
+        g.strokePath (tick, roundStroke (juce::jmax (1.6f, w * 0.12f)));
+    }
+    else
+    {
+        g.setColour (s.colours.field.withMultipliedAlpha (alpha));
+        g.fillRoundedRectangle (box, corner);
+        g.setColour ((isMouseOverButton ? s.colours.buttonBorder.brighter (0.2f) : s.colours.buttonBorder).withMultipliedAlpha (alpha));
+        g.drawRoundedRectangle (box.reduced (0.5f), corner, 1.0f);
+    }
+}
+
+// -- Drop-downs and menus ------------------------------------------------------------
+
+void GalliumLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, int, int, int, int, juce::ComboBox& box)
+{
+    const auto& s = S();
+    const auto bounds = juce::Rectangle<float> ((float) width, (float) height).reduced (0.5f);
+    const float corner = juce::jmin (s.shape.fieldCorner, bounds.getHeight() * 0.5f);
+    const bool hover = box.isMouseOver (true);
+
+    g.setColour (box.findColour (juce::ComboBox::backgroundColourId).brighter (hover ? 0.06f : 0.0f));
+    g.fillRoundedRectangle (bounds, corner);
+    g.setColour (box.hasKeyboardFocus (true) ? s.colours.accent
+                                             : (hover ? s.colours.buttonBorder : box.findColour (juce::ComboBox::outlineColourId)));
+    g.drawRoundedRectangle (bounds, corner, 1.0f);
+
+    // LookAndFeel_V4's arrow area, with a chevron.
+    const juce::Rectangle<int> arrowZone (width - 30, 0, 20, height);
+    juce::Path chevron;
+    chevron.startNewSubPath ((float) arrowZone.getX() + 5.0f, (float) arrowZone.getCentreY() - 2.0f);
+    chevron.lineTo ((float) arrowZone.getCentreX(), (float) arrowZone.getCentreY() + 2.5f);
+    chevron.lineTo ((float) arrowZone.getRight() - 5.0f, (float) arrowZone.getCentreY() - 2.0f);
+
+    g.setColour (box.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (box.isEnabled() ? 1.0f : 0.4f));
+    g.strokePath (chevron, roundStroke (1.6f));
+}
+
+void GalliumLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
+{
+    g.fillAll (findColour (juce::PopupMenu::backgroundColourId));
+    g.setColour (S().colours.menuBorder);
+    g.drawRect (0, 0, width, height, 1);
+}
+
+void GalliumLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator,
+                                            bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
+                                            const juce::String& text, const juce::String& shortcutKeyText,
+                                            const juce::Drawable* icon, const juce::Colour* textColourToUse)
+{
+    // LookAndFeel_V4's layout, so menu items stay the same size.
+    const auto& s = S();
+
+    if (isSeparator)
+    {
+        auto r = area.reduced (8, 0);
+        r.removeFromTop (juce::roundToInt (((float) r.getHeight() * 0.5f) - 0.5f));
+        g.setColour (s.colours.menuBorder);
+        g.fillRect (r.removeFromTop (1));
+        return;
+    }
+
+    const auto textColour = textColourToUse == nullptr ? findColour (juce::PopupMenu::textColourId) : *textColourToUse;
+    auto r = area.reduced (1);
+
+    auto itemTextColour = textColour.withMultipliedAlpha (isActive ? 1.0f : 0.4f);
+    if (isHighlighted && isActive)
+    {
+        const auto hl = r.toFloat().reduced (3.0f, 0.5f);
+        g.setColour (findColour (juce::PopupMenu::highlightedBackgroundColourId));
+        g.fillRoundedRectangle (hl, juce::jmin (s.shape.controlCorner, 4.0f));
+        itemTextColour = findColour (juce::PopupMenu::highlightedTextColourId);
+    }
+    g.setColour (itemTextColour);
+
+    r.reduce (juce::jmin (5, area.getWidth() / 20), 0);
+
+    auto font = getPopupMenuFont();
+    const auto maxFontHeight = (float) r.getHeight() / 1.3f;
+    if (font.getHeight() > maxFontHeight)
+        font.setHeight (maxFontHeight);
+    g.setFont (font);
+
+    const auto iconArea = r.removeFromLeft (juce::roundToInt (maxFontHeight)).toFloat();
+
+    if (icon != nullptr)
+    {
+        icon->drawWithin (g, iconArea, juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize, 1.0f);
+        r.removeFromLeft (juce::roundToInt (maxFontHeight * 0.5f));
+    }
+    else if (isTicked)
+    {
+        const auto t = iconArea.reduced (iconArea.getWidth() * 0.22f, iconArea.getHeight() * 0.3f);
+        juce::Path tick;
+        tick.startNewSubPath (t.getX(), t.getCentreY());
+        tick.lineTo (t.getX() + t.getWidth() * 0.38f, t.getBottom());
+        tick.lineTo (t.getRight(), t.getY());
+        g.setColour (s.colours.accent);
+        g.strokePath (tick, roundStroke (1.8f));
+        g.setColour (itemTextColour);
+    }
+
+    if (hasSubMenu)
+    {
+        const auto arrowH = 0.6f * getPopupMenuFont().getAscent();
+        const auto ax = (float) r.removeFromRight ((int) arrowH).getX();
+        const auto halfH = (float) r.getCentreY();
+
+        juce::Path path;
+        path.startNewSubPath (ax, halfH - arrowH * 0.5f);
+        path.lineTo (ax + arrowH * 0.6f, halfH);
+        path.lineTo (ax, halfH + arrowH * 0.5f);
+        g.strokePath (path, roundStroke (1.6f));
+    }
+
+    r.removeFromRight (3);
+    g.drawFittedText (text, r, juce::Justification::centredLeft, 1);
+
+    if (shortcutKeyText.isNotEmpty())
+    {
+        auto f2 = font;
+        f2.setHeight (f2.getHeight() * 0.75f);
+        f2.setHorizontalScale (0.95f);
+        g.setFont (f2);
+        g.setColour (s.colours.textDim);
+        g.drawText (shortcutKeyText, r, juce::Justification::centredRight, true);
+    }
+}
+
+void GalliumLookAndFeel::drawPopupMenuSectionHeader (juce::Graphics& g, const juce::Rectangle<int>& area, const juce::String& sectionName)
+{
+    // LookAndFeel_V2's area; a small spaced caption instead of large bold text.
+    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)).withExtraKerningFactor (0.08f));
+    g.setColour (findColour (juce::PopupMenu::headerTextColourId));
+    g.drawFittedText (sectionName.toUpperCase(), area.getX() + 12, area.getY(), area.getWidth() - 16,
+                      (int) ((float) area.getHeight() * 0.8f), juce::Justification::bottomLeft, 1);
+}
+
+// -- Everything else -----------------------------------------------------------------------
+
+void GalliumLookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar& scrollbar, int x, int y, int width, int height,
+                                        bool isScrollbarVertical, int thumbStartPosition, int thumbSize,
+                                        bool isMouseOver, bool isMouseDown)
+{
+    const auto thumbBounds = isScrollbarVertical ? juce::Rectangle<int> (x, thumbStartPosition, width, thumbSize)
+                                                 : juce::Rectangle<int> (thumbStartPosition, y, thumbSize, height);
+    const auto thumb = thumbBounds.toFloat().reduced (isScrollbarVertical ? 3.0f : 1.0f, isScrollbarVertical ? 1.0f : 3.0f);
+
+    auto c = scrollbar.findColour (juce::ScrollBar::thumbColourId);
+    if (isMouseDown)      c = S().colours.accent;
+    else if (isMouseOver) c = c.brighter (0.25f);
+
+    g.setColour (c);
+    g.fillRoundedRectangle (thumb, juce::jmin (thumb.getWidth(), thumb.getHeight()) * 0.5f);
+}
+
+void GalliumLookAndFeel::drawTreeviewPlusMinusBox (juce::Graphics& g, const juce::Rectangle<float>& area, juce::Colour,
+                                                   bool isOpen, bool isMouseOver)
+{
+    // A chevron: right when closed, down when open.
+    const auto c = area.getCentre();
+    const float r = juce::jmin (area.getWidth(), area.getHeight()) * 0.22f;
+
+    juce::Path chevron;
+    if (isOpen)
+    {
+        chevron.startNewSubPath (c.x - r, c.y - r * 0.5f);
+        chevron.lineTo (c.x, c.y + r * 0.5f);
+        chevron.lineTo (c.x + r, c.y - r * 0.5f);
+    }
+    else
+    {
+        chevron.startNewSubPath (c.x - r * 0.5f, c.y - r);
+        chevron.lineTo (c.x + r * 0.5f, c.y);
+        chevron.lineTo (c.x - r * 0.5f, c.y + r);
+    }
+
+    g.setColour (isMouseOver ? S().colours.text : S().colours.textDim);
+    g.strokePath (chevron, roundStroke (1.5f));
+}
+
+void GalliumLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height)
+{
+    const auto bounds = juce::Rectangle<float> ((float) width, (float) height);
+    const float corner = juce::jmin (S().shape.controlCorner, 5.0f);
+    g.setColour (findColour (juce::TooltipWindow::backgroundColourId));
+    g.fillRoundedRectangle (bounds, corner);
+    g.setColour (findColour (juce::TooltipWindow::outlineColourId));
+    g.drawRoundedRectangle (bounds.reduced (0.5f), corner, 1.0f);
+
+    // LookAndFeel_V4's text layout.
+    juce::AttributedString s;
+    s.setJustification (juce::Justification::centred);
+    s.append (text, juce::Font (juce::FontOptions (13.0f)), findColour (juce::TooltipWindow::textColourId));
+
+    juce::TextLayout layout;
+    layout.createLayoutWithBalancedLineLengths (s, 400.0f);
+    layout.draw (g, bounds);
+}
+
+void GalliumLookAndFeel::drawCornerResizer (juce::Graphics& g, int w, int h, bool isMouseOver, bool isMouseDragging)
+{
+    g.setColour ((isMouseOver || isMouseDragging) ? S().colours.textSecondary : S().colours.textDim);
+    const float step = juce::jmin ((float) w, (float) h) / 4.0f;
+    for (int row = 0; row < 3; ++row)
+        for (int col = 0; col <= row; ++col)
+        {
+            const float cx = (float) w - step * 0.7f - (float) col * step;
+            const float cy = (float) h - step * 0.7f - (float) (row - col) * step;
+            g.fillEllipse (cx - 1.1f, cy - 1.1f, 2.2f, 2.2f);
+        }
+}
+
+} // namespace gallium::editor

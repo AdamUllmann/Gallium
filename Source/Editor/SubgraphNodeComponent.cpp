@@ -1,4 +1,5 @@
 #include "SubgraphNodeComponent.h"
+#include "Skin.h"
 #include "../Graph/Project.h"
 
 namespace gallium::editor
@@ -38,7 +39,7 @@ juce::Colour MacroPortKnob::getMacroColour() const
 {
     if (auto* m = node.getMacroForInput (inputIndex))
         return m->colour;
-    return juce::Colour (0xff808090);
+    return gallium::skin::get().categories.utility;
 }
 
 void MacroPortKnob::timerCallback()
@@ -161,8 +162,11 @@ void MacroPortKnob::paint (juce::Graphics& g)
     if (port().mode.load() == gallium::InputSourceMode::macro)
         if (auto* parentMacro = port().macroSource.load())
         {
+            const auto ring = getLocalBounds().toFloat().reduced (2.0f);
+            g.setColour (parentMacro->colour.withMultipliedAlpha (0.2f));
+            g.drawEllipse (ring, 4.0f);
             g.setColour (parentMacro->colour);
-            g.drawEllipse (getLocalBounds().toFloat().reduced (1.5f), 2.0f);
+            g.drawEllipse (ring, 1.5f);
         }
 }
 
@@ -175,7 +179,7 @@ SubgraphNodeComponent::SubgraphNodeComponent (gallium::SubgraphNode& nodeToShow,
     nodeWidth = 210;
 
     openButton.setTooltip ("Open this subgraph in the editor");
-    openButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff35506a));
+    openButton.getProperties().set ("skinRole", "open");
     openButton.onClick = [this]
     {
         if (context.openSubgraph)
@@ -285,7 +289,8 @@ void SubgraphNodeComponent::paint (juce::Graphics& g)
     NodeComponent::paint (g);
 
     g.setFont (juce::Font (11.5f, juce::Font::italic));
-    g.setColour (juce::Colours::grey);
+    const auto& colours = gallium::skin::get().colours;
+    g.setColour (colours.textDim);
     g.drawText (lastStatus, juce::Rectangle<int> (10, extraTop, getWidth() - 20, statusRowHeight),
                 juce::Justification::centredLeft);
 
@@ -297,8 +302,8 @@ void SubgraphNodeComponent::paint (juce::Graphics& g)
         auto& in = *subgraph.inputs[(size_t) inputIndex];
         const auto* parentMacro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
 
-        g.setColour (parentMacro != nullptr ? parentMacro->colour : juce::Colour (0xffe0a030));
-        g.fillEllipse (macroDotBounds (i));
+        gallium::skin::drawPortDot (g, macroDotBounds (i), parentMacro != nullptr ? parentMacro->colour : colours.portIn,
+                                    in.mode.load() != gallium::InputSourceMode::constant);
 
         auto row = macroRowBounds (i);
         auto label = row.withTrimmedLeft (18).withTrimmedRight (macroRowHeight + 6);
@@ -306,7 +311,7 @@ void SubgraphNodeComponent::paint (juce::Graphics& g)
         // A small swatch in the inner macro's colour, then its name.
         g.setColour (knobs[(size_t) i]->getMacroColour());
         g.fillRoundedRectangle (juce::Rectangle<float> ((float) label.getX(), (float) row.getCentreY() - 5.0f, 4.0f, 10.0f), 2.0f);
-        g.setColour (juce::Colours::lightgrey);
+        g.setColour (colours.textSecondary);
         g.drawText (in.name, label.withTrimmedLeft (9), juce::Justification::centredLeft);
     }
 }

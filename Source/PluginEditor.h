@@ -4,6 +4,7 @@
 
 #include "PluginProcessor.h"
 #include "Editor/GraphEditorPanel.h"
+#include "Editor/SkinManager.h"
 
 /**
     Editor: just the graph editor panel -- which itself switches between
@@ -14,11 +15,12 @@
     tunable belongs on the node it affects (see
     Editor/OscillatorNodeComponent for the pattern).
 */
-class GalliumAudioProcessorEditor : public juce::AudioProcessorEditor
+class GalliumAudioProcessorEditor : public juce::AudioProcessorEditor,
+                                    private juce::ChangeListener
 {
 public:
     explicit GalliumAudioProcessorEditor (GalliumAudioProcessor&);
-    ~GalliumAudioProcessorEditor() override = default;
+    ~GalliumAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -32,7 +34,14 @@ public:
     void refreshFromGraph() { graphEditorPanel.refreshFromGraph(); }
 
 private:
+    /** The skin changed (picked from the Skin menu, or its file was edited): redraw everything with it. */
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+
     GalliumAudioProcessor& processor;
+
+    // Before graphEditorPanel: the skin and its look and feel must exist
+    // before any component is created, and outlive them all.
+    juce::SharedResourcePointer<gallium::skin::SkinManager> skins;
 
     gallium::editor::GraphEditorPanel graphEditorPanel;
 

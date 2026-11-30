@@ -103,7 +103,6 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
 
     syncStraightButton.setClickingTogglesState (true);
     syncStraightButton.setToggleState (osc.getSyncStraight(), juce::dontSendNotification);
-    syncStraightButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4fa3e0));
     syncStraightButton.onClick = [this]
     {
         // Never allow every family to be off at once -- the step list
@@ -121,7 +120,6 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
 
     syncTripletButton.setClickingTogglesState (true);
     syncTripletButton.setToggleState (osc.getSyncTriplet(), juce::dontSendNotification);
-    syncTripletButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4fa3e0));
     syncTripletButton.onClick = [this]
     {
         if (! syncStraightButton.getToggleState() && ! syncTripletButton.getToggleState() && ! syncDottedButton.getToggleState())
@@ -135,7 +133,6 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
 
     syncDottedButton.setClickingTogglesState (true);
     syncDottedButton.setToggleState (osc.getSyncDotted(), juce::dontSendNotification);
-    syncDottedButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4fa3e0));
     syncDottedButton.onClick = [this]
     {
         if (! syncStraightButton.getToggleState() && ! syncTripletButton.getToggleState() && ! syncDottedButton.getToggleState())

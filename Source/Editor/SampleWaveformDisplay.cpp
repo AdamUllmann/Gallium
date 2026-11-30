@@ -1,4 +1,5 @@
 #include "SampleWaveformDisplay.h"
+#include "Skin.h"
 
 #include <cmath>
 
@@ -106,12 +107,13 @@ void SampleWaveformDisplay::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
 
-    g.setColour (juce::Colour (0xff1c1c22));
-    g.fillRoundedRectangle (bounds, 4.0f);
+    const auto& skin = gallium::skin::get();
+    const float corner = juce::jmin (skin.shape.fieldCorner, 6.0f);
+    gallium::skin::drawDisplayBackground (g, bounds, corner);
 
     if (summary.empty())
     {
-        g.setColour (juce::Colour (0xff555560));
+        g.setColour (skin.colours.displayText);
         g.setFont (juce::Font (juce::FontOptions (11.0f)));
         g.drawText ("No waveform", bounds, juce::Justification::centred);
         return;
@@ -143,7 +145,7 @@ void SampleWaveformDisplay::paint (juce::Graphics& g)
     }
     waveformPath.closeSubPath();
 
-    g.setColour (juce::Colour (0xff4fa3e0));
+    g.setColour (skin.colours.trace);
     g.fillPath (waveformPath);
 
     // Crop lines + dimming outside [Start, End] -- see this class's own
@@ -154,15 +156,21 @@ void SampleWaveformDisplay::paint (juce::Graphics& g)
     const float startX = bounds.getX() + startFrac * bounds.getWidth();
     const float endX = bounds.getX() + endFrac * bounds.getWidth();
 
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.setColour (skin.colours.display.withMultipliedAlpha (0.7f));
     if (startX > bounds.getX())
         g.fillRect (juce::Rectangle<float> (bounds.getX(), bounds.getY(), startX - bounds.getX(), bounds.getHeight()));
     if (endX < bounds.getRight())
         g.fillRect (juce::Rectangle<float> (endX, bounds.getY(), bounds.getRight() - endX, bounds.getHeight()));
 
-    g.setColour (juce::Colours::white);
-    g.drawVerticalLine ((int) startX, bounds.getY(), bounds.getBottom());
-    g.drawVerticalLine ((int) endX, bounds.getY(), bounds.getBottom());
+    // Crop markers: a line with a small tab at the top.
+    g.setColour (skin.colours.traceAlt);
+    for (const float x : { startX, endX })
+    {
+        g.drawVerticalLine ((int) x, bounds.getY(), bounds.getBottom());
+        g.fillRoundedRectangle (juce::jlimit (bounds.getX(), bounds.getRight() - 6.0f, x - 3.0f), bounds.getY() + 1.0f, 6.0f, 4.0f, 1.5f);
+    }
+
+    gallium::skin::drawDisplayBorder (g, bounds, corner);
 }
 
 } // namespace gallium::editor

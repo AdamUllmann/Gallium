@@ -1,0 +1,248 @@
+# Skins
+
+A skin sets how Gallium looks: its colours, font, corner radii, line
+widths, and how knobs, sliders, node titles, ports, the canvas grid and
+delete buttons are drawn. It never changes where anything is or how big
+it is. Every control stays where it is and works the same in every skin.
+
+![Four of the built-in skins](images/skins.png)
+
+## Choosing a skin
+
+Click **Skin**, at the top right, and pick one.
+
+![The Skin menu](images/skin-menu.png)
+
+Gallium remembers your choice for every project and every instance of
+the plugin. It's a setting on your computer, not part of a patch.
+
+Gallium comes with five skins:
+
+| Skin | Look |
+|---|---|
+| **Dark** | The default. Neutral greys, rounded shapes, outlined buttons, wheel knobs. |
+| **Midnight** | Near-black with a blue cast, softer outlines and glossier controls. |
+| **Light** | White nodes on a pale canvas. |
+| **Classic** | Gallium's original look: the system font, thick arc knobs, flat controls. |
+| **Neon** | Cyan and magenta on deep violet, glowing cables, a ruled canvas. |
+
+## Making your own
+
+1. Pick the skin closest to what you want.
+2. Click **Skin → New skin from "…"** and give it a name. Gallium saves
+   a copy with every setting written out, and offers to open it.
+3. Edit the file in any text editor. **Gallium updates each time you
+   save it**, so you can keep both side by side.
+
+To open it again later, select it and click **Skin → Edit this skin's file**.
+
+A skin file only needs the settings it changes. This one is Midnight
+with orange accents:
+
+```json
+{
+  "format": "gallium-skin",
+  "name": "Ember",
+  "base": "Midnight",
+  "colours": {
+    "accent": "#ff8a3d",
+    "value": "#ff8a3d",
+    "toggleSelected": "#ff8a3d",
+    "cable": "#ffb070"
+  }
+}
+```
+
+Anything a skin leaves out comes from its `base` skin, or from Dark if
+it has no `base`. A `base` can be a built-in skin or one of your own.
+
+If Gallium can't read part of a skin (a misspelt key, a colour it can't
+parse, a number out of range), it skips that part, uses the rest, and
+shows what's wrong at the top right. Hover over the message to see every
+problem. If you save a file that isn't valid JSON, the last good version
+stays on screen until you fix it.
+
+## Where skins are kept
+
+Your skins are the `.json` files in the **Gallium/Skins** folder in your
+Documents folder. **Skin → Open skins folder** opens it.
+
+| System | Folder |
+|---|---|
+| Windows | `Documents\Gallium\Skins` |
+| macOS | `~/Documents/Gallium/Skins` |
+| Linux | `~/Documents/Gallium/Skins` |
+
+## Sharing skins
+
+A skin is one file, so you can send it to anyone. To use a skin someone
+sent you, click **Skin → Install a skin file…** and choose it. Gallium
+copies it into your skins folder and switches to it. You can also just
+put the file in the folder yourself.
+
+If the skin uses its own font files (see `font` below), send those with
+it, in the same folder. Install copies them too.
+
+## Format
+
+A skin file is a JSON object. Only `format` is required.
+
+| Key | What it is |
+|---|---|
+| `format` | Always `"gallium-skin"`. |
+| `version` | `1`. |
+| `name` | The name shown in the Skin menu. Defaults to the file name. |
+| `author`, `description` | Optional. For people reading the file. |
+| `base` | The skin this one starts from: a built-in or one of yours, by name. Defaults to Dark. |
+| `font` | The typeface; see below. |
+| `colours` | Colours, by role. |
+| `categories` | Node title colours, by kind of node. |
+| `shape` | Corner radii, line widths and other sizes. |
+| `style` | How certain things are drawn. |
+
+Colours are written `#rrggbb`, or `#rrggbbaa` with transparency
+(`#00000080` is half-transparent black). Basic colour names such as
+`"white"` also work.
+
+### font
+
+| Key | Default | What it does |
+|---|---|---|
+| `family` | `Inter` | `"Inter"` (built in), `"System"` (your system's default), or the name of any font installed on your computer. |
+| `file` | | A `.ttf` or `.otf` file next to the skin file, used in place of `family`. |
+| `boldFile`, `italicFile` | | Bold and italic versions of `file`. Without them, `file` is used for everything. |
+| `mono` | | The font for the text view. Empty means your system's monospaced font. |
+
+A font named by `family` has to be installed on each computer that uses
+the skin. A font given as a `file` travels with the skin, so check its
+licence lets you share it.
+
+### colours
+
+| Key | Default | Used for |
+|---|---|---|
+| `window` | `#1b1b1f` | Window background, behind the toolbar and panels |
+| `canvas` | `#141417` | Node canvas background |
+| `grid` | `#2a2a33` | Canvas grid dots or lines |
+| `gridMajor` | `#383843` | Every Nth grid dot or line (see shape.gridMajorEvery) |
+| `panel` | `#1c1c22` | Macro bar and graph explorer background |
+| `panelBorder` | `#333340` | Edges of the macro bar and explorer |
+| `card` | `#26262d` | Macro cards in the macro bar |
+| `text` | `#eeeef2` | Main text |
+| `textSecondary` | `#c4c4cc` | Port names, captions, secondary text |
+| `textDim` | `#85858f` | Hints, status text, section headers |
+| `accent` | `#4fa3e0` | Focus outlines, ticked checkboxes, accents |
+| `accentText` | `#ffffff` | Text drawn on an accent-coloured fill |
+| `warning` | `#e0a030` | "modified" markers, warnings |
+| `danger` | `#e5534b` | Errors, delete-button hover |
+| `highlight` | `#2f4a66` | Selected explorer row, current breadcrumb |
+| `selection` | `#4fa3e0` | Selected node outline and the drag-select box |
+| `button` | `#2e2e36` | Button fill |
+| `buttonBorder` | `#5a5a66` | Button outline |
+| `buttonText` | `#e6e6ec` | Button text |
+| `buttonOn` | `#3b77a8` | Toggle buttons that are on (Graphs, sync buttons, Link) |
+| `buttonPrimary` | `#2f6798` | The main action in a view (Save & Apply, dialog confirm) |
+| `subgraphButton` | `#63384a` | A subgraph node's Open button |
+| `field` | `#18181d` | Text boxes, value boxes and drop-downs |
+| `fieldBorder` | `#45454f` | Text box outline |
+| `track` | `#3a3a45` | Slider track, knob track |
+| `value` | `#4fa3e0` | Slider fill and knob value arc |
+| `knob` | `#3c3c46` | Knob cap |
+| `knobPointer` | `#ffffff` | Knob pointer (the end dot on an arc knob) |
+| `thumb` | `#e8e8ee` | Slider thumb |
+| `toggle` | `#242430` | Segmented selector background (LP/HP/BP, Scope/Spectrum/Vector) |
+| `toggleSelected` | `#4fa3e0` | Selected segment |
+| `toggleText` | `#b4b4be` | Unselected segment text |
+| `toggleTextSelected` | `#ffffff` | Selected segment text |
+| `nodeBody` | `#2a2a32` | Node body |
+| `nodeTitle` | `#3c3c46` | Node title bar |
+| `nodeTitleText` | `#ffffff` | Node title text |
+| `nodeBorder` | `#50505c` | Node outline |
+| `shadow` | `#000000` | Shadow colour under nodes and dialogs (strength: shape.shadow) |
+| `portIn` | `#e0a030` | Input port dots |
+| `portOut` | `#4fa3e0` | Output port dots |
+| `cable` | `#7fb3e0` | Cables |
+| `cableActive` | `#ffffff` | The cable being dragged |
+| `display` | `#1c1c22` | Background of scopes, spectra, filter curves, waveforms |
+| `displayBorder` | `#3c3c46` | Display outline |
+| `displayGrid` | `#2e2e38` | Display grid lines |
+| `displayText` | `#8a8a96` | Display axis labels |
+| `trace` | `#4fa3e0` | Main trace: filter curve, spectrum, waveform, right scope channel |
+| `traceAlt` | `#e0a030` | Second trace: left scope channel |
+| `traceVector` | `#4fd0a0` | Vector (XY) scope trace |
+| `menu` | `#26262e` | Pop-up menu background |
+| `menuBorder` | `#45454f` | Pop-up menu outline |
+| `menuHighlight` | `#2f4a66` | Highlighted menu item |
+| `menuText` | `#eeeef2` | Menu text |
+| `menuHeader` | `#8a8a96` | Menu section headers |
+| `tooltip` | `#2a2a32` | Tooltip background |
+| `scrollbar` | `#4a4a55` | Scrollbar thumb |
+| `overlay` | `#000000a6` | Dims the editor behind a dialog |
+| `dialog` | `#26262e` | Dialog card |
+
+### categories
+
+The colour a node's title takes (see `style.nodeTitle`).
+
+| Key | Default | Nodes |
+|---|---|---|
+| `source` | `#4fa3e0` | Oscillator, Sampler, Random |
+| `process` | `#b07cf0` | Filter, Delay, Feedback |
+| `utility` | `#8d93a3` | Math, Range, Constant |
+| `io` | `#4fd0a0` | Audio In/Out, Graph Input/Output |
+| `display` | `#e0a030` | Visualizer |
+| `subgraph` | `#e0507a` | Subgraph nodes |
+
+### shape
+
+| Key | Default | Range | Used for |
+|---|---|---|---|
+| `nodeCorner` | 10 | 0 – 24 | Node corner radius, px |
+| `nodeBorder` | 1 | 0 – 4 | Node outline width, px |
+| `controlCorner` | 6 | 0 – 16 | Button and card corner radius, px |
+| `fieldCorner` | 4 | 0 – 12 | Text box, drop-down and display corner radius, px |
+| `buttonBorder` | 1 | 0 – 3 | Button outline width, px |
+| `lighting` | 0.06 | 0 – 0.5 | Top-to-bottom shading on buttons, knob caps and nodes (0 = flat) |
+| `shadow` | 0.45 | 0 – 1 | Strength of the shadow under nodes and dialogs (0 = none) |
+| `knobTrack` | 0.17 | 0.05 – 0.5 | Wheel and flat knobs: track width, as a fraction of the knob's radius |
+| `knobGlow` | 0.22 | 0 – 1 | Wheel and flat knobs: glow around the value arc (0 = none) |
+| `sliderTrack` | 4 | 1 – 10 | Slider track width, px |
+| `cableWidth` | 2 | 0.5 – 6 | Cable width, px |
+| `cableOutline` | 0.45 | 0 – 1 | Dark outline under cables, so they read over nodes (0 = none) |
+| `cableGlow` | 0.14 | 0 – 1 | Soft glow around cables (0 = none) |
+| `gridDot` | 2 | 0.5 – 5 | Grid dot size or line width, px |
+| `gridMajorEvery` | 4 | 0 – 16 | Every Nth grid dot or line uses gridMajor (0 = never) |
+| `titleTint` | 0.16 | 0 – 1 | How strongly a node's category colour tints its title bar |
+| `portHalo` | 0.18 | 0 – 1 | Faint ring around port dots |
+| `toggleOutline` | 0 | 0 – 3 | Outline width around segmented selectors (0 = none) |
+| `toggleGloss` | 0 | 0 – 0.5 | Shading on the selected segment (0 = flat) |
+| `valueFontSize` | 13 | 8 – 18 | Largest font size for a knob or slider's value box; smaller boxes shrink it to fit |
+
+### style
+
+| Key | Default | Values |
+|---|---|---|
+| `knob` | `wheel` | wheel: a cap with a pointer inside a thin value ring. arc: a thick value arc with a dot. flat: a plain disc with a ring |
+| `sliderThumb` | `raised` | raised: a shaded round cap. flat: a plain dot. bar: a narrow upright handle |
+| `nodeTitle` | `line` | line: a category-coloured line along the top of the node. fill: the title bar takes the category colour. plain: no category colour |
+| `ports` | `ring` | ring: an input set to a constant is drawn as a hollow ring, a driven one as a dot. dot: always a dot |
+| `grid` | `dots` | The canvas background pattern |
+| `deleteButton` | `boxed` | boxed: delete buttons have a fill and outline. plain: just the cross, with a fill on hover |
+
+
+## For developers
+
+- **Adding a built-in skin:** put its `.json` file in `Resources/Skins`
+  and re-run CMake. It's compiled into the plugin and appears in the
+  Skin menu. Built-in skins are listed with Dark first; the order of the
+  others is set in `Source/Editor/SkinManager.cpp`.
+- **Adding a setting:** add a line to one of the tables at the top of
+  `Source/Editor/Skin.h` (colours, categories or shape), then read it in
+  paint code with `gallium::skin::get()`. Loading, saving, "New skin
+  from…" and the tables on this page all come from those lines. The
+  tables here are produced by `gallium::skin::describeKeysAsMarkdown()`.
+- **Drawing:** `GalliumLookAndFeel` draws JUCE's own widgets from the
+  active skin and keeps their sizes exactly as `LookAndFeel_V4` has them.
+  Gallium's own components (nodes, the canvas, displays, the explorer)
+  read the skin in their `paint()` methods. When the skin changes, the
+  editor repaints everything, so nothing needs to cache skin values.

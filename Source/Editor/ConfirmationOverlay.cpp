@@ -1,4 +1,6 @@
 #include "ConfirmationOverlay.h"
+#include "Skin.h"
+#include "Skin.h"
 
 namespace gallium::editor
 {
@@ -7,14 +9,14 @@ ConfirmationOverlay::ConfirmationOverlay()
 {
     titleLabel.setFont (juce::Font (16.0f, juce::Font::bold));
     titleLabel.setJustificationType (juce::Justification::centred);
-    titleLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible (titleLabel);
 
     messageLabel.setFont (juce::Font (13.5f));
     messageLabel.setJustificationType (juce::Justification::topLeft);
-    messageLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    messageLabel.getProperties().set ("skinColour", "textSecondary");
     addAndMakeVisible (messageLabel);
 
+    confirmButton.getProperties().set ("skinRole", "primary");
     confirmButton.onClick = [this] { finish (true); };
     addAndMakeVisible (confirmButton);
 
@@ -22,7 +24,6 @@ ConfirmationOverlay::ConfirmationOverlay()
     addAndMakeVisible (cancelButton);
 
     textField.setFont (juce::Font (15.0f));
-    textField.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff1c1c22));
     textField.onReturnKey = [this] { finish (true); };
     textField.onEscapeKey = [this] { finish (false); };
     addChildComponent (textField);
@@ -124,13 +125,16 @@ bool ConfirmationOverlay::keyPressed (const juce::KeyPress& key)
 
 void ConfirmationOverlay::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colours::black.withAlpha (0.65f));
+    const auto& skin = gallium::skin::get();
+    g.fillAll (skin.colours.overlay);
 
     auto card = getLocalBounds().reduced (juce::jmax (24, getWidth() / 6), juce::jmax (24, getHeight() / 3)).toFloat();
-    g.setColour (juce::Colour (0xff26262e));
-    g.fillRoundedRectangle (card, 10.0f);
-    g.setColour (juce::Colour (0xff45454f));
-    g.drawRoundedRectangle (card.reduced (0.5f), 10.0f, 1.5f);
+    const float corner = juce::jmax (skin.shape.controlCorner, skin.shape.nodeCorner);
+    gallium::skin::drawShadow (g, card, corner, 28.0f, 1.5f);
+    g.setColour (skin.colours.dialog);
+    g.fillRoundedRectangle (card, corner);
+    g.setColour (skin.colours.menuBorder);
+    g.drawRoundedRectangle (card.reduced (0.5f), corner, 1.0f);
 }
 
 void ConfirmationOverlay::resized()

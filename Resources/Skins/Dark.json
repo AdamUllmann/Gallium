@@ -1,0 +1,7 @@
+{
+  "format": "gallium-skin",
+  "version": 1,
+  "name": "Dark",
+  "author": "Gallium",
+  "description": "The default skin: neutral greys, rounded shapes, wheel knobs and the Inter typeface. Every other skin starts from this one unless it names a different \"base\"."
+}

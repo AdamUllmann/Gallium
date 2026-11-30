@@ -1,0 +1,77 @@
+#pragma once
+
+#include <JuceHeader.h>
+
+namespace gallium::skin { struct Skin; }
+
+namespace gallium::editor
+{
+
+/**
+    Draws JUCE's standard widgets -- knobs, sliders, buttons, text boxes,
+    checkboxes, drop-downs, menus, scrollbars, tooltips -- from the active
+    skin (see Skin.h).
+
+    Only drawing is overridden. Every widget keeps the size, hit area and
+    behaviour LookAndFeel_V4 gives it: a knob is drawn in the same circle,
+    a slider's thumb sits at the same position, a checkbox's box and a
+    drop-down's arrow occupy the same rectangles, and menu items are the
+    same height.
+
+    Components can ask for a variant through their properties:
+      - "skinRole" on a button: "primary", "delete", "swatch", "open", "current"
+      - "skinColour" on a label: the key of a skin colour for its text ("textDim", ...)
+*/
+class GalliumLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    GalliumLookAndFeel();
+
+    /** Takes the skin's colours and font. Font problems are added to `warnings`. */
+    void applySkin (const skin::Skin& skin, juce::StringArray& warnings);
+
+    juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
+
+    void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height, float sliderPosProportional,
+                           float rotaryStartAngle, float rotaryEndAngle, juce::Slider&) override;
+    void drawLinearSlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos,
+                           float minSliderPos, float maxSliderPos, juce::Slider::SliderStyle, juce::Slider&) override;
+    juce::Label* createSliderTextBox (juce::Slider&) override;
+
+    juce::Font getLabelFont (juce::Label&) override;
+    void drawLabel (juce::Graphics&, juce::Label&) override;
+    void fillTextEditorBackground (juce::Graphics&, int width, int height, juce::TextEditor&) override;
+    void drawTextEditorOutline (juce::Graphics&, int width, int height, juce::TextEditor&) override;
+
+    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour& backgroundColour,
+                               bool isMouseOverButton, bool isButtonDown) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool isMouseOverButton, bool isButtonDown) override;
+    void drawTickBox (juce::Graphics&, juce::Component&, float x, float y, float w, float h,
+                      bool ticked, bool isEnabled, bool isMouseOverButton, bool isButtonDown) override;
+
+    void drawComboBox (juce::Graphics&, int width, int height, bool isButtonDown,
+                       int buttonX, int buttonY, int buttonW, int buttonH, juce::ComboBox&) override;
+
+    void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
+    void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive,
+                            bool isHighlighted, bool isTicked, bool hasSubMenu, const juce::String& text,
+                            const juce::String& shortcutKeyText, const juce::Drawable* icon,
+                            const juce::Colour* textColour) override;
+    void drawPopupMenuSectionHeader (juce::Graphics&, const juce::Rectangle<int>& area, const juce::String& sectionName) override;
+
+    void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int width, int height, bool isScrollbarVertical,
+                        int thumbStartPosition, int thumbSize, bool isMouseOver, bool isMouseDown) override;
+    void drawTreeviewPlusMinusBox (juce::Graphics&, const juce::Rectangle<float>& area, juce::Colour backgroundColour,
+                                   bool isOpen, bool isMouseOver) override;
+    void drawTooltip (juce::Graphics&, const juce::String& text, int width, int height) override;
+    void drawCornerResizer (juce::Graphics&, int w, int h, bool isMouseOver, bool isMouseDragging) override;
+
+private:
+    juce::Typeface::Ptr interRegular, interSemiBold, interItalic;  // built in, loaded once
+    juce::Typeface::Ptr regular, bold, italic;                     // the active skin's; null = use `family`
+    juce::String family;                                           // an installed family, or empty for the platform default
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GalliumLookAndFeel)
+};
+
+} // namespace gallium::editor

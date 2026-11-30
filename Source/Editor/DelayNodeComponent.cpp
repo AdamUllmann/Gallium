@@ -37,7 +37,6 @@ DelayNodeComponent::DelayNodeComponent (gallium::DelayNode& delayNode, MacroLink
 
     syncStraightButton.setClickingTogglesState (true);
     syncStraightButton.setToggleState (delay.getSyncStraight(), juce::dontSendNotification);
-    syncStraightButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4fa3e0));
     syncStraightButton.onClick = [this]
     {
         // Never allow every family to be off at once -- the step list
@@ -55,7 +54,6 @@ DelayNodeComponent::DelayNodeComponent (gallium::DelayNode& delayNode, MacroLink
 
     syncTripletButton.setClickingTogglesState (true);
     syncTripletButton.setToggleState (delay.getSyncTriplet(), juce::dontSendNotification);
-    syncTripletButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4fa3e0));
     syncTripletButton.onClick = [this]
     {
         if (! syncStraightButton.getToggleState() && ! syncTripletButton.getToggleState() && ! syncDottedButton.getToggleState())
@@ -69,7 +67,6 @@ DelayNodeComponent::DelayNodeComponent (gallium::DelayNode& delayNode, MacroLink
 
     syncDottedButton.setClickingTogglesState (true);
     syncDottedButton.setToggleState (delay.getSyncDotted(), juce::dontSendNotification);
-    syncDottedButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4fa3e0));
     syncDottedButton.onClick = [this]
     {
         if (! syncStraightButton.getToggleState() && ! syncTripletButton.getToggleState() && ! syncDottedButton.getToggleState())

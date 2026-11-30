@@ -1,0 +1,41 @@
+{
+  "format": "gallium-skin",
+  "version": 1,
+  "name": "Neon",
+  "author": "Gallium",
+  "description": "Cyan and magenta on deep violet: square edges, glowing lines, flat knobs, a ruled canvas.",
+  "colours": {
+    "window": "#0b0710", "canvas": "#0d0814", "grid": "#1d1230", "gridMajor": "#33205a",
+    "panel": "#120b1c", "panelBorder": "#2e1d4a", "card": "#170e25",
+    "text": "#f3eaff", "textSecondary": "#c3b2e0", "textDim": "#7d6a9c",
+    "accent": "#2ee6ff", "accentText": "#0b0710", "warning": "#ffd23f", "danger": "#ff4f6d",
+    "highlight": "#3a1d5c", "selection": "#ff4fd8",
+    "button": "#1a1029", "buttonBorder": "#6b3fa0", "buttonText": "#f3eaff",
+    "buttonOn": "#ff4fd8", "buttonPrimary": "#2ee6ff", "subgraphButton": "#ff8a3f",
+    "field": "#0f0a18", "fieldBorder": "#4a2d78",
+    "track": "#2a1a45", "value": "#2ee6ff", "knob": "#1a1029", "knobPointer": "#2ee6ff", "thumb": "#2ee6ff",
+    "toggle": "#160d24", "toggleSelected": "#ff4fd8", "toggleText": "#c3b2e0", "toggleTextSelected": "#0b0710",
+    "nodeBody": "#140c22", "nodeTitle": "#1f1235", "nodeTitleText": "#f3eaff", "nodeBorder": "#4a2d78",
+    "shadow": "#7a2aff",
+    "portIn": "#ffd23f", "portOut": "#2ee6ff",
+    "cable": "#ff4fd8", "cableActive": "#2ee6ff",
+    "display": "#0a0612", "displayBorder": "#4a2d78", "displayGrid": "#24163c", "displayText": "#8f7bb3",
+    "trace": "#2ee6ff", "traceAlt": "#ff4fd8", "traceVector": "#b6ff3f",
+    "menu": "#140c22", "menuBorder": "#4a2d78", "menuHighlight": "#3a1d5c", "menuText": "#f3eaff", "menuHeader": "#8f7bb3",
+    "tooltip": "#1a1029", "scrollbar": "#4a2d78", "overlay": "#05020ac0", "dialog": "#160d24"
+  },
+  "categories": {
+    "source": "#2ee6ff", "process": "#ff4fd8", "utility": "#9a8cff",
+    "io": "#b6ff3f", "display": "#ffd23f", "subgraph": "#ff8a3f"
+  },
+  "shape": {
+    "nodeCorner": 3, "controlCorner": 3, "fieldCorner": 2,
+    "lighting": 0, "shadow": 0.5, "knobGlow": 0.5, "knobTrack": 0.14,
+    "cableOutline": 0.3, "cableGlow": 0.35, "gridDot": 1, "gridMajorEvery": 4,
+    "titleTint": 0.35, "portHalo": 0.35, "toggleOutline": 1
+  },
+  "style": {
+    "knob": "flat", "sliderThumb": "bar", "nodeTitle": "fill", "ports": "ring",
+    "grid": "lines", "deleteButton": "plain"
+  }
+}

@@ -31,7 +31,7 @@ public:
             if (depth > 0)
             {
                 auto sep = std::make_unique<juce::Label> (juce::String(), juce::String::fromUTF8 ("\xe2\x80\xba")); // ›
-                sep->setColour (juce::Label::textColourId, juce::Colours::grey);
+                sep->getProperties().set ("skinColour", "textDim");
                 sep->setJustificationType (juce::Justification::centred);
                 addAndMakeVisible (*sep);
                 separators.push_back (std::move (sep));
@@ -46,7 +46,8 @@ public:
 
             auto b = std::make_unique<juce::TextButton> (name);
             const bool isLast = depth == path.size();
-            b->setColour (juce::TextButton::buttonColourId, isLast ? juce::Colour (0xff2f4a66) : juce::Colour (0xff2a2a32));
+            if (isLast)
+                b->getProperties().set ("skinRole", "current");
             b->setTooltip (isLast ? "The graph you're editing" : "Go back up to this graph");
             b->onClick = [this, prefix] { owner.showGraphAsync (prefix); };
             addAndMakeVisible (*b);
@@ -89,7 +90,6 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     explorerButton.setTooltip ("Show or hide the graph explorer");
     explorerButton.setClickingTogglesState (true);
     explorerButton.setToggleState (true, juce::dontSendNotification);
-    explorerButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff35506a));
     explorerButton.onClick = [this]
     {
         explorerVisible = explorerButton.getToggleState();
@@ -114,9 +114,13 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     addAndMakeVisible (*breadcrumb);
 
     statusLabel.setFont (juce::Font (12.0f));
-    statusLabel.setColour (juce::Label::textColourId, juce::Colours::grey);
+    statusLabel.getProperties().set ("skinColour", "textDim");
     statusLabel.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (statusLabel);
+
+    skinButton.setTooltip ("Change how Gallium looks, or make your own skin");
+    skinButton.onClick = [this] { showSkinMenu(); };
+    addAndMakeVisible (skinButton);
 
     addAndMakeVisible (modeToggle);
     modeToggle.setTextMode (false, false); // explicit initial state: Nodes, no animation -- see ModeToggle.h, its logical and visual defaults don't agree on their own
@@ -137,15 +141,15 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     textEditor.setReturnKeyStartsNewLine (true);
     textEditor.setTabKeyUsedAsCharacter (true);
     textEditor.setFont (juce::Font (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain));
-    textEditor.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff1c1c22));
     addChildComponent (textEditor); // added, but hidden until text mode is entered
 
+    saveButton.getProperties().set ("skinRole", "primary");
     saveButton.onClick = [this] { requestSave(); };
     addChildComponent (saveButton);
 
     errorLabel.setFont (juce::Font (13.0f));
     errorLabel.setJustificationType (juce::Justification::topLeft);
-    errorLabel.setColour (juce::Label::textColourId, juce::Colours::orangered);
+    errorLabel.getProperties().set ("skinColour", "danger");
     addChildComponent (errorLabel);
 
     addChildComponent (confirmOverlay); // last: on top when shown; starts hidden
@@ -323,6 +327,133 @@ void GraphEditorPanel::setStatus (const juce::String& text)
     statusLabel.setText (text, juce::dontSendNotification);
 }
 
+// -- Skins ----------------------------------------------------------------------
+
+void GraphEditorPanel::skinChanged()
+{
+    const auto& active = skins->getActive();
+    const auto mono = active.font.mono.isNotEmpty() ? active.font.mono : juce::Font::getDefaultMonospacedFontName();
+    textEditor.applyFontToAllText (juce::Font (juce::FontOptions (mono, 13.0f, juce::Font::plain)));
+
+    // Problems reading the skin go in the status line (all of them in its tooltip).
+    const auto& warnings = skins->getWarnings();
+    if (! warnings.isEmpty())
+    {
+        setStatus ("Skin: " + warnings[0] + (warnings.size() > 1 ? " (+" + juce::String (warnings.size() - 1) + " more)" : juce::String()));
+        statusLabel.setTooltip (warnings.joinIntoString ("\n"));
+        showingSkinWarning = true;
+    }
+    else if (showingSkinWarning)
+    {
+        setStatus ({});
+        statusLabel.setTooltip ({});
+        showingSkinWarning = false;
+    }
+}
+
+void GraphEditorPanel::showSkinMenu()
+{
+    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
+    auto choose = [safeThis] (const juce::String& id)
+    {
+        return [safeThis, id] { if (safeThis != nullptr) safeThis->skins->select (id); };
+    };
+
+    juce::PopupMenu menu;
+    const auto list = skins->getSkins();
+    const auto& activeId = skins->getActiveId();
+
+    menu.addSectionHeader ("Built-in skins");
+    for (const auto& e : list)
+        if (e.builtIn)
+            menu.addItem (e.name, true, e.id == activeId, choose (e.id));
+
+    menu.addSectionHeader ("Your skins");
+    bool anyUserSkins = false;
+    for (const auto& e : list)
+    {
+        if (e.builtIn)
+            continue;
+        menu.addItem (e.name, true, e.id == activeId, choose (e.id));
+        anyUserSkins = true;
+    }
+    if (! anyUserSkins)
+        menu.addItem ("None yet", false, false, nullptr);
+
+    menu.addSeparator();
+    menu.addItem ("New skin from \"" + skins->getActive().name + "\"...", [safeThis]
+    {
+        if (safeThis != nullptr)
+            safeThis->requestNewSkin();
+    });
+    menu.addItem ("Edit this skin's file", ! skins->isActiveBuiltIn(), false, [safeThis]
+    {
+        if (safeThis != nullptr)
+            safeThis->skins->getActiveFile().startAsProcess();
+    });
+    menu.addItem ("Install a skin file...", [safeThis]
+    {
+        if (safeThis != nullptr)
+            safeThis->showInstallSkinChooser();
+    });
+    menu.addItem ("Open skins folder", [safeThis]
+    {
+        if (safeThis != nullptr)
+            safeThis->skins->getSkinsFolder().startAsProcess();
+    });
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (skinButton));
+}
+
+void GraphEditorPanel::requestNewSkin()
+{
+    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
+
+    confirmOverlay.showTextPrompt (
+        "New skin",
+        "Saves the current skin, with every setting written out, as a new file in your skins folder. "
+        "Edit it in any text editor: Gallium updates each time you save the file.",
+        skins->getActive().name + " Copy", "Create",
+        [safeThis] (bool confirmed, const juce::String& name)
+        {
+            if (safeThis == nullptr || ! confirmed)
+                return;
+
+            if (const auto result = safeThis->skins->createFromActive (name); result.failed())
+            {
+                safeThis->showError ("Couldn't create the skin", result.getErrorMessage());
+                return;
+            }
+
+            const auto file = safeThis->skins->getActiveFile();
+            safeThis->confirmOverlay.show (
+                "Skin created",
+                "Saved as " + file.getFullPathName() + ". Open it in your text editor now?",
+                "Open file",
+                [file] (bool open) { if (open) file.startAsProcess(); });
+        });
+}
+
+void GraphEditorPanel::showInstallSkinChooser()
+{
+    fileChooser = std::make_unique<juce::FileChooser> ("Install a skin...", juce::File(), "*.json");
+    const int chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
+
+    fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        const auto file = fc.getResult();
+        if (file == juce::File())
+            return; // dialog cancelled
+
+        if (const auto result = safeThis->skins->install (file); result.failed())
+            safeThis->showError ("Couldn't install the skin", result.getErrorMessage());
+    });
+}
+
 void GraphEditorPanel::showError (const juce::String& title, const juce::String& message)
 {
     confirmOverlay.showMessage (title, message, "OK", nullptr);
@@ -333,6 +464,8 @@ void GraphEditorPanel::showError (const juce::String& title, const juce::String&
 void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
 {
     modeToggle.setBounds (row.removeFromRight (140));
+    row.removeFromRight (8);
+    skinButton.setBounds (row.removeFromRight (52));
     row.removeFromRight (8);
 
     explorerButton.setBounds (row.removeFromLeft (64));

@@ -133,6 +133,25 @@ juce_add_plugin(Gallium
 
 juce_generate_juce_header(Gallium)
 
+# -----------------------------------------------------------------------------
+# Files compiled into the plugin (Source/Editor/SkinManager, GalliumLookAndFeel):
+#   - the built-in skins, Resources/Skins/*.json;
+#   - the Inter typeface the default skin uses (SIL Open Font License,
+#     Resources/Fonts/Inter-LICENSE.txt).
+# Adding a .json file to Resources/Skins adds a built-in skin.
+# -----------------------------------------------------------------------------
+file(GLOB GALLIUM_BUILTIN_SKINS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Skins/*.json")
+juce_add_binary_data(GalliumBinaryData
+    HEADER_NAME GalliumBinaryData.h
+    NAMESPACE   GalliumBinaryData
+    SOURCES
+        Resources/Fonts/Inter-Regular.ttf
+        Resources/Fonts/Inter-SemiBold.ttf
+        Resources/Fonts/Inter-Italic.ttf
+        ${GALLIUM_BUILTIN_SKINS}
+)
+set_target_properties(GalliumBinaryData PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+
 add_subdirectory(Source)
 
 target_compile_definitions(Gallium
@@ -146,6 +165,7 @@ target_compile_definitions(Gallium
 
 target_link_libraries(Gallium
     PRIVATE
+        GalliumBinaryData
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC

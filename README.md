@@ -11,6 +11,7 @@ play them with MIDI and automate them from your DAW.
 - **DAW-friendly** — VST3, AU (macOS) and Standalone; up to 16 macros show up as automatable parameters; oscillators and delays sync to the host tempo.
 - **Subgraphs** — package part of a patch as a reusable node with its own inputs, outputs and knobs.
 - **Plain-text patches** — every patch is JSON you can read, edit, paste or share.
+- **Skins** — five built-in looks, or make and share your own; see [Skins](docs/SKINS.md).
 
 ![Inside a subgraph, with the graph explorer on the left](docs/images/subgraph-inside.png)
 
@@ -26,6 +27,7 @@ play them with MIDI and automate them from your DAW.
 | Linux | GCC 10+ or Clang 11+, Ninja, and `libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxext-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev` |
 
 [JUCE](https://juce.com/) 8.0.15 is downloaded automatically the first time you build.
+The default skin uses the [Inter](https://rsms.me/inter/) typeface (SIL Open Font License), included in `Resources/Fonts`.
 
 ## Installation
 
@@ -68,4 +70,5 @@ To try Gallium without a DAW, run the app in `Standalone/`.
 ## More
 
 - [How to use Gallium](docs/USAGE.md) — every feature, step by step.
+- [Skins](docs/SKINS.md) — making, sharing and installing skins, and every setting a skin can change.
 - [Development notes](docs/NOTES_BY_CLAUDE.md) — how the code works internally.

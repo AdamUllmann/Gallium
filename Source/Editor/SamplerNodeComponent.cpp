@@ -58,7 +58,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     addAndMakeVisible (loadButton);
 
     fileLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
-    fileLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    fileLabel.getProperties().set ("skinColour", "textSecondary");
     fileLabel.setJustificationType (juce::Justification::centredLeft);
     fileLabel.setMinimumHorizontalScale (0.6f); // shrink rather than truncate-with-no-indication when a filename is long
     addAndMakeVisible (fileLabel);

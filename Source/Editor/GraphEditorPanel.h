@@ -6,6 +6,7 @@
 #include "MacroToolbar.h"
 #include "ConfirmationOverlay.h"
 #include "GraphExplorer.h"
+#include "SkinManager.h"
 #include "../Graph/Project.h"
 #include "../MacroParameterPool.h"
 
@@ -71,6 +72,9 @@ public:
     /** Opens the graph at `path` (or the nearest ancestor of it that still exists). */
     void showGraph (const gallium::GraphPath& path);
 
+    /** The skin changed: picks up its text-view font and shows any problems reading it. */
+    void skinChanged();
+
 private:
     class Breadcrumb;
 
@@ -104,6 +108,9 @@ private:
     void performLoad (const juce::File& file);
 
     void showSaveMenu();
+    void showSkinMenu();
+    void requestNewSkin();
+    void showInstallSkinChooser();
     void showGraphMenu (const gallium::GraphPath& path, juce::Point<int> screenPos);
     void showSavedGraphMenu (const juce::String& definitionId, juce::Point<int> screenPos);
 
@@ -147,6 +154,10 @@ private:
     juce::TextButton saveFileButton { "Save" };
     std::unique_ptr<Breadcrumb> breadcrumb;
     juce::Label statusLabel;
+    juce::TextButton skinButton { "Skin" };
+
+    juce::SharedResourcePointer<gallium::skin::SkinManager> skins;
+    bool showingSkinWarning = false;
 
     ModeToggle modeToggle;
     GraphExplorer explorer;

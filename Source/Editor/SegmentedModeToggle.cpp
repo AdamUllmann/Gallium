@@ -1,4 +1,5 @@
 #include "SegmentedModeToggle.h"
+#include "Skin.h"
 
 namespace gallium::editor
 {
@@ -28,8 +29,8 @@ void SegmentedModeToggle::setSelectedIndex (int newIndex, juce::NotificationType
 void SegmentedModeToggle::paint (juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
-    g.setColour (juce::Colour (0xff242430));
-    g.fillRoundedRectangle (bounds, bounds.getHeight() * 0.5f);
+    const auto& colours = gallium::skin::get().colours;
+    gallium::skin::drawToggleTrack (g, bounds);
 
     const int n = labels.size();
     if (n <= 0)
@@ -39,14 +40,13 @@ void SegmentedModeToggle::paint (juce::Graphics& g)
 
     auto highlight = juce::Rectangle<float> (segWidth * (float) selectedIndex, 0.0f, segWidth, bounds.getHeight())
                           .reduced (2.0f);
-    g.setColour (juce::Colour (0xff4fa3e0));
-    g.fillRoundedRectangle (highlight, highlight.getHeight() * 0.5f);
+    gallium::skin::drawToggleSelection (g, highlight);
 
     g.setFont (juce::Font (11.5f, juce::Font::bold));
     for (int i = 0; i < n; ++i)
     {
         auto segBounds = juce::Rectangle<float> (segWidth * (float) i, 0.0f, segWidth, bounds.getHeight());
-        g.setColour (i == selectedIndex ? juce::Colours::white : juce::Colours::lightgrey);
+        g.setColour (i == selectedIndex ? colours.toggleTextSelected : colours.toggleText);
         g.drawText (labels[i], segBounds, juce::Justification::centred);
     }
 }

@@ -49,6 +49,7 @@ public:
     void refreshFromMacro();
 
     void resized() override;
+    void paint (juce::Graphics& g) override;
 
     gallium::Macro& macro;
 
