@@ -8,7 +8,7 @@ namespace
     const Settings* activeSettings = nullptr;
 
     // Names as saved in the settings file, in enum order.
-    const juce::StringArray zoomCurveKeys    { "easeOut", "linear", "easeInOut", "exponential" };
+    const juce::StringArray zoomCurveKeys    { "easeOut", "linear", "easeInOut" }; // an unknown name (like the old "exponential") loads as the default
     const juce::StringArray scrollActionKeys { "zoom", "pan" };
 
     template <typename Enum>
@@ -19,21 +19,7 @@ namespace
     }
 }
 
-double applyZoomCurve (ZoomCurve curve, double t) noexcept
-{
-    t = juce::jlimit (0.0, 1.0, t);
-
-    switch (curve)
-    {
-        case ZoomCurve::linear:      return t;
-        case ZoomCurve::easeInOut:   return t < 0.5 ? 4.0 * t * t * t : 1.0 - std::pow (-2.0 * t + 2.0, 3.0) * 0.5;
-        case ZoomCurve::exponential: return t >= 1.0 ? 1.0 : 1.0 - std::pow (2.0, -10.0 * t);
-        case ZoomCurve::easeOut:
-        default:                     return 1.0 - std::pow (1.0 - t, 3.0);
-    }
-}
-
-juce::StringArray zoomCurveNames()    { return { "Ease out", "Linear", "Ease in and out", "Exponential" }; }
+juce::StringArray zoomCurveNames()    { return { "Ease out", "Linear", "Ease in and out" }; }
 juce::StringArray scrollActionNames() { return { "Zooms", "Pans (Ctrl/Cmd + scroll zooms)" }; }
 
 //==============================================================================

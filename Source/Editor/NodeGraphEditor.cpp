@@ -46,6 +46,7 @@ void NodeGraphEditor::refreshFromGraph()
 
 void NodeGraphEditor::setViewState (const ViewState& state)
 {
+    freezeZoom();
     currentZoom = targetZoom = juce::jlimit (minZoom, maxZoom, state.zoom);
     currentOrigin = targetOrigin = state.origin;
     applyTransform();
@@ -109,6 +110,7 @@ void NodeGraphEditor::mouseDown (const juce::MouseEvent& e)
     canvas.clearSelection();
 
     isPanning = true;
+    freezeZoom(); // a drag starts from exactly what's on screen
     panStartMouse = e.position;
     panStartOrigin = targetOrigin;
 }
@@ -140,12 +142,6 @@ void NodeGraphEditor::mouseDrag (const juce::MouseEvent& e)
     targetOrigin = panStartOrigin - worldDelta;
     currentOrigin = targetOrigin; // direct 1:1 while dragging -- no easing lag
 
-    if (isTimerRunning()) // finish any zoom glide now, so it doesn't fight the drag
-    {
-        stopTimer();
-        currentZoom = targetZoom;
-    }
-
     applyTransform();
 }
 
@@ -173,40 +169,46 @@ void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
                                         wheel.deltaY * wheelPanDistance / targetZoom);
         targetOrigin -= delta;
         currentOrigin -= delta;
-        glideStartOrigin -= delta;
+        anchorWorld -= delta;
         applyTransform();
         return;
     }
 
     const float direction = prefs.invertZoom ? -1.0f : 1.0f;
-    const float newTargetZoom =
-        juce::jlimit (minZoom, maxZoom, targetZoom * std::pow (2.0f, direction * wheel.deltaY * zoomSensitivity * (float) prefs.zoomSpeed));
+    targetZoom = juce::jlimit (minZoom, maxZoom,
+                               targetZoom * std::pow (2.0f, direction * wheel.deltaY * zoomSensitivity * (float) prefs.zoomSpeed));
 
-    // Keep whatever world point is currently under the mouse fixed on
-    // screen as zoom changes. Based on the *target* transform, not the
-    // currently-animating one, so a burst of scroll events composes
-    // correctly instead of fighting the in-progress easing.
-    const auto worldUnderMouse = targetOrigin + e.position / targetZoom;
-    targetZoom = newTargetZoom;
-    targetOrigin = worldUnderMouse - e.position / targetZoom;
+    // Anchor the zoom at the cursor, using what's on screen *now*: the world
+    // point under the cursor stays under it for the rest of the glide. A
+    // re-anchor mid-glide is seamless, since that point is already there.
+    anchorScreen = e.position;
+    anchorWorld = currentOrigin + e.position / currentZoom;
+    targetOrigin = anchorWorld - anchorScreen / targetZoom;
 
-    // A new glide from wherever the view is right now to the new target.
-    glideDurationMs = prefs.zoomSmoothness * gallium::settings::maxZoomGlideMs;
-    if (glideDurationMs < 1.0)
+    const double glideSeconds = prefs.zoomSmoothness * gallium::settings::maxZoomGlideMs / 1000.0;
+    if (glideSeconds < 0.001) // 0% smoothness: straight there
     {
-        stopTimer();
+        frameClock.reset();
+        zoomVelocity = 0.0;
         currentZoom = targetZoom;
         currentOrigin = targetOrigin;
         applyTransform();
         return;
     }
 
-    glideStartZoom = currentZoom;
-    glideStartOrigin = currentOrigin;
-    glideStartMs = juce::Time::getMillisecondCounterHiRes();
+    // Linear: a constant rate that covers what's left in one glide time.
+    linearZoomRate = std::abs (std::log ((double) targetZoom) - std::log ((double) currentZoom)) / glideSeconds;
 
-    if (! isTimerRunning())
-        startTimerHz (60);
+    if (frameClock == nullptr)
+    {
+        lastFrameSeconds = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+        frameClock = std::make_unique<juce::VBlankAttachment> (this, [this] (double timestampSeconds)
+        {
+            const double dt = juce::jlimit (0.0, 0.05, timestampSeconds - lastFrameSeconds); // a stall doesn't become a jump
+            lastFrameSeconds = timestampSeconds;
+            advanceZoom (dt);
+        });
+    }
 }
 
 bool NodeGraphEditor::keyPressed (const juce::KeyPress& key)
@@ -324,22 +326,63 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
         });
 }
 
-void NodeGraphEditor::timerCallback()
+void NodeGraphEditor::advanceZoom (double dt)
 {
-    const double t = glideDurationMs > 0.0 ? (juce::Time::getMillisecondCounterHiRes() - glideStartMs) / glideDurationMs : 1.0;
-    const auto p = (float) gallium::settings::applyZoomCurve (gallium::settings::get().zoomCurve, t);
+    // Everything happens in log-zoom, where equal ratios are equal distances.
+    const auto& prefs = gallium::settings::get();
+    const double glideSeconds = juce::jmax (0.001, prefs.zoomSmoothness * gallium::settings::maxZoomGlideMs / 1000.0);
+    const double target = std::log ((double) targetZoom);
+    double z = std::log ((double) currentZoom);
+    const double before = z;
 
-    currentZoom = glideStartZoom + (targetZoom - glideStartZoom) * p;
-    currentOrigin = glideStartOrigin + (targetOrigin - glideStartOrigin) * p;
-
-    if (t >= 1.0)
+    switch (prefs.zoomCurve)
     {
-        currentZoom = targetZoom;
-        currentOrigin = targetOrigin;
-        stopTimer();
+        case gallium::settings::ZoomCurve::linear:
+        {
+            const double step = linearZoomRate * dt;
+            z = std::abs (target - z) <= step ? target : z + (target > z ? step : -step);
+            zoomVelocity = dt > 0.0 ? (z - before) / dt : 0.0;
+            break;
+        }
+
+        case gallium::settings::ZoomCurve::easeInOut:
+        {
+            // A critically damped spring: starts and stops gently, and new
+            // notches change its speed smoothly. Settles (99%) in glideSeconds.
+            const double omega = 6.64 / glideSeconds;
+            const double x0 = z - target, v0 = zoomVelocity, decay = std::exp (-omega * dt);
+            z = target + (x0 + (v0 + omega * x0) * dt) * decay;
+            zoomVelocity = (v0 - omega * (v0 + omega * x0) * dt) * decay;
+            break;
+        }
+
+        case gallium::settings::ZoomCurve::easeOut:
+        default:
+        {
+            // Exponential approach: quick at first, settling gently. Settles (99%) in glideSeconds.
+            const double tau = glideSeconds / 4.6;
+            z = target + (z - target) * std::exp (-dt / tau);
+            zoomVelocity = dt > 0.0 ? (z - before) / dt : 0.0;
+            break;
+        }
     }
 
+    const bool settled = std::abs (target - z) < 1.0e-4 && std::abs (zoomVelocity) < 1.0e-2;
+    currentZoom = settled ? targetZoom : (float) std::exp (z);
+    currentOrigin = settled ? targetOrigin : anchorWorld - anchorScreen / currentZoom;
+
+    if (settled)
+        freezeZoom();
+
     applyTransform();
+}
+
+void NodeGraphEditor::freezeZoom()
+{
+    frameClock.reset();
+    zoomVelocity = 0.0;
+    targetZoom = currentZoom;
+    targetOrigin = currentOrigin;
 }
 
 void NodeGraphEditor::applyTransform()

@@ -63,7 +63,7 @@ public:
 
         smoothSlider.setRange (0.0, 1.0, 0.01);
         smoothSlider.onValueChange = [this] { set ([v = smoothSlider.getValue()] (auto& s) { s.zoomSmoothness = v; }); };
-        smoothSlider.setTooltip ("0% jumps straight to the new zoom; 100% glides there slowly");
+        smoothSlider.setTooltip ("0% jumps straight to the new zoom; 100% glides there over 0.6 seconds");
 
         for (auto* slider : { &speedSlider, &smoothSlider })
         {
@@ -75,7 +75,7 @@ public:
         }
 
         curveBox.addItemList (settings::zoomCurveNames(), 1);
-        curveBox.setTooltip ("The shape of the zoom glide (when smoothness is above 0%)");
+        curveBox.setTooltip ("How the zoom moves toward where you've scrolled (when smoothness is above 0%)");
         curveBox.onChange = [this]
         {
             set ([v = curveBox.getSelectedId() - 1] (auto& s) { s.zoomCurve = (settings::ZoomCurve) v; });

@@ -26,16 +26,25 @@ namespace gallium::editor
     supplies screen-space mouse/keyboard handling and the screen<->world
     conversion neither selection nor the add-node menu could do on its own.
 
-    Mouse-wheel zoom glides from the current view to a target view, always
-    zooming toward whatever world point is under the cursor (computed off
-    the *target* transform, not the mid-animation one, so a fast burst of
-    scroll events composes correctly). How far each scroll step zooms, how
-    long the glide takes (none at all at 0% smoothness), and its curve are
-    user settings (Settings.h), read on every scroll so changes apply at
-    once. Panning is intentionally *not* eased -- 1:1 with the mouse, since
-    a laggy drag feels disconnected in a way a laggy zoom doesn't. With the
-    "scroll wheel pans" setting, the wheel pans (instantly) and
-    Ctrl/Cmd + wheel zooms.
+    Mouse-wheel zoom glides toward a target zoom, with three properties that
+    together keep it smooth (see advanceZoom()):
+      - The point under the cursor stays put on *every* frame, not just at
+        the ends: the view's origin is derived from the current zoom and a
+        fixed anchor (a world point and the screen point it must stay at)
+        each frame, rather than gliding origin and zoom separately -- which
+        made the view swell away from its top-left corner mid-glide.
+      - The zoom follows its target continuously in log space: each wheel
+        notch moves the target, and the follower carries on from its
+        current speed instead of restarting a curve, so fast scrolling
+        flows rather than pulsing; equal ratios take equal time.
+      - Frames are driven by the display's refresh (juce::VBlankAttachment)
+        and stepped by the real time between them.
+    How far a notch zooms, how long the glide takes (none at 0%
+    smoothness) and how it moves are user settings (Settings.h), read every
+    frame. Panning is intentionally *not* eased -- 1:1 with the mouse,
+    since a laggy drag feels disconnected in a way a laggy zoom doesn't;
+    starting a drag freezes any glide where it is. With the "scroll wheel
+    pans" setting, the wheel pans (instantly) and Ctrl/Cmd + wheel zooms.
 
     All pan/zoom arithmetic here is done in *this* component's own local
     coordinates, and this component is deliberately never itself
@@ -54,8 +63,7 @@ namespace gallium::editor
     every direction rather than starting jammed into one corner of the
     canvas's valid (non-negative) coordinate range.
 */
-class NodeGraphEditor : public juce::Component,
-                         private juce::Timer
+class NodeGraphEditor : public juce::Component
 {
 public:
     NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChanged,
@@ -101,7 +109,10 @@ public:
     bool keyPressed (const juce::KeyPress& key) override;
 
 private:
-    void timerCallback() override;
+    /** One frame of the zoom glide, `seconds` after the last one. */
+    void advanceZoom (double seconds);
+    /** Stops any zoom glide where it is (the view doesn't move). */
+    void freezeZoom();
     void applyTransform();
     void showAddNodeMenu (juce::Point<float> screenPos);
 
@@ -129,10 +140,14 @@ private:
     float currentZoom = 1.0f;
     float targetZoom = 1.0f;
 
-    // The zoom glide in progress: where it started, when, and for how long.
-    float glideStartZoom = 1.0f;
-    juce::Point<float> glideStartOrigin;
-    double glideStartMs = 0.0, glideDurationMs = 0.0;
+    // The zoom glide. The anchor is a world point and the screen point it
+    // stays at while zooming (the cursor when the last notch arrived); the
+    // origin is derived from it and the current zoom every frame.
+    juce::Point<float> anchorWorld, anchorScreen;
+    double zoomVelocity = 0.0;     // log-zoom per second
+    double linearZoomRate = 0.0;   // log-zoom per second, for the Linear setting
+    double lastFrameSeconds = 0.0;
+    std::unique_ptr<juce::VBlankAttachment> frameClock; // only while gliding
 
     // World-space point currently at this component's local (0,0). See the
     // class comment above for why these default to the world's centre

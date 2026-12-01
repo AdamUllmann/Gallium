@@ -337,8 +337,8 @@ computer. **Reset to defaults** puts everything except the skin back.
 | **Show tooltips** | On | Shows a short explanation when you hover over a control. |
 | **Scroll wheel** | Zooms | **Pans** suits trackpads: scrolling moves around the canvas, and Ctrl+scroll (Cmd+scroll on macOS) zooms. |
 | **Zoom speed** | 100% | How far each scroll step zooms. |
-| **Zoom smoothness** | 60% | 0% jumps straight to the new zoom; 100% glides there over 0.6 seconds. |
-| **Zoom curve** | Ease out | The shape of that glide: **Ease out** starts fast and settles gently, **Linear** moves at a steady rate, **Ease in and out** starts and ends gently, **Exponential** snaps most of the way and then drifts in. |
+| **Zoom smoothness** | 60% | 0% jumps straight to the new zoom; 100% glides there over 0.6 seconds. Whatever the setting, the point under the cursor stays under it. |
+| **Zoom curve** | Ease out | How the zoom moves toward where you've scrolled: **Ease out** starts quickly and settles gently, **Linear** moves at a steady rate, **Ease in and out** starts and stops gently. |
 | **Invert zoom direction** | Off | Scrolling up zooms out instead of in. |
 | **Snap nodes to the grid when dragging** | Off | Dragged nodes land on a 16-pixel grid. A group keeps its spacing. |
 | **Ask before deleting nodes and macros** | On | Turn off to delete straight away. Deleting can't be undone. |

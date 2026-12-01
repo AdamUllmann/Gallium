@@ -19,7 +19,7 @@
 namespace gallium::settings
 {
 
-enum class ZoomCurve    { easeOut, linear, easeInOut, exponential };
+enum class ZoomCurve    { easeOut, linear, easeInOut };
 enum class ScrollAction { zoom, pan };
 
 struct Settings
@@ -31,8 +31,8 @@ struct Settings
     // -- Canvas ----------------------------------------------------------------
     ScrollAction scrollAction = ScrollAction::zoom; // pan: the wheel pans, Ctrl/Cmd + wheel zooms
     double zoomSpeed = 1.0;                   // 0.25 - 3.0: how far one scroll step zooms, relative to the original speed (1.0)
-    double zoomSmoothness = 0.6;              // 0 - 1: 0 jumps straight to the new zoom; 1 glides there over 0.6 s
-    ZoomCurve zoomCurve = ZoomCurve::easeOut; // the shape of that glide
+    double zoomSmoothness = 0.6;              // 0 - 1: 0 jumps straight to the new zoom; 1 settles over 0.6 s
+    ZoomCurve zoomCurve = ZoomCurve::easeOut; // how the zoom moves toward where you've scrolled to
     bool invertZoom = false;
     bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
 
@@ -44,11 +44,9 @@ struct Settings
 /** Ranges for the numeric settings, shared by the settings panel and loading. */
 inline constexpr double minZoomSpeed = 0.25, maxZoomSpeed = 3.0;
 
-/** Longest zoom glide, at 100% smoothness. 50% is about how zooming felt before this was adjustable. */
+/** How long a zoom takes to settle at 100% smoothness. 50% is about how
+    zooming felt before this was adjustable. See NodeGraphEditor::advanceZoom(). */
 inline constexpr double maxZoomGlideMs = 600.0;
-
-/** The zoom glide's progress for time t (0 - 1) on a curve. */
-double applyZoomCurve (ZoomCurve curve, double t) noexcept;
 
 juce::StringArray zoomCurveNames();      // in enum order, for display
 juce::StringArray scrollActionNames();   // in enum order, for display
