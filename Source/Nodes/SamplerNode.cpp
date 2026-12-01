@@ -10,8 +10,8 @@ SamplerNode::SamplerNode (juce::String nodeId)
       speedInput (addInput ("Speed")),
       startInput (addInput ("Start")),
       endInput (addInput ("End")),
-      audioOutputLeft (addOutput ("Left")),
-      audioOutputRight (addOutput ("Right"))
+      audioOutputLeft (addOutput ("Left", SignalKind::audio)),
+      audioOutputRight (addOutput ("Right", SignalKind::audio))
 {
     speedInput.constantValue = 1.0f; // 1.0 == the file's own natural speed
     startInput.constantValue = 0.0f; // the whole file, unmodified, until cropped

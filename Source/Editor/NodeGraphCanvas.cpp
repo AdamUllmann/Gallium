@@ -168,13 +168,14 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
     const bool showActivity = gallium::settings::get().cableActivity != gallium::settings::CableActivity::off;
     forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort&)
     {
-        float activity = -1.0f;
+        static const CableState silent;
+        const CableState* state = nullptr;
         if (showActivity)
         {
-            const auto it = cableLevels.find (&in);
-            activity = it != cableLevels.end() ? it->second : 0.0f;
+            const auto it = cableStates.find (&in);
+            state = it != cableStates.end() ? &it->second : &silent;
         }
-        drawCable (g, from, to, gallium::skin::get().colours.cable, activity);
+        drawCable (g, from, to, gallium::skin::get().colours.cable, state);
     });
 
     // The cable currently being dragged, if any.
@@ -196,7 +197,7 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
     // g.getClipBounds() is already in this component's local (world) space,
     // so this naturally stays cheap regardless of how far the view has
     // panned, and scales with the current zoom level automatically.
-    static constexpr int spacing = 32;
+    static constexpr int spacing = 32; // static: usable in the lambda below without a capture (MSVC requires one otherwise)
 
     const auto clip = g.getClipBounds();
     const int startX = (clip.getX() / spacing - 1) * spacing;
@@ -287,19 +288,50 @@ void NodeGraphCanvas::forEachCable (const std::function<void (juce::Point<float>
 namespace
 {
     constexpr float flowSpacing = 22.0f;  // px between the dots that travel along a lit cable
-    constexpr float flowSpeed = 40.0f;    // px per second
 
-    /** How lit a cable carrying this peak level looks: 0 below -80 dB, rising to 1 at 0 dB. */
-    float activityForLevel (float peak)
+    /** How brightly a cable carrying this peak level is lit: 0 below -80 dB, rising to 1 at 0 dB. */
+    float intensityForLevel (float peak)
     {
         if (! (peak > 1.0e-4f))
             return 0.0f;
         return juce::jlimit (0.0f, 1.0f, 0.25f + 0.75f * (20.0f * std::log10 (peak) + 60.0f) / 60.0f);
     }
+
+    /** How brightly a cable is lit: by loudness for sound, and a steady
+        middle brightness for a value (a frequency of 440 isn't "loud"). */
+    float intensityFor (float peak, bool isValue)
+    {
+        if (isValue)
+            return peak > 1.0e-4f ? 0.6f : 0.0f;
+        return intensityForLevel (peak);
+    }
+
+    /** The meter colour for a peak level, like a level meter's: the skin's
+        lit colour up to -24 dB, warming to cableLoud at 0 dB (full scale),
+        then to cableHot by +6 dB. Only sound is metered. */
+    juce::Colour meterColour (float peak)
+    {
+        const auto& c = gallium::skin::get().colours;
+        const float db = 20.0f * std::log10 (juce::jmax (peak, 1.0e-6f));
+
+        if (db <= -24.0f)
+            return c.cableLit;
+        if (db <= 0.0f)
+            return c.cableLit.interpolatedWith (c.cableLoud, (db + 24.0f) / 24.0f);
+        return c.cableLoud.interpolatedWith (c.cableHot, juce::jmin (1.0f, db / 6.0f));
+    }
 }
 
 void NodeGraphCanvas::timerCallback()
 {
+    // Cables are drawn at the thickness in Settings; redraw them all when it changes.
+    const double thickness = gallium::settings::get().cableThickness;
+    if (thickness != drawnCableThickness)
+    {
+        drawnCableThickness = thickness;
+        repaint();
+    }
+
     const auto mode = gallium::settings::get().cableActivity;
     const double now = juce::Time::getMillisecondCounterHiRes();
     const float dt = lastActivityTickMs > 0.0 ? (float) juce::jlimit (0.0, 0.1, (now - lastActivityTickMs) / 1000.0) : 0.0f;
@@ -307,81 +339,94 @@ void NodeGraphCanvas::timerCallback()
 
     if (mode == gallium::settings::CableActivity::off)
     {
-        if (! cableLevels.empty())
+        if (! cableStates.empty())
         {
-            cableLevels.clear();
+            cableStates.clear();
             repaint();
         }
         return;
     }
 
     const bool flowing = mode == gallium::settings::CableActivity::flow;
-    flowPhase = std::fmod (flowPhase + dt * flowSpeed, flowSpacing);
-
     const auto nowMs = juce::Time::getMillisecondCounter();
-    std::unordered_map<const gallium::InputPort*, float> next;
-    next.reserve (cableLevels.size());
+    std::unordered_map<const gallium::InputPort*, CableState> next;
+    next.reserve (cableStates.size());
 
     forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort& out)
     {
         // A level that hasn't been measured lately means the audio stopped.
         const bool fresh = nowMs - out.levelTimeMs.load (std::memory_order_relaxed) < 250;
-        const float target = fresh ? activityForLevel (out.level.load (std::memory_order_relaxed)) : 0.0f;
+        const float target = fresh ? out.level.load (std::memory_order_relaxed) : 0.0f;
 
-        const auto it = cableLevels.find (&in);
-        const float shown = it != cableLevels.end() ? it->second : 0.0f;
+        const auto it = cableStates.find (&in);
+        const CableState shown = it != cableStates.end() ? it->second : CableState();
 
-        // Lights up at once, fades out over a quarter of a second.
-        const float level = target >= shown ? target : shown + (target - shown) * juce::jmin (1.0f, dt / 0.25f);
-        next[&in] = level < 0.005f ? 0.0f : level;
+        // Rises at once, falls over about a quarter of a second, like a meter's ballistics.
+        CableState state;
+        state.value = out.carriesValue.load (std::memory_order_relaxed);
+        state.peak = target >= shown.peak ? target : shown.peak + (target - shown.peak) * juce::jmin (1.0f, dt / 0.25f);
+        if (state.peak < 1.0e-5f)
+            state.peak = 0.0f;
 
-        if (std::abs (level - shown) > 0.01f || (flowing && level > 0.02f))
+        // Louder signals flow faster: 18 px/s when faint, up to 70 px/s at full scale.
+        const float intensity = intensityFor (state.peak, state.value);
+        state.phase = std::fmod (shown.phase + dt * (18.0f + 52.0f * intensity), flowSpacing);
+        next[&in] = state;
+
+        const bool looksDifferent = state.value != shown.value
+                                 || std::abs (intensity - intensityFor (shown.peak, shown.value)) > 0.01f
+                                 || (! state.value && std::abs (state.peak - shown.peak) > 0.02f * juce::jmax (shown.peak, 0.05f));
+        if (looksDifferent || (flowing && intensity > 0.02f))
         {
             const auto bounds = juce::Rectangle<float> (from, to).getUnion (cablePath (from, to).getBounds());
-            repaint (bounds.expanded (10.0f).getSmallestIntegerContainer());
+            repaint (bounds.expanded (6.0f + 2.5f * gallium::skin::get().shape.cableWidth * (float) thickness).getSmallestIntegerContainer()); // room for the glow
         }
     });
 
-    cableLevels.swap (next);
+    cableStates.swap (next);
 }
 
-void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour, float activity) const
+void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour,
+                                  const CableState* state) const
 {
+    const float activity = state != nullptr ? intensityFor (state->peak, state->value) : -1.0f;
+    const auto meter = state == nullptr ? colour : state->value ? gallium::skin::get().colours.cableLit : meterColour (state->peak);
     const auto path = cablePath (from, to);
     const auto& skin = gallium::skin::get();
     const auto& shape = skin.shape;
     const auto stroke = [] (float w) { return juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); };
+    const float width = shape.cableWidth * (float) gallium::settings::get().cableThickness;
 
     // With activity: idle cables recede, lit ones take the lit colour and glow.
     const float lit = juce::jmax (0.0f, activity);
     if (activity >= 0.0f)
-        colour = colour.withMultipliedAlpha (shape.cableIdle).interpolatedWith (skin.colours.cableLit, lit);
+        colour = colour.withMultipliedAlpha (shape.cableIdle).interpolatedWith (meter, lit);
 
     // A dark outline so a cable reads over nodes and other cables, a soft
     // glow, then the cable.
     if (shape.cableOutline > 0.0f)
     {
         g.setColour (skin.colours.shadow.withMultipliedAlpha (shape.cableOutline * (activity >= 0.0f ? juce::jmax (shape.cableIdle, lit) : 1.0f)));
-        g.strokePath (path, stroke (shape.cableWidth + 2.5f));
+        g.strokePath (path, stroke (width + 2.5f));
     }
 
     const float glow = shape.cableGlow + shape.cableLitGlow * lit;
     if (glow > 0.0f)
     {
         g.setColour (colour.withMultipliedAlpha (juce::jmin (1.0f, glow)));
-        g.strokePath (path, stroke (shape.cableWidth * (3.0f + lit)));
+        g.strokePath (path, stroke (width * (3.0f + lit)));
     }
 
     g.setColour (colour);
-    g.strokePath (path, stroke (shape.cableWidth + lit * 0.5f));
+    g.strokePath (path, stroke (width + lit * 0.5f));
 
     // Dots travelling from the output to the input while a signal flows.
     if (lit > 0.02f && gallium::settings::get().cableActivity == gallium::settings::CableActivity::flow)
     {
         const float length = path.getLength();
-        const float r = shape.cableWidth * 0.5f + 1.2f;
-        g.setColour (skin.colours.cableLit.brighter (0.5f).withMultipliedAlpha (0.35f + 0.6f * lit));
-        for (float d = flowPhase; d < length; d += flowSpacing)
+        const float r = width * 0.5f + 1.2f;
+        g.setColour (meter.brighter (0.5f).withMultipliedAlpha (0.35f + 0.6f * lit));
+        for (float d = state->phase; d < length; d += flowSpacing)
         {
             const auto p = path.getPointAlongPath (d);
             g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);

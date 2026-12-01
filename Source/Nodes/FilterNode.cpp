@@ -10,7 +10,7 @@ FilterNode::FilterNode (juce::String nodeId)
       audioInput (addInput ("Audio In")),
       cutoffInput (addInput ("Cutoff")),
       resonanceInput (addInput ("Resonance")),
-      audioOutput (addOutput ("Out"))
+      audioOutput (addOutput ("Out", SignalKind::audio))
 {
     cutoffInput.constantValue = 1000.0f;
     resonanceInput.constantValue = 0.707f; // Butterworth Q -- maximally flat, no resonant peak

@@ -68,6 +68,7 @@ void SettingsManager::load()
     current.invertZoom     = f.getBoolValue ("invertZoom", d.invertZoom);
     current.snapToGrid     = f.getBoolValue ("snapToGrid", d.snapToGrid);
     current.cableActivity  = readChoice (f, "cableActivity", cableActivityKeys, d.cableActivity);
+    current.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, f.getDoubleValue ("cableThickness", d.cableThickness));
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
     current.showExplorer   = f.getBoolValue ("showExplorer", d.showExplorer);
 }
@@ -84,6 +85,7 @@ void SettingsManager::save()
     f.setValue ("invertZoom", current.invertZoom);
     f.setValue ("snapToGrid", current.snapToGrid);
     f.setValue ("cableActivity", cableActivityKeys[(int) current.cableActivity]);
+    f.setValue ("cableThickness", current.cableThickness);
     f.setValue ("confirmDeletes", current.confirmDeletes);
     f.setValue ("showExplorer", current.showExplorer);
     // Written to disk a moment later by PropertiesFile itself (and on
@@ -96,6 +98,7 @@ void SettingsManager::update (const std::function<void (Settings&)>& edit)
     edit (next);
     next.zoomSpeed = juce::jlimit (minZoomSpeed, maxZoomSpeed, next.zoomSpeed);
     next.zoomSmoothness = juce::jlimit (0.0, 1.0, next.zoomSmoothness);
+    next.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, next.cableThickness);
     current = next;
     save();
     sendChangeMessage();

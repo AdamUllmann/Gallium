@@ -99,6 +99,15 @@ private:
     juce::AudioBuffer<float> scratch; // backs constant/midi modes, and silence fallback
 };
 
+/** What an output carries, so the editor's cables know whether to meter it
+    like sound or show it as a value (a frequency, a cutoff, a 0 - 1 amount). */
+enum class SignalKind
+{
+    audio,  // sound: metered by loudness
+    value,  // a value to set something with, however big
+    either  // depends on what's patched in; GraphEngine works it out as it plays
+};
+
 /** One output socket on a node. Unlike inputs, an output may feed any number of inputs. */
 struct OutputPort
 {
@@ -112,6 +121,14 @@ struct OutputPort
     // read by the editor. If it hasn't been measured lately the audio has
     // stopped, and the editor treats the output as silent.
     std::atomic<float> level { 0.0f };
+
+    SignalKind kind = SignalKind::either;
+
+    // Whether it's carrying a value rather than sound: always for a value
+    // output, never for an audio one, and for an `either` output when it
+    // holds steady or goes past +12 dB (louder than sound plausibly gets,
+    // like a frequency in Hz). Written by GraphEngine alongside level.
+    std::atomic<bool> carriesValue { false };
     std::atomic<juce::uint32> levelTimeMs { 0 };
 
     void prepare (int maxBlockSize);
@@ -200,7 +217,7 @@ public:
 
 protected:
     InputPort& addInput (const juce::String& portName);
-    OutputPort& addOutput (const juce::String& portName);
+    OutputPort& addOutput (const juce::String& portName, SignalKind kind = SignalKind::either);
 
     double sampleRate = 44100.0;
     int maxBlockSize = 512;

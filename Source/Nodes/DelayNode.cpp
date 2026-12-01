@@ -11,7 +11,7 @@ DelayNode::DelayNode (juce::String nodeId)
     : Node (std::move (nodeId), "Delay"),
       audioInput (addInput ("In")),
       timeInput (addInput ("Time")),
-      audioOutput (addOutput ("Out"))
+      audioOutput (addOutput ("Out", SignalKind::audio))
 {
     timeInput.constantValue = 300.0f; // a clearly audible slap-delay default
 }

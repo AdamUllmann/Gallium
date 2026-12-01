@@ -66,7 +66,9 @@ namespace gallium::skin
     X (portIn,             0xffe0a030, "Input port dots") \
     X (portOut,            0xff4fa3e0, "Output port dots") \
     X (cable,              0xff7fb3e0, "Cables") \
-    X (cableLit,           0xffb8dcff, "A cable carrying a signal (see shape.cableIdle; Settings can turn this off)") \
+    X (cableLit,           0xffb8dcff, "A cable carrying quiet sound (up to -24 dB), or a value such as a frequency; see shape.cableIdle, and Settings to turn this off") \
+    X (cableLoud,          0xfff2c14e, "A cable carrying a full-scale signal (0 dB); cables blend toward it from -24 dB") \
+    X (cableHot,           0xffff5a4a, "A cable carrying sound louder than full scale (+6 dB and up), which would clip at Audio Out") \
     X (cableActive,        0xffffffff, "The cable being dragged") \
     X (display,            0xff1c1c22, "Background of scopes, spectra, filter curves, waveforms") \
     X (displayBorder,      0xff3c3c46, "Display outline") \
@@ -106,7 +108,7 @@ namespace gallium::skin
     X (knobTrack,        0.17f, 0.05f, 0.5f, "Wheel and flat knobs: track width, as a fraction of the knob's radius") \
     X (knobGlow,         0.22f, 0.0f, 1.0f, "Wheel and flat knobs: glow around the value arc (0 = none)") \
     X (sliderTrack,      4.0f, 1.0f, 10.0f, "Slider track width, px") \
-    X (cableWidth,       2.0f, 0.5f,  6.0f, "Cable width, px") \
+    X (cableWidth,       2.0f, 0.5f,  6.0f, "Cable width, px (Settings > Cable thickness scales it)") \
     X (cableOutline,     0.45f, 0.0f, 1.0f, "Dark outline under cables, so they read over nodes (0 = none)") \
     X (cableGlow,        0.14f, 0.0f, 1.0f, "Soft glow around cables (0 = none)") \
     X (cableIdle,        0.5f, 0.1f, 1.0f, "Opacity of a cable carrying no signal, so lit ones stand out (1 = no difference)") \

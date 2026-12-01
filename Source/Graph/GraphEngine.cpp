@@ -108,6 +108,16 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
             const auto held = out->level.load (std::memory_order_relaxed) * decay;
             out->level.store (std::isfinite (peak) ? juce::jmax (peak, held) : held, std::memory_order_relaxed);
             out->levelTimeMs.store (nowMs, std::memory_order_relaxed);
+
+            // An `either` output is a value if it holds steady (a constant,
+            // or a macro) or is far louder than sound gets. Silence says
+            // nothing either way, so it keeps what it was.
+            if (out->kind == SignalKind::either && peak > 1.0e-6f && std::isfinite (peak))
+            {
+                const auto range = juce::FloatVectorOperations::findMinAndMax (out->buffer.getReadPointer (0), ctx.numSamples);
+                const bool steady = range.getLength() <= 1.0e-5f * juce::jmax (1.0f, peak);
+                out->carriesValue.store (steady || peak > 4.0f, std::memory_order_relaxed);
+            }
         }
     }
 }

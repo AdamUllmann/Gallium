@@ -161,10 +161,20 @@ private:
 
     void drawBackgroundGrid (juce::Graphics& g) const;
 
-    /** Draws a cable. activity: how much signal it carries (0 - 1) for the
-        lit look, or below 0 for a plain cable (the one being dragged, or
-        with the cable-activity setting off). */
-    void drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour, float activity = -1.0f) const;
+    /** How a cable shows the signal it carries; see drawCable(). */
+    struct CableState
+    {
+        float peak = 0.0f;  // smoothed peak level, linear (1.0 = 0 dB, audio full scale)
+        float phase = 0.0f; // how far its flow dots have travelled, px
+        bool value = false; // carrying a value (a frequency, an amount) rather than sound: not metered
+    };
+
+    /** Draws a cable. With a state, it's drawn as a level meter: brighter
+        and warmer the louder its signal (meterColour()), with flow dots;
+        without one, plainly (the cable being dragged, or with the cable
+        setting off). */
+    void drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour,
+                    const CableState* state = nullptr) const;
     static juce::Path cablePath (juce::Point<float> from, juce::Point<float> to);
 
     /** Calls fn for every connection drawn on this canvas, with its end points. */
@@ -188,11 +198,10 @@ private:
     std::vector<gallium::Node*> marqueeBaseSelection; // snapshot taken by beginMarqueeSelect()
     std::vector<juce::Point<float>> groupDragStartPositions; // parallel to selectedNodes, snapshot taken by groupDragStarted()
 
-    // Cable activity: each connection's displayed level (0 - 1), keyed by
-    // the input it feeds, and how far the "flow" dots have travelled.
-    std::unordered_map<const gallium::InputPort*, float> cableLevels;
-    float flowPhase = 0.0f;
+    // Cable activity: each connection's displayed level and flow dots, keyed by the input it feeds.
+    std::unordered_map<const gallium::InputPort*, CableState> cableStates;
     double lastActivityTickMs = 0.0;
+    double drawnCableThickness = 1.0;
 
     /**
         What's currently being dragged. `anchor` is always the *fixed* end

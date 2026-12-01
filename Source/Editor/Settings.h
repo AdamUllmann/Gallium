@@ -32,8 +32,8 @@ struct Settings
     // -- Canvas ----------------------------------------------------------------
     ScrollAction scrollAction = ScrollAction::zoom; // pan: the wheel pans, Ctrl/Cmd + wheel zooms
     double zoomSpeed = 1.0;                   // 0.25 - 3.0: how far one scroll step zooms, relative to the original speed (1.0)
-    double zoomSmoothness = 0.6;              // 0 - 1: 0 jumps straight to the new zoom; 1 settles over 0.6 s
-    ZoomCurve zoomCurve = ZoomCurve::easeOut; // how the zoom moves toward where you've scrolled to
+    double zoomSmoothness = 0.75;             // 0 - 1: 0 jumps straight to the new zoom; 1 settles over 0.6 s
+    ZoomCurve zoomCurve = ZoomCurve::easeInOut; // how the zoom moves toward where you've scrolled to
     bool invertZoom = false;
     bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
     CableActivity cableActivity = CableActivity::flow; // cables carrying a signal light up (and show it moving)

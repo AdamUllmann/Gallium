@@ -125,10 +125,12 @@ InputPort& Node::addInput (const juce::String& portName)
     return *inputs.back();
 }
 
-OutputPort& Node::addOutput (const juce::String& portName)
+OutputPort& Node::addOutput (const juce::String& portName, SignalKind kind)
 {
     auto port = std::make_unique<OutputPort>();
     port->name = portName;
+    port->kind = kind;
+    port->carriesValue.store (kind == SignalKind::value);
     outputs.push_back (std::move (port));
     return *outputs.back();
 }

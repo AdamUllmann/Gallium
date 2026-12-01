@@ -18,7 +18,7 @@
     "nodeBody": "#140c22", "nodeTitle": "#1f1235", "nodeTitleText": "#f3eaff", "nodeBorder": "#4a2d78",
     "shadow": "#7a2aff",
     "portIn": "#ffd23f", "portOut": "#2ee6ff",
-    "cableLit": "#ffc2f7", "cable": "#ff4fd8", "cableActive": "#2ee6ff",
+    "cableLit": "#ffc2f7", "cableLoud": "#fff04d", "cableHot": "#ff3b5c", "cable": "#ff4fd8", "cableActive": "#2ee6ff",
     "display": "#0a0612", "displayBorder": "#4a2d78", "displayGrid": "#24163c", "displayText": "#8f7bb3",
     "trace": "#2ee6ff", "traceAlt": "#ff4fd8", "traceVector": "#b6ff3f",
     "menu": "#140c22", "menuBorder": "#4a2d78", "menuHighlight": "#3a1d5c", "menuText": "#f3eaff", "menuHeader": "#8f7bb3",

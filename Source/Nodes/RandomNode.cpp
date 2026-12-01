@@ -5,7 +5,7 @@ namespace gallium
 
 RandomNode::RandomNode (juce::String nodeId)
     : Node (std::move (nodeId), "Random"),
-      output (addOutput ("Out")),
+      output (addOutput ("Out", SignalKind::value)),
       randomGen ((juce::int64) id.hashCode() ^ (juce::int64) juce::Time::getMillisecondCounterHiRes())
 {
 }

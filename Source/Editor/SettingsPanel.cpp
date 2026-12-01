@@ -20,7 +20,7 @@ class SettingsPanel::Content : public juce::Component
 public:
     explicit Content (SettingsPanel& ownerPanel) : owner (ownerPanel)
     {
-        for (auto* l : { &skinLabel, &scrollLabel, &speedLabel, &smoothLabel, &curveLabel, &cableLabel })
+        for (auto* l : { &skinLabel, &scrollLabel, &speedLabel, &smoothLabel, &curveLabel, &cableLabel, &thicknessLabel })
         {
             l->setFont (juce::Font (juce::FontOptions (13.5f)));
             addAndMakeVisible (*l);
@@ -65,7 +65,12 @@ public:
         smoothSlider.onValueChange = [this] { set ([v = smoothSlider.getValue()] (auto& s) { s.zoomSmoothness = v; }); };
         smoothSlider.setTooltip ("0% jumps straight to the new zoom; 100% glides there over 0.6 seconds");
 
-        for (auto* slider : { &speedSlider, &smoothSlider })
+        thicknessSlider.setRange (settings::minCableThickness, settings::maxCableThickness, 0.05);
+        thicknessSlider.setSkewFactorFromMidPoint (1.0);
+        thicknessSlider.onValueChange = [this] { set ([v = thicknessSlider.getValue()] (auto& s) { s.cableThickness = v; }); };
+        thicknessSlider.setTooltip ("How thick cables are drawn. 100% is the skin's own width");
+
+        for (auto* slider : { &speedSlider, &smoothSlider, &thicknessSlider })
         {
             slider->setSliderStyle (juce::Slider::LinearHorizontal);
             slider->setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
@@ -130,6 +135,7 @@ public:
         curveBox.setSelectedId ((int) s.zoomCurve + 1, juce::dontSendNotification);
         curveBox.setEnabled (s.zoomSmoothness > 0.0);
         cableBox.setSelectedId ((int) s.cableActivity + 1, juce::dontSendNotification);
+        thicknessSlider.setValue (s.cableThickness, juce::dontSendNotification);
         invertToggle.setToggleState (s.invertZoom, juce::dontSendNotification);
         snapToggle.setToggleState (s.snapToGrid, juce::dontSendNotification);
         confirmToggle.setToggleState (s.confirmDeletes, juce::dontSendNotification);
@@ -192,6 +198,7 @@ public:
         labelled (smoothLabel, smoothSlider, 0);
         labelled (curveLabel, curveBox, 220);
         labelled (cableLabel, cableBox, 260);
+        labelled (thicknessLabel, thicknessSlider, 0);
         toggle (invertToggle);
         toggle (snapToggle);
 
@@ -233,12 +240,12 @@ private:
 
     juce::Label skinLabel { {}, "Skin" }, scrollLabel { {}, "Scroll wheel" }, speedLabel { {}, "Zoom speed" },
                 smoothLabel { {}, "Zoom smoothness" }, curveLabel { {}, "Zoom curve" },
-                cableLabel { {}, "Cables with a signal" };
+                cableLabel { {}, "Cables with a signal" }, thicknessLabel { {}, "Cable thickness" };
     juce::ComboBox skinBox, scrollBox, curveBox, cableBox;
     juce::StringArray skinIds; // skinBox item id - 1 -> skin id
     juce::TextButton duplicateButton { "Duplicate..." }, editButton { "Edit file" },
                      installButton { "Install..." }, folderButton { "Open folder" };
-    juce::Slider speedSlider, smoothSlider;
+    juce::Slider speedSlider, smoothSlider, thicknessSlider;
     juce::ToggleButton tooltipsToggle { "Show tooltips" },
                        invertToggle { "Invert zoom direction" },
                        snapToggle { "Snap nodes to the grid when dragging" },

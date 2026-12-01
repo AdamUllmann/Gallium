@@ -11,7 +11,7 @@ RangeNode::RangeNode (juce::String nodeId)
       minInput (addInput ("Min")),
       maxInput (addInput ("Max")),
       midInput (addInput ("Mid")),
-      output (addOutput ("Out"))
+      output (addOutput ("Out", SignalKind::value))
 {
     minInput.constantValue = 0.0f;
     maxInput.constantValue = 1.0f;

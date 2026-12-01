@@ -162,7 +162,9 @@ licence lets you share it.
 | `portIn` | `#e0a030` | Input port dots |
 | `portOut` | `#4fa3e0` | Output port dots |
 | `cable` | `#7fb3e0` | Cables |
-| `cableLit` | `#b8dcff` | A cable carrying a signal (see shape.cableIdle; Settings can turn this off) |
+| `cableLit` | `#b8dcff` | A cable carrying quiet sound (up to -24 dB), or a value such as a frequency; see shape.cableIdle, and Settings to turn this off |
+| `cableLoud` | `#f2c14e` | A cable carrying a full-scale signal (0 dB); cables blend toward it from -24 dB |
+| `cableHot` | `#ff5a4a` | A cable carrying sound louder than full scale (+6 dB and up), which would clip at Audio Out |
 | `cableActive` | `#ffffff` | The cable being dragged |
 | `display` | `#1c1c22` | Background of scopes, spectra, filter curves, waveforms |
 | `displayBorder` | `#3c3c46` | Display outline |
@@ -208,7 +210,7 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `knobTrack` | 0.17 | 0.05 – 0.5 | Wheel and flat knobs: track width, as a fraction of the knob's radius |
 | `knobGlow` | 0.22 | 0 – 1 | Wheel and flat knobs: glow around the value arc (0 = none) |
 | `sliderTrack` | 4 | 1 – 10 | Slider track width, px |
-| `cableWidth` | 2 | 0.5 – 6 | Cable width, px |
+| `cableWidth` | 2 | 0.5 – 6 | Cable width, px (Settings > Cable thickness scales it) |
 | `cableOutline` | 0.45 | 0 – 1 | Dark outline under cables, so they read over nodes (0 = none) |
 | `cableGlow` | 0.14 | 0 – 1 | Soft glow around cables (0 = none) |
 | `cableIdle` | 0.5 | 0.1 – 1 | Opacity of a cable carrying no signal, so lit ones stand out (1 = no difference) |

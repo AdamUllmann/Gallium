@@ -13,7 +13,7 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       frequencyInput (addInput ("Frequency")),
       detuneInput (addInput ("Detune")),
       phaseInput (addInput ("Phase")),
-      audioOutput (addOutput ("Out"))
+      audioOutput (addOutput ("Out", SignalKind::audio))
 {
     frequencyInput.constantValue = 440.0f;
     // detuneInput and phaseInput both deliberately left at InputPort's
