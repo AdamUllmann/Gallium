@@ -30,7 +30,11 @@ void setSliderCaption (juce::Slider& slider, const juce::String& caption);
     same height.
 
     Components can ask for a variant through their properties:
-      - "skinRole" on a button: "primary", "delete", "swatch", "open", "current"
+      - "skinRole" on a button: "primary", "delete", "swatch", "open", "current",
+        "toolbar" (borderless, with an optional icon; tinted while toggled on),
+        "crumb" / "crumbCurrent" (breadcrumb parts: plain text, the current one bright),
+        "addTile" (a dashed outline, for "add another" placeholders)
+      - "icon" on a toolbar button: "sidebar", "new", "open", "save" or "gear"
       - "skinColour" on a label: the key of a skin colour for its text ("textDim", ...)
       - "caption" on a slider: see setSliderCaption()
       - "fontSize" on a drop-down: its text size, when the default (which grows with its height) is too big
@@ -61,6 +65,7 @@ public:
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour& backgroundColour,
                                bool isMouseOverButton, bool isButtonDown) override;
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool isMouseOverButton, bool isButtonDown) override;
+    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
     void drawTickBox (juce::Graphics&, juce::Component&, float x, float y, float w, float h,
                       bool ticked, bool isEnabled, bool isMouseOverButton, bool isButtonDown) override;
 
@@ -84,6 +89,7 @@ public:
 
 private:
     void drawSliderCaption (juce::Graphics&, juce::Slider&);
+    void drawToolbarIcon (juce::Graphics&, const juce::String& icon, juce::Rectangle<float> area, juce::Colour);
 
     juce::Typeface::Ptr interRegular, interSemiBold, interItalic;  // built in, loaded once
     juce::Typeface::Ptr regular, bold, italic;                     // the active skin's; null = use `family`

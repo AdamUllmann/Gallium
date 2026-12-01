@@ -555,6 +555,56 @@ void GalliumLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& 
     if (role == "delete" && s.style.deleteButton == skin::DeleteStyle::plain && ! isMouseOverButton && ! isButtonDown)
         return;
 
+    // Breadcrumb parts: just text (drawButtonText); a faint pill on hover.
+    if (role == "crumb" || role == "crumbCurrent")
+    {
+        if (role == "crumb" && (isMouseOverButton || isButtonDown))
+        {
+            const auto r = button.getLocalBounds().toFloat().reduced (1.0f, 3.0f);
+            g.setColour (s.colours.toggleText.withMultipliedAlpha (isButtonDown ? 0.16f : 0.09f));
+            g.fillRoundedRectangle (r, juce::jmin (s.shape.controlCorner, r.getHeight() * 0.5f));
+        }
+        return;
+    }
+
+    // A toolbar button: no fill or outline of its own (it has an icon and
+    // text, drawn in drawButtonText); a soft fill on hover, an accent tint while on.
+    if (role == "toolbar")
+    {
+        const auto box = button.getLocalBounds().toFloat().reduced (0.0f, 1.0f);
+        const float c = juce::jmin (s.shape.controlCorner, box.getHeight() * 0.5f);
+        if (button.getToggleState())
+        {
+            g.setColour (s.colours.accent.withMultipliedAlpha (0.16f));
+            g.fillRoundedRectangle (box, c);
+        }
+        if (isMouseOverButton || isButtonDown)
+        {
+            g.setColour (s.colours.toggleText.withMultipliedAlpha (isButtonDown ? 0.18f : 0.1f));
+            g.fillRoundedRectangle (box, c);
+        }
+        return;
+    }
+
+    if (role == "addTile")
+    {
+        const auto tile = button.getLocalBounds().toFloat().reduced (1.0f);
+        const float c = juce::jmin (s.shape.controlCorner, tile.getWidth() * 0.5f);
+        if (isMouseOverButton || isButtonDown)
+        {
+            g.setColour (s.colours.toggleText.withMultipliedAlpha (isButtonDown ? 0.16f : 0.08f));
+            g.fillRoundedRectangle (tile, c);
+        }
+
+        juce::Path outline, dashed;
+        outline.addRoundedRectangle (tile, c);
+        const float dashes[] = { 4.0f, 3.0f };
+        juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dashes, 2);
+        g.setColour (s.colours.buttonBorder.withMultipliedAlpha (button.isEnabled() ? (isMouseOverButton ? 1.0f : 0.7f) : 0.3f));
+        g.fillPath (dashed);
+        return;
+    }
+
     auto base = backgroundColour;
     if (role == "primary")      base = s.colours.buttonPrimary;
     else if (role == "open")    base = s.colours.subgraphButton;
@@ -600,6 +650,43 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
     if (role == "delete")
         colour = isMouseOverButton ? s.colours.accentText : s.colours.textSecondary;
 
+    if (role == "toolbar" || role == "crumb" || role == "crumbCurrent" || role == "addTile")
+    {
+        const bool on = role == "toolbar" && button.getToggleState();
+        colour = on ? s.colours.accent.brighter (0.25f) : (isMouseOverButton ? s.colours.text : s.colours.textSecondary);
+        if (role == "crumb")
+            colour = isMouseOverButton ? s.colours.text : s.colours.textDim;
+        if (role == "crumbCurrent")
+            colour = s.colours.text;
+        if (role == "addTile")
+            colour = isMouseOverButton ? s.colours.text : s.colours.textDim;
+        colour = colour.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.4f);
+
+        const auto font = getTextButtonFont (button, button.getHeight());
+        g.setFont (font);
+        auto area = button.getLocalBounds().reduced (6, 0);
+
+        // An optional icon before the text ("icon" property).
+        const auto icon = button.getProperties().getWithDefault ("icon", juce::var()).toString();
+        if (icon.isNotEmpty())
+        {
+            const float textW = juce::GlyphArrangement::getStringWidth (font, button.getButtonText());
+            const float iconSize = 12.0f, gap = 6.0f;
+            const float total = iconSize + gap + textW;
+            const float x0 = (float) area.getCentreX() - total * 0.5f;
+            const auto box = juce::Rectangle<float> (x0, (float) area.getCentreY() - iconSize * 0.5f, iconSize, iconSize);
+            drawToolbarIcon (g, icon, box, on ? s.colours.accent.brighter (0.25f) : colour.withMultipliedAlpha (0.85f));
+            g.setColour (colour);
+            g.drawText (button.getButtonText(), juce::Rectangle<float> (x0 + iconSize + gap, (float) area.getY(), textW + 2.0f, (float) area.getHeight()),
+                        juce::Justification::centredLeft, false);
+            return;
+        }
+
+        g.setColour (colour);
+        g.drawFittedText (button.getButtonText(), area, juce::Justification::centred, 1, 0.8f);
+        return;
+    }
+
     g.setColour (colour.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
 
     // A delete button's "x" is drawn as a cross, centred.
@@ -630,6 +717,77 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
     if (textWidth > 0)
         g.drawFittedText (button.getButtonText(), leftIndent, yIndent, textWidth, button.getHeight() - yIndent * 2,
                           juce::Justification::centred, 2);
+}
+
+void GalliumLookAndFeel::drawToolbarIcon (juce::Graphics& g, const juce::String& icon, juce::Rectangle<float> r, juce::Colour colour)
+{
+    // Small line icons, drawn so they scale with the skin's colours.
+    juce::Path p;
+    const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
+
+    if (icon == "sidebar")
+    {
+        p.addRoundedRectangle (r.reduced (0.5f), 2.0f);
+        p.startNewSubPath (x + w * 0.38f, y + 0.5f);
+        p.lineTo (x + w * 0.38f, y + h - 0.5f);
+    }
+    else if (icon == "new")
+    {
+        p.startNewSubPath (x + w * 0.5f, y + 1.0f);
+        p.lineTo (x + w * 0.5f, y + h - 1.0f);
+        p.startNewSubPath (x + 1.0f, y + h * 0.5f);
+        p.lineTo (x + w - 1.0f, y + h * 0.5f);
+    }
+    else if (icon == "open")
+    {
+        p.startNewSubPath (x + 0.5f, y + h * 0.2f);
+        p.lineTo (x + w * 0.4f, y + h * 0.2f);
+        p.lineTo (x + w * 0.52f, y + h * 0.34f);
+        p.lineTo (x + w - 0.5f, y + h * 0.34f);
+        p.lineTo (x + w - 0.5f, y + h * 0.88f);
+        p.lineTo (x + 0.5f, y + h * 0.88f);
+        p.closeSubPath();
+    }
+    else if (icon == "save")
+    {
+        p.startNewSubPath (x + w * 0.5f, y + 0.5f);
+        p.lineTo (x + w * 0.5f, y + h * 0.62f);
+        p.startNewSubPath (x + w * 0.24f, y + h * 0.38f);
+        p.lineTo (x + w * 0.5f, y + h * 0.64f);
+        p.lineTo (x + w * 0.76f, y + h * 0.38f);
+        p.startNewSubPath (x + 0.5f, y + h * 0.7f);
+        p.lineTo (x + 0.5f, y + h - 0.5f);
+        p.lineTo (x + w - 0.5f, y + h - 0.5f);
+        p.lineTo (x + w - 0.5f, y + h * 0.7f);
+    }
+    else if (icon == "gear")
+    {
+        const auto c = r.getCentre();
+        const float outer = w * 0.5f, inner = w * 0.3f;
+        for (int i = 0; i < 8; ++i)
+        {
+            const float a = juce::MathConstants<float>::twoPi * (float) i / 8.0f;
+            p.startNewSubPath (c + juce::Point<float> (std::sin (a), -std::cos (a)) * (inner + 1.0f));
+            p.lineTo (c + juce::Point<float> (std::sin (a), -std::cos (a)) * outer);
+        }
+        p.addEllipse (juce::Rectangle<float> (inner * 2.0f, inner * 2.0f).withCentre (c));
+    }
+
+    g.setColour (colour);
+    g.strokePath (p, juce::PathStrokeType (1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+juce::Font GalliumLookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonHeight)
+{
+    const auto role = roleOf (button);
+    if (role == "toolbar" || role == "crumbCurrent")
+        return juce::Font (juce::FontOptions (12.5f, juce::Font::bold));
+    if (role == "crumb")
+        return juce::Font (juce::FontOptions (12.5f));
+    if (role == "addTile")
+        return juce::Font (juce::FontOptions (18.0f));
+
+    return LookAndFeel_V4::getTextButtonFont (button, buttonHeight);
 }
 
 void GalliumLookAndFeel::drawTickBox (juce::Graphics& g, juce::Component&, float x, float y, float w, float h,

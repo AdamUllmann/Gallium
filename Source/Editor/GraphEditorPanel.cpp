@@ -1,4 +1,5 @@
 #include "GraphEditorPanel.h"
+#include "Skin.h"
 #include "../Graph/GraphText.h"
 #include "../Graph/GraphState.h"
 #include "../Graph/DefaultPatch.h"
@@ -46,8 +47,7 @@ public:
 
             auto b = std::make_unique<juce::TextButton> (name);
             const bool isLast = depth == path.size();
-            if (isLast)
-                b->getProperties().set ("skinRole", "current");
+            b->getProperties().set ("skinRole", isLast ? "crumbCurrent" : "crumb");
             b->setTooltip (isLast ? "The graph you're editing" : "Go back up to this graph");
             b->onClick = [this, prefix] { owner.showGraphAsync (prefix); };
             addAndMakeVisible (*b);
@@ -68,7 +68,7 @@ public:
                 separators[sepIndex++]->setBounds (area.removeFromLeft (14));
 
             auto& b = *buttons[i];
-            const int w = juce::jmin (220, b.getBestWidthForHeight (area.getHeight()) + 16);
+            const int w = juce::jmin (220, b.getBestWidthForHeight (area.getHeight()) - 8);
             b.setBounds (area.removeFromLeft (juce::jmin (w, area.getWidth())));
         }
     }
@@ -122,6 +122,16 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     settingsButton.setTooltip ("Skins, zooming and other settings for every project");
     settingsButton.onClick = [this] { settingsPanel.show(); };
     addAndMakeVisible (settingsButton);
+
+    // Toolbar buttons: borderless, each with a small icon (GalliumLookAndFeel).
+    const std::pair<juce::TextButton*, const char*> toolbarIcons[] = {
+        { &explorerButton, "sidebar" }, { &newButton, "new" }, { &loadFileButton, "open" },
+        { &saveFileButton, "save" }, { &settingsButton, "gear" } };
+    for (const auto& [button, icon] : toolbarIcons)
+    {
+        button->getProperties().set ("skinRole", "toolbar");
+        button->getProperties().set ("icon", icon);
+    }
 
     addAndMakeVisible (modeToggle);
     modeToggle.setTextMode (false, false); // explicit initial state: Nodes, no animation -- see ModeToggle.h, its logical and visual defaults don't agree on their own
@@ -415,22 +425,25 @@ void GraphEditorPanel::showError (const juce::String& title, const juce::String&
 
 void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
 {
-    modeToggle.setBounds (row.removeFromRight (140));
-    row.removeFromRight (8);
-    settingsButton.setBounds (row.removeFromRight (72));
+    // Every control is 26px tall, centred in the bar.
+    row = row.withSizeKeepingCentre (row.getWidth(), 26);
+
+    modeToggle.setBounds (row.removeFromRight (124));
+    row.removeFromRight (10);
+    settingsButton.setBounds (row.removeFromRight (92));
     row.removeFromRight (8);
 
-    explorerButton.setBounds (row.removeFromLeft (64));
-    row.removeFromLeft (10);
-    newButton.setBounds (row.removeFromLeft (52));
-    row.removeFromLeft (6);
-    loadFileButton.setBounds (row.removeFromLeft (52));
-    row.removeFromLeft (6);
-    saveFileButton.setBounds (row.removeFromLeft (56));
+    explorerButton.setBounds (row.removeFromLeft (84));
+    row.removeFromLeft (8);
+    newButton.setBounds (row.removeFromLeft (64));
+    row.removeFromLeft (2);
+    loadFileButton.setBounds (row.removeFromLeft (66));
+    row.removeFromLeft (2);
+    saveFileButton.setBounds (row.removeFromLeft (64));
     row.removeFromLeft (14);
 
     statusLabel.setBounds (row.removeFromRight (juce::jmin (260, row.getWidth() / 3)));
-    breadcrumb->setBounds (row.reduced (0, 4));
+    breadcrumb->setBounds (row);
 }
 
 void GraphEditorPanel::resized()
@@ -439,7 +452,7 @@ void GraphEditorPanel::resized()
     settingsPanel.setBounds (getLocalBounds());
 
     auto area = getLocalBounds();
-    layoutToolbar (area.removeFromTop (36));
+    layoutToolbar (area.removeFromTop (30));
     area.removeFromTop (8);
 
     if (explorerVisible)
