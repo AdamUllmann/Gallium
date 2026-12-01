@@ -173,6 +173,7 @@ licence lets you share it.
 | `trace` | `#4fa3e0` | Main trace: filter curve, spectrum, waveform, right scope channel |
 | `traceAlt` | `#e0a030` | Second trace: left scope channel |
 | `traceVector` | `#4fd0a0` | Vector (XY) scope trace |
+| `playhead` | `#f4f6fa` | The Sampler's playhead on its waveform |
 | `menu` | `#26262e` | Pop-up menu background |
 | `menuBorder` | `#45454f` | Pop-up menu outline |
 | `menuHighlight` | `#2f4a66` | Highlighted menu item |

@@ -20,7 +20,7 @@
     "portIn": "#d98a12", "portOut": "#2f80c8",
     "cableLit": "#1565c8", "cableLoud": "#c98500", "cableHot": "#d0332a", "cable": "#4a90d0", "cableActive": "#1c1e23",
     "display": "#f7f8fa", "displayBorder": "#c9cdd5", "displayGrid": "#e1e4e9", "displayText": "#7d828d",
-    "trace": "#2f80c8", "traceAlt": "#d98a12", "traceVector": "#1fa77a",
+    "trace": "#2f80c8", "traceAlt": "#d98a12", "traceVector": "#1fa77a", "playhead": "#1c1e23",
     "menu": "#ffffff", "menuBorder": "#c3c7d0", "menuHighlight": "#dceaf8", "menuText": "#1c1e23", "menuHeader": "#7d828d",
     "tooltip": "#ffffff", "scrollbar": "#c3c7d0", "overlay": "#1c1e2366", "dialog": "#ffffff"
   },

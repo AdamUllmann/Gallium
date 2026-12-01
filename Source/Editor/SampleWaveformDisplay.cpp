@@ -13,13 +13,16 @@ SampleWaveformDisplay::SampleWaveformDisplay (gallium::SamplerNode& samplerNode,
 {
     // Only the markers take the mouse -- see hitTest().
     setInterceptsMouseClicks (true, false);
-    setTooltip ("Drag a marker to move Start or End");
-    startTimerHz (20);
+    setTooltip ("Drag a marker to move Start or End, or the playhead to jump to another spot");
+    timerRate = 20;
+    startTimerHz (timerRate);
 }
 
 SampleWaveformDisplay::~SampleWaveformDisplay()
 {
     stopTimer();
+    if (dragging == Marker::playhead)
+        sampler.holdPlayheads (false); // closed mid-drag: don't leave the sound held
 }
 
 void SampleWaveformDisplay::refreshSample()
@@ -85,8 +88,42 @@ void SampleWaveformDisplay::resized()
     rebuildSummary();
 }
 
+bool SampleWaveformDisplay::updatePlayheads()
+{
+    std::vector<float> now;
+    if (! summary.empty())
+        for (const auto& p : sampler.playheads)
+            if (const float v = p.load (std::memory_order_relaxed); v >= 0.0f)
+                now.push_back (v);
+
+    if (dragging == Marker::playhead && now.empty())
+    {
+        // The sound stopped (or the sample changed) while held: let go.
+        sampler.holdPlayheads (false);
+        dragging = Marker::none;
+    }
+
+    bool changed = now.size() != playheads.size();
+    for (size_t i = 0; ! changed && i < now.size(); ++i)
+        changed = std::abs (now[i] - playheads[i]) * (float) getWidth() >= 0.5f;
+
+    playheads = std::move (now);
+    return changed;
+}
+
 void SampleWaveformDisplay::timerCallback()
 {
+    // Smooth while a playhead moves, relaxed otherwise.
+    const bool moving = updatePlayheads();
+    const int wantedRate = playheads.empty() ? 20 : 60;
+    if (wantedRate != timerRate)
+    {
+        timerRate = wantedRate;
+        startTimerHz (timerRate);
+    }
+    if (moving)
+        repaint();
+
     const float start = (float) startSlider.getValue();
     const float end = (float) endSlider.getValue();
 
@@ -196,7 +233,49 @@ void SampleWaveformDisplay::paint (juce::Graphics& g)
         g.fillRoundedRectangle (juce::jlimit (bounds.getX(), bounds.getRight() - tabW, x - tabW * 0.5f), bounds.getY() + 1.0f, tabW, tabH, 1.5f);
     }
 
+    // Playheads: a line with a small triangle at the bottom (the markers'
+    // tabs are at the top). A grabbed one is drawn where it's being dragged.
+    if (! playheads.empty())
+    {
+        const bool grabbed = dragging == Marker::playhead;
+        const bool active = grabbed || (dragging == Marker::none && hovered == Marker::playhead);
+        const auto colour = skin.colours.playhead;
+
+        std::vector<float> xs;
+        if (grabbed)
+            xs.push_back (xFor (heldPlayheadValue));
+        else
+            for (const float v : playheads)
+                xs.push_back (xFor (v));
+
+        for (const float x : xs)
+        {
+            if (active)
+            {
+                g.setColour (colour.withMultipliedAlpha (0.14f));
+                g.fillRect (juce::Rectangle<float> (x - 5.0f, bounds.getY(), 10.0f, bounds.getHeight()));
+            }
+
+            g.setColour (colour.withMultipliedAlpha (active ? 1.0f : 0.85f));
+            g.fillRect (juce::Rectangle<float> (x - (active ? 1.0f : 0.75f), bounds.getY(), active ? 2.0f : 1.5f, bounds.getHeight()));
+
+            const float half = active ? 5.0f : 4.0f, h = active ? 6.0f : 5.0f, bottom = bounds.getBottom() - 1.0f;
+            const float cx = juce::jlimit (bounds.getX() + half, bounds.getRight() - half, x);
+            juce::Path tri;
+            tri.addTriangle (cx - half, bottom, cx + half, bottom, cx, bottom - h);
+            g.fillPath (tri);
+        }
+    }
+
     gallium::skin::drawDisplayBorder (g, bounds, corner);
+}
+
+float SampleWaveformDisplay::playheadValueAt (float x) const
+{
+    const double start = juce::jlimit (0.0, 1.0, startSlider.getValue());
+    const double end = juce::jlimit (0.0, 1.0, endSlider.getValue());
+    const double v = getWidth() > 0 ? (double) x / (double) getWidth() : 0.0;
+    return (float) juce::jlimit (juce::jmin (start, end), juce::jmax (start, end), v);
 }
 
 // -- Dragging the markers ----------------------------------------------------
@@ -217,10 +296,30 @@ SampleWaveformDisplay::Marker SampleWaveformDisplay::markerAt (float x) const
     const bool startOk = startSlider.canBeEdited() && std::abs (x - startX) <= grab;
     const bool endOk = endSlider.canBeEdited() && std::abs (x - endX) <= grab;
 
+    // A playhead wins over a marker when it's the nearer of the two.
+    const float toPlayhead = distanceToPlayhead (x);
+    if (toPlayhead <= grab
+        && (! startOk || toPlayhead < std::abs (x - startX))
+        && (! endOk || toPlayhead < std::abs (x - endX)))
+        return Marker::playhead;
+
+    // While it plays, anywhere else on the waveform grabs the playhead too
+    // (a moving line is hard to catch), jumping it to where you pressed.
+    if (! startOk && ! endOk && ! playheads.empty())
+        return Marker::playhead;
+
     if (startOk && endOk)
         return std::abs (startX - endX) < 2.0f ? Marker::both
                                                : (std::abs (x - startX) <= std::abs (x - endX) ? Marker::start : Marker::end);
     return startOk ? Marker::start : (endOk ? Marker::end : Marker::none);
+}
+
+float SampleWaveformDisplay::distanceToPlayhead (float x) const
+{
+    float nearest = 1.0e9f;
+    for (const float v : playheads)
+        nearest = juce::jmin (nearest, std::abs (x - xFor (v)));
+    return nearest;
 }
 
 bool SampleWaveformDisplay::hitTest (int x, int)
@@ -231,7 +330,9 @@ bool SampleWaveformDisplay::hitTest (int x, int)
 
 void SampleWaveformDisplay::mouseMove (const juce::MouseEvent& e)
 {
-    const auto m = markerAt (e.position.x);
+    auto m = markerAt (e.position.x);
+    if (m == Marker::playhead && distanceToPlayhead (e.position.x) > 7.0f)
+        m = Marker::none; // can still be pressed to jump there, but only a playhead you're on lights up
     if (m != hovered)
     {
         hovered = m;
@@ -254,12 +355,29 @@ void SampleWaveformDisplay::mouseDown (const juce::MouseEvent& e)
     dragging = markerAt (e.position.x);
     dragStarted = false;
     dragDownX = e.position.x;
+
+    if (dragging == Marker::playhead)
+    {
+        // Hold the sound and move it to where you pressed; it plays on from wherever it's let go.
+        sampler.holdPlayheads (true);
+        heldPlayheadValue = playheadValueAt (e.position.x);
+        sampler.seekPlayheads (heldPlayheadValue);
+        repaint();
+    }
 }
 
 void SampleWaveformDisplay::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragging == Marker::none)
         return;
+
+    if (dragging == Marker::playhead)
+    {
+        heldPlayheadValue = playheadValueAt (e.position.x);
+        sampler.seekPlayheads (heldPlayheadValue);
+        repaint();
+        return;
+    }
 
     if (! dragStarted)
     {
@@ -281,6 +399,9 @@ void SampleWaveformDisplay::mouseDrag (const juce::MouseEvent& e)
 
 void SampleWaveformDisplay::mouseUp (const juce::MouseEvent& e)
 {
+    if (dragging == Marker::playhead)
+        sampler.holdPlayheads (false);
+
     dragging = Marker::none;
     dragStarted = false;
     hovered = markerAt (e.position.x);

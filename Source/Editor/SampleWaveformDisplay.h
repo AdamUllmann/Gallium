@@ -45,7 +45,17 @@ namespace gallium::editor
     is claimed by the drag; and a marker whose input is driven by a cable
     or MIDI can't be grabbed, just as its slider is disabled. Only the
     area right around a marker takes the mouse (hitTest()), so dragging
-    anywhere else on the waveform still moves the node.
+    anywhere else on the waveform still moves the node -- except while the
+    sample plays, when pressing anywhere else grabs the playhead (below).
+
+    While the sample plays, a playhead for each voice playing it (Play, a
+    MIDI note, each Poly voice) moves across the waveform, polled from
+    SamplerNode::playheads. Grabbing one (or pressing anywhere on the
+    waveform but a marker, since a moving line is hard to catch) jumps
+    there and holds every voice where it is,
+    silently (SamplerNode::holdPlayheads()); dragging moves them all
+    (seekPlayheads()), within Start - End; letting go carries on playing
+    from there.
 */
 class SampleWaveformDisplay : public juce::Component,
                                public juce::SettableTooltipClient,
@@ -74,7 +84,7 @@ public:
 
 private:
     // `both`: the markers sit on top of each other; the drag's direction picks one.
-    enum class Marker { none, start, end, both };
+    enum class Marker { none, start, end, both, playhead };
 
     void timerCallback() override;
     void rebuildSummary();
@@ -82,6 +92,11 @@ private:
     float xFor (double value) const;
     Marker markerAt (float x) const;
     MacroLinkableSlider& sliderFor (Marker m) { return m == Marker::start ? startSlider : endSlider; }
+
+    /** Reads the sampler's playheads into `playheads`; true if any changed enough to redraw. */
+    bool updatePlayheads();
+    float playheadValueAt (float x) const; // file fraction for an x, kept within Start - End
+    float distanceToPlayhead (float x) const; // px to the nearest playhead (huge when none)
 
     gallium::SamplerNode& sampler;
     MacroLinkableSlider& startSlider;
@@ -91,6 +106,11 @@ private:
     Marker dragging = Marker::none;
     bool dragStarted = false;   // past the small threshold that separates a drag from a click
     float dragDownX = 0.0f;
+
+    // Where each playing voice is (file fraction), as last drawn; empty when nothing plays.
+    std::vector<float> playheads;
+    float heldPlayheadValue = 0.0f; // where a grabbed playhead is drawn while dragged
+    int timerRate = 0;
 
     // One {min, max} pair per horizontal pixel column, at whatever
     // width rebuildSummary() last actually ran for -- see

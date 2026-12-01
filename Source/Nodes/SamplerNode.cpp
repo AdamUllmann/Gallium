@@ -17,6 +17,9 @@ SamplerNode::SamplerNode (juce::String nodeId)
     startInput.constantValue = 0.0f; // the whole file, unmodified, until cropped
     endInput.constantValue = 1.0f;
 
+    for (auto& p : playheads)
+        p.store (-1.0f); // nothing playing yet
+
     // Registered once, here, rather than lazily inside loadFile() -- this
     // constructor already only ever runs once per node instance, on the
     // message thread, so there's no meaningful benefit to deferring it,
@@ -131,13 +134,22 @@ float SamplerNode::readInterpolated (const juce::AudioBuffer<float>& buffer, int
 
 void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double engineSampleRate,
                                  float speedMultiplier, bool loopNow, double gateIncrement,
-                                 int cropStartFrame, int cropLengthFrames,
+                                 int cropStartFrame, int cropLengthFrames, bool holding,
                                  float& outL, float& outR) const noexcept
 {
     if (! voice.active)
         return;
 
-    const double target = voice.held ? 1.0 : 0.0;
+    // A seek, or the playhead being held, fades the voice out first, so
+    // the jump (or the pause) doesn't click; the seek lands once it's silent.
+    const bool quiet = holding || voice.pendingSeek >= 0.0;
+    if (voice.pendingSeek >= 0.0 && voice.gateEnvelope <= 0.0)
+    {
+        voice.readPosition = voice.pendingSeek;
+        voice.pendingSeek = -1.0;
+    }
+
+    const double target = voice.held && ! quiet ? 1.0 : 0.0;
     if (voice.gateEnvelope < target)
         voice.gateEnvelope = juce::jmin (target, voice.gateEnvelope + gateIncrement);
     else if (voice.gateEnvelope > target)
@@ -151,6 +163,9 @@ void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double
     const float g = (float) voice.gateEnvelope;
     outL += l * g;
     outR += r * g;
+
+    if (holding)
+        return; // stays where it is, and stays active, until released
 
     const double increment = (sample.sampleRate / engineSampleRate) * (double) speedMultiplier;
     voice.readPosition += increment;
@@ -246,6 +261,9 @@ void SamplerNode::process (const BlockContext& ctx)
 
     if (sample == nullptr || sample->numFrames <= 0)
     {
+        seekRequest.store (-1.0f);
+        for (auto& p : playheads)
+            p.store (-1.0f, std::memory_order_relaxed);
         audioOutputLeft.buffer.clear (0, ctx.numSamples);
         audioOutputRight.buffer.clear (0, ctx.numSamples);
         return;
@@ -291,6 +309,11 @@ void SamplerNode::process (const BlockContext& ctx)
     }
     if (doManualStop)
         manualVoice.held = false;
+
+    // -- The playhead: a drag on the waveform holds every voice in place
+    // and moves them all to where it's dropped (see seekPlayheads()) --
+    const bool holding = playheadsHeld.load();
+    const float seekTo = seekRequest.exchange (-1.0f);
 
     // -- MIDI: pitch bend resolved once a block, like every other
     // MIDI-derived value in this engine (see MidiState.h's own comment) --
@@ -345,6 +368,18 @@ void SamplerNode::process (const BlockContext& ctx)
             polyVoiceSpeedRatio[(size_t) v] = noteNumberToSpeedRatio (polyVoices[(size_t) v].noteNumber, midiPitchBend);
     }
 
+    if (seekTo >= 0.0f)
+    {
+        const double target = juce::jlimit (0.0, (double) cropLengthFrames - 1.0,
+                                            (double) seekTo * sample->numFrames - cropStartFrame);
+        for (auto* v : { &manualVoice, &midiVoice })
+            if (v->active)
+                v->pendingSeek = target;
+        for (auto& v : polyVoices)
+            if (v.active)
+                v.pendingSeek = target;
+    }
+
     // -- Per-sample render: every active voice's own gated, interpolated
     // read summed together, unscaled by how many are sounding at once --
     // the same "a chord is supposed to come out louder" reasoning
@@ -359,22 +394,36 @@ void SamplerNode::process (const BlockContext& ctx)
         const float baseSpeed = juce::jlimit (minSpeed, maxSpeed, speedValues[i]);
 
         advanceVoice (manualVoice, *sample, ctx.sampleRate, baseSpeed, loopNow, gateIncrement,
-                       cropStartFrame, cropLengthFrames, l, r);
+                       cropStartFrame, cropLengthFrames, holding, l, r);
 
         if (followMidi && ! poly)
             advanceVoice (midiVoice, *sample, ctx.sampleRate,
                            juce::jlimit (minSpeed, maxSpeed, baseSpeed * midiVoiceSpeedRatio),
-                           loopNow, gateIncrement, cropStartFrame, cropLengthFrames, l, r);
+                           loopNow, gateIncrement, cropStartFrame, cropLengthFrames, holding, l, r);
 
         if (poly)
             for (int v = 0; v < maxPolyVoices; ++v)
                 advanceVoice (polyVoices[(size_t) v], *sample, ctx.sampleRate,
                                juce::jlimit (minSpeed, maxSpeed, baseSpeed * polyVoiceSpeedRatio[(size_t) v]),
-                               loopNow, gateIncrement, cropStartFrame, cropLengthFrames, l, r);
+                               loopNow, gateIncrement, cropStartFrame, cropLengthFrames, holding, l, r);
 
         outL[i] = l;
         outR[i] = r;
     }
+
+    // Publish where each voice is for the waveform's playheads (-1: not playing).
+    static_assert (maxPlayheads == 2 + maxPolyVoices);
+    const auto publish = [&] (int index, const Voice& v)
+    {
+        const bool playing = v.active && (v.held || v.gateEnvelope > 0.0 || holding);
+        const double position = v.pendingSeek >= 0.0 ? v.pendingSeek : v.readPosition;
+        playheads[(size_t) index].store (playing ? (float) ((cropStartFrame + position) / sample->numFrames) : -1.0f,
+                                         std::memory_order_relaxed);
+    };
+    publish (0, manualVoice);
+    publish (1, midiVoice);
+    for (int v = 0; v < maxPolyVoices; ++v)
+        publish (2 + v, polyVoices[(size_t) v]);
 
     // Fully free any Poly voice that finished fading out after release --
     // see updatePolyVoices()'s own comment on why this doesn't happen

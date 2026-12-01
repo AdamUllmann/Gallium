@@ -77,6 +77,7 @@ namespace gallium::skin
     X (trace,              0xff4fa3e0, "Main trace: filter curve, spectrum, waveform, right scope channel") \
     X (traceAlt,           0xffe0a030, "Second trace: left scope channel") \
     X (traceVector,        0xff4fd0a0, "Vector (XY) scope trace") \
+    X (playhead,           0xfff4f6fa, "The Sampler's playhead on its waveform") \
     X (menu,               0xff26262e, "Pop-up menu background") \
     X (menuBorder,         0xff45454f, "Pop-up menu outline") \
     X (menuHighlight,      0xff2f4a66, "Highlighted menu item") \

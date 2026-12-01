@@ -139,6 +139,24 @@ public:
     void triggerManualPlay() noexcept { manualPlayRequested = true; }
     void triggerManualStop() noexcept { manualStopRequested = true; }
 
+    // -- The playhead, shown and dragged on the node's waveform ----------
+    // One per voice that's playing (Play, the MIDI voice, each Poly
+    // voice): where it is, as a fraction of the whole file (the same
+    // scale as Start and End), or -1 when that voice isn't playing.
+    // Written by process() once a block.
+    static constexpr int maxPlayheads = 2 + 8; // manual + MIDI + maxPolyVoices (checked in SamplerNode.cpp)
+    std::array<std::atomic<float>, (size_t) maxPlayheads> playheads;
+
+    /** Moves every playing voice to `fileFraction` (0 - 1 across the
+        whole file, kept within Start - End), with a quick fade around
+        the jump so it doesn't click. Applied on the next block. */
+    void seekPlayheads (float fileFraction) noexcept { seekRequest.store (fileFraction); }
+
+    /** While held, every playing voice fades out and stays where it is
+        (so the playhead can be dragged without it running off); when
+        released they carry on from wherever they were moved to. */
+    void holdPlayheads (bool shouldHold) noexcept { playheadsHeld.store (shouldHold); }
+
     std::atomic<bool> loop { false };
 
     // See this class's own header comment on what MIDI adds. Off by
@@ -185,6 +203,7 @@ public:
 
     // See this class's own header comment on Poly mode.
     static constexpr int maxPolyVoices = 8;
+
 
     // The note MIDI pitch-tracking treats as "unmodified speed" (middle
     // C) -- see this class's own header comment on why this is a fixed
@@ -261,6 +280,7 @@ private:
         double gateEnvelope = 0.0;
         int noteNumber = -1; // Poly voices only
         uint64_t assignedAtCounter = 0; // Poly voices only -- stealing order, see updatePolyVoices()
+        double pendingSeek = -1.0; // crop-relative position to jump to once faded out (seekPlayheads()); -1 = none
     };
 
     // Advances `voice` by exactly one sample against `sample`, at
@@ -290,7 +310,7 @@ private:
     // two are computed from the Start/End InputPorts each block.
     void advanceVoice (Voice& voice, const LoadedSample& sample, double engineSampleRate,
                         float speedMultiplier, bool loopNow, double gateIncrement,
-                        int cropStartFrame, int cropLengthFrames,
+                        int cropStartFrame, int cropLengthFrames, bool holding,
                         float& outL, float& outR) const noexcept;
 
     // Linearly interpolated single-channel read at a fractional frame
@@ -343,6 +363,9 @@ private:
 
     std::atomic<bool> manualPlayRequested { false };
     std::atomic<bool> manualStopRequested { false };
+
+    std::atomic<float> seekRequest { -1.0f }; // see seekPlayheads()
+    std::atomic<bool> playheadsHeld { false }; // see holdPlayheads()
 };
 
 } // namespace gallium

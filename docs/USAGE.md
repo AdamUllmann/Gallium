@@ -224,6 +224,15 @@ bottom of the waveform shows the macro's range, and dragging the marker slides
 that whole range. If a macro is armed, dragging a marker assigns it. A marker
 whose input is driven by a cable or MIDI is faded and can't be dragged.
 
+While the sample plays, a white playhead (the line with a triangle at the
+bottom) moves across the waveform to show where it's playing, one for each
+copy that's sounding (Play, a MIDI note, each Poly voice). To move it, press
+on the playhead, or anywhere on the waveform except a marker, and drag. The
+sound pauses while you hold it and carries on from wherever you let go. The
+playhead stays between Start and End, and moves every copy that's playing to
+the same spot. When nothing is playing, dragging the waveform moves the node
+as usual.
+
 To play it from the keyboard, tick **Follow MIDI**. Middle C plays it at normal
 speed and other keys transpose it. Then:
 
