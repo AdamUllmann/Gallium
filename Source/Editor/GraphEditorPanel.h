@@ -7,6 +7,7 @@
 #include "ConfirmationOverlay.h"
 #include "GraphExplorer.h"
 #include "SkinManager.h"
+#include "SettingsPanel.h"
 #include "../Graph/Project.h"
 #include "../MacroParameterPool.h"
 
@@ -108,7 +109,6 @@ private:
     void performLoad (const juce::File& file);
 
     void showSaveMenu();
-    void showSkinMenu();
     void requestNewSkin();
     void showInstallSkinChooser();
     void showGraphMenu (const gallium::GraphPath& path, juce::Point<int> screenPos);
@@ -154,7 +154,8 @@ private:
     juce::TextButton saveFileButton { "Save" };
     std::unique_ptr<Breadcrumb> breadcrumb;
     juce::Label statusLabel;
-    juce::TextButton skinButton { "Skin" };
+    juce::TextButton settingsButton { "Settings" };
+    SettingsPanel settingsPanel;
 
     juce::SharedResourcePointer<gallium::skin::SkinManager> skins;
     bool showingSkinWarning = false;

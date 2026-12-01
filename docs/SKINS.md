@@ -9,9 +9,9 @@ it is. Every control stays where it is and works the same in every skin.
 
 ## Choosing a skin
 
-Click **Skin**, at the top right, and pick one.
+Click **Settings**, at the top right, and pick one under **Skin**.
 
-![The Skin menu](images/skin-menu.png)
+![The Settings window](images/settings.png)
 
 Gallium remembers your choice for every project and every instance of
 the plugin. It's a setting on your computer, not part of a patch.
@@ -29,12 +29,12 @@ Gallium comes with five skins:
 ## Making your own
 
 1. Pick the skin closest to what you want.
-2. Click **Skin → New skin from "…"** and give it a name. Gallium saves
-   a copy with every setting written out, and offers to open it.
+2. In **Settings**, click **Duplicate…** and give it a name. Gallium
+   saves a copy with every setting written out, and offers to open it.
 3. Edit the file in any text editor. **Gallium updates each time you
    save it**, so you can keep both side by side.
 
-To open it again later, select it and click **Skin → Edit this skin's file**.
+To open it again later, select it in Settings and click **Edit file**.
 
 A skin file only needs the settings it changes. This one is Midnight
 with orange accents:
@@ -65,7 +65,7 @@ stays on screen until you fix it.
 ## Where skins are kept
 
 Your skins are the `.json` files in the **Gallium/Skins** folder in your
-Documents folder. **Skin → Open skins folder** opens it.
+Documents folder. **Open folder**, in Settings, opens it.
 
 | System | Folder |
 |---|---|
@@ -76,7 +76,7 @@ Documents folder. **Skin → Open skins folder** opens it.
 ## Sharing skins
 
 A skin is one file, so you can send it to anyone. To use a skin someone
-sent you, click **Skin → Install a skin file…** and choose it. Gallium
+sent you, click **Install…** in Settings and choose it. Gallium
 copies it into your skins folder and switches to it. You can also just
 put the file in the folder yourself.
 
@@ -91,7 +91,7 @@ A skin file is a JSON object. Only `format` is required.
 |---|---|
 | `format` | Always `"gallium-skin"`. |
 | `version` | `1`. |
-| `name` | The name shown in the Skin menu. Defaults to the file name. |
+| `name` | The name shown in Settings. Defaults to the file name. |
 | `author`, `description` | Optional. For people reading the file. |
 | `base` | The skin this one starts from: a built-in or one of yours, by name. Defaults to Dark. |
 | `font` | The typeface; see below. |
@@ -235,7 +235,7 @@ The colour a node's title takes (see `style.nodeTitle`).
 
 - **Adding a built-in skin:** put its `.json` file in `Resources/Skins`
   and re-run CMake. It's compiled into the plugin and appears in the
-  Skin menu. Built-in skins are listed with Dark first; the order of the
+  skin list. Built-in skins are listed with Dark first; the order of the
   others is set in `Source/Editor/SkinManager.cpp`.
 - **Adding a setting:** add a line to one of the tables at the top of
   `Source/Editor/Skin.h` (colours, categories or shape), then read it in

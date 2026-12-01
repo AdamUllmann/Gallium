@@ -1,4 +1,5 @@
 #include "NodeGraphEditor.h"
+#include "Settings.h"
 #include "Skin.h"
 #include "../Graph/NodeTypes.h"
 #include "../Graph/Project.h"
@@ -139,6 +140,12 @@ void NodeGraphEditor::mouseDrag (const juce::MouseEvent& e)
     targetOrigin = panStartOrigin - worldDelta;
     currentOrigin = targetOrigin; // direct 1:1 while dragging -- no easing lag
 
+    if (isTimerRunning()) // finish any zoom glide now, so it doesn't fight the drag
+    {
+        stopTimer();
+        currentZoom = targetZoom;
+    }
+
     applyTransform();
 }
 
@@ -156,8 +163,24 @@ void NodeGraphEditor::mouseUp (const juce::MouseEvent&)
 
 void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
+    const auto& prefs = gallium::settings::get();
+
+    if (prefs.scrollAction == gallium::settings::ScrollAction::pan && ! e.mods.isCommandDown())
+    {
+        // Pan instantly, by the same amount whatever the zoom; shift a
+        // zoom glide in progress along with it so the two don't fight.
+        const juce::Point<float> delta (wheel.deltaX * wheelPanDistance / targetZoom,
+                                        wheel.deltaY * wheelPanDistance / targetZoom);
+        targetOrigin -= delta;
+        currentOrigin -= delta;
+        glideStartOrigin -= delta;
+        applyTransform();
+        return;
+    }
+
+    const float direction = prefs.invertZoom ? -1.0f : 1.0f;
     const float newTargetZoom =
-        juce::jlimit (minZoom, maxZoom, targetZoom * std::pow (2.0f, wheel.deltaY * zoomSensitivity));
+        juce::jlimit (minZoom, maxZoom, targetZoom * std::pow (2.0f, direction * wheel.deltaY * zoomSensitivity * (float) prefs.zoomSpeed));
 
     // Keep whatever world point is currently under the mouse fixed on
     // screen as zoom changes. Based on the *target* transform, not the
@@ -167,7 +190,23 @@ void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
     targetZoom = newTargetZoom;
     targetOrigin = worldUnderMouse - e.position / targetZoom;
 
-    startTimerHz (60);
+    // A new glide from wherever the view is right now to the new target.
+    glideDurationMs = prefs.zoomSmoothness * gallium::settings::maxZoomGlideMs;
+    if (glideDurationMs < 1.0)
+    {
+        stopTimer();
+        currentZoom = targetZoom;
+        currentOrigin = targetOrigin;
+        applyTransform();
+        return;
+    }
+
+    glideStartZoom = currentZoom;
+    glideStartOrigin = currentOrigin;
+    glideStartMs = juce::Time::getMillisecondCounterHiRes();
+
+    if (! isTimerRunning())
+        startTimerHz (60);
 }
 
 bool NodeGraphEditor::keyPressed (const juce::KeyPress& key)
@@ -287,13 +326,13 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
 
 void NodeGraphEditor::timerCallback()
 {
-    currentZoom += (targetZoom - currentZoom) * easing;
-    currentOrigin += (targetOrigin - currentOrigin) * easing;
+    const double t = glideDurationMs > 0.0 ? (juce::Time::getMillisecondCounterHiRes() - glideStartMs) / glideDurationMs : 1.0;
+    const auto p = (float) gallium::settings::applyZoomCurve (gallium::settings::get().zoomCurve, t);
 
-    const bool zoomSettled = std::abs (targetZoom - currentZoom) < 0.001f;
-    const bool originSettled = currentOrigin.getDistanceFrom (targetOrigin) < 0.05f;
+    currentZoom = glideStartZoom + (targetZoom - glideStartZoom) * p;
+    currentOrigin = glideStartOrigin + (targetOrigin - glideStartOrigin) * p;
 
-    if (zoomSettled && originSettled)
+    if (t >= 1.0)
     {
         currentZoom = targetZoom;
         currentOrigin = targetOrigin;

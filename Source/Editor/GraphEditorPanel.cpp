@@ -89,7 +89,8 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
 {
     explorerButton.setTooltip ("Show or hide the graph explorer");
     explorerButton.setClickingTogglesState (true);
-    explorerButton.setToggleState (true, juce::dontSendNotification);
+    explorerVisible = gallium::settings::get().showExplorer;
+    explorerButton.setToggleState (explorerVisible, juce::dontSendNotification);
     explorerButton.onClick = [this]
     {
         explorerVisible = explorerButton.getToggleState();
@@ -118,9 +119,9 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     statusLabel.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (statusLabel);
 
-    skinButton.setTooltip ("Change how Gallium looks, or make your own skin");
-    skinButton.onClick = [this] { showSkinMenu(); };
-    addAndMakeVisible (skinButton);
+    settingsButton.setTooltip ("Skins, zooming and other settings for every project");
+    settingsButton.onClick = [this] { settingsPanel.show(); };
+    addAndMakeVisible (settingsButton);
 
     addAndMakeVisible (modeToggle);
     modeToggle.setTextMode (false, false); // explicit initial state: Nodes, no animation -- see ModeToggle.h, its logical and visual defaults don't agree on their own
@@ -135,7 +136,8 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     explorer.onNavigate = [this] (const gallium::GraphPath& path) { showGraph (path); };
     explorer.onGraphContextMenu = [this] (const gallium::GraphPath& path, juce::Point<int> pos) { showGraphMenu (path, pos); };
     explorer.onSavedGraphContextMenu = [this] (const juce::String& id, juce::Point<int> pos) { showSavedGraphMenu (id, pos); };
-    addAndMakeVisible (explorer);
+    addChildComponent (explorer);
+    explorer.setVisible (explorerVisible); // see the "open the graph explorer" setting
 
     textEditor.setMultiLine (true, true);
     textEditor.setReturnKeyStartsNewLine (true);
@@ -151,6 +153,10 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     errorLabel.setJustificationType (juce::Justification::topLeft);
     errorLabel.getProperties().set ("skinColour", "danger");
     addChildComponent (errorLabel);
+
+    settingsPanel.onNewSkin = [this] { requestNewSkin(); };
+    settingsPanel.onInstallSkin = [this] { showInstallSkinChooser(); };
+    addChildComponent (settingsPanel);  // over everything but the dialogs it opens; starts hidden
 
     addChildComponent (confirmOverlay); // last: on top when shown; starts hidden
 
@@ -351,60 +357,6 @@ void GraphEditorPanel::skinChanged()
     }
 }
 
-void GraphEditorPanel::showSkinMenu()
-{
-    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
-    auto choose = [safeThis] (const juce::String& id)
-    {
-        return [safeThis, id] { if (safeThis != nullptr) safeThis->skins->select (id); };
-    };
-
-    juce::PopupMenu menu;
-    const auto list = skins->getSkins();
-    const auto& activeId = skins->getActiveId();
-
-    menu.addSectionHeader ("Built-in skins");
-    for (const auto& e : list)
-        if (e.builtIn)
-            menu.addItem (e.name, true, e.id == activeId, choose (e.id));
-
-    menu.addSectionHeader ("Your skins");
-    bool anyUserSkins = false;
-    for (const auto& e : list)
-    {
-        if (e.builtIn)
-            continue;
-        menu.addItem (e.name, true, e.id == activeId, choose (e.id));
-        anyUserSkins = true;
-    }
-    if (! anyUserSkins)
-        menu.addItem ("None yet", false, false, nullptr);
-
-    menu.addSeparator();
-    menu.addItem ("New skin from \"" + skins->getActive().name + "\"...", [safeThis]
-    {
-        if (safeThis != nullptr)
-            safeThis->requestNewSkin();
-    });
-    menu.addItem ("Edit this skin's file", ! skins->isActiveBuiltIn(), false, [safeThis]
-    {
-        if (safeThis != nullptr)
-            safeThis->skins->getActiveFile().startAsProcess();
-    });
-    menu.addItem ("Install a skin file...", [safeThis]
-    {
-        if (safeThis != nullptr)
-            safeThis->showInstallSkinChooser();
-    });
-    menu.addItem ("Open skins folder", [safeThis]
-    {
-        if (safeThis != nullptr)
-            safeThis->skins->getSkinsFolder().startAsProcess();
-    });
-
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (skinButton));
-}
-
 void GraphEditorPanel::requestNewSkin()
 {
     const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
@@ -465,7 +417,7 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
 {
     modeToggle.setBounds (row.removeFromRight (140));
     row.removeFromRight (8);
-    skinButton.setBounds (row.removeFromRight (52));
+    settingsButton.setBounds (row.removeFromRight (72));
     row.removeFromRight (8);
 
     explorerButton.setBounds (row.removeFromLeft (64));
@@ -484,6 +436,7 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
 void GraphEditorPanel::resized()
 {
     confirmOverlay.setBounds (getLocalBounds());
+    settingsPanel.setBounds (getLocalBounds());
 
     auto area = getLocalBounds();
     layoutToolbar (area.removeFromTop (36));
@@ -525,18 +478,26 @@ void GraphEditorPanel::requestDeleteMacro (const juce::String& macroId, const ju
 {
     pendingMacroDeleteId = macroId;
 
+    auto deleteIt = [this] (bool confirmed)
+    {
+        if (confirmed && macroToolbar != nullptr)
+            macroToolbar->deleteMacroConfirmed (pendingMacroDeleteId);
+        pendingMacroDeleteId.clear();
+    };
+
+    if (! gallium::settings::get().confirmDeletes)
+    {
+        deleteIt (true);
+        return;
+    }
+
     confirmOverlay.show (
         "Delete macro \"" + macroName + "\"?",
         isInSubgraph()
             ? "Every parameter attached to it reverts to its own plain value, and its knob disappears from this graph's Subgraph node (along with anything wired into it). This can't be undone."
             : "Every parameter currently attached to this macro reverts to its own plain constant value and default colour. This can't be undone.",
         "Delete",
-        [this] (bool confirmed)
-        {
-            if (confirmed && macroToolbar != nullptr)
-                macroToolbar->deleteMacroConfirmed (pendingMacroDeleteId);
-            pendingMacroDeleteId.clear();
-        });
+        deleteIt);
 }
 
 void GraphEditorPanel::requestDeleteNode (const juce::String& nodeId, const juce::String& nodeName)
@@ -556,18 +517,24 @@ void GraphEditorPanel::requestDeleteNode (const juce::String& nodeId, const juce
             detail = "The saved graph stays in the project (Saved Graphs in the explorer); only this node and its connections are removed.";
     }
 
-    confirmOverlay.show (
-        "Delete \"" + title + "\"?", detail, "Delete",
-        [this] (bool confirmed)
+    auto deleteIt = [this] (bool confirmed)
+    {
+        if (confirmed && nodeEditor != nullptr)
         {
-            if (confirmed && nodeEditor != nullptr)
-            {
-                nodeEditor->deleteNodeConfirmed (pendingNodeDeleteId);
-                project.removeOrphanedDrafts();
-                explorer.refresh();
-            }
-            pendingNodeDeleteId.clear();
-        });
+            nodeEditor->deleteNodeConfirmed (pendingNodeDeleteId);
+            project.removeOrphanedDrafts();
+            explorer.refresh();
+        }
+        pendingNodeDeleteId.clear();
+    };
+
+    if (! gallium::settings::get().confirmDeletes)
+    {
+        deleteIt (true);
+        return;
+    }
+
+    confirmOverlay.show ("Delete \"" + title + "\"?", detail, "Delete", deleteIt);
 }
 
 // -- Text mode ----------------------------------------------------------------

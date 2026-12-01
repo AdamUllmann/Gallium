@@ -18,6 +18,7 @@ through everything you can do with one.
 - [Text view](#text-view)
 - [Saving and loading](#saving-and-loading)
 - [Subgraphs](#subgraphs)
+- [Settings](#settings)
 - [Skins](#skins)
 
 ## The editor
@@ -31,7 +32,7 @@ through everything you can do with one.
 5. **{;} / Graph** — switch between the canvas and the patch as JSON text.
 6. **Macro toolbar** — knobs that can each control many parameters at once.
 7. **Canvas** — where the nodes live.
-8. **Skin** — change how Gallium looks (see [Skins](#skins)).
+8. **Settings** — skins, zooming and other preferences (see [Settings](#settings)).
 
 A new instance starts with a single, unconnected Audio Out node, so it's
 silent until you build something.
@@ -322,16 +323,40 @@ and the others stay as they were. Then, from the **Save** menu:
 - **Save ▸ Export This Graph to a File…** saves one subgraph on its own, and
   **Subgraphs ▸ From File…** brings it into another patch.
 
+## Settings
+
+Click **Settings** at the top right. Changes apply as you make them and
+are kept for every project and every instance of Gallium on your
+computer. **Reset to defaults** puts everything except the skin back.
+
+![The Settings window](images/settings.png)
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Skin** | Dark | How Gallium looks; see [Skins](#skins). |
+| **Show tooltips** | On | Shows a short explanation when you hover over a control. |
+| **Scroll wheel** | Zooms | **Pans** suits trackpads: scrolling moves around the canvas, and Ctrl+scroll (Cmd+scroll on macOS) zooms. |
+| **Zoom speed** | 100% | How far each scroll step zooms. |
+| **Zoom smoothness** | 60% | 0% jumps straight to the new zoom; 100% glides there over 0.6 seconds. |
+| **Zoom curve** | Ease out | The shape of that glide: **Ease out** starts fast and settles gently, **Linear** moves at a steady rate, **Ease in and out** starts and ends gently, **Exponential** snaps most of the way and then drifts in. |
+| **Invert zoom direction** | Off | Scrolling up zooms out instead of in. |
+| **Snap nodes to the grid when dragging** | Off | Dragged nodes land on a 16-pixel grid. A group keeps its spacing. |
+| **Ask before deleting nodes and macros** | On | Turn off to delete straight away. Deleting can't be undone. |
+| **Show the graph explorer when Gallium opens** | On | Whether the explorer starts open. **Graphs** still shows or hides it. |
+
+Settings are saved in `Gallium.settings`: in `%APPDATA%\Gallium` on
+Windows, `~/Library/Application Support/Gallium` on macOS, and
+`~/.config/Gallium` on Linux.
+
 ## Skins
 
-Click **Skin** at the top right to change how Gallium looks. There are
-five built-in skins (Dark, Midnight, Light, Classic and Neon), and you
-can make your own: **Skin → New skin from "…"** saves a copy of the
-current skin as a file you can edit, and Gallium updates as you save it.
-Skins change colours, the font and how controls are drawn, never where
-anything is.
+Open **Settings** and pick a **Skin** to change how Gallium looks. There
+are five built-in skins (Dark, Midnight, Light, Classic and Neon), and
+you can make your own: **Duplicate…** saves a copy of the current skin
+as a file you can edit, and Gallium updates as you save it. Skins change
+colours, the font and how controls are drawn, never where anything is.
 
 ![Four of the built-in skins](images/skins.png)
 
-To use a skin someone sent you, click **Skin → Install a skin file…**.
+To use a skin someone sent you, click **Install…** in Settings.
 [Skins](SKINS.md) covers making and sharing skins, and lists every setting.

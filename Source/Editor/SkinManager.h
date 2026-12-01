@@ -2,6 +2,7 @@
 
 #include "Skin.h"
 #include "GalliumLookAndFeel.h"
+#include "Settings.h"
 
 namespace gallium::skin
 {
@@ -76,7 +77,7 @@ private:
     juce::String idForName (const juce::String& name) const;
     void activate (const juce::String& id, Skin skin, juce::StringArray problems, juce::Array<juce::File> files);
 
-    std::unique_ptr<juce::PropertiesFile> settings;
+    juce::SharedResourcePointer<settings::SettingsManager> settings; // where the chosen skin is remembered
     editor::GalliumLookAndFeel lookAndFeel;
 
     Skin active;

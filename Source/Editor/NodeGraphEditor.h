@@ -26,12 +26,16 @@ namespace gallium::editor
     supplies screen-space mouse/keyboard handling and the screen<->world
     conversion neither selection nor the add-node menu could do on its own.
 
-    Mouse-wheel zoom eases toward a target via a 60Hz Timer rather than
-    snapping instantly, always zooming toward whatever world point is under
-    the cursor (computed off the *target* transform, not the mid-animation
-    one, so a fast burst of scroll events composes correctly). Panning is
-    intentionally *not* eased -- 1:1 with the mouse, since a laggy drag feels
-    disconnected in a way a laggy zoom doesn't.
+    Mouse-wheel zoom glides from the current view to a target view, always
+    zooming toward whatever world point is under the cursor (computed off
+    the *target* transform, not the mid-animation one, so a fast burst of
+    scroll events composes correctly). How far each scroll step zooms, how
+    long the glide takes (none at all at 0% smoothness), and its curve are
+    user settings (Settings.h), read on every scroll so changes apply at
+    once. Panning is intentionally *not* eased -- 1:1 with the mouse, since
+    a laggy drag feels disconnected in a way a laggy zoom doesn't. With the
+    "scroll wheel pans" setting, the wheel pans (instantly) and
+    Ctrl/Cmd + wheel zooms.
 
     All pan/zoom arithmetic here is done in *this* component's own local
     coordinates, and this component is deliberately never itself
@@ -106,8 +110,8 @@ private:
 
     static constexpr float minZoom = 0.25f;
     static constexpr float maxZoom = 3.0f;
-    static constexpr float zoomSensitivity = 2.5f; // tune to taste: higher = more zoom per wheel notch
-    static constexpr float easing = 0.25f;         // fraction of remaining distance closed per timer tick
+    static constexpr float zoomSensitivity = 2.5f; // zoom per wheel notch at 100% zoom speed: higher = more
+    static constexpr float wheelPanDistance = 600.0f; // screen px panned per unit of wheel delta, when the wheel pans
 
     NodeGraphCanvas canvas;
 
@@ -124,6 +128,11 @@ private:
 
     float currentZoom = 1.0f;
     float targetZoom = 1.0f;
+
+    // The zoom glide in progress: where it started, when, and for how long.
+    float glideStartZoom = 1.0f;
+    juce::Point<float> glideStartOrigin;
+    double glideStartMs = 0.0, glideDurationMs = 0.0;
 
     // World-space point currently at this component's local (0,0). See the
     // class comment above for why these default to the world's centre

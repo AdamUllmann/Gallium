@@ -62,23 +62,10 @@ namespace
 //==============================================================================
 SkinManager::SkinManager()
 {
-    juce::PropertiesFile::Options options;
-    options.applicationName = "Gallium";
-    options.filenameSuffix = ".settings";
-   #if JUCE_LINUX || JUCE_BSD
-    options.folderName = ".config/Gallium";   // JUCE would otherwise use a visible ~/Gallium
-   #else
-    options.folderName = "Gallium";
-   #endif
-    options.osxLibrarySubFolder = "Application Support";
-    options.ignoreCaseOfKeyNames = true;
-    settings = std::make_unique<juce::PropertiesFile> (options);
-
     setActive (&active);
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
 
-    const auto saved = settings->getValue ("skin", defaultSkinId);
-    if (! select (saved, false))
+    if (! select (settings->get().skin, false))
         select (defaultSkinId, false);
 
     startTimer (700);
@@ -224,11 +211,8 @@ bool SkinManager::select (const juce::String& id, bool remember)
 
     activate (id, std::move (skin), problems, files);
 
-    if (remember)
-    {
-        settings->setValue ("skin", id);
-        settings->saveIfNeeded();
-    }
+    if (remember && settings->get().skin != id)
+        settings->update ([&id] (settings::Settings& s) { s.skin = id; });
 
     return true;
 }

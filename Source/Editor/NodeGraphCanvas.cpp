@@ -1,5 +1,6 @@
 #include "NodeGraphCanvas.h"
 #include "Skin.h"
+#include "Settings.h"
 #include "NodeComponentFactory.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Graph/GraphText.h"
@@ -452,6 +453,16 @@ void NodeGraphCanvas::groupDragged (juce::Point<float> canvasDelta)
     // were.
     if (groupDragStartPositions.size() != selectedNodes.size())
         return;
+
+    // Snap to grid (a setting): move the whole group by the amount that
+    // lands its first node on the grid, so the nodes keep their spacing.
+    if (gallium::settings::get().snapToGrid && ! groupDragStartPositions.empty())
+    {
+        constexpr float step = 16.0f; // half the background grid's dot spacing
+        const auto first = groupDragStartPositions.front() + canvasDelta;
+        const juce::Point<float> snapped (std::round (first.x / step) * step, std::round (first.y / step) * step);
+        canvasDelta += snapped - first;
+    }
 
     for (size_t i = 0; i < selectedNodes.size(); ++i)
     {

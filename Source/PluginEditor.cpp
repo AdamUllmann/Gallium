@@ -11,12 +11,23 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
     setSize (1140, 720); // wider than before: room for the graph explorer on the left
 
     skins->addChangeListener (this);
+    settings->addChangeListener (this);
     graphEditorPanel.skinChanged();
+    updateTooltipWindow();
 }
 
 GalliumAudioProcessorEditor::~GalliumAudioProcessorEditor()
 {
+    settings->removeChangeListener (this);
     skins->removeChangeListener (this);
+}
+
+void GalliumAudioProcessorEditor::updateTooltipWindow()
+{
+    if (! settings->get().showTooltips)
+        tooltipWindow.reset();
+    else if (tooltipWindow == nullptr)
+        tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 700);
 }
 
 namespace
@@ -57,8 +68,14 @@ namespace
     }
 }
 
-void GalliumAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+void GalliumAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    if (source == &settings.get())
+    {
+        updateTooltipWindow();
+        return;
+    }
+
     juce::Typeface::clearTypefaceCache();
     refreshFonts (*this);
     graphEditorPanel.skinChanged();

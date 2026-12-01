@@ -50,6 +50,10 @@ target_sources(Gallium
         Editor/RangeNodeComponent.h
         Editor/SegmentedModeToggle.cpp
         Editor/SegmentedModeToggle.h
+        Editor/Settings.cpp
+        Editor/Settings.h
+        Editor/SettingsPanel.cpp
+        Editor/SettingsPanel.h
         Editor/Skin.cpp
         Editor/Skin.h
         Editor/SkinManager.cpp
