@@ -90,6 +90,46 @@ GalliumLookAndFeel::GalliumLookAndFeel()
     interItalic   = juce::Typeface::createSystemTypefaceFor (GalliumBinaryData::InterItalic_ttf,   GalliumBinaryData::InterItalic_ttfSize);
 }
 
+const GalliumLookAndFeel::BuiltInFace* GalliumLookAndFeel::builtInFace (const juce::String& wanted)
+{
+    // Each family's files in GalliumBinaryData, by the start of their resource names.
+    static const std::map<juce::String, std::array<const char*, 3>> files {
+        { "Rajdhani",         { "RajdhaniRegular_ttf",        "RajdhaniSemiBold_ttf",        nullptr } },
+        { "Space Mono",       { "SpaceMonoRegular_ttf",       "SpaceMonoBold_ttf",           "SpaceMonoItalic_ttf" } },
+        { "Silkscreen",       { "SilkscreenRegular_ttf",      "SilkscreenBold_ttf",          nullptr } },
+        { "Barlow Condensed", { "BarlowCondensedRegular_ttf", "BarlowCondensedSemiBold_ttf", "BarlowCondensedItalic_ttf" } },
+        { "Varela Round",     { "VarelaRoundRegular_ttf",     nullptr,                       nullptr } },
+    };
+
+    for (const auto& [name, names] : files)
+    {
+        if (! name.equalsIgnoreCase (wanted))
+            continue;
+
+        if (auto it = builtInFaces.find (name); it != builtInFaces.end())
+            return &it->second;
+
+        auto load = [] (const char* resource) -> juce::Typeface::Ptr
+        {
+            int size = 0;
+            if (resource == nullptr)
+                return nullptr;
+            if (const auto* data = GalliumBinaryData::getNamedResource (resource, size))
+                return juce::Typeface::createSystemTypefaceFor (data, (size_t) size);
+            return nullptr;
+        };
+
+        BuiltInFace face;
+        face.regular = load (names[0]);
+        face.bold    = names[1] != nullptr ? load (names[1]) : face.regular;
+        face.italic  = names[2] != nullptr ? load (names[2]) : face.regular;
+        if (face.regular == nullptr)
+            return nullptr;
+        return &(builtInFaces[name] = face);
+    }
+    return nullptr;
+}
+
 void GalliumLookAndFeel::applySkin (const skin::Skin& s, juce::StringArray& warnings)
 {
     // -- Font ------------------------------------------------------------------
@@ -115,6 +155,12 @@ void GalliumLookAndFeel::applySkin (const skin::Skin& s, juce::StringArray& warn
             regular = interRegular;
             bold = interSemiBold;
             italic = interItalic;
+        }
+        else if (const auto* face = builtInFace (f.family))
+        {
+            regular = face->regular;
+            bold = face->bold;
+            italic = face->italic;
         }
         else if (! f.family.equalsIgnoreCase ("System"))
         {
@@ -256,7 +302,134 @@ void GalliumLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int 
         g.drawLine ({ centre + dir * (r - w * 0.5f - 1.0f), centre + dir * (r + w * 0.5f + 1.0f) }, 1.5f);
     };
 
-    if (s.style.knob == skin::KnobStyle::arc)
+    const auto knobStyle = s.style.knob;
+    const auto capColourFor = [&] { return s.colours.knob.withMultipliedAlpha (alpha); };
+    const auto pointerFor = [&] (float a) { return s.colours.knobPointer.withMultipliedAlpha (alpha * a); };
+    const bool hasValue = slider.isEnabled() && std::abs (sliderPos - origin) > 0.0005f;
+    const float lo = juce::jmin (fromAngle, toAngle), hi = juce::jmax (fromAngle, toAngle);
+    auto lit = [&] (float angle) { return slider.isEnabled() && angle >= lo - 0.001f && angle <= hi + 0.001f; };
+    auto pointAt = [&] (float angle, float r) { return centre + juce::Point<float> (std::sin (angle), -std::cos (angle)) * r; };
+
+    if (knobStyle == skin::KnobStyle::dial)
+    {
+        // A vintage dial: tick marks around a shaded cap with a pointer line;
+        // the ticks the value covers light up.
+        const int ticks = radius > 14.0f ? 11 : 7;
+        const float outer = radius, inner = radius * 0.8f;
+        for (int i = 0; i < ticks; ++i)
+        {
+            const float a = rotaryStartAngle + (float) i / (float) (ticks - 1) * (rotaryEndAngle - rotaryStartAngle);
+            const bool major = i == 0 || i == ticks - 1 || i == ticks / 2;
+            g.setColour (lit (a) ? valueColour : trackColour);
+            g.drawLine ({ pointAt (a, major ? inner - 1.0f : inner), pointAt (a, outer) }, major ? 1.6f : 1.1f);
+        }
+
+        const float capR = radius * 0.68f;
+        const auto cap = juce::Rectangle<float> (capR * 2.0f, capR * 2.0f).withCentre (centre);
+        if (s.shape.shadow > 0.0f)
+        {
+            g.setColour (s.colours.shadow.withMultipliedAlpha (0.6f * s.shape.shadow * alpha));
+            g.fillEllipse (cap.translated (0.0f, 1.5f).expanded (0.5f));
+        }
+        juce::Path disc;
+        disc.addEllipse (cap);
+        skin::fillShaded (g, disc, cap, capColourFor(), juce::jmax (0.08f, s.shape.lighting * 2.0f));
+        g.setColour (trackColour);
+        g.drawEllipse (cap.reduced (0.5f), 1.0f);
+        g.setColour (pointerFor (1.0f));
+        g.drawLine ({ pointAt (toAngle, capR * 0.15f), pointAt (toAngle, capR * 0.92f) }, juce::jmax (1.6f, radius * 0.1f));
+        return;
+    }
+
+    if (knobStyle == skin::KnobStyle::dots)
+    {
+        // A ring of LED dots, lit between zero (or the start) and the value,
+        // around a small cap.
+        const int count = juce::jlimit (9, 21, juce::roundToInt (radius * 0.95f));
+        const float ringR = radius - 2.0f;
+        const float dotD = juce::jlimit (1.8f, 4.0f, radius * 0.16f);
+        for (int i = 0; i < count; ++i)
+        {
+            const float a = rotaryStartAngle + (float) i / (float) (count - 1) * (rotaryEndAngle - rotaryStartAngle);
+            const auto p = pointAt (a, ringR);
+            if (lit (a) && hasValue)
+            {
+                g.setColour (valueColour.withMultipliedAlpha (0.3f * juce::jmax (0.3f, s.shape.knobGlow * 2.0f)));
+                g.fillEllipse (juce::Rectangle<float> (dotD * 2.2f, dotD * 2.2f).withCentre (p));
+                g.setColour (valueColour);
+            }
+            else
+            {
+                g.setColour (trackColour);
+            }
+            g.fillEllipse (juce::Rectangle<float> (dotD, dotD).withCentre (p));
+        }
+
+        const float capR = radius * 0.55f;
+        const auto cap = juce::Rectangle<float> (capR * 2.0f, capR * 2.0f).withCentre (centre);
+        juce::Path disc;
+        disc.addEllipse (cap);
+        skin::fillShaded (g, disc, cap, capColourFor(), s.shape.lighting * 1.6f);
+        g.setColour (pointerFor (1.0f));
+        g.fillEllipse (juce::Rectangle<float> (3.0f, 3.0f).withCentre (pointAt (toAngle, capR * 0.62f)));
+        return;
+    }
+
+    if (knobStyle == skin::KnobStyle::needle)
+    {
+        // A gauge: a thin scale arc with end ticks, the value along it, and
+        // a needle from a small hub.
+        const float arcR = radius - 1.5f;
+        g.setColour (trackColour);
+        g.strokePath (arc (arcR, rotaryStartAngle, rotaryEndAngle), roundStroke (1.5f));
+        for (const float a : { rotaryStartAngle, (rotaryStartAngle + rotaryEndAngle) * 0.5f, rotaryEndAngle })
+            g.drawLine ({ pointAt (a, arcR - 3.5f), pointAt (a, arcR + 1.0f) }, 1.2f);
+        if (hasValue)
+        {
+            g.setColour (valueColour);
+            g.strokePath (arc (arcR, fromAngle, toAngle), roundStroke (2.5f));
+        }
+        drawZeroNotch (arcR, 2.5f);
+
+        g.setColour (pointerFor (1.0f));
+        g.drawLine ({ pointAt (toAngle + juce::MathConstants<float>::pi, radius * 0.12f), pointAt (toAngle, arcR - 2.0f) },
+                    juce::jmax (1.3f, radius * 0.07f));
+        const float hub = juce::jmax (3.0f, radius * 0.22f);
+        g.setColour (capColourFor());
+        g.fillEllipse (juce::Rectangle<float> (hub * 2.0f, hub * 2.0f).withCentre (centre));
+        g.setColour (pointerFor (0.9f));
+        g.drawEllipse (juce::Rectangle<float> (hub * 2.0f, hub * 2.0f).withCentre (centre).reduced (0.5f), 1.0f);
+        return;
+    }
+
+    if (knobStyle == skin::KnobStyle::pie)
+    {
+        // A filled wedge from zero (or the start) to the value, on a disc,
+        // with a pointer to the rim.
+        const float r = radius - 1.0f;
+        const auto disc = juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (centre);
+        g.setColour (trackColour);
+        g.fillEllipse (disc);
+
+        if (hasValue)
+        {
+            juce::Path wedge;
+            wedge.addPieSegment (disc, lo, hi, 0.0f);
+            g.setColour (valueColour.withMultipliedAlpha (0.85f));
+            g.fillPath (wedge);
+        }
+
+        g.setColour (capColourFor());
+        g.drawEllipse (disc.reduced (0.5f), 1.0f);
+        const float hub = r * 0.32f;
+        g.fillEllipse (juce::Rectangle<float> (hub * 2.0f, hub * 2.0f).withCentre (centre));
+        g.setColour (pointerFor (1.0f));
+        g.drawLine ({ pointAt (toAngle, hub * 0.4f), pointAt (toAngle, r) }, juce::jmax (1.5f, radius * 0.09f));
+        drawZeroNotch (r, 2.0f);
+        return;
+    }
+
+    if (knobStyle == skin::KnobStyle::arc)
     {
         // LookAndFeel_V4's own proportions: a thick arc and a dot on its end.
         const float lineW = juce::jmin (8.0f, radius * 0.5f);
@@ -413,6 +586,68 @@ void GalliumLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int 
             const auto dot = juce::Rectangle<float> (d, d).withCentre (thumb);
             g.setColour (thumbColour);
             g.fillEllipse (dot);
+            break;
+        }
+
+        case skin::ThumbStyle::ring:
+        {
+            const auto ring = juce::Rectangle<float> (d * 0.9f, d * 0.9f).withCentre (thumb);
+            g.setColour (s.colours.nodeBody.withMultipliedAlpha (alpha));
+            g.fillEllipse (ring);
+            g.setColour (thumbColour);
+            g.drawEllipse (ring.reduced (1.25f), 2.5f);
+            break;
+        }
+
+        case skin::ThumbStyle::diamond:
+        {
+            const float h = d * 0.62f;
+            juce::Path p;
+            p.startNewSubPath (thumb.x, thumb.y - h);
+            p.lineTo (thumb.x + h, thumb.y);
+            p.lineTo (thumb.x, thumb.y + h);
+            p.lineTo (thumb.x - h, thumb.y);
+            p.closeSubPath();
+            g.setColour (shadowColour);
+            g.fillPath (p, juce::AffineTransform::translation (0.0f, 1.0f));
+            g.setColour (thumbColour);
+            g.fillPath (p);
+            g.setColour (fillColour);
+            g.strokePath (p, juce::PathStrokeType (1.2f));
+            break;
+        }
+
+        case skin::ThumbStyle::fader:
+        {
+            // A mixing-desk fader cap: long across the track, with grip lines
+            // and a centre line in the value colour.
+            const auto cap = horizontal ? juce::Rectangle<float> (d * 0.75f, d * 1.45f).withCentre (thumb)
+                                        : juce::Rectangle<float> (d * 1.45f, d * 0.75f).withCentre (thumb);
+            g.setColour (shadowColour);
+            g.fillRoundedRectangle (cap.translated (0.0f, 1.5f).expanded (0.5f), 2.0f);
+            juce::Path body;
+            body.addRoundedRectangle (cap, 1.5f);
+            skin::fillShaded (g, body, cap, thumbColour, juce::jmax (0.15f, s.shape.lighting * 3.0f));
+            g.setColour (s.colours.shadow.withMultipliedAlpha (0.35f * alpha));
+            for (const float t : { -0.3f, 0.3f })
+            {
+                if (horizontal)
+                    g.fillRect (juce::Rectangle<float> (cap.getWidth() - 4.0f, 1.0f).withCentre (cap.getCentre().translated (0.0f, cap.getHeight() * t)));
+                else
+                    g.fillRect (juce::Rectangle<float> (1.0f, cap.getHeight() - 4.0f).withCentre (cap.getCentre().translated (cap.getWidth() * t, 0.0f)));
+            }
+            g.setColour (fillColour);
+            g.fillRect (horizontal ? juce::Rectangle<float> (cap.getWidth() - 2.0f, 1.5f).withCentre (cap.getCentre())
+                                   : juce::Rectangle<float> (1.5f, cap.getHeight() - 2.0f).withCentre (cap.getCentre()));
+            break;
+        }
+
+        case skin::ThumbStyle::line:
+        {
+            const auto tick = horizontal ? juce::Rectangle<float> (2.5f, d * 1.2f).withCentre (thumb)
+                                         : juce::Rectangle<float> (d * 1.2f, 2.5f).withCentre (thumb);
+            g.setColour (thumbColour);
+            g.fillRoundedRectangle (tick, 1.0f);
             break;
         }
 
@@ -599,7 +834,10 @@ void GalliumLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& 
     const auto role = roleOf (button);
     const float bw = s.shape.buttonBorder;
     const auto bounds = button.getLocalBounds().toFloat().reduced (juce::jmax (0.5f, bw * 0.5f));
-    const float corner = juce::jmin (s.shape.controlCorner, bounds.getHeight() * 0.5f);
+    const auto buttonStyle = s.style.buttons;
+    const float corner = buttonStyle == skin::ButtonStyle::pill  ? bounds.getHeight() * 0.5f
+                       : buttonStyle == skin::ButtonStyle::bevel ? juce::jmin (s.shape.controlCorner, 2.0f, bounds.getHeight() * 0.5f)
+                                                                 : juce::jmin (s.shape.controlCorner, bounds.getHeight() * 0.5f);
     const auto shape = roundedRect (bounds, corner, ! button.isConnectedOnLeft(), ! button.isConnectedOnRight());
 
     if (role == "delete" && s.style.deleteButton == skin::DeleteStyle::plain && ! isMouseOverButton && ! isButtonDown)
@@ -667,6 +905,78 @@ void GalliumLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& 
         base = base.darker (0.15f);
     else if (isMouseOverButton && role != "delete")
         base = base.brighter (0.1f);
+
+    const bool emphasised = button.getToggleState() || role == "primary" || role == "current" || role == "open"
+                         || (role == "delete" && (isMouseOverButton || isButtonDown));
+
+    if (role != "swatch")
+    {
+        switch (buttonStyle)
+        {
+            case skin::ButtonStyle::flat:
+                g.setColour (base);
+                g.fillPath (shape);
+                return;
+
+            case skin::ButtonStyle::outline:
+            {
+                // Just an outline, filled only when on, emphasised, or under the mouse.
+                if (emphasised)
+                    g.setColour (base.withMultipliedAlpha (0.85f));
+                else
+                    g.setColour (s.colours.buttonText.withAlpha (isButtonDown ? 0.16f : (isMouseOverButton ? 0.08f : 0.0f)));
+                g.fillPath (shape);
+                g.setColour ((emphasised ? base.brighter (0.4f) : s.colours.buttonBorder.brighter (isMouseOverButton ? 0.25f : 0.0f))
+                                 .withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+                g.strokePath (shape, juce::PathStrokeType (juce::jmax (1.0f, bw)));
+                return;
+            }
+
+            case skin::ButtonStyle::bevel:
+            {
+                // Hardware: a flat face with a light top-left edge and a dark
+                // bottom-right one, swapped while pressed.
+                g.setColour (base);
+                g.fillPath (shape);
+                const auto light = juce::Colours::white.withAlpha (0.28f * (button.isEnabled() ? 1.0f : 0.5f));
+                const auto dark = juce::Colours::black.withAlpha (0.45f * (button.isEnabled() ? 1.0f : 0.5f));
+                const auto r = bounds.reduced (0.5f);
+                g.setColour (isButtonDown ? dark : light);
+                g.fillRect (r.withHeight (1.0f));
+                g.fillRect (r.withWidth (1.0f));
+                g.setColour (isButtonDown ? light : dark);
+                g.fillRect (r.withTop (r.getBottom() - 1.0f));
+                g.fillRect (r.withLeft (r.getRight() - 1.0f));
+                if (bw > 0.0f)
+                {
+                    g.setColour (s.colours.shadow.withAlpha (0.6f));
+                    g.strokePath (shape, juce::PathStrokeType (1.0f));
+                }
+                return;
+            }
+
+            case skin::ButtonStyle::glass:
+            {
+                // A glossy highlight across the top half, a soft rim.
+                skin::fillShaded (g, shape, bounds, base, juce::jmax (0.12f, s.shape.lighting));
+                g.saveState();
+                g.reduceClipRegion (shape);
+                const auto top = bounds.withHeight (bounds.getHeight() * 0.5f);
+                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (isButtonDown ? 0.08f : 0.24f), 0.0f, top.getY(),
+                                                         juce::Colours::white.withAlpha (0.04f), 0.0f, top.getBottom(), false));
+                g.fillRoundedRectangle (top.reduced (1.0f, 0.5f), corner);
+                g.restoreState();
+                g.setColour ((emphasised ? base.brighter (0.5f) : s.colours.buttonBorder).withMultipliedAlpha (button.isEnabled() ? 0.9f : 0.45f));
+                g.strokePath (shape, juce::PathStrokeType (juce::jmax (1.0f, bw)));
+                return;
+            }
+
+            case skin::ButtonStyle::raised:
+            case skin::ButtonStyle::pill:
+            default:
+                break;
+        }
+    }
 
     skin::fillShaded (g, shape, bounds, base, role == "swatch" ? 0.0f : s.shape.lighting);
 

@@ -46,7 +46,7 @@ void SegmentedModeToggle::paint (juce::Graphics& g)
     for (int i = 0; i < n; ++i)
     {
         auto segBounds = juce::Rectangle<float> (segWidth * (float) i, 0.0f, segWidth, bounds.getHeight());
-        g.setColour (i == selectedIndex ? colours.toggleTextSelected : colours.toggleText);
+        g.setColour (i == selectedIndex ? gallium::skin::toggleSelectedTextColour() : colours.toggleText);
         g.drawText (labels[i], segBounds, juce::Justification::centred);
     }
 }

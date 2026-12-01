@@ -41,6 +41,7 @@ public:
         juce::String name;
         bool builtIn = false;
         juce::File file;     // user skins only
+        bool more = false;   // a built-in skin listed under "More skins" rather than with the main ones
     };
 
     /** Built-in skins first (Dark first), then the user's, sorted by name. Rescans the folder. */

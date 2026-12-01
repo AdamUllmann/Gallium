@@ -21,24 +21,31 @@ namespace
     const std::vector<Choice>& choices()
     {
         static const std::vector<Choice> list {
-            { "knob", { "wheel", "arc", "flat" },
-              "wheel: a cap with a pointer inside a thin value ring. arc: a thick value arc with a dot. flat: a plain disc with a ring",
+            { "knob", { "wheel", "arc", "flat", "dial", "dots", "needle", "pie" },
+              "wheel: a cap with a pointer inside a thin value ring. arc: a thick value arc with a dot. flat: a plain disc with a ring. "
+              "dial: a vintage cap inside a ring of tick marks. dots: a ring of LED dots that light up. "
+              "needle: a gauge, a thin arc with a needle from the centre. pie: a filled wedge",
               [] (const Skin& s) { return (int) s.style.knob; },
               [] (Skin& s, int v) { s.style.knob = (KnobStyle) v; } },
-            { "sliderThumb", { "raised", "flat", "bar" },
-              "raised: a shaded round cap. flat: a plain dot. bar: a narrow upright handle",
+            { "sliderThumb", { "raised", "flat", "bar", "ring", "diamond", "fader", "line" },
+              "raised: a shaded round cap. flat: a plain dot. bar: a narrow upright handle. ring: a hollow circle. "
+              "diamond: a small diamond. fader: a mixing-desk fader cap with a centre line. line: a thin upright line",
               [] (const Skin& s) { return (int) s.style.sliderThumb; },
               [] (Skin& s, int v) { s.style.sliderThumb = (ThumbStyle) v; } },
-            { "nodeTitle", { "line", "fill", "plain" },
-              "line: a category-coloured line along the top of the node. fill: the title bar takes the category colour. plain: no category colour",
+            { "nodeTitle", { "line", "fill", "plain", "gradient", "stripe", "outline", "dot" },
+              "line: a category-coloured line along the top of the node. fill: the title bar takes the category colour. plain: no category colour. "
+              "gradient: the category colour fades across the title bar. stripe: a category-coloured bar at the left of the title. "
+              "outline: the node's outline takes the category colour. dot: a category-coloured dot before the title",
               [] (const Skin& s) { return (int) s.style.nodeTitle; },
               [] (Skin& s, int v) { s.style.nodeTitle = (TitleStyle) v; } },
-            { "ports", { "ring", "dot" },
-              "ring: an input set to a constant is drawn as a hollow ring, a driven one as a dot. dot: always a dot",
+            { "ports", { "ring", "dot", "square", "diamond", "bar", "led" },
+              "ring: an input set to a constant is drawn as a hollow ring, a driven one as a dot. dot: always a dot. "
+              "square, diamond: like ring, in that shape. bar: a small upright bar. led: a glowing dot",
               [] (const Skin& s) { return (int) s.style.ports; },
               [] (Skin& s, int v) { s.style.ports = (PortStyle) v; } },
-            { "grid", { "dots", "lines", "none" },
-              "The canvas background pattern",
+            { "grid", { "dots", "lines", "none", "crosses", "graph", "diagonal", "staggered" },
+              "The canvas background pattern. dots: a dot at each grid point. lines: ruled lines. none: plain. crosses: small plus marks. graph: graph paper, fine lines between the main ones. "
+              "diagonal: slanted lines. staggered: dots offset on every other row",
               [] (const Skin& s) { return (int) s.style.grid; },
               [] (Skin& s, int v) { s.style.grid = (GridStyle) v; } },
             { "deleteButton", { "boxed", "plain" },
@@ -49,6 +56,21 @@ namespace
               "How the small names above knobs and sliders are written: upper: CAPITALS, slightly spaced. normal: as written (\"Freq\")",
               [] (const Skin& s) { return (int) s.style.captions; },
               [] (Skin& s, int v) { s.style.captions = (CaptionStyle) v; } },
+            { "buttons", { "raised", "flat", "outline", "pill", "bevel", "glass" },
+              "raised: a shaded fill with an outline. flat: a plain fill, no outline. outline: just an outline until hovered or on. "
+              "pill: fully rounded ends. bevel: a hardware-style raised edge, pressed in when down. glass: a glossy highlight across the top",
+              [] (const Skin& s) { return (int) s.style.buttons; },
+              [] (Skin& s, int v) { s.style.buttons = (ButtonStyle) v; } },
+            { "cables", { "curve", "straight", "stepped", "angled", "sag" },
+              "How cables run: curve: smooth S-curves. straight: straight lines. stepped: right angles with rounded corners. "
+              "angled: out, across at a slant, and in, like a circuit board. sag: hanging down like real patch cables",
+              [] (const Skin& s) { return (int) s.style.cables; },
+              [] (Skin& s, int v) { s.style.cables = (CableStyle) v; } },
+            { "toggles", { "pill", "box", "underline", "outline", "inset" },
+              "Segmented selectors (LP/HP/BP, Scope/Spectrum/Vector): pill: a rounded track with a filled segment. box: squarer corners. "
+              "underline: a line under the selected segment. outline: the selected segment outlined. inset: a recessed track with a raised segment",
+              [] (const Skin& s) { return (int) s.style.toggles; },
+              [] (Skin& s, int v) { s.style.toggles = (ToggleStyle) v; } },
         };
         return list;
     }
@@ -309,9 +331,14 @@ juce::String describeKeysAsMarkdown()
     GALLIUM_SKIN_SHAPE (X)
    #undef X
 
-    md << "\n### style\n\n| Key | Default | Values |\n|---|---|---|\n";
+    md << "\n### style\n\n| Key | Default | Values | What they look like |\n|---|---|---|---|\n";
     for (const auto& c : choices())
-        md << "| `" << c.key << "` | `" << c.options[c.get (d)] << "` | " << c.description << " |\n";
+    {
+        juce::StringArray quoted;
+        for (const auto& o : c.options)
+            quoted.add ("`" + o + "`");
+        md << "| `" << c.key << "` | `" << c.options[c.get (d)] << "` | " << quoted.joinIntoString (", ") << " | " << c.description << " |\n";
+    }
 
     return md;
 }
@@ -342,19 +369,63 @@ void fillShaded (juce::Graphics& g, const juce::Path& shape, juce::Rectangle<flo
 void drawPortDot (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour colour, bool driven)
 {
     const auto& s = get();
+    const auto style = s.style.ports;
+
+    // The port's outline in its style's shape.
+    auto shapeFor = [style] (juce::Rectangle<float> r)
+    {
+        juce::Path p;
+        switch (style)
+        {
+            case PortStyle::square:  p.addRoundedRectangle (r, juce::jmin (1.5f, r.getWidth() * 0.2f)); break;
+            case PortStyle::diamond:
+                p.startNewSubPath (r.getCentreX(), r.getY());
+                p.lineTo (r.getRight(), r.getCentreY());
+                p.lineTo (r.getCentreX(), r.getBottom());
+                p.lineTo (r.getX(), r.getCentreY());
+                p.closeSubPath();
+                break;
+            case PortStyle::bar:
+            {
+                const auto b = r.withSizeKeepingCentre (r.getWidth() * 0.5f, r.getHeight() + 2.0f);
+                p.addRoundedRectangle (b, b.getWidth() * 0.5f);
+                break;
+            }
+            default: p.addEllipse (r); break;
+        }
+        return p;
+    };
+
+    if (style == PortStyle::led)
+    {
+        // A glowing dot: soft rings of the colour, a bright centre.
+        for (int i = 3; i >= 1; --i)
+        {
+            g.setColour (colour.withMultipliedAlpha ((driven ? 0.16f : 0.08f) * (float) (4 - i)));
+            g.fillEllipse (bounds.expanded ((float) i * 1.6f));
+        }
+        g.setColour (driven ? colour : colour.withMultipliedAlpha (0.55f));
+        g.fillEllipse (bounds);
+        g.setColour (juce::Colours::white.withAlpha (driven ? 0.7f : 0.35f));
+        g.fillEllipse (bounds.reduced (bounds.getWidth() * 0.32f));
+        return;
+    }
 
     if (s.shape.portHalo > 0.0f)
     {
         g.setColour (colour.withMultipliedAlpha (s.shape.portHalo));
-        g.fillEllipse (bounds.expanded (2.0f));
+        g.fillPath (shapeFor (bounds.expanded (2.0f)));
     }
 
-    if (driven || s.style.ports == PortStyle::dot)
+    const bool hollow = ! driven && (style == PortStyle::ring || style == PortStyle::square || style == PortStyle::diamond);
+    const auto path = shapeFor (bounds);
+
+    if (! hollow)
     {
         g.setColour (colour);
-        g.fillEllipse (bounds);
+        g.fillPath (path);
 
-        if (s.shape.lighting > 0.0f)
+        if (s.shape.lighting > 0.0f && style != PortStyle::bar)
         {
             g.setColour (juce::Colours::white.withAlpha (juce::jmin (0.45f, s.shape.lighting * 5.0f)));
             g.fillEllipse (bounds.reduced (bounds.getWidth() * 0.32f).translated (-0.6f, -0.6f));
@@ -363,9 +434,9 @@ void drawPortDot (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour
     else
     {
         g.setColour (s.colours.nodeBody);
-        g.fillEllipse (bounds);
+        g.fillPath (path);
         g.setColour (colour);
-        g.drawEllipse (bounds.reduced (0.75f), 1.5f);
+        g.strokePath (shapeFor (bounds.reduced (0.75f)), juce::PathStrokeType (1.5f));
     }
 }
 
@@ -388,12 +459,49 @@ void drawShadow (juce::Graphics& g, juce::Rectangle<float> area, float cornerRad
     }
 }
 
+namespace
+{
+    float toggleCorner (const Skin& s, juce::Rectangle<float> bounds)
+    {
+        switch (s.style.toggles)
+        {
+            case ToggleStyle::box:       return juce::jmin (s.shape.fieldCorner, bounds.getHeight() * 0.5f);
+            case ToggleStyle::underline: return 0.0f;
+            default:                     return bounds.getHeight() * 0.5f;
+        }
+    }
+}
+
 void drawToggleTrack (juce::Graphics& g, juce::Rectangle<float> bounds)
 {
     const auto& s = get();
-    const float r = bounds.getHeight() * 0.5f;
+    const float r = toggleCorner (s, bounds);
+
+    if (s.style.toggles == ToggleStyle::underline)
+    {
+        // No track: just a hairline under the segments.
+        g.setColour (s.colours.fieldBorder);
+        g.fillRect (bounds.withTop (bounds.getBottom() - 1.0f));
+        return;
+    }
+
     g.setColour (s.colours.toggle);
     g.fillRoundedRectangle (bounds, r);
+
+    if (s.style.toggles == ToggleStyle::inset)
+    {
+        // Recessed: a shadow along the inside top edge, a highlight along the bottom.
+        g.saveState();
+        juce::Path clip;
+        clip.addRoundedRectangle (bounds, r);
+        g.reduceClipRegion (clip);
+        g.setGradientFill (juce::ColourGradient (s.colours.shadow.withAlpha (0.45f), 0.0f, bounds.getY(),
+                                                 s.colours.shadow.withAlpha (0.0f), 0.0f, bounds.getY() + 5.0f, false));
+        g.fillRect (bounds);
+        g.restoreState();
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.drawRoundedRectangle (bounds.translated (0.0f, 0.5f).reduced (0.5f), r, 1.0f);
+    }
 
     if (s.shape.toggleOutline > 0.0f)
     {
@@ -405,16 +513,67 @@ void drawToggleTrack (juce::Graphics& g, juce::Rectangle<float> bounds)
 void drawToggleSelection (juce::Graphics& g, juce::Rectangle<float> bounds)
 {
     const auto& s = get();
-    const float r = bounds.getHeight() * 0.5f;
-    juce::Path p;
-    p.addRoundedRectangle (bounds, r);
-    fillShaded (g, p, bounds, s.colours.toggleSelected, s.shape.toggleGloss);
+    const float r = toggleCorner (s, bounds);
+    const auto colour = s.colours.toggleSelected;
 
-    if (s.shape.toggleOutline > 0.0f)
+    switch (s.style.toggles)
     {
-        g.setColour (juce::Colours::white.withAlpha (0.18f));
-        g.drawRoundedRectangle (bounds.reduced (0.5f), r, 1.0f);
+        case ToggleStyle::underline:
+            g.setColour (colour.withMultipliedAlpha (0.12f));
+            g.fillRect (bounds);
+            g.setColour (colour);
+            g.fillRoundedRectangle (bounds.withTop (bounds.getBottom() - 2.5f).reduced (2.0f, 0.0f), 1.0f);
+            return;
+
+        case ToggleStyle::outline:
+            g.setColour (colour.withMultipliedAlpha (0.14f));
+            g.fillRoundedRectangle (bounds, r);
+            g.setColour (colour);
+            g.drawRoundedRectangle (bounds.reduced (0.75f), r, 1.5f);
+            return;
+
+        case ToggleStyle::inset:
+        {
+            g.setColour (s.colours.shadow.withMultipliedAlpha (0.5f));
+            g.fillRoundedRectangle (bounds.translated (0.0f, 1.0f), r);
+            juce::Path p;
+            p.addRoundedRectangle (bounds, r);
+            fillShaded (g, p, bounds, colour, juce::jmax (0.12f, s.shape.toggleGloss));
+            g.setColour (juce::Colours::white.withAlpha (0.25f));
+            g.drawHorizontalLine ((int) bounds.getY() + 1, bounds.getX() + r * 0.6f, bounds.getRight() - r * 0.6f);
+            return;
+        }
+
+        case ToggleStyle::pill:
+        case ToggleStyle::box:
+        default:
+        {
+            juce::Path p;
+            p.addRoundedRectangle (bounds, r);
+            fillShaded (g, p, bounds, colour, s.shape.toggleGloss);
+
+            if (s.shape.toggleOutline > 0.0f)
+            {
+                g.setColour (juce::Colours::white.withAlpha (0.18f));
+                g.drawRoundedRectangle (bounds.reduced (0.5f), r, 1.0f);
+            }
+            return;
+        }
     }
+}
+
+juce::Colour toggleSelectedTextColour()
+{
+    const auto& s = get();
+    return s.style.toggles == ToggleStyle::underline || s.style.toggles == ToggleStyle::outline
+               ? s.colours.toggleSelected
+               : s.colours.toggleTextSelected;
+}
+
+const juce::StringArray& builtInFontFamilies()
+{
+    static const juce::StringArray families { "Inter", "Rajdhani", "Space Mono", "Silkscreen", "Barlow Condensed", "Varela Round" };
+    return families;
 }
 
 void drawDisplayBackground (juce::Graphics& g, juce::Rectangle<float> bounds, float cornerRadius)

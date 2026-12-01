@@ -113,11 +113,29 @@ public:
 
         skinBox.clear (juce::dontSendNotification);
         skinIds.clear();
-        bool userHeadingAdded = false;
+        // Built-in skins, with all but the main ones in a "More skins" sub-menu, then the user's.
+        const auto entries = owner.skins->getSkins();
+        juce::PopupMenu more;
         skinBox.addSectionHeading ("Built-in skins");
-        for (const auto& e : owner.skins->getSkins())
+        for (const auto& e : entries)
         {
-            if (! e.builtIn && ! userHeadingAdded)
+            if (! e.builtIn)
+                continue;
+            skinIds.add (e.id);
+            if (e.more)
+                more.addItem (skinIds.size(), e.name);
+            else
+                skinBox.addItem (e.name, skinIds.size());
+        }
+        if (more.getNumItems() > 0)
+            skinBox.getRootMenu()->addSubMenu ("More skins", more);
+
+        bool userHeadingAdded = false;
+        for (const auto& e : entries)
+        {
+            if (e.builtIn)
+                continue;
+            if (! userHeadingAdded)
             {
                 skinBox.addSectionHeading ("Your skins");
                 userHeadingAdded = true;

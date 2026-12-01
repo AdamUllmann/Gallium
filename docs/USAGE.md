@@ -400,8 +400,10 @@ Windows, `~/Library/Application Support/Gallium` on macOS, and
 ## Skins
 
 Open **Settings** and pick a **Skin** to change how Gallium looks. There
-are five built-in skins (Dark, Midnight, Light, Classic and Neon), and
-you can make your own: **Duplicate…** saves a copy of the current skin
+are fifteen built-in skins: Dark, Midnight, Light, Classic and Neon, plus
+ten more under **More skins** at the bottom of the list (Arcade,
+Blueprint, Candy, Ember, Forest, Hardware, Monochrome, Paper, Synthwave
+and Terminal). You can also make your own: **Duplicate…** saves a copy of the current skin
 as a file you can edit, and Gallium updates as you save it. Skins change
 colours, the font and how controls are drawn, never where anything is.
 

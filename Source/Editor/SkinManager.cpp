@@ -8,7 +8,8 @@ namespace
 {
     constexpr auto defaultSkinId = "builtin:Dark";
 
-    /** Built-in skins in the order the menu lists them; any others follow alphabetically. */
+    /** The main built-in skins, in the order the menu lists them. The rest
+        follow alphabetically, under "More skins" in the menu (Entry::more). */
     const juce::StringArray builtInOrder { "Dark", "Midnight", "Light", "Classic", "Neon" };
 
     struct BuiltIn { juce::String name; const char* data; int size; };
@@ -100,7 +101,7 @@ juce::Array<SkinManager::Entry> SkinManager::getSkins() const
     juce::Array<Entry> list;
 
     for (const auto& b : builtIns())
-        list.add ({ "builtin:" + b.name, b.name, true, {} });
+        list.add ({ "builtin:" + b.name, b.name, true, {}, ! builtInOrder.contains (b.name) });
 
     juce::Array<Entry> user;
     for (const auto& file : getSkinsFolder().findChildFiles (juce::File::findFiles, false, "*.json"))

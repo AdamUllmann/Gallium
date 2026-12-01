@@ -2,6 +2,9 @@
 
 #include <JuceHeader.h>
 
+#include <array>
+#include <map>
+
 namespace gallium::skin { struct Skin; }
 
 namespace gallium::editor
@@ -92,6 +95,11 @@ private:
     void drawToolbarIcon (juce::Graphics&, const juce::String& icon, juce::Rectangle<float> area, juce::Colour);
 
     juce::Typeface::Ptr interRegular, interSemiBold, interItalic;  // built in, loaded once
+
+    // The other built-in families (skin::builtInFontFamilies()), loaded the first time a skin uses one.
+    struct BuiltInFace { juce::Typeface::Ptr regular, bold, italic; };
+    std::map<juce::String, BuiltInFace> builtInFaces;
+    const BuiltInFace* builtInFace (const juce::String& family);
     juce::Typeface::Ptr regular, bold, italic;                     // the active skin's; null = use `family`
     juce::String family;                                           // an installed family, or empty for the platform default
 

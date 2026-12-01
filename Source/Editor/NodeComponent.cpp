@@ -115,10 +115,43 @@ void NodeComponent::paint (juce::Graphics& g)
                                corner, corner, true, true, false, false);
 
     const auto category = skin.categoryColourFor (node.displayName);
-    const auto titleColour = skin.style.nodeTitle == gallium::skin::TitleStyle::fill
+    const auto titleStyle = skin.style.nodeTitle;
+    const auto titleColour = titleStyle == gallium::skin::TitleStyle::fill
                                  ? c.nodeTitle.interpolatedWith (category, juce::jmax (0.35f, skin.shape.titleTint))
                                  : c.nodeTitle;
     gallium::skin::fillShaded (g, title, titleArea, titleColour, skin.shape.lighting);
+
+    float titleIndent = 0.0f; // room for a stripe or dot before the title text
+
+    if (titleStyle == gallium::skin::TitleStyle::gradient)
+    {
+        // The category colour strongest at the left, fading out across the bar.
+        g.saveState();
+        g.reduceClipRegion (title);
+        g.setGradientFill (juce::ColourGradient (category.withMultipliedAlpha (juce::jmin (1.0f, skin.shape.titleTint * 2.5f)), titleArea.getX(), 0.0f,
+                                                 category.withAlpha (0.0f), titleArea.getRight(), 0.0f, false));
+        g.fillRect (titleArea);
+        g.restoreState();
+    }
+    else if (titleStyle == gallium::skin::TitleStyle::stripe)
+    {
+        g.saveState();
+        g.reduceClipRegion (title);
+        g.setColour (category);
+        g.fillRect (titleArea.withWidth (5.0f));
+        g.restoreState();
+        titleIndent = 3.0f;
+    }
+    else if (titleStyle == gallium::skin::TitleStyle::dot)
+    {
+        const float d = 8.0f;
+        const auto dot = juce::Rectangle<float> (d, d).withCentre ({ titleArea.getX() + 10.0f + d * 0.5f, titleArea.getCentreY() });
+        g.setColour (category.withMultipliedAlpha (0.3f));
+        g.fillEllipse (dot.expanded (2.0f));
+        g.setColour (category);
+        g.fillEllipse (dot);
+        titleIndent = d + 6.0f;
+    }
 
     if (skin.style.nodeTitle == gallium::skin::TitleStyle::line)
     {
@@ -138,7 +171,7 @@ void NodeComponent::paint (juce::Graphics& g)
 
     g.setColour (c.nodeTitleText);
     g.setFont (juce::Font (14.5f, juce::Font::bold));
-    auto titleTextArea = titleArea.reduced (10.0f, 0.0f);
+    auto titleTextArea = titleArea.reduced (10.0f, 0.0f).withTrimmedLeft (titleIndent);
     titleTextArea.removeFromRight ((float) deleteButtonSize + (float) deleteButtonMargin);
     g.drawText (getTitleText(), titleTextArea, juce::Justification::centredLeft);
 
@@ -168,6 +201,13 @@ void NodeComponent::paint (juce::Graphics& g)
         g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.5f), corner, 3.0f);
         g.setColour (c.selection);
         g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), corner, 1.5f);
+    }
+    else if (titleStyle == gallium::skin::TitleStyle::outline)
+    {
+        // The whole outline in the category colour.
+        const float w = juce::jmax (1.5f, skin.shape.nodeBorder);
+        g.setColour (category);
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (w * 0.5f), corner, w);
     }
     else if (skin.shape.nodeBorder > 0.0f)
     {

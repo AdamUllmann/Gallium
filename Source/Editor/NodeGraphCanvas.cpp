@@ -226,6 +226,80 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
             }
             break;
 
+        case gallium::skin::GridStyle::crosses:
+            for (int x = startX; x <= clip.getRight() + spacing; x += spacing)
+                for (int y = startY; y <= clip.getBottom() + spacing; y += spacing)
+                {
+                    const bool major = isMajor (x) && isMajor (y);
+                    const float arm = (major ? 4.5f : 3.0f) * juce::jmax (1.0f, size * 0.6f);
+                    const float w = juce::jmax (1.0f, size * 0.5f);
+                    g.setColour (major ? skin.colours.gridMajor : skin.colours.grid);
+                    g.fillRect ((float) x - arm, (float) y - w * 0.5f, arm * 2.0f, w);
+                    g.fillRect ((float) x - w * 0.5f, (float) y - arm, w, arm * 2.0f);
+                }
+            break;
+
+        case gallium::skin::GridStyle::graph:
+        {
+            // Graph paper: faint lines every quarter square, the main lines, and the major ones.
+            constexpr int fine = spacing / 4;
+            const float w = juce::jmax (0.5f, size * 0.5f);
+            g.setColour (skin.colours.grid.withMultipliedAlpha (0.45f));
+            for (int x = startX; x <= clip.getRight() + spacing; x += fine)
+                if (x % spacing != 0)
+                    g.fillRect ((float) x - 0.25f, (float) clip.getY(), 0.5f, (float) clip.getHeight());
+            for (int y = startY; y <= clip.getBottom() + spacing; y += fine)
+                if (y % spacing != 0)
+                    g.fillRect ((float) clip.getX(), (float) y - 0.25f, (float) clip.getWidth(), 0.5f);
+            for (int x = startX; x <= clip.getRight() + spacing; x += spacing)
+            {
+                g.setColour (isMajor (x) ? skin.colours.gridMajor : skin.colours.grid);
+                g.fillRect ((float) x - w * 0.5f, (float) clip.getY(), w, (float) clip.getHeight());
+            }
+            for (int y = startY; y <= clip.getBottom() + spacing; y += spacing)
+            {
+                g.setColour (isMajor (y) ? skin.colours.gridMajor : skin.colours.grid);
+                g.fillRect ((float) clip.getX(), (float) y - w * 0.5f, (float) clip.getWidth(), w);
+            }
+            break;
+        }
+
+        case gallium::skin::GridStyle::diagonal:
+        {
+            // Lines at 45 degrees, `spacing` apart, anchored to the world so they don't drift:
+            // line c runs through every (c + y, y). Only the ones crossing the clip are drawn.
+            const float w = juce::jmax (0.6f, size * 0.5f);
+            const float y0 = (float) clip.getY() - (float) spacing, y1 = (float) clip.getBottom() + (float) spacing;
+            const int firstC = (int) std::floor ((float) (clip.getX() - clip.getBottom()) / (float) spacing - 1.0f) * spacing;
+            const int lastC = clip.getRight() - clip.getY() + spacing;
+            for (int c = firstC; c <= lastC; c += spacing)
+            {
+                g.setColour (isMajor (c) ? skin.colours.gridMajor : skin.colours.grid);
+                g.drawLine ((float) c + y0, y0, (float) c + y1, y1, w);
+            }
+            break;
+        }
+
+        case gallium::skin::GridStyle::staggered:
+        {
+            // A triangular lattice: rows closer together, every other one shifted by half a step.
+            const int rowStep = juce::roundToInt ((float) spacing * 0.866f);
+            const int firstRow = clip.getY() / rowStep - 1;
+            for (int row = firstRow; row * rowStep <= clip.getBottom() + spacing; ++row)
+            {
+                const int y = row * rowStep;
+                const int shift = (row & 1) != 0 ? spacing / 2 : 0;
+                for (int x = startX + shift; x <= clip.getRight() + spacing; x += spacing)
+                {
+                    const bool major = majorEvery > 0 && juce::negativeAwareModulo (row, majorEvery) == 0 && isMajor (x - shift);
+                    const float d = major ? size * 1.3f : size;
+                    g.setColour (major ? skin.colours.gridMajor : skin.colours.grid);
+                    g.fillEllipse ((float) x - d * 0.5f, (float) y - d * 0.5f, d, d);
+                }
+            }
+            break;
+        }
+
         case gallium::skin::GridStyle::dots:
         default:
             for (int x = startX; x <= clip.getRight() + spacing; x += spacing)
@@ -244,6 +318,63 @@ juce::Path NodeGraphCanvas::cablePath (juce::Point<float> from, juce::Point<floa
 {
     juce::Path path;
     path.startNewSubPath (from);
+
+    switch (gallium::skin::get().style.cables)
+    {
+        case gallium::skin::CableStyle::straight:
+            path.lineTo (to);
+            return path;
+
+        case gallium::skin::CableStyle::stepped:
+        {
+            // Across, down or up, across, with rounded corners. A cable going
+            // backwards steps out and back round instead.
+            juce::Path corners;
+            corners.startNewSubPath (from);
+            if (to.x >= from.x + 24.0f)
+            {
+                const float midX = (from.x + to.x) * 0.5f;
+                corners.lineTo (midX, from.y);
+                corners.lineTo (midX, to.y);
+            }
+            else
+            {
+                const float midY = (from.y + to.y) * 0.5f;
+                corners.lineTo (from.x + 16.0f, from.y);
+                corners.lineTo (from.x + 16.0f, midY);
+                corners.lineTo (to.x - 16.0f, midY);
+                corners.lineTo (to.x - 16.0f, to.y);
+            }
+            corners.lineTo (to);
+            return corners.createPathWithRoundedCorners (10.0f);
+        }
+
+        case gallium::skin::CableStyle::angled:
+        {
+            // Out, across on a slant, and in, like a trace on a circuit board.
+            const float lead = juce::jlimit (12.0f, 40.0f, std::abs (to.x - from.x) * 0.2f);
+            juce::Path corners;
+            corners.startNewSubPath (from);
+            corners.lineTo (from.x + lead, from.y);
+            corners.lineTo (to.x - lead, to.y);
+            corners.lineTo (to);
+            return corners.createPathWithRoundedCorners (6.0f);
+        }
+
+        case gallium::skin::CableStyle::sag:
+        {
+            // Hanging under its own weight: the longer the cable, the lower it droops.
+            const float span = from.getDistanceFrom (to);
+            const float droop = 18.0f + span * 0.22f;
+            const float lowY = juce::jmax (from.y, to.y) + droop;
+            path.cubicTo (from.x + (to.x - from.x) * 0.25f, lowY, from.x + (to.x - from.x) * 0.75f, lowY, to.x, to.y);
+            return path;
+        }
+
+        case gallium::skin::CableStyle::curve:
+        default:
+            break;
+    }
 
     const float bend = juce::jmax (30.0f, std::abs (to.x - from.x) * 0.5f);
     path.cubicTo (from.x + bend, from.y, to.x - bend, to.y, to.x, to.y);

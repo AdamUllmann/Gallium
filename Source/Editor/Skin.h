@@ -123,11 +123,14 @@ namespace gallium::skin
     X (valueFontSize,   13.0f, 8.0f, 18.0f, "Largest font size for a knob or slider's value box; smaller boxes shrink it to fit") \
     X (captionFontSize,  9.0f, 6.0f, 10.0f, "Font size of the small name above a knob or slider (see style.captions)")
 
-enum class KnobStyle    { wheel, arc, flat };
-enum class ThumbStyle   { raised, flat, bar };
-enum class TitleStyle   { line, fill, plain };
-enum class PortStyle    { ring, dot };
-enum class GridStyle    { dots, lines, none };
+enum class KnobStyle    { wheel, arc, flat, dial, dots, needle, pie };
+enum class ThumbStyle   { raised, flat, bar, ring, diamond, fader, line };
+enum class TitleStyle   { line, fill, plain, gradient, stripe, outline, dot };
+enum class PortStyle    { ring, dot, square, diamond, bar, led };
+enum class GridStyle    { dots, lines, none, crosses, graph, diagonal, staggered };
+enum class ButtonStyle  { raised, flat, outline, pill, bevel, glass };
+enum class CableStyle   { curve, straight, stepped, angled, sag };
+enum class ToggleStyle  { pill, box, underline, outline, inset };
 enum class DeleteStyle  { boxed, plain };
 enum class CaptionStyle { upper, normal };
 
@@ -137,7 +140,7 @@ struct Skin
 
     struct Font
     {
-        juce::String family { "Inter" };      // "Inter" (built in), "System", or any installed font family
+        juce::String family { "Inter" };      // a built-in family (builtInFontFamilies()), "System", or any installed font family
         juce::String file, boldFile, italicFile; // optional font files, relative to the skin file
         juce::String mono;                     // text view font family; empty = the platform's monospaced font
     } font;
@@ -172,6 +175,9 @@ struct Skin
         GridStyle grid { GridStyle::dots };
         DeleteStyle deleteButton { DeleteStyle::boxed };
         CaptionStyle captions { CaptionStyle::upper };
+        ButtonStyle buttons { ButtonStyle::raised };
+        CableStyle cables { CableStyle::curve };
+        ToggleStyle toggles { ToggleStyle::pill };
     } style;
 
     /** The skin file this was read from (empty for a built-in skin). Font files are relative to it. */
@@ -220,6 +226,14 @@ void drawShadow (juce::Graphics&, juce::Rectangle<float> area, float cornerRadiu
 /** The background and outline of a segmented selector, and its selected segment. */
 void drawToggleTrack (juce::Graphics&, juce::Rectangle<float> bounds);
 void drawToggleSelection (juce::Graphics&, juce::Rectangle<float> bounds);
+
+/** The text colour of a selector's selected segment: toggleTextSelected on
+    a filled segment, or the segment colour itself for the underline and
+    outline styles, which leave the segment unfilled. */
+juce::Colour toggleSelectedTextColour();
+
+/** The fonts that come with Gallium, usable as font.family in any skin. */
+const juce::StringArray& builtInFontFamilies();
 
 /** A display's background (scopes, spectra, filter curves, waveforms) and its outline. */
 void drawDisplayBackground (juce::Graphics&, juce::Rectangle<float> bounds, float cornerRadius);

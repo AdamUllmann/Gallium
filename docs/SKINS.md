@@ -1,8 +1,8 @@
 # Skins
 
 A skin sets how Gallium looks: its colours, font, corner radii, line
-widths, and how knobs, sliders, node titles, ports, the canvas grid and
-delete buttons are drawn. It never changes where anything is or how big
+widths, and how knobs, sliders, buttons, selectors, node titles, ports,
+cables, the canvas grid and delete buttons are drawn. It never changes where anything is or how big
 it is. Every control stays where it is and works the same in every skin.
 
 ![Four of the built-in skins](images/skins.png)
@@ -16,7 +16,7 @@ Click **Settings**, at the top right, and pick one under **Skin**.
 Gallium remembers your choice for every project and every instance of
 the plugin. It's a setting on your computer, not part of a patch.
 
-Gallium comes with five skins:
+Gallium comes with fifteen skins. Five are listed first:
 
 | Skin | Look |
 |---|---|
@@ -25,6 +25,24 @@ Gallium comes with five skins:
 | **Light** | White nodes on a pale canvas. |
 | **Classic** | Gallium's original look: the system font, thick arc knobs, flat controls. |
 | **Neon** | Cyan and magenta on deep violet, glowing cables, a ruled canvas. |
+
+The other ten are under **More skins**, at the bottom of the built-in
+skins in the list:
+
+![The ten skins under More skins](images/more-skins.png)
+
+| Skin | Look |
+|---|---|
+| **Arcade** | Chunky 8-bit pixel type in primary colours on navy: square corners, pie knobs, diamond handles, stepped cables. |
+| **Blueprint** | White linework on drafting blue: graph-paper canvas, gauge knobs, outlined parts, right-angled cables. |
+| **Candy** | Pastel pink, mint and lilac on white: extra-round corners, pie knobs, pill buttons, hanging cables. |
+| **Ember** | Charcoal and glowing coals: orange and red on near-black, vintage dials, fader caps, glassy buttons, glowing ports. |
+| **Forest** | Moss, bark and lichen: soft rounded type, pill buttons, ring handles, cables that hang like vines. |
+| **Hardware** | Grey aluminium faceplate and black dials, like a rack unit: condensed type, bevelled buttons, fader caps, hanging cables. |
+| **Monochrome** | Black and white only: hairline shapes, flat buttons, straight cables, underlined selectors. |
+| **Paper** | Ink on cream graph paper, in a typewriter face: thin outlines, ring handles, drooping cables. |
+| **Synthwave** | A neon sunset: hot pink and orange over deep purple, LED-dot knobs, glassy buttons, glowing ports, slanted grid. |
+| **Terminal** | Green phosphor on black, in a monospaced face: thin gauges, outlined buttons, circuit-board cables. |
 
 ## Making your own
 
@@ -108,7 +126,7 @@ Colours are written `#rrggbb`, or `#rrggbbaa` with transparency
 
 | Key | Default | What it does |
 |---|---|---|
-| `family` | `Inter` | `"Inter"` (built in), `"System"` (your system's default), or the name of any font installed on your computer. |
+| `family` | `Inter` | One of the fonts that come with Gallium (below), `"System"` (your system's default), or the name of any font installed on your computer. |
 | `file` | | A `.ttf` or `.otf` file next to the skin file, used in place of `family`. |
 | `boldFile`, `italicFile` | | Bold and italic versions of `file`. Without them, `file` is used for everything. |
 | `mono` | | The font for the text view. Empty means your system's monospaced font. |
@@ -116,6 +134,17 @@ Colours are written `#rrggbb`, or `#rrggbbaa` with transparency
 A font named by `family` has to be installed on each computer that uses
 the skin. A font given as a `file` travels with the skin, so check its
 licence lets you share it.
+
+These fonts come with Gallium, so a skin can use them on any computer:
+
+| `family` | Feel |
+|---|---|
+| `Inter` | Clean and neutral (the default) |
+| `Rajdhani` | Squared-off and technical |
+| `Space Mono` | Monospaced, like a typewriter or terminal |
+| `Silkscreen` | Blocky 8-bit pixel type, in capitals |
+| `Barlow Condensed` | Narrow and industrial, like hardware labels |
+| `Varela Round` | Soft and rounded |
 
 ### colours
 
@@ -227,22 +256,61 @@ The colour a node's title takes (see `style.nodeTitle`).
 
 ### style
 
-| Key | Default | Values |
-|---|---|---|
-| `knob` | `wheel` | wheel: a cap with a pointer inside a thin value ring. arc: a thick value arc with a dot. flat: a plain disc with a ring |
-| `sliderThumb` | `raised` | raised: a shaded round cap. flat: a plain dot. bar: a narrow upright handle |
-| `nodeTitle` | `line` | line: a category-coloured line along the top of the node. fill: the title bar takes the category colour. plain: no category colour |
-| `ports` | `ring` | ring: an input set to a constant is drawn as a hollow ring, a driven one as a dot. dot: always a dot |
-| `grid` | `dots` | The canvas background pattern |
-| `deleteButton` | `boxed` | boxed: delete buttons have a fill and outline. plain: just the cross, with a fill on hover |
-| `captions` | `upper` | How the small names above knobs and sliders are written: upper: CAPITALS, slightly spaced. normal: as written ("Freq") |
+| Key | Default | Values | What they look like |
+|---|---|---|---|
+| `knob` | `wheel` | `wheel`, `arc`, `flat`, `dial`, `dots`, `needle`, `pie` | wheel: a cap with a pointer inside a thin value ring. arc: a thick value arc with a dot. flat: a plain disc with a ring. dial: a vintage cap inside a ring of tick marks. dots: a ring of LED dots that light up. needle: a gauge, a thin arc with a needle from the centre. pie: a filled wedge |
+| `sliderThumb` | `raised` | `raised`, `flat`, `bar`, `ring`, `diamond`, `fader`, `line` | raised: a shaded round cap. flat: a plain dot. bar: a narrow upright handle. ring: a hollow circle. diamond: a small diamond. fader: a mixing-desk fader cap with a centre line. line: a thin upright line |
+| `nodeTitle` | `line` | `line`, `fill`, `plain`, `gradient`, `stripe`, `outline`, `dot` | line: a category-coloured line along the top of the node. fill: the title bar takes the category colour. plain: no category colour. gradient: the category colour fades across the title bar. stripe: a category-coloured bar at the left of the title. outline: the node's outline takes the category colour. dot: a category-coloured dot before the title |
+| `ports` | `ring` | `ring`, `dot`, `square`, `diamond`, `bar`, `led` | ring: an input set to a constant is drawn as a hollow ring, a driven one as a dot. dot: always a dot. square, diamond: like ring, in that shape. bar: a small upright bar. led: a glowing dot |
+| `grid` | `dots` | `dots`, `lines`, `none`, `crosses`, `graph`, `diagonal`, `staggered` | The canvas background pattern. dots: a dot at each grid point. lines: ruled lines. none: plain. crosses: small plus marks. graph: graph paper, fine lines between the main ones. diagonal: slanted lines. staggered: dots offset on every other row |
+| `deleteButton` | `boxed` | `boxed`, `plain` | boxed: delete buttons have a fill and outline. plain: just the cross, with a fill on hover |
+| `captions` | `upper` | `upper`, `normal` | How the small names above knobs and sliders are written: upper: CAPITALS, slightly spaced. normal: as written ("Freq") |
+| `buttons` | `raised` | `raised`, `flat`, `outline`, `pill`, `bevel`, `glass` | raised: a shaded fill with an outline. flat: a plain fill, no outline. outline: just an outline until hovered or on. pill: fully rounded ends. bevel: a hardware-style raised edge, pressed in when down. glass: a glossy highlight across the top |
+| `cables` | `curve` | `curve`, `straight`, `stepped`, `angled`, `sag` | How cables run: curve: smooth S-curves. straight: straight lines. stepped: right angles with rounded corners. angled: out, across at a slant, and in, like a circuit board. sag: hanging down like real patch cables |
+| `toggles` | `pill` | `pill`, `box`, `underline`, `outline`, `inset` | Segmented selectors (LP/HP/BP, Scope/Spectrum/Vector): pill: a rounded track with a filled segment. box: squarer corners. underline: a line under the selected segment. outline: the selected segment outlined. inset: a recessed track with a raised segment |
+
+What each looks like, in the Dark skin:
+
+**knob**
+
+![Knob styles](images/styles/knobs.png)
+
+**sliderThumb**
+
+![Slider thumb styles](images/styles/sliders.png)
+
+**buttons**
+
+![Button styles](images/styles/buttons.png)
+
+**toggles**
+
+![Selector styles](images/styles/toggles.png)
+
+**nodeTitle**
+
+![Node title styles](images/styles/titles.png)
+
+**ports**
+
+![Port styles](images/styles/ports.png)
+
+**grid**
+
+![Grid styles](images/styles/grids.png)
+
+**cables**
+
+![Cable styles](images/styles/cables.png)
 
 ## For developers
 
 - **Adding a built-in skin:** put its `.json` file in `Resources/Skins`
   and re-run CMake. It's compiled into the plugin and appears in the
-  skin list. Built-in skins are listed with Dark first; the order of the
-  others is set in `Source/Editor/SkinManager.cpp`.
+  skin list. The main skins (Dark, Midnight, Light, Classic, Neon) are
+  listed first, in the order set by `builtInOrder` in
+  `Source/Editor/SkinManager.cpp`; any other built-in skin goes under
+  **More skins**, alphabetically.
 - **Adding a setting:** add a line to one of the tables at the top of
   `Source/Editor/Skin.h` (colours, categories or shape), then read it in
   paint code with `gallium::skin::get()`. Loading, saving, "New skin

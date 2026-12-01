@@ -136,8 +136,9 @@ juce_generate_juce_header(Gallium)
 # -----------------------------------------------------------------------------
 # Files compiled into the plugin (Source/Editor/SkinManager, GalliumLookAndFeel):
 #   - the built-in skins, Resources/Skins/*.json;
-#   - the Inter typeface the default skin uses (SIL Open Font License,
-#     Resources/Fonts/Inter-LICENSE.txt).
+#   - the typefaces skins can use: Inter (the default), Rajdhani, Space Mono,
+#     Silkscreen, Barlow Condensed and Varela Round, all under the SIL Open
+#     Font License (Resources/Fonts/*-LICENSE.txt).
 # Adding a .json file to Resources/Skins adds a built-in skin.
 # -----------------------------------------------------------------------------
 file(GLOB GALLIUM_BUILTIN_SKINS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Skins/*.json")
@@ -148,6 +149,17 @@ juce_add_binary_data(GalliumBinaryData
         Resources/Fonts/Inter-Regular.ttf
         Resources/Fonts/Inter-SemiBold.ttf
         Resources/Fonts/Inter-Italic.ttf
+        Resources/Fonts/Rajdhani-Regular.ttf
+        Resources/Fonts/Rajdhani-SemiBold.ttf
+        Resources/Fonts/SpaceMono-Regular.ttf
+        Resources/Fonts/SpaceMono-Bold.ttf
+        Resources/Fonts/SpaceMono-Italic.ttf
+        Resources/Fonts/Silkscreen-Regular.ttf
+        Resources/Fonts/Silkscreen-Bold.ttf
+        Resources/Fonts/BarlowCondensed-Regular.ttf
+        Resources/Fonts/BarlowCondensed-SemiBold.ttf
+        Resources/Fonts/BarlowCondensed-Italic.ttf
+        Resources/Fonts/VarelaRound-Regular.ttf
         ${GALLIUM_BUILTIN_SKINS}
 )
 set_target_properties(GalliumBinaryData PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
