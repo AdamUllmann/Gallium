@@ -21,6 +21,7 @@ namespace gallium::settings
 
 enum class ZoomCurve    { easeOut, linear, easeInOut };
 enum class ScrollAction { zoom, pan };
+enum class CableActivity { flow, light, off };
 
 struct Settings
 {
@@ -35,6 +36,7 @@ struct Settings
     ZoomCurve zoomCurve = ZoomCurve::easeOut; // how the zoom moves toward where you've scrolled to
     bool invertZoom = false;
     bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
+    CableActivity cableActivity = CableActivity::flow; // cables carrying a signal light up (and show it moving)
 
     // -- Editing ---------------------------------------------------------------
     bool confirmDeletes = true;               // ask before deleting a node or a macro
@@ -50,6 +52,7 @@ inline constexpr double maxZoomGlideMs = 600.0;
 
 juce::StringArray zoomCurveNames();      // in enum order, for display
 juce::StringArray scrollActionNames();   // in enum order, for display
+juce::StringArray cableActivityNames();  // in enum order, for display
 
 //==============================================================================
 /**

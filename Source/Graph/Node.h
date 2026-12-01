@@ -105,6 +105,15 @@ struct OutputPort
     juce::String name;
     juce::AudioBuffer<float> buffer; // mono, sized to the current max block size
 
+    // How much signal this output is carrying, for the editor's cables to
+    // light up with: the peak magnitude of recent blocks, decaying over
+    // about 150 ms, and when it was last measured (Time::getMillisecondCounter()).
+    // Written by GraphEngine on the audio thread after the node runs;
+    // read by the editor. If it hasn't been measured lately the audio has
+    // stopped, and the editor treats the output as silent.
+    std::atomic<float> level { 0.0f };
+    std::atomic<juce::uint32> levelTimeMs { 0 };
+
     void prepare (int maxBlockSize);
 };
 

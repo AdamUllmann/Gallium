@@ -18,7 +18,7 @@
     "nodeBody": "#140c22", "nodeTitle": "#1f1235", "nodeTitleText": "#f3eaff", "nodeBorder": "#4a2d78",
     "shadow": "#7a2aff",
     "portIn": "#ffd23f", "portOut": "#2ee6ff",
-    "cable": "#ff4fd8", "cableActive": "#2ee6ff",
+    "cableLit": "#ffc2f7", "cable": "#ff4fd8", "cableActive": "#2ee6ff",
     "display": "#0a0612", "displayBorder": "#4a2d78", "displayGrid": "#24163c", "displayText": "#8f7bb3",
     "trace": "#2ee6ff", "traceAlt": "#ff4fd8", "traceVector": "#b6ff3f",
     "menu": "#140c22", "menuBorder": "#4a2d78", "menuHighlight": "#3a1d5c", "menuText": "#f3eaff", "menuHeader": "#8f7bb3",
@@ -28,7 +28,7 @@
     "source": "#2ee6ff", "process": "#ff4fd8", "utility": "#9a8cff",
     "io": "#b6ff3f", "display": "#ffd23f", "subgraph": "#ff8a3f"
   },
-  "shape": {
+  "shape": { "cableLitGlow": 0.6, "cableIdle": 0.45,
     "nodeCorner": 3, "controlCorner": 3, "fieldCorner": 2,
     "lighting": 0, "shadow": 0.5, "knobGlow": 0.5, "knobTrack": 0.14,
     "cableOutline": 0.3, "cableGlow": 0.35, "gridDot": 1, "gridMajorEvery": 4,

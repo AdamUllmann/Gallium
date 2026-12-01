@@ -20,7 +20,7 @@ class SettingsPanel::Content : public juce::Component
 public:
     explicit Content (SettingsPanel& ownerPanel) : owner (ownerPanel)
     {
-        for (auto* l : { &skinLabel, &scrollLabel, &speedLabel, &smoothLabel, &curveLabel })
+        for (auto* l : { &skinLabel, &scrollLabel, &speedLabel, &smoothLabel, &curveLabel, &cableLabel })
         {
             l->setFont (juce::Font (juce::FontOptions (13.5f)));
             addAndMakeVisible (*l);
@@ -82,6 +82,14 @@ public:
         };
         addAndMakeVisible (curveBox);
 
+        cableBox.addItemList (settings::cableActivityNames(), 1);
+        cableBox.setTooltip ("What a cable does while a signal is flowing through it");
+        cableBox.onChange = [this]
+        {
+            set ([v = cableBox.getSelectedId() - 1] (auto& s) { s.cableActivity = (settings::CableActivity) v; });
+        };
+        addAndMakeVisible (cableBox);
+
         invertToggle.onClick = [this] { set ([v = invertToggle.getToggleState()] (auto& s) { s.invertZoom = v; }); };
         snapToggle.onClick = [this] { set ([v = snapToggle.getToggleState()] (auto& s) { s.snapToGrid = v; }); };
 
@@ -121,6 +129,7 @@ public:
         smoothSlider.setValue (s.zoomSmoothness, juce::dontSendNotification);
         curveBox.setSelectedId ((int) s.zoomCurve + 1, juce::dontSendNotification);
         curveBox.setEnabled (s.zoomSmoothness > 0.0);
+        cableBox.setSelectedId ((int) s.cableActivity + 1, juce::dontSendNotification);
         invertToggle.setToggleState (s.invertZoom, juce::dontSendNotification);
         snapToggle.setToggleState (s.snapToGrid, juce::dontSendNotification);
         confirmToggle.setToggleState (s.confirmDeletes, juce::dontSendNotification);
@@ -182,6 +191,7 @@ public:
         labelled (speedLabel, speedSlider, 0);
         labelled (smoothLabel, smoothSlider, 0);
         labelled (curveLabel, curveBox, 220);
+        labelled (cableLabel, cableBox, 260);
         toggle (invertToggle);
         toggle (snapToggle);
 
@@ -222,8 +232,9 @@ private:
     bool refreshing = false;
 
     juce::Label skinLabel { {}, "Skin" }, scrollLabel { {}, "Scroll wheel" }, speedLabel { {}, "Zoom speed" },
-                smoothLabel { {}, "Zoom smoothness" }, curveLabel { {}, "Zoom curve" };
-    juce::ComboBox skinBox, scrollBox, curveBox;
+                smoothLabel { {}, "Zoom smoothness" }, curveLabel { {}, "Zoom curve" },
+                cableLabel { {}, "Cables with a signal" };
+    juce::ComboBox skinBox, scrollBox, curveBox, cableBox;
     juce::StringArray skinIds; // skinBox item id - 1 -> skin id
     juce::TextButton duplicateButton { "Duplicate..." }, editButton { "Edit file" },
                      installButton { "Install..." }, folderButton { "Open folder" };

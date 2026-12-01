@@ -20,7 +20,11 @@ void GraphEngine::rebuild (const NodeGraph& graph)
     // nodes (and its input stage) are scheduled by compile() too, and need
     // their buffers sized just the same.
     for (auto& n : graph.collectRunnableNodes())
+    {
         n->prepare (sampleRate, maxBlockSize);
+        for (auto& out : n->outputs)
+            out->level.store (0.0f, std::memory_order_relaxed); // a graph that can't run (a cycle) shows no signal
+    }
 
     auto seq = graph.compile();
 
@@ -85,8 +89,27 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
     ctx.hostInput = input;
     ctx.hostOutput = &output;
 
+    // Signal levels for the editor's cables (OutputPort::level): a peak
+    // per output per block, held and decaying over ~150 ms so a cable
+    // doesn't flicker between blocks.
+    const auto nowMs = juce::Time::getMillisecondCounter();
+    const auto decay = (float) std::exp (-(double) ctx.numSamples / (sampleRate * 0.15));
+
     for (auto& node : seq->order)
+    {
         node->process (ctx);
+
+        for (auto& out : node->outputs)
+        {
+            if (out->buffer.getNumChannels() == 0 || out->buffer.getNumSamples() < ctx.numSamples)
+                continue;
+
+            const auto peak = out->buffer.getMagnitude (0, 0, ctx.numSamples);
+            const auto held = out->level.load (std::memory_order_relaxed) * decay;
+            out->level.store (std::isfinite (peak) ? juce::jmax (peak, held) : held, std::memory_order_relaxed);
+            out->levelTimeMs.store (nowMs, std::memory_order_relaxed);
+        }
+    }
 }
 
 void GraphEngine::reset()

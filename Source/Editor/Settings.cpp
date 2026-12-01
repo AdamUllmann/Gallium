@@ -10,6 +10,7 @@ namespace
     // Names as saved in the settings file, in enum order.
     const juce::StringArray zoomCurveKeys    { "easeOut", "linear", "easeInOut" }; // an unknown name (like the old "exponential") loads as the default
     const juce::StringArray scrollActionKeys { "zoom", "pan" };
+    const juce::StringArray cableActivityKeys { "flow", "light", "off" };
 
     template <typename Enum>
     Enum readChoice (juce::PropertiesFile& f, const char* key, const juce::StringArray& names, Enum fallback)
@@ -21,6 +22,7 @@ namespace
 
 juce::StringArray zoomCurveNames()    { return { "Ease out", "Linear", "Ease in and out" }; }
 juce::StringArray scrollActionNames() { return { "Zooms", "Pans (Ctrl/Cmd + scroll zooms)" }; }
+juce::StringArray cableActivityNames() { return { "Light up and show it moving", "Light up", "Stay the same" }; }
 
 //==============================================================================
 SettingsManager::SettingsManager()
@@ -65,6 +67,7 @@ void SettingsManager::load()
     current.zoomCurve      = readChoice (f, "zoomCurve", zoomCurveKeys, d.zoomCurve);
     current.invertZoom     = f.getBoolValue ("invertZoom", d.invertZoom);
     current.snapToGrid     = f.getBoolValue ("snapToGrid", d.snapToGrid);
+    current.cableActivity  = readChoice (f, "cableActivity", cableActivityKeys, d.cableActivity);
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
     current.showExplorer   = f.getBoolValue ("showExplorer", d.showExplorer);
 }
@@ -80,6 +83,7 @@ void SettingsManager::save()
     f.setValue ("zoomCurve", zoomCurveKeys[(int) current.zoomCurve]);
     f.setValue ("invertZoom", current.invertZoom);
     f.setValue ("snapToGrid", current.snapToGrid);
+    f.setValue ("cableActivity", cableActivityKeys[(int) current.cableActivity]);
     f.setValue ("confirmDeletes", current.confirmDeletes);
     f.setValue ("showExplorer", current.showExplorer);
     // Written to disk a moment later by PropertiesFile itself (and on

@@ -25,6 +25,7 @@ NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::funct
     // since they opt back in individually.
     setInterceptsMouseClicks (false, true);
     refreshFromGraph();
+    startTimerHz (30); // cable activity -- see timerCallback()
 }
 
 void NodeGraphCanvas::refreshFromGraph()
@@ -163,36 +164,18 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
                 gallium::skin::drawShadow (g, c->getBounds().toFloat(), corner);
     }
 
-    // Every existing connection, read straight from live InputPort state.
-    for (auto& n : graph.getNodes())
+    // Every existing connection, lit by the signal it carries (timerCallback()).
+    const bool showActivity = gallium::settings::get().cableActivity != gallium::settings::CableActivity::off;
+    forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort&)
     {
-        auto* dstComp = findComponentFor (n.get());
-        if (dstComp == nullptr)
-            continue;
-
-        for (int i = 0; i < (int) n->inputs.size(); ++i)
+        float activity = -1.0f;
+        if (showActivity)
         {
-            auto& in = *n->inputs[(size_t) i];
-            if (in.mode.load() != gallium::InputSourceMode::connection)
-                continue;
-
-            auto* src = in.sourceNode.load();
-            if (src == nullptr)
-                continue;
-
-            auto* srcComp = findComponentFor (src);
-            if (srcComp == nullptr)
-                continue;
-
-            const int outIdx = in.sourceOutputIndex.load();
-            if (! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
-                continue;
-
-            const auto from = srcComp->getPosition().toFloat() + srcComp->getOutputPortCenter (outIdx);
-            const auto to = dstComp->getPosition().toFloat() + dstComp->getInputPortCenter (i);
-            drawCable (g, from, to, gallium::skin::get().colours.cable);
+            const auto it = cableLevels.find (&in);
+            activity = it != cableLevels.end() ? it->second : 0.0f;
         }
-    }
+        drawCable (g, from, to, gallium::skin::get().colours.cable, activity);
+    });
 
     // The cable currently being dragged, if any.
     if (pending.active)
@@ -213,7 +196,7 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
     // g.getClipBounds() is already in this component's local (world) space,
     // so this naturally stays cheap regardless of how far the view has
     // panned, and scales with the current zoom level automatically.
-    static constexpr int spacing = 32; // static: usable in the lambda below without a capture (MSVC requires one otherwise)
+    constexpr int spacing = 32;
 
     const auto clip = g.getClipBounds();
     const int startX = (clip.getX() / spacing - 1) * spacing;
@@ -256,31 +239,154 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
     }
 }
 
-void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour) const
+juce::Path NodeGraphCanvas::cablePath (juce::Point<float> from, juce::Point<float> to)
 {
     juce::Path path;
     path.startNewSubPath (from);
 
     const float bend = juce::jmax (30.0f, std::abs (to.x - from.x) * 0.5f);
     path.cubicTo (from.x + bend, from.y, to.x - bend, to.y, to.x, to.y);
+    return path;
+}
 
-    const auto& shape = gallium::skin::get().shape;
+void NodeGraphCanvas::forEachCable (const std::function<void (juce::Point<float>, juce::Point<float>,
+                                                               const gallium::InputPort&, const gallium::OutputPort&)>& fn) const
+{
+    // Read straight from live InputPort state.
+    for (auto& n : graph.getNodes())
+    {
+        auto* dstComp = findComponentFor (n.get());
+        if (dstComp == nullptr)
+            continue;
+
+        for (int i = 0; i < (int) n->inputs.size(); ++i)
+        {
+            auto& in = *n->inputs[(size_t) i];
+            if (in.mode.load() != gallium::InputSourceMode::connection)
+                continue;
+
+            auto* src = in.sourceNode.load();
+            if (src == nullptr)
+                continue;
+
+            auto* srcComp = findComponentFor (src);
+            if (srcComp == nullptr)
+                continue;
+
+            const int outIdx = in.sourceOutputIndex.load();
+            if (! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+                continue;
+
+            fn (srcComp->getPosition().toFloat() + srcComp->getOutputPortCenter (outIdx),
+                dstComp->getPosition().toFloat() + dstComp->getInputPortCenter (i),
+                in, *src->outputs[(size_t) outIdx]);
+        }
+    }
+}
+
+namespace
+{
+    constexpr float flowSpacing = 22.0f;  // px between the dots that travel along a lit cable
+    constexpr float flowSpeed = 40.0f;    // px per second
+
+    /** How lit a cable carrying this peak level looks: 0 below -80 dB, rising to 1 at 0 dB. */
+    float activityForLevel (float peak)
+    {
+        if (! (peak > 1.0e-4f))
+            return 0.0f;
+        return juce::jlimit (0.0f, 1.0f, 0.25f + 0.75f * (20.0f * std::log10 (peak) + 60.0f) / 60.0f);
+    }
+}
+
+void NodeGraphCanvas::timerCallback()
+{
+    const auto mode = gallium::settings::get().cableActivity;
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const float dt = lastActivityTickMs > 0.0 ? (float) juce::jlimit (0.0, 0.1, (now - lastActivityTickMs) / 1000.0) : 0.0f;
+    lastActivityTickMs = now;
+
+    if (mode == gallium::settings::CableActivity::off)
+    {
+        if (! cableLevels.empty())
+        {
+            cableLevels.clear();
+            repaint();
+        }
+        return;
+    }
+
+    const bool flowing = mode == gallium::settings::CableActivity::flow;
+    flowPhase = std::fmod (flowPhase + dt * flowSpeed, flowSpacing);
+
+    const auto nowMs = juce::Time::getMillisecondCounter();
+    std::unordered_map<const gallium::InputPort*, float> next;
+    next.reserve (cableLevels.size());
+
+    forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort& out)
+    {
+        // A level that hasn't been measured lately means the audio stopped.
+        const bool fresh = nowMs - out.levelTimeMs.load (std::memory_order_relaxed) < 250;
+        const float target = fresh ? activityForLevel (out.level.load (std::memory_order_relaxed)) : 0.0f;
+
+        const auto it = cableLevels.find (&in);
+        const float shown = it != cableLevels.end() ? it->second : 0.0f;
+
+        // Lights up at once, fades out over a quarter of a second.
+        const float level = target >= shown ? target : shown + (target - shown) * juce::jmin (1.0f, dt / 0.25f);
+        next[&in] = level < 0.005f ? 0.0f : level;
+
+        if (std::abs (level - shown) > 0.01f || (flowing && level > 0.02f))
+        {
+            const auto bounds = juce::Rectangle<float> (from, to).getUnion (cablePath (from, to).getBounds());
+            repaint (bounds.expanded (10.0f).getSmallestIntegerContainer());
+        }
+    });
+
+    cableLevels.swap (next);
+}
+
+void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour, float activity) const
+{
+    const auto path = cablePath (from, to);
+    const auto& skin = gallium::skin::get();
+    const auto& shape = skin.shape;
     const auto stroke = [] (float w) { return juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); };
+
+    // With activity: idle cables recede, lit ones take the lit colour and glow.
+    const float lit = juce::jmax (0.0f, activity);
+    if (activity >= 0.0f)
+        colour = colour.withMultipliedAlpha (shape.cableIdle).interpolatedWith (skin.colours.cableLit, lit);
 
     // A dark outline so a cable reads over nodes and other cables, a soft
     // glow, then the cable.
     if (shape.cableOutline > 0.0f)
     {
-        g.setColour (gallium::skin::get().colours.shadow.withMultipliedAlpha (shape.cableOutline));
+        g.setColour (skin.colours.shadow.withMultipliedAlpha (shape.cableOutline * (activity >= 0.0f ? juce::jmax (shape.cableIdle, lit) : 1.0f)));
         g.strokePath (path, stroke (shape.cableWidth + 2.5f));
     }
-    if (shape.cableGlow > 0.0f)
+
+    const float glow = shape.cableGlow + shape.cableLitGlow * lit;
+    if (glow > 0.0f)
     {
-        g.setColour (colour.withMultipliedAlpha (shape.cableGlow));
-        g.strokePath (path, stroke (shape.cableWidth * 3.0f));
+        g.setColour (colour.withMultipliedAlpha (juce::jmin (1.0f, glow)));
+        g.strokePath (path, stroke (shape.cableWidth * (3.0f + lit)));
     }
+
     g.setColour (colour);
-    g.strokePath (path, stroke (shape.cableWidth));
+    g.strokePath (path, stroke (shape.cableWidth + lit * 0.5f));
+
+    // Dots travelling from the output to the input while a signal flows.
+    if (lit > 0.02f && gallium::settings::get().cableActivity == gallium::settings::CableActivity::flow)
+    {
+        const float length = path.getLength();
+        const float r = shape.cableWidth * 0.5f + 1.2f;
+        g.setColour (skin.colours.cableLit.brighter (0.5f).withMultipliedAlpha (0.35f + 0.6f * lit));
+        for (float d = flowPhase; d < length; d += flowSpacing)
+        {
+            const auto p = path.getPointAlongPath (d);
+            g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);
+        }
+    }
 }
 
 void NodeGraphCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)

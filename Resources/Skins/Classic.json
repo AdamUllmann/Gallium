@@ -16,12 +16,12 @@
     "track": "#263238", "value": "#42a2c8", "knob": "#263238", "knobPointer": "#42a2c8", "thumb": "#42a2c8",
     "toggle": "#242430", "toggleSelected": "#4fa3e0", "toggleText": "#d3d3d3",
     "nodeBody": "#2a2a32", "nodeTitle": "#3c3c46", "nodeTitleText": "#ffffff", "nodeBorder": "#50505c",
-    "cable": "#7fb3e0", "cableActive": "#ffffffcc",
+    "cableLit": "#cfe6ff", "cable": "#7fb3e0", "cableActive": "#ffffffcc",
     "display": "#18181d", "displayBorder": "#3c3c46", "displayGrid": "#26262c", "displayText": "#b0b0b0",
     "menu": "#323e44", "menuBorder": "#4b585e", "menuHighlight": "#181f22", "menuText": "#ffffff", "menuHeader": "#ffffff",
     "tooltip": "#323e44", "scrollbar": "#42a2c8"
   },
-  "shape": {
+  "shape": { "cableLitGlow": 0, "cableIdle": 0.6,
     "nodeCorner": 8, "controlCorner": 6, "fieldCorner": 0,
     "lighting": 0, "shadow": 0, "knobGlow": 0, "sliderTrack": 5,
     "cableOutline": 0, "cableGlow": 0, "gridMajorEvery": 0, "titleTint": 0, "portHalo": 0,

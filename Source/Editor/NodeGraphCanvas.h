@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <unordered_map>
 #include "../Graph/NodeGraph.h"
 #include "../Graph/NodeTypes.h"
 #include "NodeComponent.h"
@@ -50,7 +51,8 @@ namespace gallium::editor
     NodeComponents happen to be highlighted.
 */
 class NodeGraphCanvas : public juce::Component,
-                         private NodeComponent::Listener
+                         private NodeComponent::Listener,
+                         private juce::Timer
 {
 public:
     /** isSubgraphView: this canvas shows a subgraph's inner graph rather than the root -- an Audio Out can't be added there (only the root's reaches the host). */
@@ -158,7 +160,19 @@ private:
     void removeFromSelection (gallium::Node* n);
 
     void drawBackgroundGrid (juce::Graphics& g) const;
-    void drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour) const;
+
+    /** Draws a cable. activity: how much signal it carries (0 - 1) for the
+        lit look, or below 0 for a plain cable (the one being dragged, or
+        with the cable-activity setting off). */
+    void drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour, float activity = -1.0f) const;
+    static juce::Path cablePath (juce::Point<float> from, juce::Point<float> to);
+
+    /** Calls fn for every connection drawn on this canvas, with its end points. */
+    void forEachCable (const std::function<void (juce::Point<float> from, juce::Point<float> to,
+                                                 const gallium::InputPort&, const gallium::OutputPort&)>& fn) const;
+
+    /** Cable activity: reads each connection's signal level and repaints the cables whose look changed. */
+    void timerCallback() override;
     NodeComponent* findComponentFor (gallium::Node* n) const;
 
     gallium::NodeGraph& graph;
@@ -173,6 +187,12 @@ private:
     std::vector<gallium::Node*> selectedNodes;
     std::vector<gallium::Node*> marqueeBaseSelection; // snapshot taken by beginMarqueeSelect()
     std::vector<juce::Point<float>> groupDragStartPositions; // parallel to selectedNodes, snapshot taken by groupDragStarted()
+
+    // Cable activity: each connection's displayed level (0 - 1), keyed by
+    // the input it feeds, and how far the "flow" dots have travelled.
+    std::unordered_map<const gallium::InputPort*, float> cableLevels;
+    float flowPhase = 0.0f;
+    double lastActivityTickMs = 0.0;
 
     /**
         What's currently being dragged. `anchor` is always the *fixed* end

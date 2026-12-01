@@ -66,6 +66,7 @@ namespace gallium::skin
     X (portIn,             0xffe0a030, "Input port dots") \
     X (portOut,            0xff4fa3e0, "Output port dots") \
     X (cable,              0xff7fb3e0, "Cables") \
+    X (cableLit,           0xffb8dcff, "A cable carrying a signal (see shape.cableIdle; Settings can turn this off)") \
     X (cableActive,        0xffffffff, "The cable being dragged") \
     X (display,            0xff1c1c22, "Background of scopes, spectra, filter curves, waveforms") \
     X (displayBorder,      0xff3c3c46, "Display outline") \
@@ -108,6 +109,8 @@ namespace gallium::skin
     X (cableWidth,       2.0f, 0.5f,  6.0f, "Cable width, px") \
     X (cableOutline,     0.45f, 0.0f, 1.0f, "Dark outline under cables, so they read over nodes (0 = none)") \
     X (cableGlow,        0.14f, 0.0f, 1.0f, "Soft glow around cables (0 = none)") \
+    X (cableIdle,        0.5f, 0.1f, 1.0f, "Opacity of a cable carrying no signal, so lit ones stand out (1 = no difference)") \
+    X (cableLitGlow,     0.3f, 0.0f, 1.0f, "Extra glow on a cable carrying a signal (0 = none)") \
     X (gridDot,          2.0f, 0.5f,  5.0f, "Grid dot size or line width, px") \
     X (gridMajorEvery,   4.0f, 0.0f, 16.0f, "Every Nth grid dot or line uses gridMajor (0 = never)") \
     X (titleTint,        0.16f, 0.0f, 1.0f, "How strongly a node's category colour tints its title bar") \

@@ -162,6 +162,7 @@ licence lets you share it.
 | `portIn` | `#e0a030` | Input port dots |
 | `portOut` | `#4fa3e0` | Output port dots |
 | `cable` | `#7fb3e0` | Cables |
+| `cableLit` | `#b8dcff` | A cable carrying a signal (see shape.cableIdle; Settings can turn this off) |
 | `cableActive` | `#ffffff` | The cable being dragged |
 | `display` | `#1c1c22` | Background of scopes, spectra, filter curves, waveforms |
 | `displayBorder` | `#3c3c46` | Display outline |
@@ -210,6 +211,8 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `cableWidth` | 2 | 0.5 – 6 | Cable width, px |
 | `cableOutline` | 0.45 | 0 – 1 | Dark outline under cables, so they read over nodes (0 = none) |
 | `cableGlow` | 0.14 | 0 – 1 | Soft glow around cables (0 = none) |
+| `cableIdle` | 0.5 | 0.1 – 1 | Opacity of a cable carrying no signal, so lit ones stand out (1 = no difference) |
+| `cableLitGlow` | 0.3 | 0 – 1 | Extra glow on a cable carrying a signal (0 = none) |
 | `gridDot` | 2 | 0.5 – 5 | Grid dot size or line width, px |
 | `gridMajorEvery` | 4 | 0 – 16 | Every Nth grid dot or line uses gridMajor (0 = never) |
 | `titleTint` | 0.16 | 0 – 1 | How strongly a node's category colour tints its title bar |

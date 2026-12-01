@@ -52,7 +52,13 @@ silent until you build something.
 | Delete a node | Click the **x** on its title bar and confirm. |
 | Pan / zoom | Drag empty canvas / scroll the mouse wheel. |
 
-There's no undo, which is why deleting always asks first.
+There's no undo, which is why deleting asks first (you can turn that off in
+[Settings](#settings)).
+
+Cables light up while they carry a signal, with dots travelling from the
+output to the input, and fade back when it stops, so you can follow what's
+actually flowing through a patch. A cable from a node that's producing
+nothing stays dim.
 
 Your patch needs exactly one Audio Out, and it only makes sound once something
 is connected to its **Left** and **Right** inputs. To hear a first note: add an
@@ -339,6 +345,7 @@ computer. **Reset to defaults** puts everything except the skin back.
 | **Zoom speed** | 100% | How far each scroll step zooms. |
 | **Zoom smoothness** | 60% | 0% jumps straight to the new zoom; 100% glides there over 0.6 seconds. Whatever the setting, the point under the cursor stays under it. |
 | **Zoom curve** | Ease out | How the zoom moves toward where you've scrolled: **Ease out** starts quickly and settles gently, **Linear** moves at a steady rate, **Ease in and out** starts and stops gently. |
+| **Cables with a signal** | Light up and show it moving | **Light up** keeps the glow without the travelling dots; **Stay the same** draws every cable alike. |
 | **Invert zoom direction** | Off | Scrolling up zooms out instead of in. |
 | **Snap nodes to the grid when dragging** | Off | Dragged nodes land on a 16-pixel grid. A group keeps its spacing. |
 | **Ask before deleting nodes and macros** | On | Turn off to delete straight away. Deleting can't be undone. |

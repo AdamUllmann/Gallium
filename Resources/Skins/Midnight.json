@@ -15,7 +15,7 @@
     "track": "#2a2c34", "value": "#4fa3e0", "knob": "#2e3038", "thumb": "#e9ebf0",
     "toggle": "#121317", "toggleSelected": "#5aaee8", "toggleText": "#a9acb6",
     "nodeBody": "#1e1f24", "nodeTitle": "#2a2c33", "nodeTitleText": "#eceef2", "nodeBorder": "#34363f",
-    "cable": "#6eaee6", "cableActive": "#7cc0f2",
+    "cableLit": "#b5dcff", "cable": "#6eaee6", "cableActive": "#7cc0f2",
     "display": "#121317", "displayBorder": "#2e3038", "displayGrid": "#23252c", "displayText": "#6f727c",
     "trace": "#7cc0f2",
     "menu": "#1a1b20", "menuBorder": "#2e3038", "menuHighlight": "#1f3447", "menuHeader": "#6f727c",

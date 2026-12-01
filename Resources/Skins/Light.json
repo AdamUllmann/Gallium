@@ -18,7 +18,7 @@
     "nodeBody": "#ffffff", "nodeTitle": "#f1f3f6", "nodeTitleText": "#1c1e23", "nodeBorder": "#c9cdd5",
     "shadow": "#1c2333",
     "portIn": "#d98a12", "portOut": "#2f80c8",
-    "cable": "#4a90d0", "cableActive": "#1c1e23",
+    "cableLit": "#1565c8", "cable": "#4a90d0", "cableActive": "#1c1e23",
     "display": "#f7f8fa", "displayBorder": "#c9cdd5", "displayGrid": "#e1e4e9", "displayText": "#7d828d",
     "trace": "#2f80c8", "traceAlt": "#d98a12", "traceVector": "#1fa77a",
     "menu": "#ffffff", "menuBorder": "#c3c7d0", "menuHighlight": "#dceaf8", "menuText": "#1c1e23", "menuHeader": "#7d828d",
@@ -28,5 +28,5 @@
     "source": "#2f80c8", "process": "#8a4fd8", "utility": "#7d828d",
     "io": "#1fa77a", "display": "#d98a12", "subgraph": "#c94a72"
   },
-  "shape": { "lighting": 0.03, "shadow": 0.22, "cableOutline": 0, "cableGlow": 0.1, "titleTint": 0.12, "toggleOutline": 1 }
+  "shape": { "cableIdle": 0.45, "lighting": 0.03, "shadow": 0.22, "cableOutline": 0, "cableGlow": 0.1, "titleTint": 0.12, "toggleOutline": 1 }
 }
