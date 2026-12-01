@@ -33,6 +33,25 @@ namespace
         return p;
     }
 
+    /** Where a slider's or knob's fill starts, as a proportion of its
+        length: from zero when its range runs from negative to positive
+        (so - and + read as either side of the middle), otherwise from the
+        start. A slider can set its own with the "fillFrom" property (a value). */
+    float fillOrigin (juce::Slider& slider)
+    {
+        const auto& prop = slider.getProperties()["fillFrom"];
+        double from;
+        if (prop.isDouble() || prop.isInt() || prop.isInt64())
+            from = (double) prop;
+        else if (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0)
+            from = 0.0;
+        else
+            return 0.0f;
+
+        from = juce::jlimit (slider.getMinimum(), slider.getMaximum(), from);
+        return (float) juce::jlimit (0.0, 1.0, slider.valueToProportionOfLength (from));
+    }
+
     juce::PathStrokeType roundStroke (float width)
     {
         return { width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded };
@@ -215,13 +234,26 @@ void GalliumLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int 
     const auto valueColour = slider.findColour (juce::Slider::rotarySliderFillColourId).withMultipliedAlpha (alpha);
     const auto trackColour = slider.findColour (juce::Slider::rotarySliderOutlineColourId).withMultipliedAlpha (alpha);
     const float toAngle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
+    const float origin = fillOrigin (slider);
+    const float fromAngle = rotaryStartAngle + origin * (rotaryEndAngle - rotaryStartAngle);
+    const bool centred = origin > 0.0f && origin < 1.0f;
     const auto direction = juce::Point<float> (std::sin (toAngle), -std::cos (toAngle));
 
     auto arc = [&] (float r, float from, float to)
     {
         juce::Path p;
-        p.addCentredArc (centre.x, centre.y, r, r, 0.0f, from, to, true);
+        p.addCentredArc (centre.x, centre.y, r, r, 0.0f, juce::jmin (from, to), juce::jmax (from, to), true);
         return p;
+    };
+
+    // A knob that fills from its middle marks zero with a small notch across the ring.
+    auto drawZeroNotch = [&] (float r, float w)
+    {
+        if (! centred)
+            return;
+        const auto dir = juce::Point<float> (std::sin (fromAngle), -std::cos (fromAngle));
+        g.setColour (valueColour.withMultipliedAlpha (0.6f));
+        g.drawLine ({ centre + dir * (r - w * 0.5f - 1.0f), centre + dir * (r + w * 0.5f + 1.0f) }, 1.5f);
     };
 
     if (s.style.knob == skin::KnobStyle::arc)
@@ -236,8 +268,9 @@ void GalliumLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int 
         if (slider.isEnabled())
         {
             g.setColour (valueColour);
-            g.strokePath (arc (arcR, rotaryStartAngle, toAngle), roundStroke (lineW));
+            g.strokePath (arc (arcR, fromAngle, toAngle), roundStroke (lineW));
         }
+        drawZeroNotch (arcR, lineW);
 
         const float thumbW = lineW * 2.0f;
         const auto thumb = centre + direction * arcR;
@@ -252,9 +285,11 @@ void GalliumLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int 
     g.setColour (trackColour);
     g.strokePath (arc (arcR, rotaryStartAngle, rotaryEndAngle), roundStroke (trackW));
 
-    if (sliderPos > 0.0f)
+    drawZeroNotch (arcR, trackW);
+
+    if (std::abs (sliderPos - origin) > 0.0005f)
     {
-        const auto valueArc = arc (arcR, rotaryStartAngle, toAngle);
+        const auto valueArc = arc (arcR, fromAngle, toAngle);
         if (s.shape.knobGlow > 0.0f)
         {
             g.setColour (valueColour.withMultipliedAlpha (s.shape.knobGlow));
@@ -335,11 +370,26 @@ void GalliumLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int 
     g.setColour (trackColour);
     g.strokePath (track, roundStroke (s.shape.sliderTrack));
 
-    juce::Path value;
-    value.startNewSubPath (start);
-    value.lineTo (thumb);
-    g.setColour (fillColour);
-    g.strokePath (value, roundStroke (s.shape.sliderTrack));
+    // The fill runs from the start, or, for a slider that goes from negative
+    // to positive, out from zero (marked with a small tick).
+    const float origin = fillOrigin (slider);
+    const auto from = start + (end - start) * origin;
+    if (origin > 0.0f && origin < 1.0f)
+    {
+        const auto across = horizontal ? juce::Point<float> (0.0f, 1.0f) : juce::Point<float> (1.0f, 0.0f);
+        const float reach = s.shape.sliderTrack * 0.5f + 3.0f;
+        g.setColour (fillColour.withMultipliedAlpha (0.6f));
+        g.drawLine ({ from - across * reach, from + across * reach }, 1.5f);
+    }
+
+    if (from.getDistanceFrom (thumb) > 0.25f)
+    {
+        juce::Path value;
+        value.startNewSubPath (from);
+        value.lineTo (thumb);
+        g.setColour (fillColour);
+        g.strokePath (value, roundStroke (s.shape.sliderTrack));
+    }
 
     // Same diameter as LookAndFeel_V4's thumb.
     const float d = (float) getSliderThumbRadius (slider) + 1.0f;

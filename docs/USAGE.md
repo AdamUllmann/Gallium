@@ -95,6 +95,10 @@ Every input on every node can be driven in one of four ways:
 - **MIDI** — see [Playing with MIDI](#playing-with-midi).
 - **A macro** — see [Macros](#macros-and-daw-automation).
 
+A slider or knob whose range runs from negative to positive (Feedback, Detune,
+a Sampler's Speed, a Constant) fills outward from zero, with a small tick
+marking zero, so you can see at a glance which side of zero it's on.
+
 Signals are just numbers, so a cable can carry audio or a slow control value
 alike. Feed an oscillator into a filter's **Cutoff** and you get audio-rate
 modulation; feed a slow one through a **Range** node and you get an LFO sweep.
