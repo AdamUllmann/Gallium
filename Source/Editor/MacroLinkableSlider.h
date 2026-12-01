@@ -78,6 +78,24 @@ public:
     /** Unconditionally clears any macro attachment (mode -> constant, macroSource -> nullptr) -- a no-op if not currently attached. */
     void forceDetach();
 
+    // -- Editing this parameter from another control -------------------------
+    // For a second control over the same parameter (the Sampler's waveform
+    // markers): each call does what the matching drag on this slider would.
+
+    /** False while a cable or MIDI drives the parameter (this slider is disabled then too). */
+    bool canBeEdited() const noexcept;
+
+    /** A drag has started elsewhere: claims an armed macro, as dragging this slider would. */
+    void beginExternalDrag();
+
+    /** Drags the parameter to `value`: sets it, or, while a macro is
+        attached, moves the macro's range so the macro lands on it (as
+        dragging this slider's body does). */
+    void externalDragTo (double value);
+
+    /** The attached macro and its range, or nullptr if none -- for drawing it elsewhere. */
+    const gallium::Macro* getAttachedMacro (float& rangeMin, float& rangeMax) const noexcept;
+
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
@@ -106,6 +124,7 @@ private:
     // *current* knob position, not just moving to wherever `x` happens
     // to fall irrespective of that. A no-op if not currently attached.
     void moveRangeToValueAtX (float x);
+    void moveRangeToValue (double targetValue);
 
     gallium::InputPort& port;
     MacroLinkController& linkController;

@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "../Nodes/SamplerNode.h"
+#include "MacroLinkableSlider.h"
 
 #include <vector>
 
@@ -35,17 +36,25 @@ namespace gallium::editor
       this draws correctly while a macro is sweeping either one, for
       free, by reusing that instead of duplicating it.
 
-    Purely a display -- setInterceptsMouseClicks(false, false), same as
-    FilterResponseGraph; the actual crop control is the two sliders
-    SamplerNodeComponent owns and lays out alongside this.
+    The two markers can also be dragged here, as a second way to set
+    Start and End alongside the sliders. A marker drag goes through its
+    slider (MacroLinkableSlider::externalDragTo()), so it behaves exactly
+    like dragging that slider: it sets the value; while a macro drives
+    that input it slides the macro's range (shown here as a band in the
+    macro's colour, with the marker in that colour too); an armed macro
+    is claimed by the drag; and a marker whose input is driven by a cable
+    or MIDI can't be grabbed, just as its slider is disabled. Only the
+    area right around a marker takes the mouse (hitTest()), so dragging
+    anywhere else on the waveform still moves the node.
 */
 class SampleWaveformDisplay : public juce::Component,
+                               public juce::SettableTooltipClient,
                                private juce::Timer
 {
 public:
     SampleWaveformDisplay (gallium::SamplerNode& samplerNode,
-                            juce::Slider& startSliderToRead,
-                            juce::Slider& endSliderToRead);
+                            MacroLinkableSlider& startSliderToUse,
+                            MacroLinkableSlider& endSliderToUse);
     ~SampleWaveformDisplay() override;
 
     /** Call after SamplerNode::loadFile() -- successful or not; either
@@ -56,13 +65,32 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
 
+    bool hitTest (int x, int y) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+
 private:
+    // `both`: the markers sit on top of each other; the drag's direction picks one.
+    enum class Marker { none, start, end, both };
+
     void timerCallback() override;
     void rebuildSummary();
 
+    float xFor (double value) const;
+    Marker markerAt (float x) const;
+    MacroLinkableSlider& sliderFor (Marker m) { return m == Marker::start ? startSlider : endSlider; }
+
     gallium::SamplerNode& sampler;
-    juce::Slider& startSlider;
-    juce::Slider& endSlider;
+    MacroLinkableSlider& startSlider;
+    MacroLinkableSlider& endSlider;
+
+    Marker hovered = Marker::none;
+    Marker dragging = Marker::none;
+    bool dragStarted = false;   // past the small threshold that separates a drag from a click
+    float dragDownX = 0.0f;
 
     // One {min, max} pair per horizontal pixel column, at whatever
     // width rebuildSummary() last actually ran for -- see

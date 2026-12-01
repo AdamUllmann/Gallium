@@ -99,7 +99,47 @@ void MacroLinkableSlider::attachToArmedMacro()
     repaint();
 }
 
+bool MacroLinkableSlider::canBeEdited() const noexcept
+{
+    const auto mode = port.mode.load();
+    return mode == gallium::InputSourceMode::constant || mode == gallium::InputSourceMode::macro;
+}
+
+void MacroLinkableSlider::beginExternalDrag()
+{
+    if (! isAttached() && macroLinkingAllowed && linkController.getArmedMacro() != nullptr)
+        attachToArmedMacro();
+}
+
+void MacroLinkableSlider::externalDragTo (double value)
+{
+    if (! canBeEdited())
+        return;
+
+    value = juce::jlimit (getMinimum(), getMaximum(), value);
+
+    if (isAttached())
+        moveRangeToValue (value);
+    else
+        setValue (value, juce::sendNotificationSync);
+}
+
+const gallium::Macro* MacroLinkableSlider::getAttachedMacro (float& rangeMin, float& rangeMax) const noexcept
+{
+    if (! isAttached())
+        return nullptr;
+
+    rangeMin = port.macroRangeMin.load();
+    rangeMax = port.macroRangeMax.load();
+    return port.macroSource.load();
+}
+
 void MacroLinkableSlider::moveRangeToValueAtX (float x)
+{
+    moveRangeToValue (valueForX (x));
+}
+
+void MacroLinkableSlider::moveRangeToValue (double targetValue)
 {
     if (! isAttached())
         return;
@@ -108,7 +148,6 @@ void MacroLinkableSlider::moveRangeToValueAtX (float x)
     if (macro == nullptr)
         return; // shouldn't happen while attached, but resolve() itself never trusts this pointer unchecked either, so neither does this
 
-    const double targetValue = valueForX (x);
     const double t = (double) macro->value.load();
     const double lo = (double) port.macroRangeMin.load();
     const double hi = (double) port.macroRangeMax.load();

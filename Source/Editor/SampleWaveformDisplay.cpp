@@ -7,13 +7,13 @@ namespace gallium::editor
 {
 
 SampleWaveformDisplay::SampleWaveformDisplay (gallium::SamplerNode& samplerNode,
-                                               juce::Slider& startSliderToRead,
-                                               juce::Slider& endSliderToRead)
-    : sampler (samplerNode), startSlider (startSliderToRead), endSlider (endSliderToRead)
+                                               MacroLinkableSlider& startSliderToUse,
+                                               MacroLinkableSlider& endSliderToUse)
+    : sampler (samplerNode), startSlider (startSliderToUse), endSlider (endSliderToUse)
 {
-    // Purely a display -- never wants mouse input itself, same as
-    // FilterResponseGraph's own reasoning.
-    setInterceptsMouseClicks (false, false);
+    // Only the markers take the mouse -- see hitTest().
+    setInterceptsMouseClicks (true, false);
+    setTooltip ("Drag a marker to move Start or End");
     startTimerHz (20);
 }
 
@@ -162,15 +162,129 @@ void SampleWaveformDisplay::paint (juce::Graphics& g)
     if (endX < bounds.getRight())
         g.fillRect (juce::Rectangle<float> (endX, bounds.getY(), bounds.getRight() - endX, bounds.getHeight()));
 
-    // Crop markers: a line with a small tab at the top.
-    g.setColour (skin.colours.traceAlt);
-    for (const float x : { startX, endX })
+    // Crop markers: a line with a tab at the top -- in the macro's colour
+    // while one drives it (with its range as a band along the bottom),
+    // wider while hovered or dragged, faded while a cable or MIDI drives it.
+    for (const auto m : { Marker::start, Marker::end })
     {
-        g.drawVerticalLine ((int) x, bounds.getY(), bounds.getBottom());
-        g.fillRoundedRectangle (juce::jlimit (bounds.getX(), bounds.getRight() - 6.0f, x - 3.0f), bounds.getY() + 1.0f, 6.0f, 4.0f, 1.5f);
+        auto& slider = sliderFor (m);
+        const float x = m == Marker::start ? startX : endX;
+        const bool active = dragging == m || (dragging == Marker::none && (hovered == m || hovered == Marker::both));
+
+        float rangeMin = 0.0f, rangeMax = 0.0f;
+        const auto* macro = slider.getAttachedMacro (rangeMin, rangeMax);
+        auto colour = macro != nullptr ? macro->colour : skin.colours.traceAlt;
+        if (! slider.canBeEdited())
+            colour = colour.withMultipliedAlpha (0.55f);
+
+        if (macro != nullptr)
+        {
+            const float x1 = xFor (juce::jmin (rangeMin, rangeMax)), x2 = xFor (juce::jmax (rangeMin, rangeMax));
+            g.setColour (colour.withMultipliedAlpha (0.5f));
+            g.fillRoundedRectangle (x1, bounds.getBottom() - 4.0f, juce::jmax (2.0f, x2 - x1), 3.0f, 1.5f);
+        }
+
+        if (active)
+        {
+            g.setColour (colour.withMultipliedAlpha (0.16f));
+            g.fillRect (juce::Rectangle<float> (x - 5.0f, bounds.getY(), 10.0f, bounds.getHeight()));
+        }
+
+        g.setColour (colour);
+        g.fillRect (juce::Rectangle<float> (x - (active ? 1.0f : 0.5f), bounds.getY(), active ? 2.0f : 1.0f, bounds.getHeight()));
+        const float tabW = active ? 9.0f : 6.0f, tabH = active ? 6.0f : 4.0f;
+        g.fillRoundedRectangle (juce::jlimit (bounds.getX(), bounds.getRight() - tabW, x - tabW * 0.5f), bounds.getY() + 1.0f, tabW, tabH, 1.5f);
     }
 
     gallium::skin::drawDisplayBorder (g, bounds, corner);
+}
+
+// -- Dragging the markers ----------------------------------------------------
+
+float SampleWaveformDisplay::xFor (double value) const
+{
+    return (float) juce::jlimit (0.0, 1.0, value) * (float) getWidth();
+}
+
+SampleWaveformDisplay::Marker SampleWaveformDisplay::markerAt (float x) const
+{
+    if (summary.empty())
+        return Marker::none; // no markers are drawn without a sample
+
+    constexpr float grab = 7.0f; // px either side of a marker
+    const float startX = xFor (startSlider.getValue());
+    const float endX = xFor (endSlider.getValue());
+    const bool startOk = startSlider.canBeEdited() && std::abs (x - startX) <= grab;
+    const bool endOk = endSlider.canBeEdited() && std::abs (x - endX) <= grab;
+
+    if (startOk && endOk)
+        return std::abs (startX - endX) < 2.0f ? Marker::both
+                                               : (std::abs (x - startX) <= std::abs (x - endX) ? Marker::start : Marker::end);
+    return startOk ? Marker::start : (endOk ? Marker::end : Marker::none);
+}
+
+bool SampleWaveformDisplay::hitTest (int x, int)
+{
+    // Away from the markers, clicks fall through to the node (to drag it).
+    return dragging != Marker::none || markerAt ((float) x) != Marker::none;
+}
+
+void SampleWaveformDisplay::mouseMove (const juce::MouseEvent& e)
+{
+    const auto m = markerAt (e.position.x);
+    if (m != hovered)
+    {
+        hovered = m;
+        repaint();
+    }
+    setMouseCursor (m != Marker::none ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+}
+
+void SampleWaveformDisplay::mouseExit (const juce::MouseEvent&)
+{
+    if (hovered != Marker::none)
+    {
+        hovered = Marker::none;
+        repaint();
+    }
+}
+
+void SampleWaveformDisplay::mouseDown (const juce::MouseEvent& e)
+{
+    dragging = markerAt (e.position.x);
+    dragStarted = false;
+    dragDownX = e.position.x;
+}
+
+void SampleWaveformDisplay::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragging == Marker::none)
+        return;
+
+    if (! dragStarted)
+    {
+        if (std::abs (e.position.x - dragDownX) < 3.0f)
+            return; // a click, not a drag (yet)
+
+        // Markers on top of each other: dragging left moves Start, right moves End.
+        if (dragging == Marker::both)
+            dragging = e.position.x < dragDownX ? Marker::start : Marker::end;
+
+        dragStarted = true;
+        sliderFor (dragging).beginExternalDrag();
+    }
+
+    const double value = getWidth() > 0 ? (double) e.position.x / (double) getWidth() : 0.0;
+    sliderFor (dragging).externalDragTo (value);
+    repaint();
+}
+
+void SampleWaveformDisplay::mouseUp (const juce::MouseEvent& e)
+{
+    dragging = Marker::none;
+    dragStarted = false;
+    hovered = markerAt (e.position.x);
+    repaint();
 }
 
 } // namespace gallium::editor

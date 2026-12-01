@@ -193,8 +193,15 @@ A slow BPM-synced oscillator makes a tempo-locked LFO: wire it through a
 1. Click **Load…** and pick a WAV, AIFF, FLAC, OGG or MP3 file.
 2. Click **Play** to hear it, **Stop** to silence it. Tick **Loop** to repeat it.
 3. **Start** and **End** crop the file; the waveform dims the parts that are cut
-   off. **Speed** changes playback rate — 2 is an octave up, negative plays it
+   off. Set them with their sliders, or drag the two markers on the waveform
+   itself. **Speed** changes playback rate — 2 is an octave up, negative plays it
    backwards.
+
+A marker drag does exactly what dragging its slider would. While a macro
+controls Start or End, its marker takes the macro's colour, a band along the
+bottom of the waveform shows the macro's range, and dragging the marker slides
+that whole range. If a macro is armed, dragging a marker assigns it. A marker
+whose input is driven by a cable or MIDI is faded and can't be dragged.
 
 To play it from the keyboard, tick **Follow MIDI**. Middle C plays it at normal
 speed and other keys transpose it. Then:
