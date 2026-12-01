@@ -37,6 +37,7 @@ struct Settings
     bool invertZoom = false;
     bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
     CableActivity cableActivity = CableActivity::flow; // cables carrying a signal light up (and show it moving)
+    double cableThickness = 1.0;              // 0.5 - 3.0: cable width, relative to the skin's shape.cableWidth (1.0)
 
     // -- Editing ---------------------------------------------------------------
     bool confirmDeletes = true;               // ask before deleting a node or a macro
@@ -45,6 +46,7 @@ struct Settings
 
 /** Ranges for the numeric settings, shared by the settings panel and loading. */
 inline constexpr double minZoomSpeed = 0.25, maxZoomSpeed = 3.0;
+inline constexpr double minCableThickness = 0.5, maxCableThickness = 3.0;
 
 /** How long a zoom takes to settle at 100% smoothness. 50% is about how
     zooming felt before this was adjustable. See NodeGraphEditor::advanceZoom(). */

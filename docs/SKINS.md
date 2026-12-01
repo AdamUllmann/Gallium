@@ -210,7 +210,7 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `knobTrack` | 0.17 | 0.05 – 0.5 | Wheel and flat knobs: track width, as a fraction of the knob's radius |
 | `knobGlow` | 0.22 | 0 – 1 | Wheel and flat knobs: glow around the value arc (0 = none) |
 | `sliderTrack` | 4 | 1 – 10 | Slider track width, px |
-| `cableWidth` | 2 | 0.5 – 6 | Cable width, px |
+| `cableWidth` | 2 | 0.5 – 6 | Cable width, px (Settings > Cable thickness scales it) |
 | `cableOutline` | 0.45 | 0 – 1 | Dark outline under cables, so they read over nodes (0 = none) |
 | `cableGlow` | 0.14 | 0 – 1 | Soft glow around cables (0 = none) |
 | `cableIdle` | 0.5 | 0.1 – 1 | Opacity of a cable carrying no signal, so lit ones stand out (1 = no difference) |

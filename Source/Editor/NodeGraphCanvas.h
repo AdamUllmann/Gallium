@@ -201,6 +201,7 @@ private:
     // Cable activity: each connection's displayed level and flow dots, keyed by the input it feeds.
     std::unordered_map<const gallium::InputPort*, CableState> cableStates;
     double lastActivityTickMs = 0.0;
+    double drawnCableThickness = 1.0;
 
     /**
         What's currently being dragged. `anchor` is always the *fixed* end

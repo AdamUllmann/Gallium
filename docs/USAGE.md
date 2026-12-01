@@ -374,6 +374,7 @@ computer. **Reset to defaults** puts everything except the skin back.
 | **Zoom smoothness** | 75% | 0% jumps straight to the new zoom; 100% glides there over 0.6 seconds. Whatever the setting, the point under the cursor stays under it. |
 | **Zoom curve** | Ease in and out | How the zoom moves toward where you've scrolled: **Ease in and out** starts and stops gently, **Ease out** starts quickly and settles gently, **Linear** moves at a steady rate. |
 | **Cables with a signal** | Light up and show it moving | Cables light up and meter their level (see [Building a patch](#building-a-patch)). **Light up** keeps the glow and meter colours without the travelling dots; **Stay the same** draws every cable alike. |
+| **Cable thickness** | 100% | How thick cables are drawn, from 50% to 300% of the skin's own cable width. |
 | **Invert zoom direction** | Off | Scrolling up zooms out instead of in. |
 | **Snap nodes to the grid when dragging** | Off | Dragged nodes land on a 16-pixel grid. A group keeps its spacing. |
 | **Ask before deleting nodes and macros** | On | Turn off to delete straight away. Deleting can't be undone. |
