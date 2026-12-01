@@ -234,7 +234,9 @@ copy that's sounding (Play, a MIDI note, each Poly voice). To move it, press
 on the playhead, or anywhere on the waveform except a marker, and drag. The
 sound pauses while you hold it and carries on from wherever you let go. The
 playhead stays between Start and End, and moves every copy that's playing to
-the same spot. When nothing is playing, dragging the waveform moves the node
+the same spot. Moving Start or End while it plays doesn't move what's playing,
+unless the playhead ends up outside them: past a new Start it jumps to Start,
+and past a new End it loops back round (or stops, without Loop). When nothing is playing, dragging the waveform moves the node
 as usual.
 
 To play it from the keyboard, tick **Follow MIDI**. Middle C plays it at normal

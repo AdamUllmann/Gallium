@@ -72,7 +72,9 @@ namespace gallium
     layered on top of playback.** Every voice's own read position is
     relative to Start (0.0 always means "wherever Start currently is",
     never literal frame 0 of the underlying file -- see advanceVoice()'s
-    own comment); looping wraps at End back to Start, not at the file's
+    own comment), though when Start moves, process() shifts every playing
+    voice to compensate, so what's playing keeps its place in the file
+    rather than jumping along with Start; looping wraps at End back to Start, not at the file's
     own boundaries; "reaching the end" (non-loop) means reaching End.
     This is deliberate and unconditional -- Loop, MIDI-follow, Poly,
     manual Play, all of it reads through the exact same crop, computed
@@ -360,6 +362,11 @@ private:
     uint64_t voiceAssignCounter = 0;
 
     int previousMidiNote = -1; // edge detection for the single MIDI voice's own retrigger -- see process()
+
+    // Where Start was last block, and in which file, so playing voices keep
+    // their place in the file when Start moves -- see process().
+    const LoadedSample* lastCropSample = nullptr;
+    int lastCropStartFrame = -1;
 
     std::atomic<bool> manualPlayRequested { false };
     std::atomic<bool> manualStopRequested { false };

@@ -87,6 +87,7 @@ void SamplerNode::reset()
     for (auto& v : polyVoices)
         v = Voice();
     previousMidiNote = -1;
+    lastCropStartFrame = -1;
 }
 
 float SamplerNode::noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) noexcept
@@ -293,6 +294,37 @@ void SamplerNode::process (const BlockContext& ctx)
     cropStartFrame = juce::jlimit (0, sample->numFrames - 1, cropStartFrame);
     cropEndFrame = juce::jlimit (cropStartFrame + 1, sample->numFrames, cropEndFrame);
     const int cropLengthFrames = cropEndFrame - cropStartFrame;
+
+    // Voices count their position from Start, so when Start moves, shift
+    // them back by the same amount: what's playing keeps its place in the
+    // file instead of jumping along with Start. One that Start has moved
+    // past lands on Start, with the click-guard fade around the jump.
+    // (Positions past End are handled as usual by advanceVoice(): Loop
+    // wraps them, otherwise the voice stops.) A newly loaded file starts
+    // fresh rather than comparing against the old one's Start.
+    if (sample.get() == lastCropSample && lastCropStartFrame >= 0 && cropStartFrame != lastCropStartFrame)
+    {
+        const double shift = (double) (lastCropStartFrame - cropStartFrame);
+        auto keepPlace = [shift] (Voice& v)
+        {
+            if (! v.active)
+                return;
+            if (v.pendingSeek >= 0.0)
+                v.pendingSeek = juce::jmax (0.0, v.pendingSeek + shift);
+            v.readPosition += shift;
+            if (v.readPosition < 0.0)
+            {
+                v.readPosition = 0.0;
+                v.pendingSeek = 0.0;
+            }
+        };
+        keepPlace (manualVoice);
+        keepPlace (midiVoice);
+        for (auto& v : polyVoices)
+            keepPlace (v);
+    }
+    lastCropSample = sample.get();
+    lastCropStartFrame = cropStartFrame;
 
     const bool loopNow = loop.load();
     const bool followMidi = followMidiPitch.load();
