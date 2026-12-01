@@ -213,7 +213,7 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
     // g.getClipBounds() is already in this component's local (world) space,
     // so this naturally stays cheap regardless of how far the view has
     // panned, and scales with the current zoom level automatically.
-    constexpr int spacing = 32;
+    static constexpr int spacing = 32; // static: usable in the lambda below without a capture (MSVC requires one otherwise)
 
     const auto clip = g.getClipBounds();
     const int startX = (clip.getX() / spacing - 1) * spacing;
