@@ -108,7 +108,7 @@ namespace gallium::skin
     X (knobTrack,        0.17f, 0.05f, 0.5f, "Wheel and flat knobs: track width, as a fraction of the knob's radius") \
     X (knobGlow,         0.22f, 0.0f, 1.0f, "Wheel and flat knobs: glow around the value arc (0 = none)") \
     X (sliderTrack,      4.0f, 1.0f, 10.0f, "Slider track width, px") \
-    X (cableWidth,       2.0f, 0.5f,  6.0f, "Cable width, px (Settings > Cable thickness scales it)") \
+    X (cableWidth,       2.0f, 0.5f,  6.0f, "Cable width, px") \
     X (cableOutline,     0.45f, 0.0f, 1.0f, "Dark outline under cables, so they read over nodes (0 = none)") \
     X (cableGlow,        0.14f, 0.0f, 1.0f, "Soft glow around cables (0 = none)") \
     X (cableIdle,        0.5f, 0.1f, 1.0f, "Opacity of a cable carrying no signal, so lit ones stand out (1 = no difference)") \

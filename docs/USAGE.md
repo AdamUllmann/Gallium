@@ -60,6 +60,27 @@ output to the input, and fade back when it stops, so you can follow what's
 actually flowing through a patch. A cable from a node that's producing
 nothing stays dim.
 
+A cable carrying sound also works as a level meter, so you can see where a
+patch gets loud:
+
+| Level | The cable |
+|---|---|
+| Below −80 dB | Dim, as if silent |
+| −80 to −24 dB | Lit, brighter as it gets louder, in the skin's lit colour (pale blue in Dark) |
+| −24 to 0 dB | Warms toward amber, reaching it at full scale (0 dB) |
+| 0 to +6 dB and over | Turns red: louder than full scale, which clips if it reaches Audio Out like that |
+
+The louder the signal, the faster its dots move. The meter rises at once and
+falls back over about a quarter of a second, like a mixer's.
+
+A cable carrying a value rather than sound — a frequency into an
+oscillator, a cutoff, a Constant, a Range node's sweep — isn't metered, since
+440 Hz isn't "loud": it lights evenly in the skin's lit colour whatever the
+number. Constant, Range and Random always count as values; Oscillator,
+Filter, Delay, Sampler and Audio In always count as sound (so an Oscillator
+used as an LFO meters like sound). Anything else, such as a Math node, counts
+as a value when it holds steady or goes past +12 dB, and as sound otherwise.
+
 Your patch needs exactly one Audio Out, and it only makes sound once something
 is connected to its **Left** and **Right** inputs. To hear a first note: add an
 **Oscillator**, tick **Freq follows MIDI**, wire **Out** to both Audio Out
@@ -352,7 +373,7 @@ computer. **Reset to defaults** puts everything except the skin back.
 | **Zoom speed** | 100% | How far each scroll step zooms. |
 | **Zoom smoothness** | 75% | 0% jumps straight to the new zoom; 100% glides there over 0.6 seconds. Whatever the setting, the point under the cursor stays under it. |
 | **Zoom curve** | Ease in and out | How the zoom moves toward where you've scrolled: **Ease in and out** starts and stops gently, **Ease out** starts quickly and settles gently, **Linear** moves at a steady rate. |
-| **Cables with a signal** | Light up and show it moving | **Light up** keeps the glow without the travelling dots; **Stay the same** draws every cable alike. |
+| **Cables with a signal** | Light up and show it moving | Cables light up and meter their level (see [Building a patch](#building-a-patch)). **Light up** keeps the glow and meter colours without the travelling dots; **Stay the same** draws every cable alike. |
 | **Invert zoom direction** | Off | Scrolling up zooms out instead of in. |
 | **Snap nodes to the grid when dragging** | Off | Dragged nodes land on a 16-pixel grid. A group keeps its spacing. |
 | **Ask before deleting nodes and macros** | On | Turn off to delete straight away. Deleting can't be undone. |

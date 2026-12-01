@@ -324,14 +324,6 @@ namespace
 
 void NodeGraphCanvas::timerCallback()
 {
-    // Cables are drawn at the thickness in Settings; redraw them all when it changes.
-    const double thickness = gallium::settings::get().cableThickness;
-    if (thickness != drawnCableThickness)
-    {
-        drawnCableThickness = thickness;
-        repaint();
-    }
-
     const auto mode = gallium::settings::get().cableActivity;
     const double now = juce::Time::getMillisecondCounterHiRes();
     const float dt = lastActivityTickMs > 0.0 ? (float) juce::jlimit (0.0, 0.1, (now - lastActivityTickMs) / 1000.0) : 0.0f;
@@ -379,7 +371,7 @@ void NodeGraphCanvas::timerCallback()
         if (looksDifferent || (flowing && intensity > 0.02f))
         {
             const auto bounds = juce::Rectangle<float> (from, to).getUnion (cablePath (from, to).getBounds());
-            repaint (bounds.expanded (6.0f + 2.5f * gallium::skin::get().shape.cableWidth * (float) thickness).getSmallestIntegerContainer()); // room for the glow
+            repaint (bounds.expanded (10.0f).getSmallestIntegerContainer());
         }
     });
 
@@ -395,7 +387,6 @@ void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juc
     const auto& skin = gallium::skin::get();
     const auto& shape = skin.shape;
     const auto stroke = [] (float w) { return juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); };
-    const float width = shape.cableWidth * (float) gallium::settings::get().cableThickness;
 
     // With activity: idle cables recede, lit ones take the lit colour and glow.
     const float lit = juce::jmax (0.0f, activity);
@@ -407,24 +398,24 @@ void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juc
     if (shape.cableOutline > 0.0f)
     {
         g.setColour (skin.colours.shadow.withMultipliedAlpha (shape.cableOutline * (activity >= 0.0f ? juce::jmax (shape.cableIdle, lit) : 1.0f)));
-        g.strokePath (path, stroke (width + 2.5f));
+        g.strokePath (path, stroke (shape.cableWidth + 2.5f));
     }
 
     const float glow = shape.cableGlow + shape.cableLitGlow * lit;
     if (glow > 0.0f)
     {
         g.setColour (colour.withMultipliedAlpha (juce::jmin (1.0f, glow)));
-        g.strokePath (path, stroke (width * (3.0f + lit)));
+        g.strokePath (path, stroke (shape.cableWidth * (3.0f + lit)));
     }
 
     g.setColour (colour);
-    g.strokePath (path, stroke (width + lit * 0.5f));
+    g.strokePath (path, stroke (shape.cableWidth + lit * 0.5f));
 
     // Dots travelling from the output to the input while a signal flows.
     if (lit > 0.02f && gallium::settings::get().cableActivity == gallium::settings::CableActivity::flow)
     {
         const float length = path.getLength();
-        const float r = width * 0.5f + 1.2f;
+        const float r = shape.cableWidth * 0.5f + 1.2f;
         g.setColour (meter.brighter (0.5f).withMultipliedAlpha (0.35f + 0.6f * lit));
         for (float d = state->phase; d < length; d += flowSpacing)
         {
