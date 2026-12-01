@@ -107,7 +107,8 @@ private:
     bool dragStarted = false;   // past the small threshold that separates a drag from a click
     float dragDownX = 0.0f;
 
-    // Where each playing voice is (file fraction), as last drawn; empty when nothing plays.
+    // Where each playing voice is (file fraction), as last drawn in full; empty when nothing plays.
+    // Only updated alongside a full repaint -- see updatePlayheads().
     std::vector<float> playheads;
     float heldPlayheadValue = 0.0f; // where a grabbed playhead is drawn while dragged
     int timerRate = 0;

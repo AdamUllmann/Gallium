@@ -103,11 +103,19 @@ bool SampleWaveformDisplay::updatePlayheads()
         dragging = Marker::none;
     }
 
+    // Compared against where they were last drawn, not the last tick: a
+    // slow playhead moves less than a pixel a tick, and must still be
+    // redrawn once it has moved a pixel in all. `playheads` only changes
+    // together with a full repaint, so anything else that repaints part of
+    // this (a lit cable passing behind the node) draws them in the same place.
+    // Half a pixel on screen, whatever the zoom.
+    const float scale = juce::jmax (0.1f, juce::Component::getApproximateScaleFactorForComponent (this));
     bool changed = now.size() != playheads.size();
     for (size_t i = 0; ! changed && i < now.size(); ++i)
-        changed = std::abs (now[i] - playheads[i]) * (float) getWidth() >= 0.5f;
+        changed = std::abs (now[i] - playheads[i]) * (float) getWidth() * scale >= 0.5f;
 
-    playheads = std::move (now);
+    if (changed)
+        playheads = std::move (now);
     return changed;
 }
 
