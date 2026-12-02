@@ -330,7 +330,9 @@ often a new value comes and how the output gets there:
 - **Glide** is the shape of that glide: **Linear**, **Ease In** (starts slow),
   **Ease Out** (arrives slowly) or **Ease In/Out**.
 
-The picture at the bottom shows the shape these make (Time sets the speed).
+The picture at the bottom shows the shape these make. Faster Time draws the
+steps closer together, from two across at 0.1 Hz to a dense row at audio
+rates. It isn't to scale; it's there to show which way you've turned it.
 Both Time and Smooth have sockets, so they can be modulated.
 
 Some ways to use it:

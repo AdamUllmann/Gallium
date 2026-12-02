@@ -6,20 +6,30 @@
 #include "../Nodes/RandomNode.h"
 #include "../Graph/TempoSync.h"
 
+#include <functional>
 #include <vector>
 
 namespace gallium::editor
 {
 
 /**
-    A small display of what Smooth and the glide shape do: a fixed run of
-    random steps, drawn with the node's current settings. It shows the
-    shape of the output, not its speed (Time sets that).
+    A small display of what Time, Smooth and the glide shape do: a fixed
+    run of random steps, drawn with the node's current settings.
+
+    Time sets how close together the steps are -- not to scale (a
+    20 kHz random drawn to scale would be a solid smear), but on a log
+    scale from 2 steps across at 0.1 Hz (one value every 10 s) to 24 at
+    20 kHz and faster, so a faster random always looks faster. Around
+    45 Hz it shows about 7.
 */
 class RandomPreview : public juce::Component, private juce::Timer
 {
 public:
-    explicit RandomPreview (gallium::RandomNode& node);
+    /** stepMs: how long each value lasts now, in ms (the editor works it out from Time and its unit). */
+    RandomPreview (gallium::RandomNode& node, std::function<double()> stepMs);
+
+    /** How many steps fit across the preview for a step of `ms`. */
+    static float stepsAcross (double ms) noexcept;
     ~RandomPreview() override;
 
     void paint (juce::Graphics&) override;
@@ -29,7 +39,8 @@ private:
     float smoothShown() const;
 
     gallium::RandomNode& random;
-    float shownSmooth = -1.0f;
+    std::function<double()> stepMs;
+    float shownSmooth = -1.0f, shownSteps = -1.0f;
     int shownShape = -1;
 };
 

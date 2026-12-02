@@ -2,6 +2,7 @@
 
 #include "Skin.h"
 
+#include <array>
 #include <cmath>
 
 namespace gallium::editor
@@ -14,12 +15,31 @@ using gallium::RandomNode;
 namespace
 {
     // A fixed run of "random" values, so the preview only changes when a
-    // setting does.
-    constexpr float previewValues[] = { 0.15f, 0.8f, -0.45f, 0.3f, -0.85f, 0.55f, -0.1f };
-    constexpr int numPreviewValues = (int) (sizeof (previewValues) / sizeof (previewValues[0]));
+    // setting does: the first seven hand-picked, the rest from a fixed seed.
+    constexpr int numPreviewValues = 40;
+    const std::array<float, numPreviewValues> previewValues = []
+    {
+        std::array<float, numPreviewValues> v {};
+        const float first[] = { 0.15f, 0.8f, -0.45f, 0.3f, -0.85f, 0.55f, -0.1f };
+        juce::Random r (20261202);
+        for (int i = 0; i < numPreviewValues; ++i)
+            v[(size_t) i] = i < 7 ? first[i] : r.nextFloat() * 1.8f - 0.9f;
+        return v;
+    }();
+
+    constexpr float fewestSteps = 2.0f, mostSteps = 24.0f;
+    constexpr double slowestHz = 0.1, fastestHz = 20000.0;
 }
 
-RandomPreview::RandomPreview (RandomNode& node) : random (node)
+float RandomPreview::stepsAcross (double ms) noexcept
+{
+    const double hz = 1000.0 / juce::jmax (1.0e-6, ms);
+    const double u = juce::jlimit (0.0, 1.0, std::log (hz / slowestHz) / std::log (fastestHz / slowestHz));
+    return fewestSteps * std::pow (mostSteps / fewestSteps, (float) u);
+}
+
+RandomPreview::RandomPreview (RandomNode& node, std::function<double()> stepMsFn)
+    : random (node), stepMs (std::move (stepMsFn))
 {
     setInterceptsMouseClicks (false, false);
     startTimerHz (15);
@@ -39,10 +59,12 @@ void RandomPreview::timerCallback()
 {
     const float smooth = smoothShown();
     const int shape = (int) random.getGlideShape();
-    if (std::abs (smooth - shownSmooth) > 1.0e-4f || shape != shownShape)
+    const float steps = stepMs != nullptr ? stepsAcross (stepMs()) : 6.0f;
+    if (std::abs (smooth - shownSmooth) > 1.0e-4f || shape != shownShape || std::abs (steps - shownSteps) > 1.0e-3f)
     {
         shownSmooth = smooth;
         shownShape = shape;
+        shownSteps = steps;
         repaint();
     }
 }
@@ -59,9 +81,12 @@ void RandomPreview::paint (juce::Graphics& g)
     g.drawHorizontalLine (juce::roundToInt (area.getCentreY()), area.getX(), area.getRight());
 
     // Step 0 is the value already held when the preview starts; each
-    // later step picks a new one and glides there.
-    const int steps = numPreviewValues - 1;
-    const float stepWidth = area.getWidth() / (float) steps;
+    // later step picks a new one and glides there. A fractional count
+    // just runs off the right edge, so the spacing changes smoothly as
+    // Time is dragged.
+    const float stepsShown = shownSteps > 0.0f ? shownSteps : 6.0f;
+    const int steps = juce::jmin (numPreviewValues - 1, (int) std::ceil (stepsShown));
+    const float stepWidth = area.getWidth() / stepsShown;
     const float smooth = smoothShown();
     const auto shape = random.getGlideShape();
     const auto yFor = [&] (float v) { return area.getCentreY() - v * area.getHeight() * 0.5f; };
@@ -73,7 +98,9 @@ void RandomPreview::paint (juce::Graphics& g)
 
     juce::Path path;
     path.startNewSubPath (area.getX(), yFor (previewValues[0]));
-    constexpr int pointsPerStep = 48;
+    const int pointsPerStep = juce::jlimit (6, 48, juce::roundToInt (stepWidth * 1.5f));
+    g.saveState();
+    g.reduceClipRegion (area.toNearestInt());
     for (int s = 0; s < steps; ++s)
     {
         const float from = previewValues[s], to = previewValues[s + 1];
@@ -91,6 +118,7 @@ void RandomPreview::paint (juce::Graphics& g)
 
     g.setColour (skin.colours.trace);
     g.strokePath (path, juce::PathStrokeType (1.4f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
+    g.restoreState();
     gallium::skin::drawDisplayBorder (g, bounds, corner);
 }
 
@@ -100,7 +128,7 @@ RandomNodeComponent::RandomNodeComponent (RandomNode& randomNode, MacroLinkContr
     : NodeComponent (randomNode), random (randomNode),
       timeSlider (random.timeInput, linkController),
       smoothSlider (random.smoothInput, linkController),
-      preview (randomNode)
+      preview (randomNode, [this] { return currentStepMs(); })
 {
     timeModeToggle.setSelectedIndex ((int) random.getTimeMode());
     timeModeToggle.onChange = [this] (int newIndex)
