@@ -44,7 +44,7 @@ Oscillator and an Envelope, wired into Audio Out (see
 
 | To | Do this |
 |---|---|
-| Add a node | Right-click empty canvas and pick a node type. |
+| Add a node | Right-click empty canvas, open a group, and pick a node type. The groups (Sound, Effects, Modulation, Math & values, In & out, Display, Subgraphs) each have a dot in the colour of their nodes' title bars. |
 | Connect two nodes | Drag from an output dot (right side, blue) to an input dot (left side). |
 | Rewire or disconnect | Drag a cable away from the input it's plugged into, then drop it on another input, or on empty space to remove it. |
 | Move nodes | Drag a node. Dragging any selected node moves the whole selection. |

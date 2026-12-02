@@ -167,7 +167,7 @@ juce::Colour Skin::categoryColourFor (const juce::String& nodeName) const
 {
     if (nodeName == "MIDI In")
         return categories.io;
-    if (nodeName == "Oscillator" || nodeName == "Sampler" || nodeName == "Random" || nodeName == "Envelope")
+    if (nodeName == "Oscillator" || nodeName == "Sampler")
         return categories.source;
     if (nodeName == "Filter" || nodeName == "Delay" || nodeName == "Feedback")
         return categories.process;

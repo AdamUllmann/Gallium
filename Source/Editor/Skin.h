@@ -92,10 +92,10 @@ namespace gallium::skin
 
 // Node title colours by category. X (key, default ARGB, description)
 #define GALLIUM_SKIN_CATEGORIES(X) \
-    X (source,   0xff4fa3e0, "Oscillator, Sampler, Random") \
+    X (source,   0xff4fa3e0, "Oscillator, Sampler") \
     X (process,  0xffb07cf0, "Filter, Delay, Feedback") \
-    X (utility,  0xff8d93a3, "Math, Range, Constant") \
-    X (io,       0xff4fd0a0, "Audio In/Out, Graph Input/Output") \
+    X (utility,  0xff8d93a3, "Envelope, Random, Range, Math, Constant") \
+    X (io,       0xff4fd0a0, "MIDI In, Audio In/Out, Graph Input/Output") \
     X (display,  0xffe0a030, "Visualizer") \
     X (subgraph, 0xffe0507a, "Subgraph nodes")
 

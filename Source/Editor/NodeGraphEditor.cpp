@@ -241,38 +241,73 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
 {
     const auto worldPos = screenToWorld (screenPos);
 
-    const std::vector<gallium::NodeType> types {
-        gallium::NodeType::oscillator,  gallium::NodeType::constant,     gallium::NodeType::audioOutput,
-        gallium::NodeType::audioInput,  gallium::NodeType::math,         gallium::NodeType::filter,
-        gallium::NodeType::range,       gallium::NodeType::delay,       gallium::NodeType::feedback,
-        gallium::NodeType::sampler,     gallium::NodeType::visualizer,  gallium::NodeType::random,
-        gallium::NodeType::envelope,    gallium::NodeType::midiIn,
-        gallium::NodeType::graphInput,  gallium::NodeType::graphOutput
+    // Nodes grouped by what they're for, each with a dot in the colour its
+    // title bar will have. `types` keeps the menu order, so a result maps
+    // straight back to a type.
+    struct Group { const char* heading; std::vector<gallium::NodeType> types; };
+    const std::vector<Group> groups {
+        { "Sound",         { gallium::NodeType::oscillator, gallium::NodeType::sampler } },
+        { "Effects",       { gallium::NodeType::filter, gallium::NodeType::delay, gallium::NodeType::feedback } },
+        { "Modulation",    { gallium::NodeType::envelope, gallium::NodeType::random, gallium::NodeType::range } },
+        { "Math & values", { gallium::NodeType::math, gallium::NodeType::constant } },
+        { "In & out",      { gallium::NodeType::midiIn, gallium::NodeType::audioInput, gallium::NodeType::audioOutput } },
+        { "Display",       { gallium::NodeType::visualizer } },
     };
 
-    juce::PopupMenu menu;
-    for (int i = 0; i < (int) types.size(); ++i)
+    const auto dot = [] (juce::Colour colour)
     {
-        const auto type = types[(size_t) i];
+        auto d = std::make_unique<juce::DrawablePath>();
+        juce::Path p;
+        p.addEllipse (0.0f, 0.0f, 8.0f, 8.0f);
+        d->setPath (p);
+        d->setFill (colour);
+        return d;
+    };
 
-        if (type == gallium::NodeType::graphInput)
-            menu.addSeparator(); // the boundary nodes, grouped: they're what give a graph its sockets as a subgraph
-
+    // One sub-menu per group, the group's dot beside its name (the colour
+    // of its nodes' title bars, taken from its first node).
+    std::vector<gallium::NodeType> types;
+    juce::PopupMenu menu;
+    const auto addGroup = [&menu, &dot] (const juce::String& heading, juce::PopupMenu sub, juce::Colour colour)
+    {
+        juce::PopupMenu::Item item (heading);
+        item.subMenu = std::make_unique<juce::PopupMenu> (std::move (sub));
+        item.image = dot (colour);
+        menu.addItem (std::move (item));
+    };
+    const auto nodeItem = [this, &types, &dot] (juce::PopupMenu& sub, gallium::NodeType type)
+    {
+        types.push_back (type);
         const bool enabled = canvas.canAddNode (type);
         auto label = gallium::nodeTypeToString (type);
         if (! enabled)
             label += canvas.isShowingSubgraph() ? " (top-level graph only)" : " (only one allowed)";
-        menu.addItem (i + 1, label, enabled);
+        sub.addItem (juce::PopupMenu::Item (label)
+                         .setID ((int) types.size())
+                         .setEnabled (enabled)
+                         .setImage (dot (gallium::skin::get().categoryColourFor (gallium::nodeTypeToString (type)))));
+    };
+
+    for (const auto& group : groups)
+    {
+        juce::PopupMenu sub;
+        for (const auto type : group.types)
+            nodeItem (sub, type);
+        addGroup (group.heading, std::move (sub),
+                  gallium::skin::get().categoryColourFor (gallium::nodeTypeToString (group.types.front())));
     }
 
-    // Subgraphs, kept apart from ordinary nodes: a new graph, a saved one,
-    // or one from a file.
+    // Subgraphs, kept apart from ordinary nodes: the boundary nodes (what
+    // give a graph its sockets as a subgraph), a new graph, a saved one, or
+    // one from a file.
     static constexpr int newGraphItem = 1000, fromFileItem = 1001, savedGraphBase = 2000; // static: usable inside the async callback below without capturing (MSVC is picky about that)
     std::vector<juce::String> savedIds;
 
-    menu.addSeparator();
-    menu.addSectionHeader ("Subgraphs");
-    menu.addItem (newGraphItem, "New Graph...");
+    juce::PopupMenu subgraphs;
+    nodeItem (subgraphs, gallium::NodeType::graphInput);
+    nodeItem (subgraphs, gallium::NodeType::graphOutput);
+    subgraphs.addSeparator();
+    subgraphs.addItem (newGraphItem, "New Graph...");
 
     juce::PopupMenu existing;
     if (auto* project = canvas.getProject())
@@ -285,8 +320,9 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
             savedIds.push_back (def->id);
         }
     }
-    menu.addSubMenu ("Existing Graph", existing, ! savedIds.empty());
-    menu.addItem (fromFileItem, "From File...");
+    subgraphs.addSubMenu ("Existing Graph", existing, ! savedIds.empty());
+    subgraphs.addItem (fromFileItem, "From File...");
+    addGroup ("Subgraphs", std::move (subgraphs), gallium::skin::get().categories.subgraph);
 
     const auto globalPos = localPointToGlobal (screenPos.roundToInt());
 
