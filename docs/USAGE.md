@@ -135,7 +135,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph on the node shows its response. |
-| **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**. |
+| **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**. Its graph shows the mapping (Input across, output up) with a dot where the Input is now: drag the Min, Max and Mid handles up or down to set them (Shift for fine steps, double-click to reset). |
 | **Delay** | A clean delay line up to 2 seconds, in ms, samples or tempo-synced. |
 | **Feedback** | A delay with its own feedback built in — an echo in one node. **Feedback** is limited to ±0.98 so it can never run away. |
 | **Random** | Random values from −1 to 1: white noise by default, or stepped or smoothly drifting modulation. See [Random](#random). |

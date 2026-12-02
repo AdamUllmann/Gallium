@@ -18,6 +18,24 @@ RangeNode::RangeNode (juce::String nodeId)
     midInput.constantValue = 0.5f;
 }
 
+float RangeNode::map (float input, float lo, float hi, float mid, bool useLog) noexcept
+{
+    const float span = hi - lo;
+    if (std::abs (span) < 1.0e-9f)
+        return lo; // no range at all: just that one value
+
+    const float t = juce::jlimit (0.0f, 1.0f, (input + 1.0f) * 0.5f);
+    if (! useLog)
+        return lo + span * t;
+
+    // Log: a power curve bent so that input 0 (t = 0.5) lands on Mid. Mid
+    // is kept just inside the range, so the curve never takes log(0).
+    static const float lnHalf = std::log (0.5f);
+    const float midFraction = juce::jlimit (0.001f, 0.999f, (mid - lo) / span);
+    const float skew = std::log (midFraction) / lnHalf;
+    return lo + span * std::pow (t, skew);
+}
+
 void RangeNode::process (const BlockContext& ctx)
 {
     const float* in = valueInput.resolve (ctx);
@@ -27,41 +45,30 @@ void RangeNode::process (const BlockContext& ctx)
     float* out = output.buffer.getWritePointer (0);
 
     const bool useLog = getLogMode();
-    const float lnHalf = std::log (0.5f); // computed once per block, not per sample -- it never changes
 
     for (int i = 0; i < ctx.numSamples; ++i)
+        out[i] = map (in[i], minVal[i], maxVal[i], midVal[i], useLog);
+
+    if (ctx.numSamples > 0)
     {
-        const float lo = minVal[i];
-        const float hi = maxVal[i];
-        const float span = hi - lo;
+        const int last = ctx.numSamples - 1;
+        lastInput.store (in[last], std::memory_order_relaxed);
+        lastMin.store (minVal[last], std::memory_order_relaxed);
+        lastMax.store (maxVal[last], std::memory_order_relaxed);
+        lastMid.store (midVal[last], std::memory_order_relaxed);
+        hasRun.store (true, std::memory_order_relaxed);
+    }
+}
 
-        // No meaningful range at all -- the output can only ever be that
-        // single value, regardless of Input or Mid.
-        if (std::abs (span) < 1.0e-9f)
-        {
-            out[i] = lo;
-            continue;
-        }
-
-        const float t = juce::jlimit (0.0f, 1.0f, (in[i] + 1.0f) * 0.5f);
-
-        if (! useLog)
-        {
-            out[i] = lo + span * t;
-            continue;
-        }
-
-        // Same "skew from midpoint" shape as
-        // juce::Slider::setSkewFactorFromMidPoint(), just computed per
-        // sample here instead of once for a UI control -- see this
-        // class's own doc comment for what was verified before porting
-        // this to C++. midFraction is clamped well short of 0 or 1 so an
-        // out-of-range Mid still produces a finite skew rather than
-        // log(0) or log(a negative number).
-        const float midFraction = juce::jlimit (0.001f, 0.999f, (midVal[i] - lo) / span);
-        const float skew = std::log (midFraction) / lnHalf;
-        const float shaped = std::pow (t, skew);
-        out[i] = lo + span * shaped;
+void RangeNode::copyDisplayStateFrom (const Node& voice) noexcept
+{
+    if (auto* other = dynamic_cast<const RangeNode*> (&voice))
+    {
+        lastInput.store (other->getLastInput(), std::memory_order_relaxed);
+        lastMin.store (other->getLastMin(), std::memory_order_relaxed);
+        lastMax.store (other->getLastMax(), std::memory_order_relaxed);
+        lastMid.store (other->getLastMid(), std::memory_order_relaxed);
+        hasRun.store (other->hasRunOnce(), std::memory_order_relaxed);
     }
 }
 

@@ -52,6 +52,19 @@ public:
     explicit RangeNode (juce::String nodeId);
 
     void process (const BlockContext& ctx) override;
+    void copyDisplayStateFrom (const Node& voice) noexcept override;
+
+    /** Where `input` (-1..+1) lands: the whole mapping process() does, per
+        sample, so the editor's graph draws exactly what the node outputs. */
+    static float map (float input, float lo, float hi, float mid, bool useLog) noexcept;
+
+    // The values process() last used (its block's last sample), for the
+    // editor's graph: the live dot, and handles whose input is wired.
+    float getLastInput() const noexcept { return lastInput.load (std::memory_order_relaxed); }
+    float getLastMin() const noexcept   { return lastMin.load (std::memory_order_relaxed); }
+    float getLastMax() const noexcept   { return lastMax.load (std::memory_order_relaxed); }
+    float getLastMid() const noexcept   { return lastMid.load (std::memory_order_relaxed); }
+    bool hasRunOnce() const noexcept    { return hasRun.load (std::memory_order_relaxed); }
 
     void setLogMode (bool shouldUseLog) noexcept { logMode.store (shouldUseLog, std::memory_order_relaxed); }
     bool getLogMode() const noexcept { return logMode.load (std::memory_order_relaxed); }
@@ -64,6 +77,8 @@ public:
 
 private:
     std::atomic<bool> logMode { false };
+    std::atomic<float> lastInput { 0.0f }, lastMin { 0.0f }, lastMax { 1.0f }, lastMid { 0.5f };
+    std::atomic<bool> hasRun { false };
 };
 
 } // namespace gallium

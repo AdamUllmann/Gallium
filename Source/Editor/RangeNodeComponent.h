@@ -4,6 +4,8 @@
 #include "MacroLinkableSlider.h"
 #include "../Nodes/RangeNode.h"
 
+#include <functional>
+
 namespace gallium::editor
 {
 
@@ -27,6 +29,69 @@ namespace gallium::editor
     connection or MIDI source, so this component no longer needs its own
     polling Timer for that the way it used to.
 */
+/**
+    The Range node's graph: Input (-1 to +1) across, the output up the
+    side, from Min to Max -- a straight line, or in Log mode the curve
+    through Mid. It sits in the empty space beside the Min/Max/Mid socket
+    names and the Log box, so the node is no bigger for it.
+
+    Min (the left end), Max (the right end) and, in Log mode, Mid (the
+    centre) are handles: drag one up or down and the value follows the
+    mouse; hold Shift for fine steps; double-click to reset it (Min 0, Max
+    1, Mid halfway, which makes the curve straight). Mid stays between Min
+    and Max. A handle whose input is wired (a cable, MIDI or a macro)
+    shows the value it's getting and can't be dragged, like its slider.
+
+    The view fits Min, Max and Mid with a little room, and refits when a
+    drag ends rather than during it, so a handle stays under the mouse.
+    A dot shows where the Input is right now, while the node is running.
+*/
+class RangeDisplay : public juce::Component, private juce::Timer
+{
+public:
+    enum class Handle { none, min, max, mid };
+
+    RangeDisplay (gallium::RangeNode& node, std::function<void (Handle, float)> setValue);
+    ~RangeDisplay() override;
+
+    void paint (juce::Graphics&) override;
+
+    /** Only the handles take the mouse: anywhere else on the graph, a click
+        goes to the node underneath (to drag the node, say). */
+    bool hitTest (int x, int y) override;
+
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+
+private:
+    struct Values { float min, max, mid, input; bool live; };
+    Values current() const;
+    gallium::InputPort& portFor (Handle h) const;
+    bool isEditable (Handle h) const;
+    float valueOf (Handle h, const Values& v) const;
+
+    juce::Rectangle<float> plotArea() const;
+    float yFor (float value) const;
+    float valueAtY (float y) const;
+    juce::Point<float> handlePosition (Handle h, const Values& v) const;
+    Handle handleAt (juce::Point<float> p) const;
+    void fitView (const Values& v);
+    void keepMidInside (float newMin, float newMax);
+    void timerCallback() override;
+
+    gallium::RangeNode& range;
+    std::function<void (Handle, float)> setValue;
+
+    float viewLo = 0.0f, viewHi = 1.0f;
+    Handle hovered = Handle::none, dragging = Handle::none;
+    float dragStartValue = 0.0f, dragStartY = 0.0f;
+    juce::String lastShownState;
+};
+
 class RangeNodeComponent : public NodeComponent
 {
 public:
@@ -44,6 +109,7 @@ private:
     MacroLinkableSlider minSlider;
     MacroLinkableSlider maxSlider;
     MacroLinkableSlider midSlider; // only shown/laid out, and only counted as a visible port, while logToggle is checked
+    RangeDisplay display;
 };
 
 } // namespace gallium::editor
