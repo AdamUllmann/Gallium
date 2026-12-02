@@ -1,4 +1,5 @@
 #include "OscillatorNodeComponent.h"
+#include "NodeGraphCanvas.h"
 
 namespace gallium::editor
 {
@@ -7,7 +8,8 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     : NodeComponent (oscillatorNode), osc (oscillatorNode),
       freqSlider (osc.frequencyInput, linkController),
       detuneSlider (osc.detuneInput, linkController),
-      phaseSlider (osc.phaseInput, linkController)
+      phaseSlider (osc.phaseInput, linkController),
+      wavePreview (osc)
 {
     freqModeToggle.setSelectedIndex ((int) osc.getFrequencyMode());
     freqModeToggle.onChange = [this] (int newIndex)
@@ -47,12 +49,24 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     waveBox.addItem ("Saw", 2);
     waveBox.addItem ("Square", 3);
     waveBox.addItem ("Triangle", 4);
+    waveBox.addItem ("Custom", 5);
     waveBox.setSelectedId ((int) osc.getWaveform() + 1, juce::dontSendNotification);
     waveBox.onChange = [this]
     {
-        osc.setWaveform (static_cast<gallium::OscillatorNode::Waveform> (waveBox.getSelectedId() - 1));
+        const auto w = static_cast<gallium::OscillatorNode::Waveform> (waveBox.getSelectedId() - 1);
+        if (w == gallium::OscillatorNode::Waveform::custom && ! osc.hasCustomWave())
+        {
+            // No custom shape yet: open the editor, starting from the shape it had.
+            waveBox.setSelectedId ((int) osc.getWaveform() + 1, juce::dontSendNotification);
+            openWaveEditor();
+            return;
+        }
+        osc.setWaveform (w);
     };
     addAndMakeVisible (waveBox);
+
+    wavePreview.onClick = [this] { openWaveEditor(); };
+    addAndMakeVisible (wavePreview);
 
     // Wired to a MIDI In, the note sets the frequency: the slider steps
     // aside, and Poly appears. Wiring changes from the canvas, so watch for it.
@@ -302,8 +316,41 @@ int OscillatorNodeComponent::getExtraContentHeight() const
     return height;
 }
 
+void OscillatorNodeComponent::openWaveEditor()
+{
+    auto* canvas = dynamic_cast<NodeGraphCanvas*> (getParentComponent());
+    if (canvas == nullptr)
+        return;
+
+    std::weak_ptr<gallium::Node> self;
+    for (auto& n : canvas->getGraph().getNodes())
+        if (n.get() == &osc)
+            self = n;
+
+    auto panel = std::make_unique<WaveEditorPanel> (self,
+        [safe = juce::Component::SafePointer<OscillatorNodeComponent> (this)]
+        {
+            if (safe != nullptr)
+                safe->waveBox.setSelectedId ((int) gallium::OscillatorNode::Waveform::custom + 1, juce::dontSendNotification);
+        });
+
+    // Inside the plugin window, pointing at the preview (in that window's
+    // coordinates -- the canvas is zoomed by a transform).
+    auto* top = getTopLevelComponent();
+    const auto target = top->getLocalArea (nullptr, wavePreview.localAreaToGlobal (wavePreview.getLocalBounds()));
+    juce::CallOutBox::launchAsynchronously (std::move (panel), target, top);
+}
+
 void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
+    // The waveform's picture sits beside the input sockets, below Out, in
+    // space the node already has -- rows 1 to 4 (Frequency to Volume),
+    // right of their names.
+    {
+        const auto rows = getPortRowArea (1).getUnion (getPortRowArea (juce::jmax (1, (int) osc.inputs.size() - 1)));
+        wavePreview.setBounds (rows.withTrimmedLeft (juce::jmax (92, getWidth() / 2)).withTrimmedRight (10).reduced (0, 2));
+    }
+
     area.reduce (8, 6);
 
     freqModeToggle.setBounds (area.removeFromTop (22));

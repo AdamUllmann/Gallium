@@ -2,6 +2,7 @@
 
 #include "../Graph/Node.h"
 #include "EnvelopeNode.h"
+#include "CustomWave.h"
 
 #include <array>
 #include <cstdint>
@@ -119,8 +120,18 @@ public:
         sine = 0,
         saw,
         square,
-        triangle
+        triangle,
+        custom // its own drawn or additive shape -- see setCustomWave()
     };
+
+    /** Gives it a custom shape (and makes it playable as Waveform::custom).
+        Builds the band-limited tables here, so: message thread. */
+    void setCustomWave (const CustomWave::Shape& shape);
+
+    /** Its custom shape, and whether it has one. Message thread. */
+    const CustomWave::Shape& getCustomWave() const noexcept { return customShape; }
+    bool hasCustomWave() const noexcept { return customSet; }
+    int getCustomWaveVersion() const noexcept { return customVersion; } // changes with every setCustomWave()
 
     enum class FrequencyMode : int
     {
@@ -362,6 +373,22 @@ private:
     void updatePolyVoices (const juce::Array<int>& heldNotes, float initialPhase) noexcept;
 
     std::atomic<int> waveform { (int) Waveform::sine };
+
+    // The custom shape (message thread) and its tables (swapped under
+    // customLock, read by the audio thread once per block).
+    CustomWave::Shape customShape = CustomWave::basicShape (0);
+    bool customSet = false;
+    int customVersion = 0;
+    std::shared_ptr<const CustomWave::Tables> customTables;
+    juce::SpinLock customLock;
+
+    /** One sample of waveform w at phase01, `increment` cycles per sample (custom shapes need it to stay band-limited). */
+    static float sampleWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment) noexcept
+    {
+        if (w == Waveform::custom)
+            return tables != nullptr ? tables->sample (phase01, increment) * outputGain : 0.0f;
+        return renderSample (w, phase01);
+    }
     std::atomic<int> frequencyMode { (int) FrequencyMode::hz };
     std::atomic<bool> syncStraight { true };
     std::atomic<bool> syncTriplet { false };

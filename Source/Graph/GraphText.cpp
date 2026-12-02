@@ -220,8 +220,40 @@ namespace
                 if (w == "saw")      { osc->setWaveform (OscillatorNode::Waveform::saw);      return true; }
                 if (w == "square")   { osc->setWaveform (OscillatorNode::Waveform::square);   return true; }
                 if (w == "triangle") { osc->setWaveform (OscillatorNode::Waveform::triangle); return true; }
-                error = context + ": unknown waveform \"" + value.toString() + "\" (try sine, saw, square, or triangle).";
+                if (w == "custom")
+                {
+                    if (! osc->hasCustomWave())
+                        osc->setCustomWave (CustomWave::basicShape (0)); // until its "wave" arrives
+                    osc->setWaveform (OscillatorNode::Waveform::custom);
+                    return true;
+                }
+                error = context + ": unknown waveform \"" + value.toString() + "\" (try sine, saw, square, triangle, or custom).";
                 return false;
+            }
+
+            if (key == "wave")
+            {
+                // A custom shape: CustomWave::numPoints numbers from -1 to 1
+                // over one cycle. Any other count is stretched to fit.
+                const auto* points = value.getArray();
+                if (points == nullptr || points->isEmpty())
+                {
+                    error = context + ": \"wave\" should be a list of numbers (one cycle, -1 to 1).";
+                    return false;
+                }
+                CustomWave::Shape shape {};
+                const int count = points->size();
+                for (int i = 0; i < CustomWave::numPoints; ++i)
+                {
+                    const double pos = (double) i * count / CustomWave::numPoints;
+                    const int a = (int) pos;
+                    const double frac = pos - a;
+                    const double va = (double) (*points)[a % count];
+                    const double vb = (double) (*points)[(a + 1) % count];
+                    shape[(size_t) i] = (float) juce::jlimit (-1.0, 1.0, va + (vb - va) * frac);
+                }
+                osc->setCustomWave (shape);
+                return true;
             }
 
             if (key == "freqmode")
@@ -1038,8 +1070,16 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             case OscillatorNode::Waveform::saw:      w = "saw";      break;
             case OscillatorNode::Waveform::square:   w = "square";   break;
             case OscillatorNode::Waveform::triangle: w = "triangle"; break;
+            case OscillatorNode::Waveform::custom:   w = "custom";   break;
         }
         propsObj->setProperty ("waveform", juce::String (w));
+        if (osc->hasCustomWave())
+        {
+            juce::Array<juce::var> points;
+            for (float v : osc->getCustomWave())
+                points.add (std::round ((double) v * 1000.0) / 1000.0);
+            propsObj->setProperty ("wave", points);
+        }
         propsObj->setProperty ("freqmode", osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm ? "bpm" : "hz");
         propsObj->setProperty ("syncstraight", osc->getSyncStraight());
         propsObj->setProperty ("synctriplet", osc->getSyncTriplet());

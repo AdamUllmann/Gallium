@@ -143,6 +143,9 @@ protected:
     /** Extra vertical space (below the ports) a subclass wants for its own controls. */
     virtual int getExtraContentHeight() const { return 0; }
 
+    /** Socket row `row` (0 = the first), across the node's whole width. */
+    juce::Rectangle<int> getPortRowArea (int row) const;
+
     /** Called from resized() with the leftover area below the ports; add your child components' bounds here. */
     virtual void layoutExtraContent (juce::Rectangle<int> area) { juce::ignoreUnused (area); }
 

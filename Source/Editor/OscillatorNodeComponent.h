@@ -3,6 +3,7 @@
 #include "NodeComponent.h"
 #include "SegmentedModeToggle.h"
 #include "MacroLinkableSlider.h"
+#include "WaveformEditor.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Graph/TempoSync.h"
 
@@ -81,6 +82,11 @@ private:
     // on detuneInput for why it has no effect at all in BPM mode.
     MacroLinkableSlider detuneSlider;
     juce::ComboBox waveBox;
+
+    // The waveform's picture, in the empty space beside the input sockets;
+    // click it for the waveform editor.
+    WavePreview wavePreview;
+    void openWaveEditor();
 
     // Whether its MIDI socket is wired (so the note sets the frequency),
     // checked a few times a second since that changes on the canvas.

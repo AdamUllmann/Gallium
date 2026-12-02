@@ -28,6 +28,11 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
     updateSize();
 }
 
+juce::Rectangle<int> NodeComponent::getPortRowArea (int row) const
+{
+    return { 0, titleHeight + rowsTopMargin + row * rowHeight, getWidth(), rowHeight };
+}
+
 int NodeComponent::portAreaHeight() const
 {
     const int rows = juce::jmax (getVisibleInputCount(), getVisibleOutputCount(), 1);

@@ -118,7 +118,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square or triangle. **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. Wire its **MIDI** socket to play notes. |
+| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. Wire its **MIDI** socket to play notes. |
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph on the node shows its response. |
@@ -136,6 +136,32 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
 Gallium doesn't limit levels: a hot signal reaches your DAW at full volume, so
 keep a **Math** multiply (or a Volume macro) before Audio Out.
+
+## Custom waveforms
+
+![Drawing a waveform](images/custom-wave-draw.png)
+
+Every Oscillator shows its waveform in a small picture beside its sockets.
+Click it (or pick **Custom** in its waveform menu) to open the waveform
+editor. It starts from the shape the Oscillator has, and every change plays
+straight away, as the Oscillator's **Custom** waveform. Press Escape or click
+outside it to close it.
+
+- **Draw**: drag across the display to draw one cycle of the waveform.
+  **Smooth** softens sharp corners.
+- **Harmonics**: build the same shape additively, like Serum's harmonic
+  editor. Each bar is one harmonic: drag across the top row to set their
+  levels and the bottom row to set their phases (0 in the middle).
+  Right-drag clears bars, and double-clicking a phase sets it back to 0.
+  The shape they make is drawn above the bars.
+- **Start from** Sine, Saw, Square or Triangle to begin from a basic shape.
+
+![Building a waveform from harmonics](images/custom-wave-harmonics.png)
+
+The two views are the same waveform: draw something, then switch to
+Harmonics to see (and change) what it's made of. Custom waveforms are
+band-limited, so they stay clean on high notes instead of turning harsh,
+and they're saved with the patch.
 
 ## Playing with MIDI
 

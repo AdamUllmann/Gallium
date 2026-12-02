@@ -70,9 +70,22 @@ float OscillatorNode::renderSample (Waveform w, double phase01) noexcept
         case Waveform::triangle:
             raw = (float) (4.0 * std::abs (phase01 - 0.5) - 1.0);
             break;
+
+        case Waveform::custom:
+            break; // played from its tables -- see sampleWave()
     }
 
     return raw * outputGain; // see outputGain's own comment in OscillatorNode.h
+}
+
+void OscillatorNode::setCustomWave (const CustomWave::Shape& shape)
+{
+    customShape = shape;
+    customSet = true;
+    ++customVersion;
+    auto tables = CustomWave::buildTables (shape);
+    const juce::SpinLock::ScopedLockType lock (customLock);
+    customTables = std::move (tables);
 }
 
 float OscillatorNode::centsToRatio (float cents) noexcept
@@ -121,6 +134,14 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     bool noteCurrentlyHeld = ctx.midi != nullptr && ctx.midi->isSounding(); // a voice's note keeps sounding through its release
 
     const Waveform w = getWaveform();
+    // A custom shape's tables, held for this block.
+    std::shared_ptr<const CustomWave::Tables> waveTables;
+    if (w == Waveform::custom)
+    {
+        const juce::SpinLock::ScopedLockType lock (customLock);
+        waveTables = customTables;
+    }
+    const CustomWave::Tables* wave = waveTables.get();
     const FrequencyMode mode = getFrequencyMode();
 
     // Resolved once a block, unconditionally -- see detuneInput's own
@@ -279,7 +300,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         const float level = perNoteEnvelope
             ? EnvelopeNode::advance (monoEnv, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
             : volume[i];
-        out[i] = renderSample (w, phase) * (float) gateEnvelope * level;
+        out[i] = sampleWave (w, wave, phase, (double) effectiveFreq / ctx.sampleRate) * (float) gateEnvelope * level;
 
         phase += (double) effectiveFreq / ctx.sampleRate;
         phase -= std::floor (phase); // wrap back into [0, 1)
@@ -358,6 +379,14 @@ void OscillatorNode::updatePolyVoices (const juce::Array<int>& heldNotes, float 
 void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float detuneRatio,
                                   const EnvelopeNode::Shape* voiceEnvelope, const float* volume) noexcept
 {
+    // A custom shape's tables, held for this block.
+    std::shared_ptr<const CustomWave::Tables> waveTables;
+    if (w == Waveform::custom)
+    {
+        const juce::SpinLock::ScopedLockType lock (customLock);
+        waveTables = customTables;
+    }
+    const CustomWave::Tables* wave = waveTables.get();
     jassert (ctx.midi != nullptr); // only ever called with a non-null ctx.midi -- see process()'s own guard
 
     // Resolved once here, not inside updatePolyVoices() itself -- see
@@ -443,7 +472,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
                 voice.envRetrigger = false;
             }
 
-            sum += renderSample (w, voice.phase) * (float) voice.gateEnvelope * env;
+            sum += sampleWave (w, wave, voice.phase, (double) voiceFreqHz[(size_t) v] / ctx.sampleRate) * (float) voice.gateEnvelope * env;
 
             voice.phase += (double) voiceFreqHz[(size_t) v] / ctx.sampleRate;
             voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)

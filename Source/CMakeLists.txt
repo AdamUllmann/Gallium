@@ -44,6 +44,8 @@ target_sources(Gallium
         Editor/NodeGraphCanvas.h
         Editor/NodeGraphEditor.cpp
         Editor/NodeGraphEditor.h
+        Editor/WaveformEditor.cpp
+        Editor/WaveformEditor.h
         Editor/OscillatorNodeComponent.cpp
         Editor/OscillatorNodeComponent.h
         Editor/EnvelopeNodeComponent.cpp
@@ -123,6 +125,8 @@ target_sources(Gallium
         Nodes/GraphIONodes.h
         Nodes/MathNode.cpp
         Nodes/MathNode.h
+        Nodes/CustomWave.cpp
+        Nodes/CustomWave.h
         Nodes/OscillatorNode.cpp
         Nodes/OscillatorNode.h
         Nodes/RandomNode.cpp
