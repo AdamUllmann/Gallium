@@ -132,6 +132,8 @@ target_sources(Gallium
         Nodes/CustomWave.cpp
         Nodes/CustomWave.h
         Nodes/OscillatorNode.cpp
+        Nodes/BandLimitedWaves.cpp
+        Nodes/BandLimitedWaves.h
         Nodes/OscillatorNode.h
         Nodes/RandomNode.cpp
         Nodes/RandomNode.h

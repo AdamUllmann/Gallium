@@ -131,7 +131,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. Wire its **MIDI** socket to play notes. |
+| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. Wire its **MIDI** socket to play notes. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph on the node shows its response. |

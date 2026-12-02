@@ -1,4 +1,5 @@
 #include "OscillatorNode.h"
+#include "BandLimitedWaves.h"
 #include "../Graph/MidiState.h"
 #include "../Graph/TempoSync.h"
 #include "../Graph/TransportState.h"
@@ -49,9 +50,10 @@ void OscillatorNode::reset()
     }
 }
 
-float OscillatorNode::renderSample (Waveform w, double phase01) noexcept
+float OscillatorNode::renderSample (Waveform w, double phase01, double increment, double sampleRate) noexcept
 {
     float raw = 0.0f;
+    const float amount = (w == Waveform::sine) ? 0.0f : bandlimited::amountFor (increment * sampleRate);
 
     switch (w)
     {
@@ -60,15 +62,15 @@ float OscillatorNode::renderSample (Waveform w, double phase01) noexcept
             break;
 
         case Waveform::saw:
-            raw = (float) (2.0 * phase01 - 1.0);
+            raw = bandlimited::saw (phase01, increment, amount);
             break;
 
         case Waveform::square:
-            raw = phase01 < 0.5 ? 1.0f : -1.0f;
+            raw = bandlimited::square (phase01, increment, amount);
             break;
 
         case Waveform::triangle:
-            raw = (float) (4.0 * std::abs (phase01 - 0.5) - 1.0);
+            raw = bandlimited::triangle (phase01, increment, amount);
             break;
 
         case Waveform::custom:
@@ -301,7 +303,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         const float level = perNoteEnvelope
             ? EnvelopeNode::advance (monoEnv, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
             : volume[i];
-        out[i] = sampleWave (w, wave, phase, (double) effectiveFreq / ctx.sampleRate) * (float) gateEnvelope * level;
+        out[i] = sampleWave (w, wave, phase, (double) effectiveFreq / ctx.sampleRate, ctx.sampleRate) * (float) gateEnvelope * level;
 
         phase += (double) effectiveFreq / ctx.sampleRate;
         phase -= std::floor (phase); // wrap back into [0, 1)
@@ -473,7 +475,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
                 voice.envRetrigger = false;
             }
 
-            sum += sampleWave (w, wave, voice.phase, (double) voiceFreqHz[(size_t) v] / ctx.sampleRate) * (float) voice.gateEnvelope * env;
+            sum += sampleWave (w, wave, voice.phase, (double) voiceFreqHz[(size_t) v] / ctx.sampleRate, ctx.sampleRate) * (float) voice.gateEnvelope * env;
 
             voice.phase += (double) voiceFreqHz[(size_t) v] / ctx.sampleRate;
             voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)

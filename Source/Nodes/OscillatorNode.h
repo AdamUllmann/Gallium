@@ -102,10 +102,9 @@ namespace gallium
     released voice keeps sounding, fading, until its own ramp finishes,
     rather than being freed for reassignment the instant its note lets go).
 
-    Waveforms are naive (non-band-limited) for now -- good enough to build
-    and test the graph engine against; swapping in PolyBLEP or similar
-    band-limited generation later is purely internal to renderSample() and
-    doesn't touch the node's ports or the rest of the graph.
+    Saw, square and triangle are band-limited, so high notes don't alias --
+    see BandLimitedWaves.h. Custom waves use band-limited tables instead
+    (CustomWave.h), and a sine needs neither.
 
     renderSample()'s raw waveform math is full-scale (a +-1.0 peak for
     every shape), then scaled down by outputGain before ever leaving this
@@ -342,7 +341,7 @@ public:
     OutputPort& audioOutput;
 
 private:
-    static float renderSample (Waveform w, double phase01) noexcept;
+    static float renderSample (Waveform w, double phase01, double increment, double sampleRate) noexcept;
 
     // cents -> a plain multiplicative frequency ratio (2^(cents/1200)) --
     // the same equal-tempered-cents math noteNumberToSpeedRatio() uses
@@ -396,12 +395,12 @@ private:
     std::shared_ptr<const CustomWave::Tables> customTables;
     juce::SpinLock customLock;
 
-    /** One sample of waveform w at phase01, `increment` cycles per sample (custom shapes need it to stay band-limited). */
-    static float sampleWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment) noexcept
+    /** One sample of waveform w at phase01, `increment` cycles per sample -- every shape but sine needs it to stay band-limited. */
+    static float sampleWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment, double sampleRate) noexcept
     {
         if (w == Waveform::custom)
             return tables != nullptr ? tables->sample (phase01, increment) * outputGain : 0.0f;
-        return renderSample (w, phase01);
+        return renderSample (w, phase01, increment, sampleRate);
     }
     std::atomic<int> frequencyMode { (int) FrequencyMode::hz };
     std::atomic<bool> syncStraight { true };
