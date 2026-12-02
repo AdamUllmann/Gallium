@@ -42,6 +42,23 @@ public:
     void processBlock (const juce::MidiBuffer& buffer);
 
     bool  isNoteHeld() const noexcept          { return currentNote >= 0; }
+
+    /** A note is held, or (one voice's view, see setVoice()) its key is up
+        but the voice is still sounding its release. Same as isNoteHeld()
+        for an ordinary MidiState. */
+    bool  isSounding() const noexcept          { return currentNote >= 0 || voiceNote >= 0; }
+
+    /** The held note, or a releasing voice's note -- what a sound should play. */
+    int   getSoundingNote() const noexcept     { return currentNote >= 0 ? currentNote : voiceNote; }
+
+    /**
+        Makes this one voice's view of `source`: only `note`, held while
+        `gateOpen`, with the source's pitch bend, pressure and controllers.
+        With the gate closed the note still sounds (isSounding(),
+        getSoundingNote()) -- the voice is releasing -- but isNoteHeld() is
+        false, so an Envelope releases. note < 0: no note at all.
+    */
+    void setVoice (const MidiState& source, int note, float velocity, bool gateOpen);
     int   getCurrentNote() const noexcept       { return currentNote; }
     float getCurrentNoteFrequencyHz() const noexcept;
     float getVelocity() const noexcept          { return currentVelocity; }
@@ -78,6 +95,7 @@ public:
 private:
     juce::Array<int> heldNotes; // stack; back() would be most recent if juce::Array supported that idiom directly
     int   currentNote = -1;
+    int   voiceNote = -1; // a voice's note, kept through its release (setVoice())
     float currentVelocity = 0.0f;
     int   pitchBend14bit = 8192; // centre
     float pitchBendRangeSemitones = 2.0f;

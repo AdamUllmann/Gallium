@@ -112,7 +112,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     const bool trackingMidiNote = notesFromSocket
         || (frequencyInput.mode.load (std::memory_order_relaxed) == InputSourceMode::midi
             && frequencyInput.midiType.load (std::memory_order_relaxed) == MidiSourceType::noteFrequencyHz);
-    const bool noteCurrentlyHeld = ctx.midi != nullptr && ctx.midi->isNoteHeld();
+    const bool noteCurrentlyHeld = ctx.midi != nullptr && ctx.midi->isSounding(); // a voice's note keeps sounding through its release
 
     const Waveform w = getWaveform();
     const FrequencyMode mode = getFrequencyMode();

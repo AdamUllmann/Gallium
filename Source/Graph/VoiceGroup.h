@@ -1,0 +1,128 @@
+#pragma once
+
+#include "Node.h"
+
+#include <memory>
+#include <vector>
+
+namespace gallium
+{
+
+class MidiInNode;
+
+/**
+    EXPERIMENTAL. A set of nodes that plays once per note.
+
+    Built by NodeGraph::compile() from whatever marks nodes as per-note
+    (see NodeGraph::collectVoiceGroups()). For each voice it makes a copy
+    of every member node (cloneNodeForVoice()), wired to each other the
+    way the members are, and to everything outside the group exactly as
+    the members are -- outside signals are shared by every voice. Each
+    copy's MIDI socket, and any cable from the group's MIDI In, reads that
+    voice's own VoiceMidiNode instead: one note, with the MIDI In's bend,
+    pressure and controllers.
+
+    In the RenderSequence each member is replaced by a VoiceMemberNode at
+    the member's own place in the order, which runs that member's copies
+    for every sounding voice and writes the result into the member's own
+    output buffers -- so everything outside the group, the editor's
+    cables and meters included, reads the member as usual:
+      - sound (audio/either outputs): every voice added together;
+      - a value output: the newest voice's value.
+
+    Voices: each held key gets a voice (the oldest is stolen past
+    numVoices). A released voice keeps sounding until every Envelope in
+    the group has finished releasing; with no Envelope it stops when the
+    key is let go. A voice starting from silence resets its copies first
+    (oscillator phase, filter state, delay lines).
+
+    Settings that aren't inputs (a waveform, a filter type) are copied to
+    the voices by syncSettings(), which GraphEngine calls from the message
+    thread a few times a second; on-node values and macros are copied
+    every block. Oscillator and Sampler copies have Poly forced off: each
+    voice plays one note.
+*/
+class VoiceMidiNode : public Node
+{
+public:
+    explicit VoiceMidiNode (const juce::String& id);
+    void process (const BlockContext&) override {}
+
+    /** One voice's note and values, laid out like a MIDI In's outputs. Audio thread. */
+    void update (const MidiState& source, int note, float velocity, bool gateOpen, int ccNumber, int numSamples);
+
+    MidiState state;
+};
+
+class VoiceGroup
+{
+public:
+    VoiceGroup (std::vector<std::shared_ptr<Node>> members, int numVoices,
+                std::shared_ptr<std::atomic<int>> playingCounter = nullptr);
+
+    struct Member
+    {
+        std::shared_ptr<Node> master;
+        std::vector<std::shared_ptr<Node>> clones; // one per voice
+        juce::String lastSettings;
+    };
+
+    /** The node whose MIDI output decides the notes, or nullptr (then one voice plays all the time). */
+    Node* getMidiSourceNode() const noexcept { return midiSourceNode; }
+    int getNumVoices() const noexcept { return (int) voices.size(); }
+    bool contains (const Node* n) const noexcept;
+
+    // -- Audio thread --
+    void processMember (size_t memberIndex, const BlockContext& ctx);
+    void resetMember (size_t memberIndex);
+
+    /** How many voices are sounding right now (for the editor). */
+    std::atomic<int> activeVoices { 0 };
+
+    // -- Message thread --
+    void syncSettings();
+
+    std::vector<Member> members;
+
+private:
+    struct Voice
+    {
+        int note = -1;
+        bool held = false;
+        bool active = false;
+        bool needsReset = false;
+        float velocity = 0.0f;
+        juce::uint64 startedAt = 0;
+        int releasedBlocks = 0;
+    };
+
+    void beginBlock (const BlockContext& ctx);
+    static void copyPortState (const InputPort& from, InputPort& to) noexcept;
+    static void forceSingleVoice (Node& clone) noexcept;
+
+    std::vector<Voice> voices;
+    std::vector<std::shared_ptr<VoiceMidiNode>> voiceMidi;
+    std::shared_ptr<std::atomic<int>> playing;
+    Node* midiSourceNode = nullptr;
+    int midiSourceOutput = 0;
+    MidiInNode* midiSourceIn = nullptr;
+    bool hasEnvelopes = false;
+    juce::uint64 lastBlock = ~(juce::uint64) 0;
+    juce::uint64 noteCounter = 0;
+    int newestVoice = 0;
+};
+
+/** Stands in for one member of a VoiceGroup in the RenderSequence. */
+class VoiceMemberNode : public Node
+{
+public:
+    VoiceMemberNode (std::shared_ptr<VoiceGroup> group, size_t memberIndex);
+    void process (const BlockContext& ctx) override { group->processMember (index, ctx); }
+    void reset() override { group->resetMember (index); }
+
+private:
+    std::shared_ptr<VoiceGroup> group;
+    size_t index;
+};
+
+} // namespace gallium

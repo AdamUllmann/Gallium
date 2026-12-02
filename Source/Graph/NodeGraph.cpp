@@ -2,6 +2,9 @@
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/GraphIONodes.h"
 #include "../Nodes/SubgraphNode.h"
+#include "../Nodes/AudioInputNode.h"
+#include "../Nodes/MidiInNode.h"
+#include "../Nodes/VisualizerNode.h"
 
 #include <algorithm>
 #include <unordered_map>
@@ -53,6 +56,7 @@ void NodeGraph::clear()
 {
     nodes.clear();
     macros.clear();
+    voiceBoxes.clear();
 }
 
 juce::String NodeGraph::generateUniqueId (const juce::String& prefix) const
@@ -148,6 +152,49 @@ std::vector<std::shared_ptr<Node>> NodeGraph::collectRunnableNodes() const
     return result;
 }
 
+bool NodeGraph::canPlayPerNote (const Node& node)
+{
+    return dynamic_cast<const MidiInNode*> (&node) == nullptr
+        && dynamic_cast<const AudioOutputNode*> (&node) == nullptr
+        && dynamic_cast<const AudioInputNode*> (&node) == nullptr
+        && dynamic_cast<const VisualizerNode*> (&node) == nullptr
+        && dynamic_cast<const GraphInputNode*> (&node) == nullptr
+        && dynamic_cast<const GraphOutputNode*> (&node) == nullptr
+        && dynamic_cast<const SubgraphNode*> (&node) == nullptr;
+}
+
+std::vector<Node*> NodeGraph::nodesInVoiceBox (const VoiceBox& box) const
+{
+    std::vector<Node*> inside;
+    for (auto& n : nodes)
+        if (canPlayPerNote (*n) && box.bounds.contains (n->editorPosition + juce::Point<float> (1.0f, 1.0f)))
+            inside.push_back (n.get());
+    return inside;
+}
+
+std::vector<NodeGraph::VoiceGroupSpec> NodeGraph::collectVoiceGroups() const
+{
+    std::vector<VoiceGroupSpec> specs;
+
+    for (auto& box : voiceBoxes)
+    {
+        VoiceGroupSpec spec;
+        spec.members = nodesInVoiceBox (box);
+        spec.voices = box.voices;
+        spec.playing = box.playing;
+        if (! spec.members.empty())
+            specs.push_back (std::move (spec));
+    }
+
+    // Voice boxes inside subgraphs, too.
+    for (auto& n : nodes)
+        if (auto* sub = dynamic_cast<SubgraphNode*> (n.get()))
+            for (auto& spec : sub->getInnerGraph().collectVoiceGroups())
+                specs.push_back (spec);
+
+    return specs;
+}
+
 std::shared_ptr<RenderSequence> NodeGraph::compile() const
 {
     auto seq = std::make_shared<RenderSequence>();
@@ -165,6 +212,25 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
             stageOf[e.stageOwner] = e.node.get();
 
     const auto byKey = [&flat] (size_t a, size_t b) { return flat[a].sortKey < flat[b].sortKey; };
+
+    // EXPERIMENTAL: per-note groups. Each member runs as a VoiceMemberNode
+    // at its own place in the order; every member also waits on the
+    // group's MIDI source, so voices are assigned before any of them runs.
+    std::unordered_map<Node*, std::pair<std::shared_ptr<VoiceGroup>, size_t>> voiceMemberOf;
+    for (auto& spec : collectVoiceGroups())
+    {
+        std::vector<std::shared_ptr<Node>> members;
+        for (auto* m : spec.members)
+            if (auto it = indexOf.find (m); it != indexOf.end() && ! voiceMemberOf.count (m))
+                members.push_back (flat[it->second].node);
+        if (members.empty())
+            continue;
+
+        auto group = std::make_shared<VoiceGroup> (std::move (members), spec.voices, spec.playing);
+        for (size_t k = 0; k < group->members.size(); ++k)
+            voiceMemberOf[group->members[k].master.get()] = { group, k };
+        seq->voiceGroups.push_back (group);
+    }
 
     // Two attempts. The first treats every connection as a normal ordering
     // dependency -- this is what runs for the overwhelming majority of
@@ -194,6 +260,10 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
         for (size_t i = 0; i < flat.size(); ++i)
         {
             auto& e = flat[i];
+
+            if (auto it = voiceMemberOf.find (e.node.get()); it != voiceMemberOf.end())
+                if (auto* midiSource = it->second.first->getMidiSourceNode())
+                    addEdge (midiSource, i);
 
             if (e.stageOwner != nullptr)
             {
@@ -284,7 +354,12 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
         {
             seq->order.reserve (order.size());
             for (auto i : order)
-                seq->order.push_back (flat[i].node);
+            {
+                if (auto it = voiceMemberOf.find (flat[i].node.get()); it != voiceMemberOf.end())
+                    seq->order.push_back (std::make_shared<VoiceMemberNode> (it->second.first, it->second.second));
+                else
+                    seq->order.push_back (flat[i].node);
+            }
             return seq;
         }
 

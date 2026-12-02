@@ -211,6 +211,7 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
         graph.addNode (n);
     for (auto& m : parsed.root->getMacros())
         graph.addMacro (m);
+    graph.voiceBoxes = parsed.root->voiceBoxes; // EXPERIMENT
     project.adopt (parsed);
 
     // Fixes up hostSlot for any macro whose own saved slot (see

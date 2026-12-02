@@ -16,6 +16,155 @@
 namespace gallium::editor
 {
 
+// EXPERIMENT: voice boxes -- the handle that takes the mouse (the rest is at the end of this file).
+namespace
+{
+    constexpr float boxHeaderHeight = 32.0f;
+    constexpr float boxCorner = 18.0f;
+    const int voiceChoices[] = { 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64 };
+
+    juce::Rectangle<float> voicesLabelArea (juce::Rectangle<float> box)
+    {
+        return box.withHeight (boxHeaderHeight).removeFromRight (190.0f);
+    }
+}
+
+/** The part of a voice box that takes the mouse: its header (drag to move
+    it and the nodes in it; click the voice count or right-click for the
+    menu) and its bottom-right corner (drag to resize). The rest lets
+    clicks through to the canvas, and the box itself is drawn by the canvas
+    (drawVoiceBoxes()), under the cables. */
+class NodeGraphCanvas::VoiceBoxHandle : public juce::Component
+{
+public:
+    VoiceBoxHandle (NodeGraphCanvas& c, juce::String boxId) : canvas (c), id (std::move (boxId)) {}
+
+    const juce::String& getBoxId() const noexcept { return id; }
+
+    bool hitTest (int x, int y) override
+    {
+        return (float) y < boxHeaderHeight
+            || ((float) x > (float) getWidth() - boxCorner && (float) y > (float) getHeight() - boxCorner);
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor ((float) e.y > boxHeaderHeight ? juce::MouseCursor::BottomRightCornerResizeCursor
+                                                      : juce::MouseCursor::DraggingHandCursor);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        auto* box = canvas.findVoiceBox (id);
+        if (box == nullptr)
+            return;
+
+        const auto local = voicesLabelArea (box->bounds.withPosition (0.0f, 0.0f));
+        if (e.mods.isPopupMenu() || local.contains (e.position))
+        {
+            showMenu (*box);
+            return;
+        }
+
+        resizing = e.position.y > boxHeaderHeight;
+        startBounds = box->bounds;
+        moving.clear();
+        startPositions.clear();
+        if (! resizing)
+            for (auto& n : canvas.graph.getNodes())
+                if (box->bounds.contains (n->editorPosition + juce::Point<float> (1.0f, 1.0f)))
+                {
+                    moving.push_back (n.get());
+                    startPositions.push_back (n->editorPosition);
+                }
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        auto* box = canvas.findVoiceBox (id);
+        if (box == nullptr || startBounds.isEmpty())
+            return;
+
+        const auto delta = e.getOffsetFromDragStart().toFloat();
+        if (resizing)
+        {
+            box->bounds = startBounds.withSize (juce::jmax (260.0f, startBounds.getWidth() + delta.x),
+                                                juce::jmax (160.0f, startBounds.getHeight() + delta.y));
+        }
+        else
+        {
+            box->bounds = startBounds + delta;
+            for (size_t i = 0; i < moving.size(); ++i)
+            {
+                moving[i]->editorPosition = startPositions[i] + delta;
+                if (auto* comp = canvas.findComponentFor (moving[i]))
+                    comp->setTopLeftPosition (moving[i]->editorPosition.roundToInt());
+            }
+        }
+
+        setBounds (box->bounds.getSmallestIntegerContainer());
+        canvas.repaint();
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        if (! startBounds.isEmpty())
+            canvas.voiceBoxEdited();
+        startBounds = {};
+    }
+
+private:
+    void showMenu (gallium::NodeGraph::VoiceBox& box)
+    {
+        juce::PopupMenu voices;
+        for (int n : voiceChoices)
+            voices.addItem (n, juce::String (n) + (n == 1 ? " voice (one note at a time)" : " voices"), true, box.voices == n);
+
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("Nodes in this box play once per note");
+        menu.addSubMenu ("Voices", voices);
+        menu.addSeparator();
+        menu.addItem (1000, "Delete Voice Box (keeps its nodes)");
+
+        // At the mouse: the canvas is zoomed by a transform, which throws
+        // off placing a menu against this component.
+        const auto mouse = juce::Desktop::getMousePosition();
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ mouse.x, mouse.y, 1, 1 }),
+            [safe = juce::Component::SafePointer<NodeGraphCanvas> (&canvas), boxId = id] (int result)
+            {
+                if (safe == nullptr || result <= 0)
+                    return;
+
+                auto& boxes = safe->graph.voiceBoxes;
+                if (result == 1000)
+                {
+                    boxes.erase (std::remove_if (boxes.begin(), boxes.end(),
+                                                 [&] (const gallium::NodeGraph::VoiceBox& b) { return b.id == boxId; }),
+                                 boxes.end());
+                    safe->refreshFromGraph();
+                    safe->voiceBoxEdited();
+                    return;
+                }
+
+                if (auto* b = safe->findVoiceBox (boxId))
+                {
+                    b->voices = result;
+                    safe->voiceBoxEdited();
+                }
+            });
+    }
+
+    NodeGraphCanvas& canvas;
+    const juce::String id;
+    bool resizing = false;
+    juce::Rectangle<float> startBounds;
+    std::vector<gallium::Node*> moving;
+    std::vector<juce::Point<float>> startPositions;
+};
+
+NodeGraphCanvas::~NodeGraphCanvas() = default;
+
+
 NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback,
                                   NodeComponentContext context, bool isSubgraphView)
     : graph (graphToDisplay), onGraphChanged (std::move (onGraphChangedCallback)),
@@ -51,6 +200,7 @@ void NodeGraphCanvas::refreshFromGraph()
         pending.active = false;
 
     nodeComponents.clear();
+    refreshVoiceBoxHandles(); // first, so they sit behind the nodes
 
     for (auto& n : graph.getNodes())
     {
@@ -252,6 +402,7 @@ NodeComponent* NodeGraphCanvas::findComponentFor (gallium::Node* n) const
 void NodeGraphCanvas::paint (juce::Graphics& g)
 {
     drawBackgroundGrid (g);
+    drawVoiceBoxes (g);
 
     // Shadows under the nodes (which paint themselves on top), for the
     // ones near the area being repainted.
@@ -559,6 +710,26 @@ namespace
 
 void NodeGraphCanvas::timerCallback()
 {
+    // EXPERIMENT: a node dragged into or out of a voice box changes what
+    // plays per note; and each box shows how many voices are sounding.
+    if (const auto sig = computeVoiceBoxSignature(); sig != voiceBoxSignature)
+    {
+        voiceBoxSignature = sig;
+        if (onGraphChanged)
+            onGraphChanged();
+        repaint();
+    }
+    shownPlaying.resize (graph.voiceBoxes.size(), -1);
+    for (size_t i = 0; i < graph.voiceBoxes.size(); ++i)
+    {
+        const int playing = graph.voiceBoxes[i].playing->load (std::memory_order_relaxed);
+        if (playing != shownPlaying[i])
+        {
+            shownPlaying[i] = playing;
+            repaint (graph.voiceBoxes[i].bounds.withHeight (34.0f).getSmallestIntegerContainer());
+        }
+    }
+
     // Cables are drawn at the thickness in Settings; redraw them all when it changes.
     const double thickness = gallium::settings::get().cableThickness;
     if (thickness != drawnCableThickness)
@@ -1232,6 +1403,125 @@ void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
     for (auto& n : pastedNodes)
         selectedNodes.push_back (n.get());
     syncSelectionVisuals();
+}
+
+// ---------------------------------------------------------------------------
+// EXPERIMENT: voice boxes
+
+gallium::NodeGraph::VoiceBox* NodeGraphCanvas::findVoiceBox (const juce::String& id)
+{
+    for (auto& b : graph.voiceBoxes)
+        if (b.id == id)
+            return &b;
+    return nullptr;
+}
+
+void NodeGraphCanvas::refreshVoiceBoxHandles()
+{
+    voiceBoxHandles.clear();
+    for (auto& box : graph.voiceBoxes)
+    {
+        auto h = std::make_unique<VoiceBoxHandle> (*this, box.id);
+        h->setBounds (box.bounds.getSmallestIntegerContainer());
+        addAndMakeVisible (*h);
+        h->toBack();
+        voiceBoxHandles.push_back (std::move (h));
+    }
+    voiceBoxSignature = computeVoiceBoxSignature();
+}
+
+juce::String NodeGraphCanvas::computeVoiceBoxSignature() const
+{
+    juce::String sig;
+    for (auto& box : graph.voiceBoxes)
+    {
+        sig << box.id << ":" << box.voices << "[";
+        for (auto* n : graph.nodesInVoiceBox (box))
+            sig << n->id << ",";
+        sig << "]";
+    }
+    return sig;
+}
+
+void NodeGraphCanvas::voiceBoxEdited()
+{
+    voiceBoxSignature = computeVoiceBoxSignature();
+    repaint();
+    if (onGraphChanged)
+        onGraphChanged();
+}
+
+void NodeGraphCanvas::addVoiceBoxAt (juce::Point<float> worldPos)
+{
+    gallium::NodeGraph::VoiceBox box;
+    int k = 1;
+    while (findVoiceBox ("voicebox-" + juce::String (k)) != nullptr)
+        ++k;
+    box.id = "voicebox-" + juce::String (k);
+    box.bounds = { worldPos.x, worldPos.y, 720.0f, 460.0f };
+
+    if (! selectedNodes.empty())
+    {
+        juce::Rectangle<float> around;
+        for (auto* n : selectedNodes)
+            if (auto* comp = findComponentFor (n))
+                around = around.isEmpty() ? comp->getBounds().toFloat() : around.getUnion (comp->getBounds().toFloat());
+        box.bounds = around.withTrimmedTop (-boxHeaderHeight - 24.0f).expanded (36.0f, 0.0f).withTrimmedBottom (-36.0f);
+    }
+
+    graph.voiceBoxes.push_back (box);
+    refreshFromGraph();
+    voiceBoxEdited();
+}
+
+void NodeGraphCanvas::drawVoiceBoxes (juce::Graphics& g) const
+{
+    const auto colour = voiceBoxColour();
+    const auto clip = g.getClipBounds().toFloat();
+
+    for (size_t i = 0; i < graph.voiceBoxes.size(); ++i)
+    {
+        const auto& box = graph.voiceBoxes[i];
+        const auto r = box.bounds;
+        if (! clip.intersects (r.expanded (4.0f)))
+            continue;
+
+        g.setColour (colour.withAlpha (0.07f));
+        g.fillRoundedRectangle (r, 12.0f);
+
+        juce::Path header;
+        header.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), boxHeaderHeight, 12.0f, 12.0f, true, true, false, false);
+        g.setColour (colour.withAlpha (0.16f));
+        g.fillPath (header);
+
+        juce::Path outline;
+        outline.addRoundedRectangle (r.reduced (0.75f), 12.0f);
+        juce::Path dashed;
+        const float dashes[] = { 8.0f, 5.0f };
+        juce::PathStrokeType (1.5f).createDashedStroke (dashed, outline, dashes, 2);
+        g.setColour (colour.withAlpha (0.75f));
+        g.fillPath (dashed);
+
+        // Header: what it is, and its voices.
+        const int playing = box.playing->load (std::memory_order_relaxed);
+        g.setColour (colour.brighter (0.4f));
+        g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+        g.drawText ("Voice Box", r.withHeight (boxHeaderHeight).reduced (14.0f, 0.0f), juce::Justification::centredLeft);
+        g.setFont (juce::FontOptions (13.0f));
+        g.setColour (colour.withAlpha (0.85f));
+        g.drawText ("plays once per note", r.withHeight (boxHeaderHeight).reduced (14.0f, 0.0f).withTrimmedLeft (90.0f),
+                    juce::Justification::centredLeft);
+        juce::String right = juce::String (box.voices) + (box.voices == 1 ? " voice" : " voices") + juce::String::fromUTF8 ("  ▾");
+        if (playing > 0)
+            right = juce::String (playing) + " playing  ·  " + right;
+        g.setColour (colour.brighter (0.4f));
+        g.drawText (right, voicesLabelArea (r).reduced (14.0f, 0.0f), juce::Justification::centredRight);
+
+        // Resize grip.
+        g.setColour (colour.withAlpha (0.7f));
+        for (float d : { 6.0f, 11.0f })
+            g.drawLine (r.getRight() - d, r.getBottom() - 3.0f, r.getRight() - 3.0f, r.getBottom() - d, 1.5f);
+    }
 }
 
 } // namespace gallium::editor

@@ -300,7 +300,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     // Subgraphs, kept apart from ordinary nodes: the boundary nodes (what
     // give a graph its sockets as a subgraph), a new graph, a saved one, or
     // one from a file.
-    static constexpr int newGraphItem = 1000, fromFileItem = 1001, savedGraphBase = 2000; // static: usable inside the async callback below without capturing (MSVC is picky about that)
+    static constexpr int newGraphItem = 1000, fromFileItem = 1001, savedGraphBase = 2000, voiceBoxItem = 3000; // static: usable inside the async callback below without capturing (MSVC is picky about that)
     std::vector<juce::String> savedIds;
 
     juce::PopupMenu subgraphs;
@@ -324,6 +324,12 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     subgraphs.addItem (fromFileItem, "From File...");
     addGroup ("Subgraphs", std::move (subgraphs), gallium::skin::get().categories.subgraph);
 
+    // EXPERIMENT: a voice box (around the selected nodes, if any).
+    menu.addSeparator();
+    menu.addItem (juce::PopupMenu::Item (canvas.hasSelection() ? "Voice Box Around Selection" : "Voice Box")
+                      .setID (voiceBoxItem)
+                      .setImage (dot (NodeGraphCanvas::voiceBoxColour())));
+
     const auto globalPos = localPointToGlobal (screenPos.roundToInt());
 
     // SafePointer guards against the editor window closing while the async
@@ -340,6 +346,12 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
             {
                 if (safeThis->onRequestNewGraph)
                     safeThis->onRequestNewGraph (worldPos);
+                return;
+            }
+
+            if (result == voiceBoxItem)
+            {
+                safeThis->canvas.addVoiceBoxAt (worldPos);
                 return;
             }
 

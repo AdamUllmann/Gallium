@@ -28,20 +28,27 @@ AudioOutputNode* resetGraphToDefaultPatch (NodeGraph& graph)
         return node.get();
     };
 
-    auto* midiIn = place (NodeType::midiIn, "midi-in", c + 30.0f, c + 140.0f);
-    auto* osc = place (NodeType::oscillator, "oscillator", c + 310.0f, c + 20.0f);
-    auto* env = place (NodeType::envelope, "envelope", c + 310.0f, c + 380.0f);
-    auto* vca = place (NodeType::math, "math", c + 580.0f, c + 200.0f);
+    // EXPERIMENT: the Oscillator, Envelope and Multiply sit in a voice
+    // box, so each note gets its own envelope (see NodeGraph::VoiceBox).
+    auto* midiIn = place (NodeType::midiIn, "midi-in", c + 30.0f, c + 160.0f);
+    auto* osc = place (NodeType::oscillator, "oscillator", c + 340.0f, c + 70.0f);
+    auto* env = place (NodeType::envelope, "envelope", c + 340.0f, c + 400.0f);
+    auto* vca = place (NodeType::math, "math", c + 610.0f, c + 250.0f);
+
+    NodeGraph::VoiceBox box;
+    box.id = "voicebox-1";
+    box.bounds = { c + 300.0f, c + 10.0f, 580.0f, 740.0f };
+    box.voices = 16;
+    graph.voiceBoxes.push_back (box);
 
     auto out = std::make_shared<AudioOutputNode> ("out-1");
-    out->editorPosition = { c + 830.0f, c + 200.0f };
+    out->editorPosition = { c + 940.0f, c + 250.0f };
     auto* outPtr = out.get();
     graph.addNode (out);
 
     if (auto* oscNode = dynamic_cast<OscillatorNode*> (osc))
     {
         oscNode->setWaveform (OscillatorNode::Waveform::saw);
-        oscNode->setPolyMode (true);
     }
     if (auto* mathNode = dynamic_cast<MathNode*> (vca))
         mathNode->setOperation (MathNode::Operation::multiply);

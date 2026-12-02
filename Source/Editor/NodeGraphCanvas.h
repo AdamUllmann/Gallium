@@ -58,6 +58,7 @@ public:
     /** isSubgraphView: this canvas shows a subgraph's inner graph rather than the root -- an Audio Out can't be added there (only the root's reaches the host). */
     NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback,
                      NodeComponentContext context, bool isSubgraphView);
+    ~NodeGraphCanvas() override;
 
     gallium::NodeGraph& getGraph() noexcept { return graph; }
 
@@ -148,6 +149,13 @@ public:
     void deleteNodeConfirmed (const juce::String& nodeId);
 
     void paint (juce::Graphics& g) override;
+
+    // -- EXPERIMENT: voice boxes (see NodeGraph::VoiceBox) --
+
+    /** A voice box at worldPos, or around the selected nodes if any are selected. */
+    void addVoiceBoxAt (juce::Point<float> worldPos);
+    bool hasSelection() const noexcept { return ! selectedNodes.empty(); }
+    static juce::Colour voiceBoxColour() { return juce::Colour (0xff35c2a0); }
 
     // See NodeComponent::mouseWheelMove -- keeps forwarding a wheel event
     // that bubbled up from a node all the way to the viewport that actually
@@ -240,6 +248,17 @@ private:
     void clearDragTargets();
 
     PendingConnection pending;
+
+    // -- EXPERIMENT: voice boxes --
+    class VoiceBoxHandle;
+    std::vector<std::unique_ptr<VoiceBoxHandle>> voiceBoxHandles;
+    juce::String voiceBoxSignature; // which nodes each box holds: a change rebuilds the audio
+    std::vector<int> shownPlaying;
+    juce::String computeVoiceBoxSignature() const;
+    void drawVoiceBoxes (juce::Graphics& g) const;
+    void refreshVoiceBoxHandles();
+    void voiceBoxEdited();
+    gallium::NodeGraph::VoiceBox* findVoiceBox (const juce::String& id);
 };
 
 } // namespace gallium::editor

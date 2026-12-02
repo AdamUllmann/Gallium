@@ -1,0 +1,387 @@
+#include "VoiceGroup.h"
+#include "GraphText.h"
+
+#include "../Nodes/EnvelopeNode.h"
+#include "../Nodes/MidiInNode.h"
+#include "../Nodes/OscillatorNode.h"
+#include "../Nodes/SamplerNode.h"
+
+#include <iterator>
+#include <unordered_map>
+
+namespace gallium
+{
+
+// ---------------------------------------------------------------------------
+
+VoiceMidiNode::VoiceMidiNode (const juce::String& id)
+    : Node (id, "Voice MIDI")
+{
+    // The same outputs, in the same order, as a MIDI In -- so a cable from
+    // the MIDI In's Velocity (say) can be pointed at a voice's own.
+    addOutput ("MIDI", SignalKind::midi).midiData = &state;
+    for (auto* name : { "Pitch", "Gate", "Velocity", "Note", "Bend", "Mod Wheel", "Pressure", "CC" })
+        addOutput (name, SignalKind::value);
+}
+
+void VoiceMidiNode::update (const MidiState& source, int note, float velocity, bool gateOpen, int ccNumber, int numSamples)
+{
+    state.setVoice (source, note, velocity, gateOpen);
+
+    const float bend = state.getPitchBendSemitones();
+    const float values[] = {
+        gateOpen ? 1.0f : 0.0f,
+        note >= 0 ? MidiState::noteNumberToFrequencyHz (note, bend) : 0.0f,
+        gateOpen ? 1.0f : 0.0f,
+        velocity,
+        (float) juce::jmax (0, note),
+        bend,
+        state.getModWheel(),
+        state.getChannelPressure(),
+        state.getCC (juce::jlimit (0, 127, ccNumber))
+    };
+
+    for (size_t k = 0; k < outputs.size() && k < std::size (values); ++k)
+        if (outputs[k]->buffer.getNumSamples() >= numSamples)
+            juce::FloatVectorOperations::fill (outputs[k]->buffer.getWritePointer (0), values[k], numSamples);
+}
+
+// ---------------------------------------------------------------------------
+
+VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numVoices,
+                        std::shared_ptr<std::atomic<int>> playingCounter)
+    : playing (std::move (playingCounter))
+{
+    numVoices = juce::jlimit (1, 64, numVoices);
+    voices.resize ((size_t) numVoices);
+
+    std::unordered_map<const Node*, size_t> memberIndex;
+    for (auto& m : memberNodes)
+    {
+        memberIndex[m.get()] = members.size();
+        members.push_back ({ m, {}, {} });
+    }
+
+    // The notes: the first MIDI socket among the members that's wired, or
+    // failing that the first MIDI In any member reads a value from.
+    for (auto& m : members)
+        for (auto& in : m.master->inputs)
+            if (midiSourceNode == nullptr && in->acceptsMidi && in->mode.load() == InputSourceMode::connection)
+                if (auto* src = in->sourceNode.load(); src != nullptr && ! memberIndex.count (src))
+                {
+                    midiSourceNode = src;
+                    midiSourceOutput = juce::jmax (0, in->sourceOutputIndex.load());
+                }
+    for (auto& m : members)
+        for (auto& in : m.master->inputs)
+            if (midiSourceNode == nullptr && in->mode.load() == InputSourceMode::connection)
+                if (auto* src = dynamic_cast<MidiInNode*> (in->sourceNode.load()))
+                    midiSourceNode = src;
+    midiSourceIn = dynamic_cast<MidiInNode*> (midiSourceNode);
+
+    const double rate = members.empty() ? 44100.0 : members.front().master->getSampleRate();
+    const int block = members.empty() ? 512 : members.front().master->getMaxBlockSize();
+
+    for (int v = 0; v < numVoices; ++v)
+    {
+        auto vm = std::make_shared<VoiceMidiNode> ("voice-midi-" + juce::String (v));
+        vm->prepare (rate, block);
+        voiceMidi.push_back (vm);
+    }
+
+    // The copies...
+    for (auto& m : members)
+    {
+        m.lastSettings = juce::JSON::toString (serializeNodeProperties (*m.master));
+        hasEnvelopes = hasEnvelopes || dynamic_cast<EnvelopeNode*> (m.master.get()) != nullptr;
+
+        for (int v = 0; v < numVoices; ++v)
+        {
+            auto clone = cloneNodeForVoice (*m.master);
+            jassert (clone != nullptr && clone->inputs.size() == m.master->inputs.size());
+            forceSingleVoice (*clone);
+            clone->prepare (rate, block);
+            m.clones.push_back (clone);
+        }
+    }
+
+    // ...wired like the members.
+    for (auto& m : members)
+    {
+        for (int v = 0; v < numVoices; ++v)
+        {
+            auto& clone = *m.clones[(size_t) v];
+
+            for (size_t i = 0; i < m.master->inputs.size() && i < clone.inputs.size(); ++i)
+            {
+                auto& from = *m.master->inputs[i];
+                auto& to = *clone.inputs[i];
+                copyPortState (from, to);
+
+                if (from.mode.load() != InputSourceMode::connection)
+                    continue;
+
+                auto* src = from.sourceNode.load();
+                const int outIdx = from.sourceOutputIndex.load();
+
+                if (auto it = memberIndex.find (src); it != memberIndex.end())
+                    to.sourceNode = members[it->second].clones[(size_t) v].get();
+                else if (src != nullptr && src == midiSourceNode)
+                    to.sourceNode = voiceMidi[(size_t) v].get(); // this voice's note, velocity, ...
+                else
+                    to.sourceNode = src; // outside the group: shared by every voice
+
+                to.sourceOutputIndex = outIdx;
+                to.mode = InputSourceMode::connection;
+            }
+        }
+    }
+}
+
+bool VoiceGroup::contains (const Node* n) const noexcept
+{
+    for (auto& m : members)
+        if (m.master.get() == n)
+            return true;
+    return false;
+}
+
+void VoiceGroup::copyPortState (const InputPort& from, InputPort& to) noexcept
+{
+    to.constantValue.store (from.constantValue.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    to.midiType.store (from.midiType.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    to.midiControllerNumber.store (from.midiControllerNumber.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    to.macroSource.store (from.macroSource.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    to.macroRangeMin.store (from.macroRangeMin.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    to.macroRangeMax.store (from.macroRangeMax.load (std::memory_order_relaxed), std::memory_order_relaxed);
+
+    const auto mode = from.mode.load (std::memory_order_relaxed);
+    if (mode != InputSourceMode::connection) // a copy's cables are its own (wired in the constructor)
+        to.mode.store (mode, std::memory_order_relaxed);
+}
+
+void VoiceGroup::forceSingleVoice (Node& clone) noexcept
+{
+    if (auto* osc = dynamic_cast<OscillatorNode*> (&clone))
+        osc->setPolyMode (false);
+    if (auto* s = dynamic_cast<SamplerNode*> (&clone))
+        s->polyMode = false;
+}
+
+void VoiceGroup::beginBlock (const BlockContext& ctx)
+{
+    if (ctx.blockIndex == lastBlock)
+        return;
+    lastBlock = ctx.blockIndex;
+
+    const MidiState* src = nullptr;
+    if (midiSourceNode != nullptr && juce::isPositiveAndBelow (midiSourceOutput, (int) midiSourceNode->outputs.size()))
+        src = midiSourceNode->outputs[(size_t) midiSourceOutput]->midiData;
+
+    static const MidiState noNotes;
+
+    if (src == nullptr)
+    {
+        // No notes to follow: one voice, always on.
+        if (! voices[0].active)
+            voices[0].needsReset = true;
+        voices[0].active = true;
+        voices[0].held = true;
+        for (size_t v = 1; v < voices.size(); ++v)
+            voices[v].active = false;
+        voiceMidi[0]->update (ctx.midi != nullptr ? *ctx.midi : noNotes, -1, 0.0f, false, 1, ctx.numSamples);
+    }
+    else
+    {
+        const auto& held = src->getHeldNotes();
+
+        // Keys let go, and voices that have finished.
+        for (size_t v = 0; v < voices.size(); ++v)
+        {
+            auto& voice = voices[v];
+            if (! voice.active)
+                continue;
+
+            voice.held = held.contains (voice.note);
+            if (voice.held)
+            {
+                voice.releasedBlocks = 0;
+                continue;
+            }
+
+            ++voice.releasedBlocks;
+            bool finished = voice.releasedBlocks > 2; // no Envelope: the click guard has faded it
+            if (hasEnvelopes)
+            {
+                finished = voice.releasedBlocks > 1;
+                for (auto& m : members)
+                    if (auto* env = dynamic_cast<EnvelopeNode*> (m.clones[v].get()))
+                        finished = finished && env->isIdle();
+            }
+
+            if (finished)
+            {
+                voice.active = false;
+                voice.note = -1;
+            }
+        }
+
+        // New keys get a voice: a free one, or the oldest (released ones first).
+        for (const int note : held)
+        {
+            bool has = false;
+            for (auto& voice : voices)
+                has = has || (voice.active && voice.note == note);
+            if (has)
+                continue;
+
+            Voice* target = nullptr;
+            for (auto& voice : voices)
+                if (! voice.active) { target = &voice; break; }
+
+            if (target == nullptr)
+                for (auto& voice : voices)
+                    if (! voice.held && (target == nullptr || voice.startedAt < target->startedAt))
+                        target = &voice;
+
+            if (target == nullptr)
+                for (auto& voice : voices)
+                    if (target == nullptr || voice.startedAt < target->startedAt)
+                        target = &voice;
+
+            target->needsReset = ! target->active;
+            target->active = true;
+            target->held = true;
+            target->note = note;
+            target->velocity = src->getVelocity();
+            target->releasedBlocks = 0;
+            target->startedAt = ++noteCounter;
+            newestVoice = (int) (target - voices.data());
+        }
+
+        const int cc = midiSourceIn != nullptr ? midiSourceIn->ccNumber.load (std::memory_order_relaxed) : 1;
+        for (size_t v = 0; v < voices.size(); ++v)
+            if (voices[v].active)
+                voiceMidi[v]->update (*src, voices[v].note, voices[v].velocity, voices[v].held, cc, ctx.numSamples);
+    }
+
+    int count = 0;
+    for (size_t v = 0; v < voices.size(); ++v)
+    {
+        auto& voice = voices[v];
+        if (voice.active && voice.needsReset)
+        {
+            for (auto& m : members)
+                m.clones[v]->reset();
+            voice.needsReset = false;
+        }
+        count += voice.active ? 1 : 0;
+    }
+    activeVoices.store (count, std::memory_order_relaxed);
+    if (playing != nullptr)
+        playing->store (count, std::memory_order_relaxed);
+}
+
+void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx)
+{
+    beginBlock (ctx);
+
+    auto& m = members[memberIndex];
+    auto& master = *m.master;
+    const int n = ctx.numSamples;
+
+    for (auto& out : master.outputs)
+        if (out->buffer.getNumSamples() >= n)
+            out->buffer.clear (0, n);
+
+    for (size_t v = 0; v < voices.size(); ++v)
+    {
+        if (! voices[v].active)
+            continue;
+
+        auto& clone = *m.clones[v];
+        for (size_t i = 0; i < master.inputs.size() && i < clone.inputs.size(); ++i)
+            if (! master.inputs[i]->acceptsMidi)
+                copyPortState (*master.inputs[i], *clone.inputs[i]);
+
+        BlockContext voiceCtx = ctx;
+        voiceCtx.midi = &voiceMidi[v]->state; // "midi:..." values read this voice's note
+        clone.process (voiceCtx);
+
+        for (size_t k = 0; k < master.outputs.size() && k < clone.outputs.size(); ++k)
+        {
+            auto& dst = master.outputs[k]->buffer;
+            auto& srcBuf = clone.outputs[k]->buffer;
+            if (dst.getNumSamples() < n || srcBuf.getNumSamples() < n)
+                continue;
+
+            if (master.outputs[k]->kind.load() == SignalKind::value)
+            {
+                if ((int) v == newestVoice)
+                    dst.copyFrom (0, 0, srcBuf, 0, 0, n); // a value: the newest note's
+            }
+            else
+            {
+                dst.addFrom (0, 0, srcBuf, 0, 0, n); // sound: every note together
+            }
+        }
+
+        if ((int) v == newestVoice)
+            if (auto* env = dynamic_cast<EnvelopeNode*> (&master))
+                env->copyDisplayFrom (dynamic_cast<const EnvelopeNode&> (clone));
+    }
+
+    // The cable meters (GraphEngine meters the nodes it runs, and this
+    // member's own outputs aren't on one of those).
+    const auto nowMs = juce::Time::getMillisecondCounter();
+    const auto decay = (float) std::exp (-(double) n / (ctx.sampleRate * 0.15));
+    for (auto& out : master.outputs)
+    {
+        if (out->buffer.getNumSamples() < n)
+            continue;
+        const auto peak = out->buffer.getMagnitude (0, 0, n);
+        const auto held = out->level.load (std::memory_order_relaxed) * decay;
+        out->level.store (std::isfinite (peak) ? juce::jmax (peak, held) : held, std::memory_order_relaxed);
+        out->levelTimeMs.store (nowMs, std::memory_order_relaxed);
+    }
+}
+
+void VoiceGroup::resetMember (size_t memberIndex)
+{
+    for (auto& c : members[memberIndex].clones)
+        c->reset();
+    for (auto& v : voices)
+        v = {};
+}
+
+void VoiceGroup::syncSettings()
+{
+    for (auto& m : members)
+    {
+        const auto props = serializeNodeProperties (*m.master);
+        auto text = juce::JSON::toString (props);
+        if (text == m.lastSettings)
+            continue;
+        m.lastSettings = std::move (text);
+
+        for (auto& c : m.clones)
+        {
+            juce::String ignored;
+            applyNodeProperties (*c, props, ignored, { "file" });
+            forceSingleVoice (*c);
+            if (auto* s = dynamic_cast<SamplerNode*> (c.get()))
+                s->shareSampleFrom (dynamic_cast<const SamplerNode&> (*m.master));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+
+VoiceMemberNode::VoiceMemberNode (std::shared_ptr<VoiceGroup> g, size_t memberIndex)
+    : Node (g->members[memberIndex].master->id + "/voices", "Voices"),
+      group (std::move (g)),
+      index (memberIndex)
+{
+}
+
+} // namespace gallium

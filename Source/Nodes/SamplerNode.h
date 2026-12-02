@@ -127,6 +127,9 @@ public:
     */
     void loadFile (const juce::File& file);
 
+    /** Uses `other`'s already-decoded sample (and file) -- for a voice's copy of this node. Message thread. */
+    void shareSampleFrom (const SamplerNode& other);
+
     const juce::File& getFile() const noexcept { return sampleFile; }
 
     /** True once loadFile() has ever swapped in a real, decoded sample -- false before the first successful load, or if the most recent loadFile() call failed (see its own comment) and there was never an earlier successful one. */

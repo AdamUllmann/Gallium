@@ -2,6 +2,8 @@
 
 #include "../Graph/Node.h"
 
+#include <bitset>
+
 namespace gallium
 {
 
@@ -21,8 +23,9 @@ namespace gallium
         flickering at every zero crossing. A constant above the threshold
         holds it open too.
     It restarts its attack, from wherever it is (no click, no jump back
-    to 0), each time the gate opens and on every new MIDI note from its
-    socket, even if another note is still held.
+    to 0), each time the gate opens and on every newly pressed key at its
+    socket, even if another note is still held. Letting go of a key never
+    restarts it, even when the "current" note falls back to one still held.
 
     **Stages.** Attack rises in a straight line to 1 over Attack ms.
     Decay then falls toward Sustain, and Release falls toward 0 once the
@@ -71,6 +74,17 @@ public:
     std::atomic<float> displayLevel { 0.0f };
     std::atomic<float> displayProgress { 0.0f }; // 0 - 1 through the current stage
 
+    /** Finished releasing (or never started). Audio thread -- for a voice to know it can stop. */
+    bool isIdle() const noexcept { return stage == Stage::idle; }
+
+    /** Copies where `other` is, for the editor's display (a voice shown on the node everyone edits). */
+    void copyDisplayFrom (const EnvelopeNode& other) noexcept
+    {
+        displayStage.store (other.displayStage.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        displayLevel.store (other.displayLevel.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        displayProgress.store (other.displayProgress.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    }
+
 private:
     /** Per-sample multiplier that takes a decaying distance to 1% of itself in timeMs. */
     float releaseCoefficient (float timeMs) const noexcept;
@@ -81,8 +95,7 @@ private:
     float stageStartLevel = 0.0f; // where attack/decay/release started, for displayProgress
     int samplesSinceSignal = 1 << 30; // for the Gate input's hold time
     bool gateWasOpen = false;
-    int previousHeldCount = 0;
-    int previousNote = -1;
+    std::bitset<128> previousHeld; // the keys held last block: a key not in here is a new note
 };
 
 } // namespace gallium

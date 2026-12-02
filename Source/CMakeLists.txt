@@ -100,6 +100,8 @@ target_sources(Gallium
         Graph/TempoSync.cpp
         Graph/TempoSync.h
         Graph/TransportState.h
+        Graph/VoiceGroup.cpp
+        Graph/VoiceGroup.h
 
         Nodes/AudioInputNode.cpp
         Nodes/AudioInputNode.h

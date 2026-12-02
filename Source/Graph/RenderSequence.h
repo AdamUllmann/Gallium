@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Node.h"
+#include "VoiceGroup.h"
 
 #include <memory>
 #include <vector>
@@ -22,6 +23,10 @@ namespace gallium
 struct RenderSequence
 {
     std::vector<std::shared_ptr<Node>> order;
+
+    // EXPERIMENTAL: per-note groups in this sequence (see VoiceGroup.h).
+    // Their members' places in `order` are taken by VoiceMemberNodes.
+    std::vector<std::shared_ptr<VoiceGroup>> voiceGroups;
 
     bool valid = true;
     juce::String error;

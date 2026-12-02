@@ -672,6 +672,8 @@ void GraphEditorPanel::replaceGraphContents (gallium::NodeGraph& target, const g
         target.addMacro (m);
     }
 
+    target.voiceBoxes = parsedGraph.voiceBoxes; // EXPERIMENT
+
     // Assigns a fresh hostSlot to any macro that came in without one
     // (parseGraphFromText()'s own schema doesn't carry it at all -- see
     // Macro::hostSlot's own comment for why) or with one that's missing/

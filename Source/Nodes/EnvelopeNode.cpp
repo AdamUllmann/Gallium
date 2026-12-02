@@ -37,8 +37,7 @@ void EnvelopeNode::reset()
     stageStartLevel = 0.0f;
     samplesSinceSignal = 1 << 30;
     gateWasOpen = false;
-    previousHeldCount = 0;
-    previousNote = -1;
+    previousHeld.reset();
     displayStage.store ((int) Stage::idle);
     displayLevel.store (0.0f);
     displayProgress.store (0.0f);
@@ -65,21 +64,20 @@ void EnvelopeNode::process (const BlockContext& ctx)
     if (notes == nullptr && followMidi.load())
         notes = ctx.midi; // a patch from before MIDI sockets, not yet reloaded
 
+    // A new note is a key held now that wasn't held last block. Comparing
+    // "the current note" instead would also fire when a key of a chord is
+    // let go and the current note falls back to one still held.
     bool midiHeld = false, midiNewNote = false;
+    std::bitset<128> heldNow;
     if (notes != nullptr)
     {
-        const int held = notes->getHeldNotes().size();
-        const int note = notes->getCurrentNote();
+        for (const int n : notes->getHeldNotes())
+            if (juce::isPositiveAndBelow (n, 128))
+                heldNow.set ((size_t) n);
         midiHeld = notes->isNoteHeld();
-        midiNewNote = midiHeld && (held > previousHeldCount || note != previousNote);
-        previousHeldCount = held;
-        previousNote = note;
+        midiNewNote = midiHeld && (heldNow & ~previousHeld).any();
     }
-    else
-    {
-        previousHeldCount = 0;
-        previousNote = -1;
-    }
+    previousHeld = heldNow;
 
     const bool gateUsed = gateInput.mode.load() != InputSourceMode::constant || gate[0] > gateThreshold;
     const int holdSamples = (int) (gateHoldMs * 0.001 * sampleRate);
