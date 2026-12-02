@@ -35,7 +35,7 @@ private:
 
 /**
     The Random node's controls:
-      - Time, in Samples / ms / BPM, with the same 4/4 / Trip / Dot step
+      - Time, in Samples / ms / Hz / BPM, with the same 4/4 / Trip / Dot step
         slider Delay uses in BPM mode (see DelayNodeComponent.h for how
         that slider works). Switching unit keeps the same speed -- 1
         sample becomes 0.02 ms at 48 kHz, 250 ms becomes the nearest
@@ -44,7 +44,7 @@ private:
       - Smooth, 0-100%.
       - The glide shape, as a drop-down beside a preview of the result.
 
-    Time can be macro-linked in Samples or ms, not BPM (where the slider
+    Time can be macro-linked in Samples, ms or Hz, not BPM (where the slider
     shows a step index, as Delay's does); changing unit detaches it.
 */
 class RandomNodeComponent : public NodeComponent,
@@ -72,7 +72,7 @@ private:
 
     gallium::RandomNode& random;
 
-    SegmentedModeToggle timeModeToggle { "Samples", "ms", "BPM" };
+    SegmentedModeToggle timeModeToggle { "Samples", "ms", "Hz", "BPM" };
     MacroLinkableSlider timeSlider;
     juce::TextButton syncStraightButton { "4/4" };
     juce::TextButton syncTripletButton { "Trip" };

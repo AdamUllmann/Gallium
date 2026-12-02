@@ -115,6 +115,9 @@ void RandomNode::process (const BlockContext& ctx)
             case TimeMode::milliseconds:
                 samples = (double) juce::jlimit (0.0f, maxTimeMs, timeRaw[i]) * 0.001 * sr;
                 break;
+            case TimeMode::hz:
+                samples = sr / (double) juce::jlimit (minTimeHz, maxTimeHz, timeRaw[i]);
+                break;
             case TimeMode::bpm:
                 if (anchored)
                     samples = anchoredQuarterNotes * samplesPerQuarter;

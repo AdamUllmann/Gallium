@@ -286,7 +286,7 @@ attach anything you want to automate to a macro first.
 ![Oscillator and Delay in BPM mode](images/tempo-sync.png)
 
 The Oscillator's **Hz / BPM** switch and the Delay's and Random's
-**ms / BPM / Samples** switches put them in time with your DAW. In BPM mode the slider steps through note
+unit switches put them in time with your DAW. In BPM mode the slider steps through note
 lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 
 - **4/4**, **Trip** and **Dot** choose which note lengths the slider offers:
@@ -306,10 +306,11 @@ The Random node puts out random values from −1 to 1. Its settings decide how
 often a new value comes and how the output gets there:
 
 - **Time** is how long each value lasts before a new one is picked, in
-  **Samples**, **ms** or **BPM** (note lengths, like [Tempo sync](#tempo-sync)).
+  **Samples**, **ms**, **Hz** (new values per second, like an LFO's rate) or
+  **BPM** (note lengths, like [Tempo sync](#tempo-sync)).
   The default, 1 sample, is a new value every sample: white noise. Switching
-  unit keeps the same speed, so 120 ms becomes 5292 samples at 44.1 kHz, or
-  1/16 at 120 BPM. In BPM, while your DAW is playing, new values land exactly
+  unit keeps the same speed, so 120 ms becomes 5292 samples at 44.1 kHz,
+  8.33 Hz, or 1/16 at 120 BPM. In BPM, while your DAW is playing, new values land exactly
   on the beat.
 - **Smooth** is how much of each step glides to the new value instead of
   jumping there. At 0% it jumps instantly. At 50% it glides for the first half

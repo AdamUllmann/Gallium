@@ -18,6 +18,8 @@ namespace gallium
             1 this is white noise -- a fresh value every sample, exactly
             what this node always did.
           - milliseconds.
+          - hz: new values per second (Time 4 = four a second), so it
+            reads like an LFO's rate.
           - bpm: a note length from the same 4/4 / Trip / Dot families
             Delay and Oscillator use (Graph/TempoSync.h). While the host
             is playing, new values land exactly on that grid of the
@@ -54,7 +56,8 @@ public:
     {
         samples = 0,
         milliseconds = 1,
-        bpm = 2
+        hz = 2,
+        bpm = 3
     };
 
     enum class GlideShape : int
@@ -112,6 +115,8 @@ public:
     OutputPort& output;
 
     static constexpr float maxTimeMs = 10000.0f;
+    static constexpr float minTimeHz = 0.1f;     // one value every 10 s, matching maxTimeMs
+    static constexpr float maxTimeHz = 192000.0f; // every sample, at any sample rate
     static constexpr float maxTimeSamples = 480000.0f;
 
 private:

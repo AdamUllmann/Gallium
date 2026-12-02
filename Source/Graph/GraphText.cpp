@@ -295,8 +295,9 @@ namespace
                 const auto m = value.toString().toLowerCase();
                 if (m == "samples")                   { randomNode->setTimeMode (RandomNode::TimeMode::samples);      return true; }
                 if (m == "ms" || m == "milliseconds") { randomNode->setTimeMode (RandomNode::TimeMode::milliseconds); return true; }
+                if (m == "hz")                        { randomNode->setTimeMode (RandomNode::TimeMode::hz);           return true; }
                 if (m == "bpm")                       { randomNode->setTimeMode (RandomNode::TimeMode::bpm);          return true; }
-                error = context + ": unknown timemode \"" + value.toString() + "\" (try samples, ms, or bpm).";
+                error = context + ": unknown timemode \"" + value.toString() + "\" (try samples, ms, hz, or bpm).";
                 return false;
             }
 
@@ -1145,6 +1146,7 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         {
             case RandomNode::TimeMode::samples:      m = "samples"; break;
             case RandomNode::TimeMode::milliseconds: m = "ms";      break;
+            case RandomNode::TimeMode::hz:           m = "hz";      break;
             case RandomNode::TimeMode::bpm:          m = "bpm";     break;
         }
         const char* g = "linear";

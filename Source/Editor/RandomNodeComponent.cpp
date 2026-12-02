@@ -115,10 +115,13 @@ RandomNodeComponent::RandomNodeComponent (RandomNode& randomNode, MacroLinkContr
 
         if (mode == RandomNode::TimeMode::samples)
             random.timeInput.constantValue = (float) juce::jlimit (1.0, (double) RandomNode::maxTimeSamples, std::round (ms * 0.001 * sr));
-        else
+        else if (mode == RandomNode::TimeMode::hz)
+            random.timeInput.constantValue = (float) juce::jlimit ((double) RandomNode::minTimeHz, (double) RandomNode::maxTimeHz,
+                                                                   1000.0 / juce::jmax (1.0e-6, ms));
+        else // ms, and BPM, which picks the note length nearest this many ms
             random.timeInput.constantValue = (float) juce::jlimit (0.01, (double) RandomNode::maxTimeMs, ms);
 
-        applyTimeModeToSlider (true); // Time now holds the old speed in ms
+        applyTimeModeToSlider (true);
         updateSize();
     };
     addAndMakeVisible (timeModeToggle);
@@ -200,6 +203,7 @@ double RandomNodeComponent::currentStepMs() const
     {
         case RandomNode::TimeMode::samples:      return value / sr * 1000.0;
         case RandomNode::TimeMode::milliseconds: return value;
+        case RandomNode::TimeMode::hz:           return 1000.0 / juce::jmax ((double) RandomNode::minTimeHz, value);
         case RandomNode::TimeMode::bpm:
         default:
             return gallium::TempoSync::durationSecondsFromLengthInQuarterNotes (random.getLastKnownBpm(), random.getAnchoredLength()) * 1000.0;
@@ -265,6 +269,22 @@ void RandomNodeComponent::applyTimeModeToSlider (bool deriveFromTime)
             timeSlider.setRange (1.0, (double) RandomNode::maxTimeSamples, 1.0);
             timeSlider.setSkewFactorFromMidPoint (400.0);
             timeSlider.setTextValueSuffix (" smp");
+        }
+        else if (mode == RandomNode::TimeMode::hz)
+        {
+            timeSlider.setRange ((double) RandomNode::minTimeHz, (double) RandomNode::maxTimeHz, 0.01);
+            timeSlider.setSkewFactorFromMidPoint (20.0);
+            timeSlider.setTextValueSuffix ({});
+            // Fewer decimals as it grows: "0.25 Hz", "12.5 Hz", "44100 Hz".
+            timeSlider.textFromValueFunction = [] (double v)
+            {
+                const int decimals = v < 10.0 ? 2 : (v < 100.0 ? 1 : 0);
+                return juce::String (v, decimals) + " Hz";
+            };
+            timeSlider.valueFromTextFunction = [] (const juce::String& text)
+            {
+                return text.retainCharacters ("0123456789.").getDoubleValue();
+            };
         }
         else
         {
