@@ -69,8 +69,15 @@ private:
     // once per newly-assigned voice), identical seeds would produce
     // fully correlated, identical noise streams -- exactly defeating the
     // decorrelation this node's own header comment describes as its
-    // main point. Combining both closes both gaps at once.
+    // main point. Combining both closes both gaps -- except for copies of
+    // one subgraph, whose inner nodes all share the same id, so a count
+    // of nodes made is mixed in too (see makeSeed()).
     juce::Random randomGen;
+
+    /** Id, the moment it's made, and a count of every RandomNode made --
+        the count keeps copies of one subgraph (same inner ids, same
+        millisecond) from all getting the same seed. */
+    static juce::int64 makeSeed (const juce::String& nodeId);
 };
 
 } // namespace gallium
