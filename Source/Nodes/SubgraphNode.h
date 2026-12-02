@@ -80,6 +80,7 @@ public:
         {
             juce::String key, name;
             float defaultValue = 0.0f;
+            bool midi = false; // a MIDI Graph Input: the socket is a MIDI socket
             SubgraphInputTarget target;
         };
 

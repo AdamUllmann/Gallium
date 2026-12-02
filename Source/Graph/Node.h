@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "BlockContext.h"
+#include "MidiState.h"
 #include "Macro.h"
 
 #include <atomic>
@@ -62,6 +63,16 @@ struct InputPort
 {
     juce::String name;
 
+    // A MIDI socket (see Node::addMidiInput()): takes only a cable from a
+    // MIDI output (a MIDI In node's, or a MIDI Graph Input's), never a
+    // constant, a macro or an ordinary signal. Fixed once the port exists.
+    bool acceptsMidi = false;
+
+    /** For a MIDI socket: the notes it's wired to (the MIDI In's own
+        filtered MidiState), or nullptr when nothing is connected -- in
+        which case the node doesn't respond to MIDI at all. Audio thread. */
+    const MidiState* midiSource() const noexcept;
+
     std::atomic<InputSourceMode> mode { InputSourceMode::constant };
 
     // -- connection mode --
@@ -105,7 +116,9 @@ enum class SignalKind
 {
     audio,  // sound: metered by loudness
     value,  // a value to set something with, however big
-    either  // depends on what's patched in; GraphEngine works it out as it plays
+    either, // depends on what's patched in; GraphEngine works it out as it plays
+    midi    // notes, for a MIDI socket only (see InputPort::acceptsMidi); its
+            // buffer holds 1 while a note is held, 0 otherwise, so its cable lights up
 };
 
 /** One output socket on a node. Unlike inputs, an output may feed any number of inputs. */
@@ -122,7 +135,15 @@ struct OutputPort
     // stopped, and the editor treats the output as silent.
     std::atomic<float> level { 0.0f };
 
-    SignalKind kind = SignalKind::either;
+    // Atomic only because a Graph Input can be switched between a signal
+    // and MIDI while the patch plays (see GraphInputNode::setMidi()).
+    std::atomic<SignalKind> kind { SignalKind::either };
+
+    // For a MIDI output: the notes it carries, which a MIDI socket wired
+    // to it reads (InputPort::midiSource()). Set by the node that owns
+    // this output -- once, for a MIDI In; every block, for a MIDI Graph
+    // Input passing on what its Subgraph's socket is wired to. Audio thread.
+    const MidiState* midiData = nullptr;
 
     // Whether it's carrying a value rather than sound: always for a value
     // output, never for an audio one, and for an `either` output when it
@@ -217,6 +238,10 @@ public:
 
 protected:
     InputPort& addInput (const juce::String& portName);
+
+    /** Adds a MIDI socket: an input that only a MIDI output can connect
+        to, read with InputPort::midiSource(). Nodes put it first. */
+    InputPort& addMidiInput (const juce::String& portName = "MIDI");
     OutputPort& addOutput (const juce::String& portName, SignalKind kind = SignalKind::either);
 
     double sampleRate = 44100.0;

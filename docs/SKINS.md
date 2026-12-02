@@ -190,11 +190,13 @@ These fonts come with Gallium, so a skin can use them on any computer:
 | `shadow` | `#000000` | Shadow colour under nodes and dialogs (strength: shape.shadow) |
 | `portIn` | `#e0a030` | Input port dots |
 | `portOut` | `#4fa3e0` | Output port dots |
+| `portMidi` | `#b48cff` | MIDI sockets and outputs (square, to tell them apart from the round signal ones) |
 | `cable` | `#7fb3e0` | Cables |
 | `cableLit` | `#b8dcff` | A cable carrying quiet sound (up to -24 dB), or a value such as a frequency; see shape.cableIdle, and Settings to turn this off |
 | `cableLoud` | `#f2c14e` | A cable carrying a full-scale signal (0 dB); cables blend toward it from -24 dB |
 | `cableHot` | `#ff5a4a` | A cable carrying sound louder than full scale (+6 dB and up), which would clip at Audio Out |
 | `cableActive` | `#ffffff` | The cable being dragged |
+| `cableMidi` | `#b48cff` | A MIDI cable; it lights up while a note is held |
 | `display` | `#1c1c22` | Background of scopes, spectra, filter curves, waveforms |
 | `displayBorder` | `#3c3c46` | Display outline |
 | `displayGrid` | `#2e2e38` | Display grid lines |

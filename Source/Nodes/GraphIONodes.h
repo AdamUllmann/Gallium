@@ -46,12 +46,22 @@ public:
     // Subgraph node.
     std::atomic<float> defaultValue { 0.0f };
 
+    // A MIDI input: its Subgraph node gets a MIDI socket for it, and its
+    // output passes on whatever MIDI In that socket is wired to, to the
+    // MIDI sockets inside -- so a subgraph can be a whole instrument.
+    // Message thread (the output's kind is what the audio thread sees).
+    bool isMidi() const noexcept { return midi; }
+    void setMidi (bool shouldBeMidi);
+
     // Audio thread only: set by SubgraphInputStage after it has written
     // this block's value into `output`, consumed (and cleared) by this
     // node's own process() later in the same block. See process().
     bool fedThisBlock = false;
 
     OutputPort& output;
+
+private:
+    bool midi = false;
 };
 
 class GraphOutputNode : public Node

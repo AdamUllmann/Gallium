@@ -1,4 +1,5 @@
 #include "GraphState.h"
+#include "MidiMigration.h"
 
 namespace gallium
 {
@@ -176,6 +177,11 @@ ParsedGraphResult parseGraphStateVar (const juce::var& parsed, const GraphParseC
                 macro->hostSlot = (int) (double) slotVar;
         }
     }
+
+    // A MIDI In added to bring an older patch up to date has no saved
+    // position: put it beside the nodes it feeds, now theirs are known.
+    if (result.addedMidiInId.isNotEmpty())
+        placeMidiInBesideListeners (*result.graph, result.addedMidiInId);
 
     return result;
 }

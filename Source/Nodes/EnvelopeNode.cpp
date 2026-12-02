@@ -9,6 +9,7 @@ namespace gallium
 
 EnvelopeNode::EnvelopeNode (juce::String nodeId)
     : Node (std::move (nodeId), "Envelope"),
+      midiInput (addMidiInput()),
       gateInput (addInput ("Gate")),
       attackInput (addInput ("Attack")),
       decayInput (addInput ("Decay")),
@@ -60,12 +61,16 @@ void EnvelopeNode::process (const BlockContext& ctx)
 
     // -- MIDI: held, and whether a new note started this block (which
     // retriggers even while another note is still held) --
+    const MidiState* notes = midiInput.midiSource();
+    if (notes == nullptr && followMidi.load())
+        notes = ctx.midi; // a patch from before MIDI sockets, not yet reloaded
+
     bool midiHeld = false, midiNewNote = false;
-    if (followMidi.load() && ctx.midi != nullptr)
+    if (notes != nullptr)
     {
-        const int held = ctx.midi->getHeldNotes().size();
-        const int note = ctx.midi->getCurrentNote();
-        midiHeld = ctx.midi->isNoteHeld();
+        const int held = notes->getHeldNotes().size();
+        const int note = notes->getCurrentNote();
+        midiHeld = notes->isNoteHeld();
         midiNewNote = midiHeld && (held > previousHeldCount || note != previousNote);
         previousHeldCount = held;
         previousNote = note;

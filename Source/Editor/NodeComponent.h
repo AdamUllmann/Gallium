@@ -63,6 +63,9 @@ public:
 
         /** The node's own delete button (top-right of its title bar) was clicked. */
         virtual void deleteNodeRequested (NodeComponent& source) = 0;
+
+        /** An empty MIDI socket was clicked (not dragged): offer to connect it to a MIDI In. */
+        virtual void midiSocketClicked (NodeComponent& source, int inputPortIndex) = 0;
     };
 
     explicit NodeComponent (gallium::Node& nodeToDisplay);
@@ -116,6 +119,19 @@ public:
         port in the middle of the list and renumbering the ones after it.
     */
     virtual int getVisibleInputCount() const { return (int) node.inputs.size(); }
+
+    /** How many outputs are drawn (the first ones): a MIDI In hides its values until asked. */
+    virtual int getVisibleOutputCount() const { return (int) node.outputs.size(); }
+
+public:
+    /** What kind of cable is being dragged on the canvas, so ports that can't take it dim. */
+    enum class DragKind { none, signal, midi };
+    void setDragKind (DragKind kind);
+
+    /** Whether the cable being dragged could plug into any of this node's (visible) ports. */
+    bool hasPortFor (DragKind kind, bool wantInput) const;
+
+protected:
 
 protected:
     /** What the title bar shows -- the node's type name by default. */
@@ -184,6 +200,9 @@ private:
 
     Listener* listener = nullptr;
     bool isDraggingPort = false;
+    juce::Point<float> portDownPos;
+    int portDownInput = -1; // the input pressed, for midiSocketClicked()
+    DragKind dragKind = DragKind::none;
 };
 
 } // namespace gallium::editor

@@ -8,9 +8,10 @@ namespace gallium
 class AudioOutputNode;
 
 /**
-    Replaces `graph`'s entire contents with the minimal, correct starting
-    point for any patch: a single, unconnected Audio Out node, placed at
-    the canvas's own world centre (see CanvasGeometry.h).
+    Replaces `graph`'s entire contents with the starting patch: a small
+    synth (MIDI In -> Oscillator and Envelope -> Math multiply -> Audio
+    Out) that plays when a key is pressed and is silent otherwise, laid
+    out around the canvas's own world centre (see CanvasGeometry.h).
 
     Used both for the plugin's very first default patch
     (GalliumAudioProcessor's own constructor) and the editor's own "New"

@@ -71,9 +71,14 @@ private:
     MacroLinkableSlider speedSlider;
 
     juce::ToggleButton loopToggle;
-    juce::ToggleButton midiToggle;
+    // Whether its MIDI socket is wired (so the note options apply),
+    // checked a few times a second since that changes on the canvas.
+    bool isPlayingMidi() const;
+    void checkWiring();
+    bool playsMidi = false;
+    juce::TimedCallback wiringWatch { [this] { checkWiring(); } };
 
-    // Only shown/laid out while midiToggle is checked -- see
+    // Only shown/laid out while it plays MIDI -- see
     // SamplerNode.h's own comments on what each actually does.
     juce::ToggleButton polyToggle;
     juce::ToggleButton onlyWhileHeldToggle;

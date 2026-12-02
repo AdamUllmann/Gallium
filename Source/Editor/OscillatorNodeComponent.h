@@ -81,9 +81,15 @@ private:
     // on detuneInput for why it has no effect at all in BPM mode.
     MacroLinkableSlider detuneSlider;
     juce::ComboBox waveBox;
-    juce::ToggleButton midiToggle;
 
-    // Only shown/laid out while midiToggle is checked -- see
+    // Whether its MIDI socket is wired (so the note sets the frequency),
+    // checked a few times a second since that changes on the canvas.
+    bool isPlayingMidi() const;
+    void checkWiring();
+    bool playsMidi = false;
+    juce::TimedCallback wiringWatch { [this] { checkWiring(); } };
+
+    // Only shown/laid out while it plays MIDI -- see
     // OscillatorNode.h's own comment on Poly mode for exactly what it
     // does and the one other setting (Hz, not BPM, frequency mode) it
     // also needs to actually take effect.

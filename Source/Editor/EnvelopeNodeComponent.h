@@ -42,9 +42,9 @@ private:
 };
 
 /**
-    An Envelope node: the curve display, a Follow MIDI toggle, and its
-    Attack, Decay, Sustain and Release sliders (each macro-linkable, like
-    every other node's).
+    An Envelope node: the curve display and its Attack, Decay, Sustain and
+    Release sliders (each macro-linkable, like every other node's). What
+    starts it is wired up on the canvas: its MIDI socket, its Gate, or both.
 */
 class EnvelopeNodeComponent : public NodeComponent
 {
@@ -62,7 +62,6 @@ private:
 
     MacroLinkableSlider attackSlider, decaySlider, sustainSlider, releaseSlider;
     EnvelopeDisplay display;
-    juce::ToggleButton midiToggle { "Follow MIDI" };
 };
 
 } // namespace gallium::editor

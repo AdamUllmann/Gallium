@@ -70,7 +70,9 @@
     "tooltip": "#1b1f5c",
     "scrollbar": "#545785",
     "overlay": "#000000a6",
-    "dialog": "#1b1f5c"
+    "dialog": "#1b1f5c",
+    "portMidi": "#c56bff",
+    "cableMidi": "#c56bff"
   },
   "categories": {
     "source": "#3ee8ff",

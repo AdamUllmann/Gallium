@@ -20,6 +20,8 @@
 #include "../Nodes/RandomNode.h"
 #include "../Nodes/RangeNode.h"
 #include "../Nodes/EnvelopeNode.h"
+#include "../Nodes/MidiInNode.h"
+#include "MidiMigration.h"
 #include "../Nodes/SamplerNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "../Nodes/VisualizerNode.h"
@@ -100,6 +102,7 @@ namespace
         if (dynamic_cast<const VisualizerNode*> (&node) != nullptr)  return NodeType::visualizer;
         if (dynamic_cast<const RandomNode*> (&node) != nullptr)      return NodeType::random;
         if (dynamic_cast<const EnvelopeNode*> (&node) != nullptr)    return NodeType::envelope;
+        if (dynamic_cast<const MidiInNode*> (&node) != nullptr)      return NodeType::midiIn;
         if (dynamic_cast<const GraphInputNode*> (&node) != nullptr)  return NodeType::graphInput;
         if (dynamic_cast<const GraphOutputNode*> (&node) != nullptr) return NodeType::graphOutput;
         if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)    return NodeType::subgraph;
@@ -190,8 +193,10 @@ namespace
         const juce::String context = "Node \"" + node.id + "\" property \"" + rawKey + "\"";
 
         // Generic: does this key match one of the node's own input port names?
+        // (Not a MIDI socket: it only ever takes a connection, and "midi"
+        // is also the old Sampler/Envelope switch it replaces, handled below.)
         for (auto& in : node.inputs)
-            if (normaliseKey (in->name) == key)
+            if (! in->acceptsMidi && normaliseKey (in->name) == key)
                 return applyPropertyToPort (*in, value, context, error);
 
         // Node-type-specific properties that aren't ports.
@@ -289,6 +294,15 @@ namespace
                 return false;
             }
         }
+        else if (auto* midiIn = dynamic_cast<MidiInNode*> (&node))
+        {
+            if (key == "channel")   { midiIn->channel = juce::jlimit (0, 16, (int) value); return true; }
+            if (key == "low")       { midiIn->lowNote = juce::jlimit (0, 127, (int) value); return true; }
+            if (key == "high")      { midiIn->highNote = juce::jlimit (0, 127, (int) value); return true; }
+            if (key == "transpose") { midiIn->transpose = juce::jlimit (MidiInNode::minTranspose, MidiInNode::maxTranspose, (int) value); return true; }
+            if (key == "cc")        { midiIn->ccNumber = juce::jlimit (0, 127, (int) value); return true; }
+            if (key == "values")    { midiIn->showValues = (bool) value; return true; }
+        }
         else if (auto* env = dynamic_cast<EnvelopeNode*> (&node))
         {
             if (key == "midi") { env->followMidi = (bool) value; return true; }
@@ -319,6 +333,7 @@ namespace
             if (key == "name")    { gin->portName = value.toString(); return true; }
             if (key == "default") { gin->defaultValue = (float) (double) value; return true; }
             if (key == "order")   { gin->order = (int) value; return true; }
+            if (key == "midi")    { gin->setMidi ((bool) value); return true; }
         }
         else if (auto* gout = dynamic_cast<GraphOutputNode*> (&node))
         {
@@ -399,7 +414,14 @@ namespace
         const int dstIdx = findPortIndexByName (dstNode->inputs, dstPort);
         if (dstIdx < 0) { error = "Node \"" + dstId + "\" has no input port named \"" + dstPort + "\"."; return false; }
 
-        graph.connect (srcId, srcIdx, dstId, dstIdx);
+        if (! graph.connect (srcId, srcIdx, dstId, dstIdx))
+        {
+            const bool fromMidi = srcNode->outputs[(size_t) srcIdx]->kind.load() == SignalKind::midi;
+            error = "Can't connect \"" + from + "\" to \"" + to + "\": "
+                  + (fromMidi ? "a MIDI output only connects to a MIDI socket."
+                              : "a MIDI socket only takes a cable from a MIDI output (a MIDI In's \"MIDI\").");
+            return false;
+        }
         return true;
     }
 
@@ -939,8 +961,12 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
     if (! parseMacros (*graph, parsed, result.error))
         return result;
 
+    result.addedMidiInId = upgradeLegacyMidi (*graph);
+
     if (applyLayout)
         layoutNodesInLayers (*graph);
+    if (result.addedMidiInId.isNotEmpty())
+        placeMidiInBesideListeners (*graph, result.addedMidiInId);
 
     result.success = true;
     result.graph = std::move (graph);
@@ -969,6 +995,9 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
 
         for (auto& in : n->inputs)
         {
+            if (in->acceptsMidi)
+                continue; // a MIDI socket only ever has a connection, written with the connections below
+
             const auto key = normaliseKey (in->name);
 
             switch (in->mode.load())
@@ -1065,9 +1094,14 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
 
             hasProps = true;
         }
-        else if (auto* env = dynamic_cast<EnvelopeNode*> (n.get()))
+        else if (auto* midiIn = dynamic_cast<MidiInNode*> (n.get()))
         {
-            propsObj->setProperty ("midi", env->followMidi.load());
+            propsObj->setProperty ("channel", midiIn->channel.load());
+            propsObj->setProperty ("low", midiIn->lowNote.load());
+            propsObj->setProperty ("high", midiIn->highNote.load());
+            propsObj->setProperty ("transpose", midiIn->transpose.load());
+            propsObj->setProperty ("cc", midiIn->ccNumber.load());
+            propsObj->setProperty ("values", midiIn->showValues);
             hasProps = true;
         }
         else if (auto* range = dynamic_cast<RangeNode*> (n.get()))
@@ -1079,7 +1113,6 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
         {
             propsObj->setProperty ("loop", sampler->loop.load());
             propsObj->setProperty ("gate", sampler->playOnlyWhileMidiHeld.load());
-            propsObj->setProperty ("midi", sampler->followMidiPitch.load());
             propsObj->setProperty ("poly", sampler->polyMode.load());
             propsObj->setProperty ("retrigger", sampler->retriggerOnMidi.load());
 
@@ -1126,6 +1159,8 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
             propsObj->setProperty ("name", gin->portName);
             propsObj->setProperty ("default", (double) gin->defaultValue.load());
             propsObj->setProperty ("order", gin->order);
+            if (gin->isMidi())
+                propsObj->setProperty ("midi", true);
             hasProps = true;
         }
         else if (auto* gout = dynamic_cast<GraphOutputNode*> (n.get()))

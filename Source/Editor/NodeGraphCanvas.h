@@ -60,6 +60,16 @@ public:
                      NodeComponentContext context, bool isSubgraphView);
 
     gallium::NodeGraph& getGraph() noexcept { return graph; }
+
+    /** For a node's own controls that change the graph's wiring or sockets:
+        redraws everything and tells the editor (which saves, and brings
+        Subgraph nodes up to date). */
+    void graphChangedByNode()
+    {
+        refreshFromGraph();
+        if (onGraphChanged)
+            onGraphChanged();
+    }
     bool isShowingSubgraph() const noexcept { return subgraphView; }
     gallium::Project* getProject() const noexcept { return componentContext.project; }
 
@@ -167,6 +177,7 @@ private:
         float peak = 0.0f;  // smoothed peak level, linear (1.0 = 0 dB, audio full scale)
         float phase = 0.0f; // how far its flow dots have travelled, px
         bool value = false; // carrying a value (a frequency, an amount) rather than sound: not metered
+        bool midi = false;  // a MIDI cable: lit while a note is held, in the skin's MIDI colour
     };
 
     /** Draws a cable. With a state, it's drawn as a level meter: brighter
@@ -218,6 +229,16 @@ private:
         int anchorPortIndex = -1;
         juce::Point<float> currentPos;
     };
+    // MIDI (see midiSocketClicked() and addNodeAt())
+    void midiSocketClicked (NodeComponent& source, int inputPortIndex) override;
+    gallium::Node* soleMidiIn() const;                    // the graph's only MIDI In, or nullptr (none, or several)
+    static juce::String describeMidiIn (const gallium::Node&); // "MIDI In (channel 2, C3 to G8)"
+
+    // While a cable is dragged: what kind it is, and fading what can't take it.
+    NodeComponent::DragKind pendingKind() const;
+    void showDragTargets();
+    void clearDragTargets();
+
     PendingConnection pending;
 };
 

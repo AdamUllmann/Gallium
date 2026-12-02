@@ -22,6 +22,12 @@ struct BlockContext
     double sampleRate = 44100.0;
 
     const MidiState* midi = nullptr;
+
+    // This block's MIDI events, exactly as the host sent them -- what each
+    // MIDI In node filters (channel, note range, transpose) into its own
+    // MidiState. `midi` above is the whole, unfiltered stream, still read
+    // by inputs set to a "midi:..." value in the text view.
+    const juce::MidiBuffer* midiEvents = nullptr;
     const TransportState* transport = nullptr;
 
     // Raw host buffers, for nodes that need to talk to the DAW directly

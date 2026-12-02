@@ -23,7 +23,16 @@ public:
     void removeNode (const juce::String& nodeId);
 
     /** Wires srcNode.outputs[outIdx] -> dstNode.inputs[inIdx], replacing any existing connection there. */
+    /** Wires an output to an input. False (and nothing changes) if either
+        doesn't exist, or if they don't match: MIDI only goes from a MIDI
+        output into a MIDI socket, and nothing else goes into one (canConnect()). */
     bool connect (const juce::String& srcId, int outIdx, const juce::String& dstId, int inIdx);
+
+    /** Whether `out` can feed `in`: both MIDI, or neither. */
+    static bool canConnect (const OutputPort& out, const InputPort& in) noexcept
+    {
+        return (out.kind.load() == SignalKind::midi) == in.acceptsMidi;
+    }
     void disconnect (const juce::String& dstId, int inIdx);
 
     /** Swaps `replacement` into the slot held by the node with `nodeId` (same position in getNodes()), returning the old node. Doesn't touch any connection -- see SubgraphNode::syncInterface(), the one caller, which rewires them first. */

@@ -9,6 +9,12 @@ GraphInputNode::GraphInputNode (juce::String nodeId)
 {
 }
 
+void GraphInputNode::setMidi (bool shouldBeMidi)
+{
+    midi = shouldBeMidi;
+    output.kind = shouldBeMidi ? SignalKind::midi : SignalKind::either;
+}
+
 void GraphInputNode::process (const BlockContext& ctx)
 {
     // Inside a subgraph, SubgraphInputStage has already written the
@@ -19,6 +25,14 @@ void GraphInputNode::process (const BlockContext& ctx)
     if (fedThisBlock)
     {
         fedThisBlock = false;
+        return;
+    }
+
+    if (output.kind.load (std::memory_order_relaxed) == SignalKind::midi)
+    {
+        // Nothing feeding a MIDI input: no notes.
+        output.midiData = nullptr;
+        output.buffer.clear (0, ctx.numSamples);
         return;
     }
 

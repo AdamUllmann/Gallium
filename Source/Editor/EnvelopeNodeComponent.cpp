@@ -144,11 +144,6 @@ EnvelopeNodeComponent::EnvelopeNodeComponent (gallium::EnvelopeNode& envelopeNod
 
     addAndMakeVisible (display);
 
-    midiToggle.setToggleState (envelope.followMidi.load(), juce::dontSendNotification);
-    midiToggle.setTooltip ("Start when a MIDI note is played, and release when it's let go. "
-                           "Connect Gate to trigger it from a signal instead (or as well)");
-    midiToggle.onClick = [this] { envelope.followMidi = midiToggle.getToggleState(); };
-    addAndMakeVisible (midiToggle);
 
     setUpTimeSlider (attackSlider, envelope.attackInput, "Attack");
     setUpTimeSlider (decaySlider, envelope.decayInput, "Decay");
@@ -193,7 +188,6 @@ void EnvelopeNodeComponent::setUpTimeSlider (MacroLinkableSlider& slider, galliu
 int EnvelopeNodeComponent::getExtraContentHeight() const
 {
     return 6 + 56 + 6       // curve display
-         + 20 + 6           // Follow MIDI
          + 4 * (sliderRowHeight + 6);
 }
 
@@ -202,9 +196,6 @@ void EnvelopeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     area.reduce (8, 6);
 
     display.setBounds (area.removeFromTop (56));
-    area.removeFromTop (6);
-
-    midiToggle.setBounds (area.removeFromTop (20));
     area.removeFromTop (6);
 
     for (auto* slider : { &attackSlider, &decaySlider, &sustainSlider, &releaseSlider })

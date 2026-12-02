@@ -129,6 +129,7 @@ public:
 
     explicit OscillatorNode (juce::String nodeId);
 
+    void prepare (double sampleRate, int maxBlockSize) override;
     void process (const BlockContext& ctx) override;
     void reset() override;
 
@@ -254,6 +255,13 @@ public:
     static constexpr float minDetuneCents = -2400.0f;
     static constexpr float maxDetuneCents = 2400.0f;
 
+    // Plays the notes of whatever MIDI In it's wired to: the frequency
+    // follows the note (with pitch bend), it mutes when nothing is held,
+    // and Poly plays chords. Unwired, it ignores MIDI. (A patch saved
+    // before MIDI sockets, with Frequency set to follow MIDI, keeps
+    // working: it reads the whole MIDI stream, as it always did, until
+    // it's loaded again and wired up -- see MidiMigration.)
+    InputPort& midiInput;
     InputPort& frequencyInput;
     InputPort& detuneInput;
 
@@ -316,6 +324,10 @@ private:
     // and simply passed through -- Poly doesn't need its own copy of
     // that resolve.
     void processPoly (const BlockContext& ctx, Waveform w, float detuneRatio) noexcept;
+
+    /** process(), with ctx.midi being the wired MIDI In's notes when notesFromSocket. */
+    void render (const BlockContext& ctx, bool notesFromSocket);
+    juce::AudioBuffer<float> midiFrequency; // the note's frequency, for render() when notesFromSocket
 
     // Reconciles `voices` against `heldNotes` for the current block:
     // marks each already-assigned voice's own `held` flag (true iff its

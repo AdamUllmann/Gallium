@@ -7,6 +7,7 @@ namespace gallium
 
 SamplerNode::SamplerNode (juce::String nodeId)
     : Node (std::move (nodeId), "Sampler"),
+      midiInput (addMidiInput()),
       speedInput (addInput ("Speed")),
       startInput (addInput ("Start")),
       endInput (addInput ("End")),
@@ -327,7 +328,12 @@ void SamplerNode::process (const BlockContext& ctx)
     lastCropStartFrame = cropStartFrame;
 
     const bool loopNow = loop.load();
-    const bool followMidi = followMidiPitch.load();
+    // The notes it plays: its MIDI socket's, or (a patch from before MIDI
+    // sockets, not yet reloaded) the whole MIDI stream.
+    const MidiState* notes = midiInput.midiSource();
+    if (notes == nullptr && followMidiPitch.load())
+        notes = ctx.midi;
+    const bool followMidi = notes != nullptr;
     const bool poly = followMidi && polyMode.load();
     const bool onlyHeld = playOnlyWhileMidiHeld.load();
     const bool retrigger = retriggerOnMidi.load();
@@ -350,15 +356,15 @@ void SamplerNode::process (const BlockContext& ctx)
     // -- MIDI: pitch bend resolved once a block, like every other
     // MIDI-derived value in this engine (see MidiState.h's own comment) --
     float midiPitchBend = 0.0f;
-    if (followMidi && ctx.midi != nullptr)
-        midiPitchBend = ctx.midi->getPitchBendSemitones();
+    if (followMidi && notes != nullptr)
+        midiPitchBend = notes->getPitchBendSemitones();
 
     float midiVoiceSpeedRatio = 1.0f;
 
     if (followMidi && ! poly)
     {
-        const int currentNote = ctx.midi != nullptr ? ctx.midi->getCurrentNote() : -1;
-        const bool noteHeld = ctx.midi != nullptr && ctx.midi->isNoteHeld();
+        const int currentNote = notes != nullptr ? notes->getCurrentNote() : -1;
+        const bool noteHeld = notes != nullptr && notes->isNoteHeld();
 
         // Edge-detected against the previous block's current note -- see
         // this class's own header comment (retriggerOnMidi) for the
@@ -390,7 +396,7 @@ void SamplerNode::process (const BlockContext& ctx)
     if (poly)
     {
         static const juce::Array<int> noHeldNotes; // stays empty -- see below
-        updatePolyVoices (ctx.midi != nullptr ? ctx.midi->getHeldNotes() : noHeldNotes, onlyHeld);
+        updatePolyVoices (notes != nullptr ? notes->getHeldNotes() : noHeldNotes, onlyHeld);
 
         if (doManualStop)
             for (auto& v : polyVoices)

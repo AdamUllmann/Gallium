@@ -65,8 +65,25 @@ void SubgraphInputStage::process (const BlockContext& ctx)
 
     for (int i = 0; i < count; ++i)
     {
-        const float* src = owner.inputs[(size_t) i]->resolve (ctx);
         auto& t = targets[(size_t) i];
+        auto& socket = *owner.inputs[(size_t) i];
+
+        if (socket.acceptsMidi)
+        {
+            // Pass on the notes the socket is wired to (or none), and light
+            // the cable inside while one is held.
+            if (t.graphInput != nullptr && t.graphInput->output.buffer.getNumSamples() >= ctx.numSamples)
+            {
+                const auto* notes = socket.midiSource();
+                t.graphInput->output.midiData = notes;
+                juce::FloatVectorOperations::fill (t.graphInput->output.buffer.getWritePointer (0),
+                                                    notes != nullptr && notes->isNoteHeld() ? 1.0f : 0.0f, ctx.numSamples);
+                t.graphInput->fedThisBlock = true;
+            }
+            continue;
+        }
+
+        const float* src = socket.resolve (ctx);
 
         if (t.graphInput != nullptr)
         {
@@ -151,8 +168,12 @@ SubgraphNode::Interface SubgraphNode::computeInterface (const NodeGraph& innerGr
     for (auto& gi : ins)
     {
         Interface::Input in;
-        in.key = "in:" + gi->id;
-        in.name = makeUnique (gi->portName, "In", usedInputKeys);
+        in.midi = gi->isMidi();
+        // A different key for a MIDI input, so switching one between a
+        // signal and MIDI rebuilds its socket (dropping a cable that no
+        // longer fits) rather than just renaming it.
+        in.key = (in.midi ? "midi:" : "in:") + gi->id;
+        in.name = makeUnique (gi->portName, in.midi ? "MIDI" : "In", usedInputKeys);
         in.defaultValue = gi->defaultValue.load();
         in.target.graphInput = gi;
         iface.inputs.push_back (std::move (in));
@@ -198,7 +219,7 @@ void SubgraphNode::buildFromInterface (const Interface& iface)
 
     for (auto& in : iface.inputs)
     {
-        auto& port = addInput (in.name);
+        auto& port = in.midi ? addMidiInput (in.name) : addInput (in.name);
         port.constantValue = in.defaultValue;
         inputKeys.add (in.key);
         targets.push_back (in.target);

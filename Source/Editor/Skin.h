@@ -65,11 +65,13 @@ namespace gallium::skin
     X (shadow,             0xff000000, "Shadow colour under nodes and dialogs (strength: shape.shadow)") \
     X (portIn,             0xffe0a030, "Input port dots") \
     X (portOut,            0xff4fa3e0, "Output port dots") \
+    X (portMidi,           0xffb48cff, "MIDI sockets and outputs (square, to tell them apart from the round signal ones)") \
     X (cable,              0xff7fb3e0, "Cables") \
     X (cableLit,           0xffb8dcff, "A cable carrying quiet sound (up to -24 dB), or a value such as a frequency; see shape.cableIdle, and Settings to turn this off") \
     X (cableLoud,          0xfff2c14e, "A cable carrying a full-scale signal (0 dB); cables blend toward it from -24 dB") \
     X (cableHot,           0xffff5a4a, "A cable carrying sound louder than full scale (+6 dB and up), which would clip at Audio Out") \
     X (cableActive,        0xffffffff, "The cable being dragged") \
+    X (cableMidi,          0xffb48cff, "A MIDI cable; it lights up while a note is held") \
     X (display,            0xff1c1c22, "Background of scopes, spectra, filter curves, waveforms") \
     X (displayBorder,      0xff3c3c46, "Display outline") \
     X (displayGrid,        0xff2e2e38, "Display grid lines") \
@@ -219,6 +221,10 @@ void setActive (const Skin* skin);
 
 /** A port dot. `driven` false draws a hollow ring when the skin uses ring-style ports. */
 void drawPortDot (juce::Graphics&, juce::Rectangle<float> bounds, juce::Colour colour, bool driven);
+
+/** A MIDI socket or MIDI output: a small rounded square, hollow until
+    something is plugged in (a socket) or always filled (an output). */
+void drawMidiSocket (juce::Graphics&, juce::Rectangle<float> bounds, juce::Colour colour, bool filled);
 
 /** A soft drop shadow under a rounded rectangle (nothing if the skin's shadow is 0). */
 void drawShadow (juce::Graphics&, juce::Rectangle<float> area, float cornerRadius, float spread = 14.0f, float strength = 1.0f);

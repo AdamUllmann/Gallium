@@ -125,6 +125,31 @@ InputPort& Node::addInput (const juce::String& portName)
     return *inputs.back();
 }
 
+InputPort& Node::addMidiInput (const juce::String& portName)
+{
+    auto& port = addInput (portName);
+    port.acceptsMidi = true;
+    return port;
+}
+
+const MidiState* InputPort::midiSource() const noexcept
+{
+    if (! acceptsMidi || mode.load (std::memory_order_relaxed) != InputSourceMode::connection)
+        return nullptr;
+
+    if (auto* src = sourceNode.load (std::memory_order_relaxed))
+    {
+        const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
+        if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+        {
+            const auto& out = *src->outputs[(size_t) outIdx];
+            if (out.kind.load (std::memory_order_relaxed) == SignalKind::midi)
+                return out.midiData;
+        }
+    }
+    return nullptr;
+}
+
 OutputPort& Node::addOutput (const juce::String& portName, SignalKind kind)
 {
     auto port = std::make_unique<OutputPort>();

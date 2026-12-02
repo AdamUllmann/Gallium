@@ -117,15 +117,10 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     loopToggle.onClick = [this] { sampler.loop = loopToggle.getToggleState(); };
     addAndMakeVisible (loopToggle);
 
-    const bool startsOnMidi = sampler.followMidiPitch.load();
-    midiToggle.setButtonText ("Follow MIDI");
-    midiToggle.setToggleState (startsOnMidi, juce::dontSendNotification);
-    midiToggle.onClick = [this]
-    {
-        sampler.followMidiPitch = midiToggle.getToggleState();
-        updateSize(); // poly/onlyWhileHeld/retrigger's own visibility depends on this same flag -- see layoutExtraContent()
-    };
-    addAndMakeVisible (midiToggle);
+    // The note options show while its MIDI socket is wired; that changes
+    // on the canvas, so watch for it.
+    playsMidi = isPlayingMidi();
+    wiringWatch.startTimerHz (8);
 
     polyToggle.setButtonText ("Poly");
     polyToggle.setTooltip ("Hold more than one MIDI note at once and hear all of them -- see SamplerNode.h for exactly what this does.");
@@ -188,15 +183,29 @@ int SamplerNodeComponent::getExtraContentHeight() const
                 + 56 + 6      // waveform display
                 + sliderRowHeight + 6 // start/end crop slider row
                 + sliderRowHeight + 6 // speed slider
-                + 20 + 6      // loop toggle
-                + 20 + 6;     // midi toggle
+                + 20 + 6;     // loop toggle
 
-    if (sampler.followMidiPitch.load())
+    if (isPlayingMidi())
         height += (20 + 6) * 3; // poly, only-while-held, retrigger toggles
 
     height += 22 + 6; // manual play/stop row
 
     return height;
+}
+
+bool SamplerNodeComponent::isPlayingMidi() const
+{
+    return sampler.midiInput.mode.load() == gallium::InputSourceMode::connection
+        || sampler.followMidiPitch.load(); // a patch from before MIDI sockets
+}
+
+void SamplerNodeComponent::checkWiring()
+{
+    const bool now = isPlayingMidi();
+    if (now == playsMidi)
+        return;
+    playsMidi = now;
+    updateSize(); // the note options show only while it plays MIDI
 }
 
 void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
@@ -222,11 +231,8 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     area.removeFromTop (6);
 
     loopToggle.setBounds (area.removeFromTop (20));
-    area.removeFromTop (6);
 
-    midiToggle.setBounds (area.removeFromTop (20));
-
-    const bool midiMode = sampler.followMidiPitch.load();
+    const bool midiMode = isPlayingMidi();
     polyToggle.setVisible (midiMode);
     onlyWhileHeldToggle.setVisible (midiMode);
     retriggerToggle.setVisible (midiMode);

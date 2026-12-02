@@ -47,6 +47,8 @@ target_sources(Gallium
         Editor/OscillatorNodeComponent.cpp
         Editor/OscillatorNodeComponent.h
         Editor/EnvelopeNodeComponent.cpp
+        Editor/MidiInNodeComponent.cpp
+        Editor/MidiInNodeComponent.h
         Editor/EnvelopeNodeComponent.h
         Editor/RangeNodeComponent.cpp
         Editor/RangeNodeComponent.h
@@ -82,6 +84,8 @@ target_sources(Gallium
         Graph/DefaultPatch.cpp
         Graph/DefaultPatch.h
         Graph/Macro.h
+        Graph/MidiMigration.cpp
+        Graph/MidiMigration.h
         Graph/MidiState.cpp
         Graph/MidiState.h
         Graph/Node.cpp
@@ -108,6 +112,8 @@ target_sources(Gallium
         Nodes/EnvelopeNode.cpp
         Nodes/EnvelopeNode.h
         Nodes/FeedbackNode.cpp
+        Nodes/MidiInNode.cpp
+        Nodes/MidiInNode.h
         Nodes/FeedbackNode.h
         Nodes/FilterNode.cpp
         Nodes/FilterNode.h

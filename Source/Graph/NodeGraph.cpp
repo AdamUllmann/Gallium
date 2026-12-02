@@ -81,6 +81,11 @@ bool NodeGraph::connect (const juce::String& srcId, int outIdx, const juce::Stri
         return false;
 
     auto& in = *dst->inputs[(size_t) inIdx];
+
+    // MIDI goes only from a MIDI output into a MIDI socket, and nothing else goes into a MIDI socket.
+    if (! canConnect (*src->outputs[(size_t) outIdx], in))
+        return false;
+
     in.sourceNode = src;
     in.sourceOutputIndex = outIdx;
     in.mode = InputSourceMode::connection;

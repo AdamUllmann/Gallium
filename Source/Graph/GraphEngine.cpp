@@ -85,6 +85,7 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
     ctx.numSamples = output.getNumSamples();
     ctx.sampleRate = sampleRate;
     ctx.midi = &midiState;
+    ctx.midiEvents = &midiMessages;
     ctx.transport = &transport;
     ctx.hostInput = input;
     ctx.hostOutput = &output;

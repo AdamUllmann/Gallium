@@ -30,7 +30,7 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
 
 int NodeComponent::portAreaHeight() const
 {
-    const int rows = juce::jmax (getVisibleInputCount(), (int) node.outputs.size(), 1);
+    const int rows = juce::jmax (getVisibleInputCount(), getVisibleOutputCount(), 1);
     return titleHeight + rowsTopMargin + rows * rowHeight + 8;
 }
 
@@ -177,22 +177,55 @@ void NodeComponent::paint (juce::Graphics& g)
 
     g.setFont (juce::Font (12.5f));
 
+    // While a cable is being dragged, ports it can't plug into fade back,
+    // and MIDI sockets that can take a MIDI cable glow.
+    const auto fits = [this] (bool isMidi) { return dragKind == DragKind::none || isMidi == (dragKind == DragKind::midi); };
+    const auto glow = [&g, &c] (juce::Rectangle<float> dot)
+    {
+        g.setColour (c.portMidi.withMultipliedAlpha (0.35f));
+        g.fillEllipse (dot.expanded (7.0f));
+    };
+
     for (int i = 0; i < getVisibleInputCount(); ++i)
     {
         auto& in = *node.inputs[(size_t) i];
-        const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
+        const auto dot = portDotBounds (true, i);
+        const float alpha = fits (in.acceptsMidi) ? 1.0f : 0.25f;
 
-        gallium::skin::drawPortDot (g, portDotBounds (true, i), macro != nullptr ? macro->colour : c.portIn,
-                                    in.mode.load() != gallium::InputSourceMode::constant);
-        g.setColour (c.textSecondary);
+        if (in.acceptsMidi)
+        {
+            if (dragKind == DragKind::midi)
+                glow (dot);
+            gallium::skin::drawMidiSocket (g, dot, c.portMidi.withMultipliedAlpha (alpha), in.mode.load() == gallium::InputSourceMode::connection);
+            g.setColour (c.portMidi.interpolatedWith (c.textSecondary, 0.35f).withMultipliedAlpha (alpha));
+        }
+        else
+        {
+            const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
+            gallium::skin::drawPortDot (g, dot, (macro != nullptr ? macro->colour : c.portIn).withMultipliedAlpha (alpha),
+                                        in.mode.load() != gallium::InputSourceMode::constant);
+            g.setColour (c.textSecondary.withMultipliedAlpha (alpha));
+        }
         g.drawText (in.name, portLabelBounds (true, i), juce::Justification::centredLeft);
     }
 
-    for (int i = 0; i < (int) node.outputs.size(); ++i)
+    for (int i = 0; i < getVisibleOutputCount(); ++i)
     {
-        gallium::skin::drawPortDot (g, portDotBounds (false, i), c.portOut, true);
-        g.setColour (c.textSecondary);
-        g.drawText (node.outputs[(size_t) i]->name, portLabelBounds (false, i), juce::Justification::centredRight);
+        const auto& out = *node.outputs[(size_t) i];
+        const bool isMidi = out.kind.load() == gallium::SignalKind::midi;
+        const float alpha = fits (isMidi) ? 1.0f : 0.25f;
+
+        if (isMidi)
+        {
+            gallium::skin::drawMidiSocket (g, portDotBounds (false, i), c.portMidi.withMultipliedAlpha (alpha), true);
+            g.setColour (c.portMidi.interpolatedWith (c.textSecondary, 0.35f).withMultipliedAlpha (alpha));
+        }
+        else
+        {
+            gallium::skin::drawPortDot (g, portDotBounds (false, i), c.portOut.withMultipliedAlpha (alpha), true);
+            g.setColour (c.textSecondary.withMultipliedAlpha (alpha));
+        }
+        g.drawText (out.name, portLabelBounds (false, i), juce::Justification::centredRight);
     }
 
     if (selected)
@@ -252,9 +285,33 @@ int NodeComponent::getInputPortIndexAt (juce::Point<float> localPos) const
     return -1;
 }
 
+void NodeComponent::setDragKind (DragKind kind)
+{
+    if (kind == dragKind)
+        return;
+    dragKind = kind;
+    repaint();
+}
+
+bool NodeComponent::hasPortFor (DragKind kind, bool wantInput) const
+{
+    const bool wantMidi = kind == DragKind::midi;
+    if (wantInput)
+    {
+        for (int i = 0; i < juce::jmin (getConnectableInputCount(), (int) node.inputs.size()); ++i)
+            if (node.inputs[(size_t) i]->acceptsMidi == wantMidi)
+                return true;
+        return false;
+    }
+    for (int i = 0; i < getVisibleOutputCount(); ++i)
+        if ((node.outputs[(size_t) i]->kind.load() == gallium::SignalKind::midi) == wantMidi)
+            return true;
+    return false;
+}
+
 int NodeComponent::getOutputPortIndexAt (juce::Point<float> localPos) const
 {
-    for (int i = 0; i < (int) node.outputs.size(); ++i)
+    for (int i = 0; i < getVisibleOutputCount(); ++i)
         if (portDotBounds (false, i).expanded (4.0f).contains (localPos))
             return i;
     return -1;
@@ -284,6 +341,8 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
     if (outIdx >= 0 || inIdx >= 0)
     {
         isDraggingPort = true;
+        portDownPos = e.position;
+        portDownInput = outIdx < 0 ? inIdx : -1;
         if (listener != nullptr)
             listener->portDragStarted (*this, outIdx >= 0, outIdx >= 0 ? outIdx : inIdx, localToCanvas (e.position));
         return;
@@ -388,8 +447,20 @@ void NodeComponent::mouseUp (const juce::MouseEvent& e)
     if (isDraggingPort)
     {
         isDraggingPort = false;
+
+        // A click (no drag) on an empty MIDI socket: offer to connect it.
+        // Checked before portDragEnded(), which may change what's connected.
+        const bool clickedEmptyMidiSocket = juce::isPositiveAndBelow (portDownInput, (int) node.inputs.size())
+                                            && node.inputs[(size_t) portDownInput]->acceptsMidi
+                                            && node.inputs[(size_t) portDownInput]->mode.load() != gallium::InputSourceMode::connection
+                                            && e.position.getDistanceFrom (portDownPos) < 4.0f;
+
         if (listener != nullptr)
             listener->portDragEnded (localToCanvas (e.position));
+
+        if (clickedEmptyMidiSocket && listener != nullptr)
+            listener->midiSocketClicked (*this, portDownInput);
+        portDownInput = -1;
     }
 }
 

@@ -1,4 +1,5 @@
 #include "GraphIONodeComponents.h"
+#include "NodeGraphCanvas.h"
 
 namespace gallium::editor
 {
@@ -57,12 +58,42 @@ GraphInputNodeComponent::GraphInputNodeComponent (gallium::GraphInputNode& nodeT
     setUpOrderSlider (orderSlider, input.order, *this);
     orderSlider.onValueChange = [this] { input.order = (int) orderSlider.getValue(); };
 
+    setUpCaption (kindCaption, "Carries", *this);
+    kindBox.addItem ("A signal", 1);
+    kindBox.addItem ("MIDI", 2);
+    kindBox.setSelectedId (input.isMidi() ? 2 : 1, juce::dontSendNotification);
+    kindBox.setTooltip ("MIDI gives the Subgraph node a MIDI socket, and passes the notes on to the MIDI sockets in here");
+    kindBox.onChange = [this]
+    {
+        const bool midi = kindBox.getSelectedId() == 2;
+        if (midi == input.isMidi())
+            return;
+        input.setMidi (midi);
+
+        // Unplug whatever this output fed that can't take the new kind.
+        if (auto* canvas = dynamic_cast<NodeGraphCanvas*> (getParentComponent()))
+        {
+            auto& graph = canvas->getGraph();
+            for (auto& n : graph.getNodes())
+                for (int i = 0; i < (int) n->inputs.size(); ++i)
+                {
+                    auto& in = *n->inputs[(size_t) i];
+                    if (in.mode.load() == gallium::InputSourceMode::connection && in.sourceNode.load() == &input
+                        && ! gallium::NodeGraph::canConnect (input.output, in))
+                        graph.disconnect (n->id, i);
+                }
+            canvas->graphChangedByNode();
+        }
+        updateSize();
+    };
+    addAndMakeVisible (kindBox);
+
     updateSize();
 }
 
 int GraphInputNodeComponent::getExtraContentHeight() const
 {
-    return 6 + 3 * (controlRowHeight + 4) + 4;
+    return 6 + (input.isMidi() ? 3 : 4) * (controlRowHeight + 4) + 4; // no Default for MIDI
 }
 
 void GraphInputNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
@@ -75,9 +106,20 @@ void GraphInputNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     area.removeFromTop (4);
 
     row = area.removeFromTop (controlRowHeight);
-    defaultCaption.setBounds (row.removeFromLeft (captionWidth));
-    defaultSlider.setBounds (row);
+    kindCaption.setBounds (row.removeFromLeft (captionWidth));
+    kindBox.setBounds (row);
     area.removeFromTop (4);
+
+    const bool showDefault = ! input.isMidi();
+    defaultCaption.setVisible (showDefault);
+    defaultSlider.setVisible (showDefault);
+    if (showDefault)
+    {
+        row = area.removeFromTop (controlRowHeight);
+        defaultCaption.setBounds (row.removeFromLeft (captionWidth));
+        defaultSlider.setBounds (row);
+        area.removeFromTop (4);
+    }
 
     row = area.removeFromTop (controlRowHeight);
     orderCaption.setBounds (row.removeFromLeft (captionWidth));

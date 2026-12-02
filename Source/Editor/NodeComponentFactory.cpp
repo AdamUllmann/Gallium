@@ -19,6 +19,8 @@
 #include "../Nodes/RangeNode.h"
 #include "../Nodes/EnvelopeNode.h"
 #include "EnvelopeNodeComponent.h"
+#include "MidiInNodeComponent.h"
+#include "../Nodes/MidiInNode.h"
 #include "../Nodes/VisualizerNode.h"
 #include "../Nodes/SamplerNode.h"
 
@@ -53,6 +55,9 @@ std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLi
 
     if (auto* filter = dynamic_cast<gallium::FilterNode*> (&node))
         return std::make_unique<FilterNodeComponent> (*filter, linkController);
+
+    if (auto* midiIn = dynamic_cast<gallium::MidiInNode*> (&node))
+        return std::make_unique<MidiInNodeComponent> (*midiIn);
 
     if (auto* env = dynamic_cast<gallium::EnvelopeNode*> (&node))
         return std::make_unique<EnvelopeNodeComponent> (*env, linkController);

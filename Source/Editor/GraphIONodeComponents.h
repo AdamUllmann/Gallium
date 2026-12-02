@@ -25,8 +25,9 @@ protected:
 
 private:
     gallium::GraphInputNode& input;
-    juce::Label nameCaption, defaultCaption, orderCaption;
+    juce::Label nameCaption, kindCaption, defaultCaption, orderCaption;
     juce::TextEditor nameEditor;
+    juce::ComboBox kindBox;
     juce::Slider defaultSlider, orderSlider;
 };
 

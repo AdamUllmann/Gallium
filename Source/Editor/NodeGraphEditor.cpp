@@ -246,7 +246,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
         gallium::NodeType::audioInput,  gallium::NodeType::math,         gallium::NodeType::filter,
         gallium::NodeType::range,       gallium::NodeType::delay,       gallium::NodeType::feedback,
         gallium::NodeType::sampler,     gallium::NodeType::visualizer,  gallium::NodeType::random,
-        gallium::NodeType::envelope,
+        gallium::NodeType::envelope,    gallium::NodeType::midiIn,
         gallium::NodeType::graphInput,  gallium::NodeType::graphOutput
     };
 

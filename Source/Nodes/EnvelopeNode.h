@@ -13,7 +13,7 @@ namespace gallium
     into a Range's Input to sweep any value between two limits.
 
     **What triggers it.** It's "on" (its gate is open) while either:
-      - Follow MIDI is on (the default) and any MIDI note is held, or
+      - its MIDI socket is wired to a MIDI In and a note is held there, or
       - Gate is connected and the signal there is sounding: anything
         louder than gateThreshold counts, held on for gateHoldMs after the
         last such sample, so an audio-rate signal (an oscillator, a
@@ -21,8 +21,8 @@ namespace gallium
         flickering at every zero crossing. A constant above the threshold
         holds it open too.
     It restarts its attack, from wherever it is (no click, no jump back
-    to 0), each time the gate opens and on every new MIDI note while
-    Follow MIDI is on, even if another note is still held.
+    to 0), each time the gate opens and on every new MIDI note from its
+    socket, even if another note is still held.
 
     **Stages.** Attack rises in a straight line to 1 over Attack ms.
     Decay then falls toward Sustain, and Release falls toward 0 once the
@@ -48,6 +48,7 @@ public:
     void reset() override;
     void process (const BlockContext& ctx) override;
 
+    InputPort& midiInput;
     InputPort& gateInput;
     InputPort& attackInput;
     InputPort& decayInput;
@@ -55,7 +56,11 @@ public:
     InputPort& releaseInput;
     OutputPort& envelopeOutput;
 
-    std::atomic<bool> followMidi { true };
+    // Envelopes saved before MIDI sockets followed MIDI with this switch
+    // (the text format's "midi": true). Loading one wires its MIDI socket
+    // up instead and clears this (MidiMigration); while it's set it still
+    // follows the whole MIDI stream.
+    std::atomic<bool> followMidi { false };
 
     static constexpr float maxTimeMs = 20000.0f;
     static constexpr float gateThreshold = 0.001f; // about -60 dB

@@ -1,0 +1,82 @@
+#pragma once
+
+#include "NodeComponent.h"
+#include "../Nodes/MidiInNode.h"
+
+#include <set>
+
+namespace gallium::editor
+{
+
+/**
+    A strip of piano keys showing which notes a MIDI In listens to: keys
+    outside its range are shaded, and the two handles at its ends drag to
+    change it (double-click for the whole keyboard). Notes as a DAW names
+    them, middle C being C3.
+*/
+class MidiRangeStrip : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit MidiRangeStrip (gallium::MidiInNode& node);
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+
+    std::function<void()> onChange;
+
+private:
+    float xForNote (float note) const;  // the left edge of a note's slot; note 128 is the right edge
+    int noteAt (float x) const;
+    int handleNear (float x) const;     // 0 = low, 1 = high, -1 = neither
+
+    gallium::MidiInNode& midiIn;
+    int dragging = -1;
+};
+
+/**
+    A MIDI In node: which channel it listens to, which notes (the key strip,
+    or Learn), Transpose, and whether its value outputs (Pitch, Gate,
+    Velocity...) are shown. They're hidden to keep it small until asked
+    for, and stay shown while any of them is wired, so a cable is never
+    left hanging from a hidden output.
+*/
+class MidiInNodeComponent : public NodeComponent
+{
+public:
+    MidiInNodeComponent (gallium::MidiInNode& midiInNode);
+
+protected:
+    int getExtraContentHeight() const override;
+    void layoutExtraContent (juce::Rectangle<int> area) override;
+    int getVisibleOutputCount() const override;
+
+private:
+    void updateRangeLabel();
+    void updateValuesToggle();
+    void learnTick();
+
+    gallium::MidiInNode& midiIn;
+
+    juce::ComboBox channelBox;
+    juce::Label rangeCaption, rangeLabel;
+    MidiRangeStrip rangeStrip;
+    juce::TextButton learnButton { "Learn" };
+    juce::Slider transposeSlider;
+    juce::ToggleButton valuesToggle { "Show values" };
+    juce::Label ccCaption;
+    juce::Slider ccBox;
+
+    // Learn: 0 = off, 1 = waiting for the lowest key, 2 = for the highest.
+    int learnStage = 0;
+    int learnSeenCount = 0;
+    int learnFirstNote = -1;
+    bool lastValuesShown = false;
+    std::set<size_t> wiredOutputs; // value outputs feeding something (see updateValuesToggle())
+    juce::TimedCallback watch { [this] { learnTick(); updateValuesToggle(); } };
+};
+
+} // namespace gallium::editor

@@ -31,6 +31,11 @@ struct ParsedGraphResult
     bool success = false;
     juce::String error;               // set when success is false
     std::unique_ptr<NodeGraph> graph; // only valid when success is true
+
+    // A MIDI In added to bring a patch from before MIDI sockets up to date
+    // (upgradeLegacyMidi()), if one was: a loader that sets positions
+    // afterwards places it again once they're known.
+    juce::String addedMidiInId;
 };
 
 /**

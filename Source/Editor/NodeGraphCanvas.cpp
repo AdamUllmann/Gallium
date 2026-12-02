@@ -1,4 +1,5 @@
 #include "NodeGraphCanvas.h"
+#include "../Nodes/MidiInNode.h"
 #include "Skin.h"
 #include "Settings.h"
 #include "NodeComponentFactory.h"
@@ -99,10 +100,109 @@ void NodeGraphCanvas::addNodeAt (gallium::NodeType type, juce::Point<float> worl
 
     node->editorPosition = worldPos;
     graph.addNode (node);
+
+    // A node that plays notes, added to a patch with one MIDI In: plug it
+    // in, so it plays straight away. With several, it's left for you to
+    // choose (click its MIDI socket), rather than guessing which.
+    if (auto* midiIn = soleMidiIn())
+        for (int i = 0; i < (int) node->inputs.size(); ++i)
+            if (node->inputs[(size_t) i]->acceptsMidi)
+            {
+                graph.connect (midiIn->id, 0, node->id, i);
+                break;
+            }
+
     refreshFromGraph();
 
     if (onGraphChanged)
         onGraphChanged();
+}
+
+gallium::Node* NodeGraphCanvas::soleMidiIn() const
+{
+    gallium::Node* found = nullptr;
+    for (auto& n : graph.getNodes())
+        if (dynamic_cast<const gallium::MidiInNode*> (n.get()) != nullptr)
+        {
+            if (found != nullptr)
+                return nullptr; // more than one
+            found = n.get();
+        }
+    return found;
+}
+
+void NodeGraphCanvas::midiSocketClicked (NodeComponent& source, int inputPortIndex)
+{
+    auto* target = &source.getNode();
+    if (! juce::isPositiveAndBelow (inputPortIndex, (int) target->inputs.size()))
+        return;
+
+    // Every MIDI In in this graph, described by what it listens to.
+    juce::PopupMenu menu;
+    std::vector<gallium::Node*> midiIns;
+    for (auto& n : graph.getNodes())
+        if (dynamic_cast<const gallium::MidiInNode*> (n.get()) != nullptr)
+        {
+            midiIns.push_back (n.get());
+            menu.addItem ((int) midiIns.size(), "Connect to " + describeMidiIn (*n));
+        }
+    if (! midiIns.empty())
+        menu.addSeparator();
+    menu.addItem (1000, midiIns.empty() ? "Add a MIDI In and connect it" : "Add another MIDI In and connect it");
+
+    const auto targetId = target->id;
+    menu.showMenuAsync (juce::PopupMenu::Options(),
+        [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), targetId, inputPortIndex, midiIns] (int result)
+        {
+            if (safeThis == nullptr || result == 0)
+                return;
+            auto& self = *safeThis;
+            auto* dst = self.graph.findNode (targetId);
+            if (dst == nullptr)
+                return;
+
+            juce::String sourceId;
+            if (result == 1000)
+            {
+                // A new MIDI In just to the left of the node, level with the socket.
+                sourceId = self.graph.generateUniqueId ("midi-in");
+                auto midiIn = gallium::createNode (gallium::NodeType::midiIn, sourceId);
+                midiIn->editorPosition = dst->editorPosition - juce::Point<float> (250.0f, 0.0f);
+                self.graph.addNode (midiIn);
+            }
+            else if (juce::isPositiveAndBelow (result - 1, (int) midiIns.size()))
+            {
+                // Still there? (The menu was open while anything could happen.)
+                for (auto& n : self.graph.getNodes())
+                    if (n.get() == midiIns[(size_t) (result - 1)])
+                        sourceId = n->id;
+            }
+
+            if (sourceId.isNotEmpty() && self.graph.connect (sourceId, 0, targetId, inputPortIndex))
+            {
+                self.refreshFromGraph();
+                if (self.onGraphChanged)
+                    self.onGraphChanged();
+            }
+        });
+}
+
+juce::String NodeGraphCanvas::describeMidiIn (const gallium::Node& node)
+{
+    const auto* midiIn = dynamic_cast<const gallium::MidiInNode*> (&node);
+    if (midiIn == nullptr)
+        return node.displayName;
+
+    juce::StringArray parts;
+    const int ch = midiIn->channel.load();
+    parts.add (ch == 0 ? "all channels" : "channel " + juce::String (ch));
+    const int lo = midiIn->lowNote.load(), hi = midiIn->highNote.load();
+    if (lo > 0 || hi < 127)
+        parts.add (juce::MidiMessage::getMidiNoteName (lo, true, true, 3) + " to " + juce::MidiMessage::getMidiNoteName (hi, true, true, 3));
+    const int t = midiIn->transpose.load();
+    if (t != 0)
+        parts.add ((t > 0 ? "+" : "") + juce::String (t) + " semitones");
+    return "MIDI In (" + parts.joinIntoString (", ") + ")";
 }
 
 void NodeGraphCanvas::addLinkedSubgraphAt (const juce::String& definitionId, juce::Point<float> worldPos)
@@ -166,16 +266,19 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
 
     // Every existing connection, lit by the signal it carries (timerCallback()).
     const bool showActivity = gallium::settings::get().cableActivity != gallium::settings::CableActivity::off;
-    forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort&)
+    forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort& out)
     {
         static const CableState silent;
+        static const CableState silentMidi { 0.0f, 0.0f, false, true };
+        const bool midi = out.kind.load() == gallium::SignalKind::midi;
         const CableState* state = nullptr;
         if (showActivity)
         {
             const auto it = cableStates.find (&in);
-            state = it != cableStates.end() ? &it->second : &silent;
+            state = it != cableStates.end() ? &it->second : (midi ? &silentMidi : &silent);
         }
-        drawCable (g, from, to, gallium::skin::get().colours.cable, state);
+        const auto& colours = gallium::skin::get().colours;
+        drawCable (g, from, to, midi ? colours.cableMidi : colours.cable, state);
     });
 
     // The cable currently being dragged, if any.
@@ -186,7 +289,8 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
             const auto from = pending.anchorIsOutput
                                    ? anchorComp->getPosition().toFloat() + anchorComp->getOutputPortCenter (pending.anchorPortIndex)
                                    : anchorComp->getPosition().toFloat() + anchorComp->getInputPortCenter (pending.anchorPortIndex);
-            drawCable (g, from, pending.currentPos, gallium::skin::get().colours.cableActive);
+            const auto& colours = gallium::skin::get().colours;
+            drawCable (g, from, pending.currentPos, pendingKind() == NodeComponent::DragKind::midi ? colours.cableMidi : colours.cableActive);
         }
     }
 }
@@ -495,6 +599,7 @@ void NodeGraphCanvas::timerCallback()
         // Rises at once, falls over about a quarter of a second, like a meter's ballistics.
         CableState state;
         state.value = out.carriesValue.load (std::memory_order_relaxed);
+        state.midi = out.kind.load (std::memory_order_relaxed) == gallium::SignalKind::midi;
         state.peak = target >= shown.peak ? target : shown.peak + (target - shown.peak) * juce::jmin (1.0f, dt / 0.25f);
         if (state.peak < 1.0e-5f)
             state.peak = 0.0f;
@@ -520,8 +625,12 @@ void NodeGraphCanvas::timerCallback()
 void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour,
                                   const CableState* state) const
 {
-    const float activity = state != nullptr ? intensityFor (state->peak, state->value) : -1.0f;
-    const auto meter = state == nullptr ? colour : state->value ? gallium::skin::get().colours.cableLit : meterColour (state->peak);
+    // MIDI cables aren't metered: lit while a note is held, in their own colour.
+    const bool midiCable = state != nullptr && state->midi;
+    const float activity = state == nullptr ? -1.0f : midiCable ? (state->peak > 0.01f ? 0.8f : 0.0f) : intensityFor (state->peak, state->value);
+    const auto meter = state == nullptr ? colour
+                     : midiCable ? gallium::skin::get().colours.cableMidi.brighter (0.35f)
+                     : state->value ? gallium::skin::get().colours.cableLit : meterColour (state->peak);
     const auto path = cablePath (from, to);
     const auto& skin = gallium::skin::get();
     const auto& shape = skin.shape;
@@ -585,6 +694,7 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
         pending.anchorIsOutput = true;
         pending.anchorPortIndex = portIndex;
         pending.currentPos = canvasPos;
+        showDragTargets();
         repaint();
         return;
     }
@@ -611,6 +721,7 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
         pending.anchorIsOutput = true;
         pending.anchorPortIndex = originalSourceIndex;
         pending.currentPos = canvasPos;
+        showDragTargets();
         repaint();
         return;
     }
@@ -622,7 +733,44 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
     pending.anchorIsOutput = false;
     pending.anchorPortIndex = portIndex;
     pending.currentPos = canvasPos;
+    showDragTargets();
     repaint();
+}
+
+NodeComponent::DragKind NodeGraphCanvas::pendingKind() const
+{
+    if (! pending.active || pending.anchorNode == nullptr)
+        return NodeComponent::DragKind::none;
+    const auto& n = *pending.anchorNode;
+    const int i = pending.anchorPortIndex;
+    if (pending.anchorIsOutput)
+        return juce::isPositiveAndBelow (i, (int) n.outputs.size()) && n.outputs[(size_t) i]->kind.load() == gallium::SignalKind::midi
+                   ? NodeComponent::DragKind::midi : NodeComponent::DragKind::signal;
+    return juce::isPositiveAndBelow (i, (int) n.inputs.size()) && n.inputs[(size_t) i]->acceptsMidi
+               ? NodeComponent::DragKind::midi : NodeComponent::DragKind::signal;
+}
+
+void NodeGraphCanvas::showDragTargets()
+{
+    // Ports that can't take this cable fade back, and so does any node
+    // with nowhere for it to go (the node it starts from stays as it is).
+    const auto kind = pendingKind();
+    for (auto& comp : nodeComponents)
+    {
+        comp->setDragKind (kind);
+        const bool isAnchor = &comp->getNode() == pending.anchorNode;
+        const bool useful = kind == NodeComponent::DragKind::none || isAnchor || comp->hasPortFor (kind, pending.anchorIsOutput);
+        comp->setAlpha (useful ? 1.0f : 0.45f);
+    }
+}
+
+void NodeGraphCanvas::clearDragTargets()
+{
+    for (auto& comp : nodeComponents)
+    {
+        comp->setDragKind (NodeComponent::DragKind::none);
+        comp->setAlpha (1.0f);
+    }
 }
 
 void NodeGraphCanvas::portDragged (juce::Point<float> canvasPos)
@@ -639,9 +787,12 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
     if (! pending.active)
         return;
 
+    const auto kind = pendingKind();
     pending.active = false;
+    clearDragTargets();
     constexpr float hitRadius = 14.0f;
     bool connected = false;
+    const bool wantMidi = kind == NodeComponent::DragKind::midi;
 
     // A target on the *same* node as the anchor is allowed -- e.g.
     // reconnecting one of a node's inputs to another input on that same
@@ -661,24 +812,22 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
         {
             for (int i = 0; i < juce::jmin (comp.getConnectableInputCount(), (int) targetNode.inputs.size()) && ! connected; ++i)
             {
+                if (targetNode.inputs[(size_t) i]->acceptsMidi != wantMidi)
+                    continue; // can't take this cable: look past it
                 const auto portPos = comp.getPosition().toFloat() + comp.getInputPortCenter (i);
                 if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
-                {
-                    graph.connect (pending.anchorNode->id, pending.anchorPortIndex, targetNode.id, i);
-                    connected = true;
-                }
+                    connected = graph.connect (pending.anchorNode->id, pending.anchorPortIndex, targetNode.id, i);
             }
         }
         else
         {
             for (int i = 0; i < (int) targetNode.outputs.size() && ! connected; ++i)
             {
+                if ((targetNode.outputs[(size_t) i]->kind.load() == gallium::SignalKind::midi) != wantMidi)
+                    continue;
                 const auto portPos = comp.getPosition().toFloat() + comp.getOutputPortCenter (i);
                 if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
-                {
-                    graph.connect (targetNode.id, i, pending.anchorNode->id, pending.anchorPortIndex);
-                    connected = true;
-                }
+                    connected = graph.connect (targetNode.id, i, pending.anchorNode->id, pending.anchorPortIndex);
             }
         }
     }

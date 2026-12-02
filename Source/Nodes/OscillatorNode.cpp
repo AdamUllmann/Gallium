@@ -10,6 +10,7 @@ namespace gallium
 
 OscillatorNode::OscillatorNode (juce::String nodeId)
     : Node (std::move (nodeId), "Oscillator"),
+      midiInput (addMidiInput()),
       frequencyInput (addInput ("Frequency")),
       detuneInput (addInput ("Detune")),
       phaseInput (addInput ("Phase")),
@@ -20,6 +21,12 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
     // own base default (0.0f) -- 0 cents / phase 0 are already each
     // one's correct "no effect" value, so there's nothing to override
     // here the way frequencyInput needs.
+}
+
+void OscillatorNode::prepare (double newSampleRate, int newMaxBlockSize)
+{
+    Node::prepare (newSampleRate, newMaxBlockSize);
+    midiFrequency.setSize (1, juce::jmax (1, newMaxBlockSize), false, true, false);
 }
 
 void OscillatorNode::reset()
@@ -69,6 +76,20 @@ float OscillatorNode::centsToRatio (float cents) noexcept
 
 void OscillatorNode::process (const BlockContext& ctx)
 {
+    // Wired to a MIDI In: play its notes, through a context whose `midi`
+    // is that MIDI In's (filtered) state rather than the whole stream.
+    if (const auto* notes = midiInput.midiSource())
+    {
+        BlockContext local = ctx;
+        local.midi = notes;
+        render (local, true);
+        return;
+    }
+    render (ctx, false);
+}
+
+void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
+{
     // Published unconditionally, before anything else below might return
     // early, so the UI's live BPM-mode readout stays current even while
     // this oscillator happens to be silent (e.g. MIDI-follow with no note
@@ -88,9 +109,9 @@ void OscillatorNode::process (const BlockContext& ctx)
     // held) is the more flexible general answer once a proper envelope/
     // gate node exists; see the Roadmap in
     // docs/NOTES_BY_CLAUDE.md.
-    const bool trackingMidiNote =
-        frequencyInput.mode.load (std::memory_order_relaxed) == InputSourceMode::midi
-        && frequencyInput.midiType.load (std::memory_order_relaxed) == MidiSourceType::noteFrequencyHz;
+    const bool trackingMidiNote = notesFromSocket
+        || (frequencyInput.mode.load (std::memory_order_relaxed) == InputSourceMode::midi
+            && frequencyInput.midiType.load (std::memory_order_relaxed) == MidiSourceType::noteFrequencyHz);
     const bool noteCurrentlyHeld = ctx.midi != nullptr && ctx.midi->isNoteHeld();
 
     const Waveform w = getWaveform();
@@ -140,6 +161,12 @@ void OscillatorNode::process (const BlockContext& ctx)
     }
 
     const float* freqHz = frequencyInput.resolve (ctx);
+    if (notesFromSocket && ctx.midi != nullptr && midiFrequency.getNumSamples() >= ctx.numSamples)
+    {
+        // The note's frequency, exactly as Frequency set to follow MIDI gives it.
+        juce::FloatVectorOperations::fill (midiFrequency.getWritePointer (0), ctx.midi->getCurrentNoteFrequencyHz(), ctx.numSamples);
+        freqHz = midiFrequency.getReadPointer (0);
+    }
     float* out = audioOutput.buffer.getWritePointer (0);
 
     const double gateTarget = gateShouldBeOpen ? 1.0 : 0.0;

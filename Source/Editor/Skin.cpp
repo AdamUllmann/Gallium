@@ -165,6 +165,8 @@ std::optional<juce::Colour> Skin::colourNamed (juce::StringRef keyRef) const
 
 juce::Colour Skin::categoryColourFor (const juce::String& nodeName) const
 {
+    if (nodeName == "MIDI In")
+        return categories.io;
     if (nodeName == "Oscillator" || nodeName == "Sampler" || nodeName == "Random" || nodeName == "Envelope")
         return categories.source;
     if (nodeName == "Filter" || nodeName == "Delay" || nodeName == "Feedback")
@@ -437,6 +439,28 @@ void drawPortDot (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour
         g.fillPath (path);
         g.setColour (colour);
         g.strokePath (shapeFor (bounds.reduced (0.75f)), juce::PathStrokeType (1.5f));
+    }
+}
+
+void drawMidiSocket (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour colour, bool filled)
+{
+    const auto r = bounds.expanded (1.0f);
+    const float corner = 2.5f;
+    g.setColour (colour.withMultipliedAlpha (0.22f));
+    g.fillRoundedRectangle (r.expanded (2.0f), corner + 1.5f);
+    if (filled)
+    {
+        g.setColour (colour);
+        g.fillRoundedRectangle (r, corner);
+        g.setColour (get().colours.nodeBody.withMultipliedAlpha (0.85f));
+        g.fillEllipse (r.withSizeKeepingCentre (3.0f, 3.0f));
+    }
+    else
+    {
+        g.setColour (get().colours.nodeBody);
+        g.fillRoundedRectangle (r, corner);
+        g.setColour (colour);
+        g.drawRoundedRectangle (r.reduced (0.75f), corner, 1.5f);
     }
 }
 

@@ -54,27 +54,13 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     };
     addAndMakeVisible (waveBox);
 
-    const bool startsOnMidi = osc.frequencyInput.mode.load() == gallium::InputSourceMode::midi;
-    midiToggle.setButtonText ("Freq follows MIDI");
-    midiToggle.setToggleState (startsOnMidi, juce::dontSendNotification);
-    freqSlider.setEnabled (! startsOnMidi);
-    midiToggle.onClick = [this]
-    {
-        if (midiToggle.getToggleState())
-        {
-            osc.frequencyInput.macroSource = nullptr; // clear any stale macro attachment on the way to MIDI mode
-            osc.frequencyInput.midiType = gallium::MidiSourceType::noteFrequencyHz;
-            osc.frequencyInput.mode = gallium::InputSourceMode::midi;
-            freqSlider.setEnabled (false);
-        }
-        else
-        {
-            osc.frequencyInput.mode = gallium::InputSourceMode::constant;
-            freqSlider.setEnabled (true);
-        }
-        updateSize(); // polyToggle's own visibility depends on this same mode -- see layoutExtraContent()
-    };
-    addAndMakeVisible (midiToggle);
+    // Wired to a MIDI In, the note sets the frequency: the slider steps
+    // aside, and Poly appears. Wiring changes from the canvas, so watch for it.
+    playsMidi = isPlayingMidi();
+    freqSlider.setEnabled (! playsMidi);
+    if (playsMidi && osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
+        setSliderCaption (freqSlider, "Freq (set by MIDI)");
+    wiringWatch.startTimerHz (8);
 
     polyToggle.setButtonText ("Poly");
     polyToggle.setTooltip ("Hold more than one MIDI note at once and hear all of them -- see OscillatorNode.h for exactly what this does.");
@@ -213,7 +199,8 @@ void OscillatorNodeComponent::applyFrequencyModeToSlider()
     // again during this component's own construction (via the call at the
     // bottom of the constructor) can't destroy anything.
     freqSlider.setMacroLinkingAllowed (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz);
-    setSliderCaption (freqSlider, osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz ? "Freq" : "Rate");
+    setSliderCaption (freqSlider, osc.getFrequencyMode() != gallium::OscillatorNode::FrequencyMode::hz ? "Rate"
+                                  : isPlayingMidi() ? "Freq (set by MIDI)" : "Freq");
 
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
     {
@@ -273,17 +260,34 @@ void OscillatorNodeComponent::applySliderValueToNode()
         osc.frequencyInput.constantValue = (float) freqHz;
 }
 
+bool OscillatorNodeComponent::isPlayingMidi() const
+{
+    return osc.midiInput.mode.load() == gallium::InputSourceMode::connection
+        || osc.frequencyInput.mode.load() == gallium::InputSourceMode::midi; // a patch from before MIDI sockets
+}
+
+void OscillatorNodeComponent::checkWiring()
+{
+    const bool now = isPlayingMidi();
+    if (now == playsMidi)
+        return;
+    playsMidi = now;
+    freqSlider.setEnabled (! now);
+    if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
+        setSliderCaption (freqSlider, now ? "Freq (set by MIDI)" : "Freq");
+    updateSize(); // Poly shows only while it plays MIDI
+}
+
 int OscillatorNodeComponent::getExtraContentHeight() const
 {
     int height = 8 + 22 + 6   // frequency mode toggle
                 + sliderRowHeight + 6 // frequency slider
-                + 22 + 6      // waveform combo
-                + 20 + 6;     // midi toggle
+                + 22 + 6;     // waveform combo
 
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
         height += sliderRowHeight + 6; // detune slider -- see detuneSlider's own comment on why Hz-only
 
-    if (osc.frequencyInput.mode.load() == gallium::InputSourceMode::midi)
+    if (isPlayingMidi())
     {
         height += 20 + 6; // poly toggle
 
@@ -319,13 +323,10 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     waveBox.setBounds (area.removeFromTop (22));
     area.removeFromTop (6);
 
-    midiToggle.setBounds (area.removeFromTop (20));
-
-    const bool midiMode = osc.frequencyInput.mode.load() == gallium::InputSourceMode::midi;
+    const bool midiMode = isPlayingMidi();
     polyToggle.setVisible (midiMode);
     if (midiMode)
     {
-        area.removeFromTop (6);
         polyToggle.setBounds (area.removeFromTop (20));
 
         const bool polyOn = osc.getPolyMode();

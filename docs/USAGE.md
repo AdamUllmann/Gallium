@@ -34,8 +34,9 @@ through everything you can do with one.
 7. **Canvas** — where the nodes live.
 8. **Settings** — skins, zooming and other preferences (see [Settings](#settings)).
 
-A new instance starts with a single, unconnected Audio Out node, so it's
-silent until you build something.
+A new instance starts with a small synth that's ready to play: a MIDI In, an
+Oscillator and an Envelope, wired into Audio Out (see
+[Building a patch](#building-a-patch)). It's silent until you play a note.
 
 ## Building a patch
 
@@ -82,9 +83,16 @@ used as an LFO meters like sound). Anything else, such as a Math node, counts
 as a value when it holds steady or goes past +12 dB, and as sound otherwise.
 
 Your patch needs exactly one Audio Out, and it only makes sound once something
-is connected to its **Left** and **Right** inputs. To hear a first note: add an
-**Oscillator**, tick **Freq follows MIDI**, wire **Out** to both Audio Out
-inputs, and play a key.
+is connected to its **Left** and **Right** inputs. A new patch (**New**) starts
+as a small synth that's ready to play: a **MIDI In** wired to an **Oscillator**
+and an **Envelope**, multiplied together into Audio Out. Play a key and you'll
+hear it.
+
+**Two kinds of cable.** Most sockets are round and carry a sound or a value.
+**MIDI** sockets and outputs are square and purple, and carry notes: a MIDI
+cable only goes from a MIDI output into a MIDI socket. While you drag a cable,
+the sockets it can't plug into fade back, so it's always clear where it can go.
+See [Playing with MIDI](#playing-with-midi).
 
 ## Setting inputs
 
@@ -92,7 +100,8 @@ Every input on every node can be driven in one of four ways:
 
 - **A value** — drag the slider on the node, or type a number into its box.
 - **A cable** — connect another node's output. A connected input ignores its slider.
-- **MIDI** — see [Playing with MIDI](#playing-with-midi).
+- **MIDI** — a MIDI In's values (velocity, mod wheel...) are outputs like any
+  other: see [Playing with MIDI](#playing-with-midi).
 - **A macro** — see [Macros](#macros-and-daw-automation).
 
 A slider or knob whose range runs from negative to positive (Feedback, Detune,
@@ -109,7 +118,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square or triangle. **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. |
+| **Oscillator** | Sine, saw, square or triangle. **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. Wire its **MIDI** socket to play notes. |
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph on the node shows its response. |
@@ -118,6 +127,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Feedback** | A delay with its own feedback built in — an echo in one node. **Feedback** is limited to ±0.98 so it can never run away. |
 | **Random** | White noise: a new random value from −1 to 1 every sample. |
 | **Envelope** | An ADSR envelope: a 0–1 signal that rises when a note starts and falls away when it ends. See [Envelope](#envelope). |
+| **MIDI In** | Brings notes from your keyboard or DAW into the patch, for any node with a MIDI socket. See [Playing with MIDI](#playing-with-midi). |
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
 | **Audio Input** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
 | **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
@@ -129,23 +139,70 @@ keep a **Math** multiply (or a Volume macro) before Audio Out.
 
 ## Playing with MIDI
 
-- **Oscillator → Freq follows MIDI** plays the pitch of the key you hold.
-  Tick **Poly** as well to play chords (up to 8 notes per oscillator).
-- **Unison** — stack several Poly oscillators playing the same notes, each with
-  a different **Detune** (say −12, 0, +12 cents), and add them together with
-  Math nodes. To stop the copies lining up into a flanging sound, give each one
-  a random starting phase: **Random → Range (0 to 1) → Phase**.
-- **Sampler → Follow MIDI** triggers and transposes a sample from the keyboard
-  (see [Sampler](#sampler)).
-- **Envelope → Follow MIDI** (on by default) starts an envelope with each note
-  and releases it when you let go (see [Envelope](#envelope)).
+![MIDI In nodes splitting the keyboard between an oscillator and a sampler](images/midi.png)
 
-Other MIDI sources are available from the [text view](#text-view), by setting
-an input to one of these values instead of a number:
+Notes reach a patch through a **MIDI In** node. Its purple **MIDI** output
+connects to the **MIDI socket** of any node that plays notes, and that node
+then plays whatever the MIDI In hears:
+
+| Node | With its MIDI socket wired |
+|---|---|
+| **Oscillator** | Plays the note's pitch, with pitch bend, and goes silent when no key is held. Its Frequency slider is set aside. Tick **Poly** to play chords (up to 8 notes). |
+| **Sampler** | Plays the sample transposed to each key (middle C plays it as recorded). See [Sampler](#sampler). |
+| **Envelope** | Starts with each note and releases when you let go. See [Envelope](#envelope). |
+| **Subgraph** | Passes the notes to the MIDI sockets inside, through a MIDI Graph Input. See [Subgraphs](#subgraphs). |
+
+A node whose MIDI socket isn't wired ignores MIDI entirely: an Oscillator just
+plays its Frequency, a Sampler plays from its Play button. So the cables always
+show what plays what.
+
+**Wiring up**: drag from the MIDI In's output to a socket, like any cable. Or
+click an empty MIDI socket to pick a MIDI In from a menu, or add a new one
+there. A node you add to a patch with exactly one MIDI In is wired to it
+straight away.
+
+**What a MIDI In listens to**:
+
+- **Channel**: all, or just one (1–16), to play different parts from different
+  DAW tracks or keyboard zones.
+- **Notes**: the range of keys it passes on. Drag the purple handles on the key
+  strip (double-click it for every key), or click **Learn** and play the lowest
+  key, then the highest.
+- **Transpose**: shifts every note by this many semitones (12 = an octave).
+
+Use several MIDI In nodes to **split** the keyboard (a bass oscillator on the
+low keys, a sampler on the rest, as above) or to **layer** two sounds on the
+same keys, an octave apart. Changing a MIDI In's settings while you hold a note
+never leaves a note stuck: a note always ends as the note it started as.
+
+**Values**: tick **Show values** and the MIDI In gets these outputs, ordinary
+signals you can wire into anything, a Math node, a Range, a filter's cutoff:
+
+| Output | Gives |
+|---|---|
+| **Pitch** | The note's frequency in Hz, with pitch bend |
+| **Gate** | 1 while a key is held, 0 otherwise |
+| **Velocity** | How hard the note was played, 0–1 |
+| **Note** | The note number, 0–127 (middle C is 60) |
+| **Bend** | Pitch bend, in semitones |
+| **Mod Wheel** | The mod wheel, 0–1 |
+| **Pressure** | Channel pressure (aftertouch), 0–1 |
+| **CC** | The controller number chosen next to Show values (74 to start with), 0–1 |
+
+For example, **Velocity** into a Math multiply after the oscillator makes notes
+louder the harder you play, and **Mod Wheel** into a **Range** (Min 200, Max
+8000) into a filter's **Cutoff** opens the filter as you push the wheel. These
+follow the most recent note held; Pitch, Note and Velocity keep the last note's
+value after you let go, so a release isn't cut short. While any value is wired,
+**Show values** stays ticked.
+
+**Patches from earlier versions**, which followed MIDI with tick boxes
+("Freq follows MIDI", "Follow MIDI"), are wired up to a MIDI In automatically
+when opened, and sound the same. Inputs set to a MIDI value in the
+[text view](#text-view) still work too:
 
 | Value | Gives |
 |---|---|
-| `"midi"` | The held note's frequency in Hz |
 | `"midi:note"` | The held note number, 0–127 |
 | `"midi:velocity"` | Velocity, 0–1 |
 | `"midi:pitchbend"` | Pitch bend in semitones |
@@ -153,9 +210,8 @@ an input to one of these values instead of a number:
 | `"midi:pressure"` | Channel pressure, 0–1 |
 | `"midi:cc74"` | Any controller number, 0–1 |
 
-For example, `"b": "midi:velocity"` on a Math multiply makes a node respond to
-how hard you play. Only the Oscillator's and Sampler's Poly modes are
-polyphonic; everything else follows the most recent note.
+They read every note from every channel, so a MIDI In's value outputs are the
+better choice in new patches.
 
 ## Getting audio in
 
@@ -242,8 +298,8 @@ unless the playhead ends up outside them: past a new Start it jumps to Start,
 and past a new End it loops back round (or stops, without Loop). When nothing is playing, dragging the waveform moves the node
 as usual.
 
-To play it from the keyboard, tick **Follow MIDI**. Middle C plays it at normal
-speed and other keys transpose it. Then:
+To play it from the keyboard, wire its **MIDI** socket to a MIDI In. Middle C
+plays it at normal speed and other keys transpose it. Then:
 
 - **Poly** — each key gets its own copy, so you can play chords.
 - **Only while held** — the sample stops when you let go of the key.
@@ -283,12 +339,12 @@ it is while it plays:
 Times go from 0 to 20 seconds. Decay and Release ease out, quick at first and
 then settling, the way most synths' envelopes do.
 
-**What starts it:** with **Follow MIDI** ticked (the default), any MIDI note.
-Each new note restarts it from wherever it is, so playing quickly never clicks
-back down to 0. To trigger it from something else, connect a signal to
-**Gate**: it counts as a note held for as long as that signal is sounding, so
-an oscillator, a sampler or the audio input can all trigger it. Both can be
-used at once.
+**What starts it:** wire its **MIDI** socket to a MIDI In, and every note
+starts it. Each new note restarts it from wherever it is, so playing quickly
+never clicks back down to 0. To trigger it from something else, connect a
+signal to **Gate**: it counts as a note held for as long as that signal is
+sounding, so an oscillator, a sampler or the audio input can all trigger it.
+Both can be used at once.
 
 ## Visualizer
 
@@ -327,11 +383,13 @@ A patch looks like this:
 ```json
 {
   "nodes": [
-    { "id": "osc-1", "type": "Oscillator", "properties": { "waveform": "saw", "frequency": "midi", "poly": true } },
+    { "id": "midi-1", "type": "MidiIn", "properties": { "channel": 0, "low": 0, "high": 127, "transpose": 0 } },
+    { "id": "osc-1", "type": "Oscillator", "properties": { "waveform": "saw", "poly": true } },
     { "id": "filter-1", "type": "Filter", "properties": { "filtertype": "lowpass", "cutoff": 1200, "resonance": 1.5 } },
     { "id": "out-1", "type": "AudioOutput" }
   ],
   "connections": [
+    { "from": "midi-1.MIDI", "to": "osc-1.MIDI" },
     { "from": "osc-1.Out", "to": "filter-1.Audio In" },
     { "from": "filter-1.Out", "to": "out-1.Left" },
     { "from": "filter-1.Out", "to": "out-1.Right" }
@@ -345,6 +403,9 @@ A patch looks like this:
 
 Any input can be set in `properties` by its name in lowercase without spaces
 (`"Audio In"` becomes `audioin`), to a number or one of the MIDI values above.
+A MIDI socket is only ever connected, like `"midi-1.MIDI"` to `"osc-1.MIDI"`
+above; connecting a MIDI output anywhere else (or anything else to a MIDI
+socket) is reported as a mistake.
 The full list of node properties is in the
 [development notes](NOTES_BY_CLAUDE.md#node-types-and-their-properties).
 
@@ -373,7 +434,10 @@ build it.
 **Inputs, outputs and knobs** come from inside the graph:
 
 - each **Graph Input** node becomes an input on the subgraph node, named by its
-  **Name** box, with **Default** as its value when nothing is plugged in;
+  **Name** box, with **Default** as its value when nothing is plugged in. Set
+  its **Carries** to **MIDI** and it becomes a MIDI socket instead: wire a MIDI
+  In to it outside, and the Graph Input passes those notes to the MIDI sockets
+  inside, so a subgraph can be a whole instrument;
 - each **Graph Output** node becomes an output;
 - each **macro** inside becomes a knob on the node, in the macro's colour.
   Turn it, wire a signal into its dot, or attach a macro from the outer graph.

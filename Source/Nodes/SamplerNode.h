@@ -161,10 +161,10 @@ public:
 
     std::atomic<bool> loop { false };
 
-    // See this class's own header comment on what MIDI adds. Off by
-    // default -- until checked, this node behaves exactly like a plain,
-    // MIDI-oblivious sample player driven only by Speed and the manual
-    // Play/Stop buttons.
+    // Patches saved before MIDI sockets turned MIDI on with this switch
+    // (the text format's "midi": true). Loading one wires the MIDI socket
+    // up instead and clears this (MidiMigration); while it's set the
+    // Sampler still follows the whole MIDI stream, as it used to.
     std::atomic<bool> followMidiPitch { false };
 
     // Only ever does anything while followMidiPitch is also on -- same
@@ -217,6 +217,11 @@ public:
     // transition here instead.
     static constexpr double gateRampSeconds = 0.001;
 
+    // Plays, transposes and (with Poly) layers the notes of whatever MIDI
+    // In it's wired to -- what "MIDI" means everywhere in this class's
+    // comment. Unwired, the Sampler ignores MIDI and plays only from its
+    // Play button.
+    InputPort& midiInput;
     InputPort& speedInput;
 
     // Together, define the region of the file this node treats as "the
