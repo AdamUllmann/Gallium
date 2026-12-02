@@ -70,6 +70,17 @@ public:
     /** Rebuilds everything from the project (staying in the same graph if it still exists) and switches to Node mode -- for any change this panel didn't make itself (a host state restore -- see PluginProcessor::setStateInformation()). */
     void refreshFromGraph();
 
+    /** After an undo or redo: rebuilds the graph on screen from the project,
+        keeping the zoom and position of every graph and staying in the
+        same subgraph (or the nearest one that still exists), and shows
+        `status` ("Undo: Moved Filter"). */
+    void refreshAfterUndo (const juce::String& status);
+
+    /** True while something on top takes the keyboard -- a confirmation,
+        Settings, or the text view (which has its own undo) -- so Ctrl+Z
+        is left alone. */
+    bool isShowingOverlayOrText() const;
+
     /** Opens the graph at `path` (or the nearest ancestor of it that still exists). */
     void showGraph (const gallium::GraphPath& path);
 

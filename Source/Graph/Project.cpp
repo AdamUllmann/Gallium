@@ -614,6 +614,40 @@ juce::var Project::toBundleVar()
     return juce::var (bundle.get());
 }
 
+juce::String Project::toUndoSnapshotText() const
+{
+    // What syncDrafts() would write, without writing it.
+    std::map<juce::String, juce::var> liveDrafts;
+    forEachSubgraphNode (root, [this, &liveDrafts] (SubgraphNode& s)
+    {
+        if (auto* def = library.find (s.getDefinitionId()); def != nullptr && def->draft)
+            liveDrafts[def->id] = graphStateToVar (s.getInnerGraph());
+    });
+
+    juce::DynamicObject::Ptr graphs = new juce::DynamicObject();
+    for (auto& [id, def] : library.getAll())
+    {
+        if (const auto it = liveDrafts.find (id); it != liveDrafts.end())
+        {
+            auto copy = def;
+            copy.content = it->second;
+            graphs->setProperty (id, makeGraphFileVar (copy));
+        }
+        else
+        {
+            graphs->setProperty (id, makeGraphFileVar (def));
+        }
+    }
+
+    juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
+    bundle->setProperty ("format", "gallium-project");
+    bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("name", rootName);
+    bundle->setProperty ("root", withMeta (graphStateToVar (root), "main", rootName));
+    bundle->setProperty ("graphs", juce::var (graphs.get()));
+    return juce::JSON::toString (juce::var (bundle.get()), true);
+}
+
 juce::String Project::toHostStateText()
 {
     return juce::JSON::toString (toBundleVar());

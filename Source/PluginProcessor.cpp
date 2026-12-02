@@ -2,6 +2,9 @@
 #include "PluginEditor.h"
 #include "Graph/GraphState.h"
 #include "Graph/DefaultPatch.h"
+#include "Graph/GraphText.h"
+
+#include <algorithm>
 
 namespace
 {
@@ -192,11 +195,28 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     juce::MemoryInputStream stream (data, (size_t) sizeInBytes, false);
     const juce::String json = stream.readString();
 
+    if (! loadProjectText (json))
+        return;
+
+    // A different patch: nothing from the old one to undo back to.
+    undoHistory.reset (project.toUndoSnapshotText());
+
+    // If the editor happens to already be open (loading a different
+    // preset into a running instance, not the more common "restored
+    // before the UI was ever shown" case), bring its canvas/macro toolbar
+    // in sync with the graph that was just swapped in underneath it --
+    // see GalliumAudioProcessorEditor::refreshFromGraph()'s own comment.
+    if (auto* editor = dynamic_cast<GalliumAudioProcessorEditor*> (getActiveEditor()))
+        editor->refreshFromGraph();
+}
+
+bool GalliumAudioProcessor::loadProjectText (const juce::String& json)
+{
     // Accepts both the project bundle and a plain graph saved by a version
     // of Gallium from before subgraphs existed.
     auto parsed = gallium::Project::load (json, juce::File());
     if (! parsed.success)
-        return; // corrupt or foreign state -- leave the current graph untouched rather than half-apply it
+        return false; // corrupt or foreign state -- leave the current graph untouched rather than half-apply it
 
     // Before graph.clear() below destroys the current macros: clears
     // every slot in the pool first, so the audio thread's own
@@ -233,14 +253,129 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     // instance, where this is the only thing that makes the audio engine
     // pick up the change at all.
     notifyGraphChanged();
+    return true;
+}
 
-    // If the editor happens to already be open (loading a different
-    // preset into a running instance, not the more common "restored
-    // before the UI was ever shown" case), bring its canvas/macro toolbar
-    // in sync with the graph that was just swapped in underneath it --
-    // see GalliumAudioProcessorEditor::refreshFromGraph()'s own comment.
-    if (auto* editor = dynamic_cast<GalliumAudioProcessorEditor*> (getActiveEditor()))
-        editor->refreshFromGraph();
+bool GalliumAudioProcessor::restoreUndoSnapshot (const juce::String& currentSnapshot, const juce::String& snapshot)
+{
+    if (applyInPlace (juce::JSON::parse (currentSnapshot), juce::JSON::parse (snapshot)))
+    {
+        notifyGraphChanged();
+        return true;
+    }
+
+    return loadProjectText (snapshot);
+}
+
+namespace
+{
+    juce::String varText (const juce::var& v) { return juce::JSON::toString (v, true); }
+
+    /** `graph` with `drop` keys removed from it, as text -- to compare the rest. */
+    juce::String withoutKeys (const juce::var& graph, std::initializer_list<const char*> drop)
+    {
+        juce::DynamicObject::Ptr copy = new juce::DynamicObject();
+        if (auto* obj = graph.getDynamicObject())
+            for (auto& p : obj->getProperties())
+                if (std::none_of (drop.begin(), drop.end(), [&p] (const char* k) { return p.name.toString() == k; }))
+                    copy->setProperty (p.name, p.value);
+        return varText (juce::var (copy.get()));
+    }
+}
+
+bool GalliumAudioProcessor::applyInPlace (const juce::var& from, const juce::var& to)
+{
+    // Only when nothing but node settings, node positions/sizes and macro
+    // values changed: same nodes (same ids and types, same order), same
+    // cables, same macros and links, same subgraph library. Otherwise the
+    // caller reloads the project.
+    const auto rootFrom = from.getProperty ("root", juce::var());
+    const auto rootTo = to.getProperty ("root", juce::var());
+    if (! rootFrom.isObject() || ! rootTo.isObject())
+        return false;
+
+    if (withoutKeys (from, { "root" }) != withoutKeys (to, { "root" })
+        || withoutKeys (rootFrom, { "nodes", "macros" }) != withoutKeys (rootTo, { "nodes", "macros" }))
+        return false;
+
+    // Macros: only their values may differ.
+    const auto macrosFrom = rootFrom.getProperty ("macros", juce::var());
+    const auto macrosTo = rootTo.getProperty ("macros", juce::var());
+    const int numMacros = macrosTo.isArray() ? macrosTo.size() : 0;
+    if ((macrosFrom.isArray() ? macrosFrom.size() : 0) != numMacros)
+        return false;
+    for (int i = 0; i < numMacros; ++i)
+    {
+        if (withoutKeys (macrosFrom[i], { "value" }) != withoutKeys (macrosTo[i], { "value" })
+            || graph.findMacro (macrosTo[i].getProperty ("id", juce::var()).toString()) == nullptr)
+            return false;
+    }
+
+    // Nodes: work out every change before making any.
+    const auto* nodesFrom = rootFrom.getProperty ("nodes", juce::var()).getArray();
+    const auto* nodesTo = rootTo.getProperty ("nodes", juce::var()).getArray();
+    if (nodesFrom == nullptr || nodesTo == nullptr || nodesFrom->size() != nodesTo->size())
+        return false;
+
+    struct Change { gallium::Node* node; juce::var target; juce::DynamicObject::Ptr props; };
+    std::vector<Change> changes;
+
+    for (int i = 0; i < nodesTo->size(); ++i)
+    {
+        const auto& a = nodesFrom->getReference (i);
+        const auto& b = nodesTo->getReference (i);
+        if (withoutKeys (a, { "x", "y", "editorwidth", "editorheight", "properties" })
+            != withoutKeys (b, { "x", "y", "editorwidth", "editorheight", "properties" }))
+            return false;
+
+        auto* node = graph.findNode (b.getProperty ("id", juce::var()).toString());
+        if (node == nullptr)
+            return false;
+
+        // Only the settings that changed are applied, so nothing else is
+        // touched (a Sampler doesn't reload its sample, say). A setting
+        // that's gone, rather than changed, needs the full reload.
+        juce::DynamicObject::Ptr props = new juce::DynamicObject();
+        const auto pa = a.getProperty ("properties", juce::var());
+        const auto pb = b.getProperty ("properties", juce::var());
+        if (auto* objA = pa.getDynamicObject())
+            for (auto& p : objA->getProperties())
+                if (! pb.hasProperty (p.name))
+                    return false;
+        if (auto* objB = pb.getDynamicObject())
+            for (auto& p : objB->getProperties())
+                if (! pa.hasProperty (p.name) || varText (pa[p.name]) != varText (p.value))
+                    props->setProperty (p.name, p.value);
+
+        changes.push_back ({ node, b, props });
+    }
+
+    for (auto& c : changes)
+    {
+        if (! c.props->getProperties().isEmpty())
+        {
+            juce::String error;
+            if (! gallium::applyNodeProperties (*c.node, juce::var (c.props.get()), error))
+                return false; // the caller's full reload puts everything right
+        }
+
+        c.node->editorPosition = { (float) (double) c.target.getProperty ("x", 0.0), (float) (double) c.target.getProperty ("y", 0.0) };
+        c.node->editorWidth = (float) (double) c.target.getProperty ("editorwidth", 0.0);
+        c.node->editorHeight = (float) (double) c.target.getProperty ("editorheight", 0.0);
+    }
+
+    for (int i = 0; i < numMacros; ++i)
+    {
+        auto* macro = graph.findMacro (macrosTo[i].getProperty ("id", juce::var()).toString());
+        const float value = (float) (double) macrosTo[i].getProperty ("value", 0.0);
+        if (macro->value.load() == value)
+            continue;
+        macro->value = value;
+        if (macro->hostSlot >= 0)
+            macroParameterPool.setValueFromUI (macro->hostSlot, value); // tells the host too
+    }
+
+    return true;
 }
 
 // This creates new instances of the plugin.

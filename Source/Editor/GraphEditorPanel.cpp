@@ -9,6 +9,16 @@
 namespace gallium::editor
 {
 
+namespace
+{
+    // Delete confirmations say how to take it back.
+   #if JUCE_MAC
+    const juce::String undoHint = "Cmd+Z undoes it.";
+   #else
+    const juce::String undoHint = "Ctrl+Z undoes it.";
+   #endif
+}
+
 // ---------------------------------------------------------------------------
 // Breadcrumb: "Main > Filter Bank > Band", each segment clickable.
 
@@ -298,6 +308,20 @@ void GraphEditorPanel::refreshFromGraph()
     showGraph (currentPath);
 }
 
+void GraphEditorPanel::refreshAfterUndo (const juce::String& status)
+{
+    showGraph (currentPath); // saves this graph's view first, then puts it back
+    breadcrumb->update();
+    explorer.refresh();
+    resized();
+    setStatus (status);
+}
+
+bool GraphEditorPanel::isShowingOverlayOrText() const
+{
+    return confirmOverlay.isVisible() || settingsPanel.isVisible() || textEditor.isVisible();
+}
+
 // -- Edits ----------------------------------------------------------------------
 
 void GraphEditorPanel::handleGraphEdited()
@@ -507,8 +531,8 @@ void GraphEditorPanel::requestDeleteMacro (const juce::String& macroId, const ju
     confirmOverlay.show (
         "Delete macro \"" + macroName + "\"?",
         isInSubgraph()
-            ? "Every parameter attached to it reverts to its own plain value, and its knob disappears from this graph's Subgraph node (along with anything wired into it). This can't be undone."
-            : "Every parameter currently attached to this macro reverts to its own plain constant value and default colour. This can't be undone.",
+            ? "Every parameter attached to it reverts to its own plain value, and its knob disappears from this graph's Subgraph node (along with anything wired into it). " + undoHint
+            : "Every parameter currently attached to this macro reverts to its own plain constant value and default colour. " + undoHint,
         "Delete",
         deleteIt);
 }
@@ -518,14 +542,14 @@ void GraphEditorPanel::requestDeleteNode (const juce::String& nodeId, const juce
     pendingNodeDeleteId = nodeId;
 
     juce::String title = nodeName;
-    juce::String detail = "Every connection to or from this node is removed along with it. This can't be undone.";
+    juce::String detail = "Every connection to or from this node is removed along with it. " + undoHint;
 
     if (auto* sub = dynamic_cast<gallium::SubgraphNode*> (currentGraph().findNode (nodeId)))
     {
         title = project.getDisplayName ([&] { auto p = currentPath; p.add (sub->id); return p; }());
         const auto* def = project.getLibrary().find (sub->getDefinitionId());
         if (def != nullptr && def->draft)
-            detail = "This graph isn't saved, so its contents are deleted along with the node. Every connection to or from it is removed too. This can't be undone.";
+            detail = "This graph isn't saved, so its contents are deleted along with the node. Every connection to or from it is removed too. " + undoHint;
         else
             detail = "The saved graph stays in the project (Saved Graphs in the explorer); only this node and its connections are removed.";
     }
@@ -689,7 +713,7 @@ void GraphEditorPanel::requestNew()
 {
     confirmOverlay.show (
         "Start a new, empty project?",
-        "This replaces the entire project -- every graph in it -- with a single Audio Out node. Any unsaved work will be lost. This can't be undone.",
+        "This replaces the entire project -- every graph in it -- with a single Audio Out node. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
         "New",
         [this] (bool confirmed)
         {
@@ -722,7 +746,7 @@ void GraphEditorPanel::requestLoad()
 {
     confirmOverlay.show (
         "Load a different project?",
-        "This replaces the entire project with whatever's in the file you pick -- a project file, a project folder's project.json, a single graph, or an older patch. Any unsaved work will be lost. This can't be undone.",
+        "This replaces the entire project with whatever's in the file you pick -- a project file, a project folder's project.json, a single graph, or an older patch. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
         "Load",
         [this] (bool confirmed)
         {
@@ -977,7 +1001,7 @@ void GraphEditorPanel::requestSaveGraph (const gallium::GraphPath& path)
 void GraphEditorPanel::requestRevert (const gallium::GraphPath& path)
 {
     confirmOverlay.show ("Revert to the saved graph?",
-        "Every change made to this copy of \"" + project.getDisplayName (path) + "\" is thrown away, and the node is linked to the saved graph again. This can't be undone.",
+        "Every change made to this copy of \"" + project.getDisplayName (path) + "\" is thrown away, and the node is linked to the saved graph again. " + undoHint,
         "Revert",
         [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path] (bool confirmed)
         {
@@ -1091,7 +1115,7 @@ void GraphEditorPanel::requestDeleteSavedGraph (const juce::String& definitionId
         return;
 
     confirmOverlay.show ("Delete saved graph \"" + def->name + "\"?",
-        "It's removed from this project's saved graphs. Nothing uses it, so no node changes. This can't be undone.",
+        "It's removed from this project's saved graphs. Nothing uses it, so no node changes. " + undoHint,
         "Delete",
         [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), definitionId] (bool confirmed)
         {

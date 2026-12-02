@@ -16,7 +16,8 @@
     Editor/OscillatorNodeComponent for the pattern).
 */
 class GalliumAudioProcessorEditor : public juce::AudioProcessorEditor,
-                                    private juce::ChangeListener
+                                    private juce::ChangeListener,
+                                    private juce::Timer
 {
 public:
     explicit GalliumAudioProcessorEditor (GalliumAudioProcessor&);
@@ -33,11 +34,35 @@ public:
         GraphEditorPanel itself. */
     void refreshFromGraph() { graphEditorPanel.refreshFromGraph(); }
 
+    /** Ctrl+Z undoes, Ctrl+Shift+Z redoes (Cmd on a Mac) -- see Graph/UndoHistory.h. */
+    bool keyPressed (const juce::KeyPress&) override;
+    void undo();
+    void redo();
+
 private:
     /** The skin changed (picked in Settings, or its file was edited): redraw
         everything with it. Or a setting changed: show or hide tooltips. */
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void updateTooltipWindow();
+
+    // Undo recording: a few times a second, hand the project's current
+    // state to the processor's UndoHistory -- except mid-gesture, so a
+    // whole drag is one step.
+    void timerCallback() override;
+    void observeForUndo (bool settleNow);
+    void stepHistory (bool forward);
+
+    // Clicks anywhere in this window, watched through the desktop's global
+    // mouse listener: they tell a macro knob turn (recorded) from host
+    // automation (not) -- see UndoHistory::observe().
+    struct ClickWatcher : juce::MouseListener
+    {
+        explicit ClickWatcher (GalliumAudioProcessorEditor& e) : editor (e) {}
+        void mouseDown (const juce::MouseEvent&) override;
+        GalliumAudioProcessorEditor& editor;
+    };
+    ClickWatcher clickWatcher { *this };
+    bool clickedSinceLastLook = false;
 
     GalliumAudioProcessor& processor;
 

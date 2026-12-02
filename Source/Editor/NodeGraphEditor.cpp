@@ -213,13 +213,16 @@ void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
 
 bool NodeGraphEditor::keyPressed (const juce::KeyPress& key)
 {
-    if (key.getModifiers().isCommandDown() && key.isKeyCode ('C'))
+    // Linux reports Ctrl+C as 'c', other systems as 'C'.
+    const int code = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode());
+
+    if (key.getModifiers().isCommandDown() && code == 'C')
     {
         canvas.copySelectedToClipboard();
         return true;
     }
 
-    if (key.getModifiers().isCommandDown() && key.isKeyCode ('V'))
+    if (key.getModifiers().isCommandDown() && code == 'V')
     {
         // Pastes centred on wherever the middle of the current view
         // happens to be, not literally under the mouse -- simpler, and

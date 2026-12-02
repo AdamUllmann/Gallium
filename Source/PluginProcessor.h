@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "Graph/UndoHistory.h"
 
 #include "Graph/GraphEngine.h"
 #include "Graph/NodeGraph.h"
@@ -93,8 +94,23 @@ public:
         safe to call concurrently with audio processing. */
     void notifyGraphChanged();
 
+    /** Undo and redo for the patch -- see Graph/UndoHistory.h. Kept here, not
+        in the editor, so closing and reopening the window keeps it. */
+    gallium::UndoHistory undoHistory;
+
+    /** Puts the project back to `snapshot` (from Project::toUndoSnapshotText()),
+        for undo and redo. When only node settings, positions and macro values
+        differ from `currentSnapshot` -- most edits -- they're changed in
+        place, so notes keep ringing; anything bigger reloads the whole
+        project. Doesn't touch the editor: the caller refreshes it. */
+    bool restoreUndoSnapshot (const juce::String& currentSnapshot, const juce::String& snapshot);
+
 private:
     void buildDefaultPatch();
+
+    /** Replaces the whole project with one loaded from `json`. False (and nothing changed) if it can't be read. */
+    bool loadProjectText (const juce::String& json);
+    bool applyInPlace (const juce::var& from, const juce::var& to);
     void updateTransport();
 
     gallium::GraphEngine engine;

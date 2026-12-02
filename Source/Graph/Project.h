@@ -213,6 +213,12 @@ public:
     /** What the plugin stores in the host's session: the bundle, as text. */
     juce::String toHostStateText();
 
+    /** The project as it is right now, in the same bundle format as
+        toHostStateText(), for undo (see UndoHistory.h). Unlike that, it
+        changes nothing: drafts are read from their live Subgraph nodes
+        without being written back, and unused drafts are kept. */
+    juce::String toUndoSnapshotText() const;
+
 private:
     template <typename Fn>
     void forEachSubgraphNode (const NodeGraph& graph, Fn&& fn) const;

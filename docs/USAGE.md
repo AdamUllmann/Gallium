@@ -52,10 +52,22 @@ Oscillator and an Envelope, wired into Audio Out (see
 | Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. |
 | Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
 | Delete a node | Click the **x** on its title bar and confirm. |
+| Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS). |
 | Pan / zoom | Drag empty canvas / scroll the mouse wheel. |
 
-There's no undo, which is why deleting asks first (you can turn that off in
-[Settings](#settings)).
+Undo covers every change to the patch: nodes added, moved or deleted, cables,
+knobs and settings, macros, waveforms, voice boxes, edits inside subgraphs, and
+even New and Load. The line at the top right says what each undo or redo did
+("Undo: Moved Filter"). A whole drag is one step, and so is a burst of typing or
+a spin of the mouse wheel. The history lasts until the plugin is reloaded, even
+if you close the window, and keeps the last 200 steps. Host automation of
+macros isn't recorded, so playing back automation never fills it up.
+
+In the text view, and in any box you're typing in, Ctrl+Z undoes your typing
+instead. Some DAWs keep keys like Ctrl+Z for themselves, so if it does
+nothing, check your DAW's option for sending keys to plugins.
+
+Deleting still asks first; you can turn that off in [Settings](#settings).
 
 Cables light up while they carry a signal, with dots travelling from the
 output to the input, and fade back when it stops, so you can follow what's

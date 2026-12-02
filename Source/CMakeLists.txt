@@ -99,6 +99,8 @@ target_sources(Gallium
         Graph/NodeTypes.cpp
         Graph/NodeTypes.h
         Graph/Project.cpp
+        Graph/UndoHistory.cpp
+        Graph/UndoHistory.h
         Graph/Project.h
         Graph/RenderSequence.h
         Graph/TempoSync.cpp
