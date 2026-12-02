@@ -312,7 +312,7 @@ public:
     InputPort& volumeInput;
 
     /** Its own copy of a Volume envelope is still releasing. */
-    bool isStillSounding() const noexcept override { return monoEnvStage != EnvelopeNode::Stage::idle; }
+    bool isStillSounding() const noexcept override { return monoEnv.stage != EnvelopeNode::Stage::idle; }
 
     OutputPort& audioOutput;
 
@@ -389,8 +389,7 @@ private:
     double gateEnvelope = 0.0;
 
     // The single (non-Poly) voice's copy of the Volume envelope.
-    EnvelopeNode::Stage monoEnvStage = EnvelopeNode::Stage::idle;
-    float monoEnvLevel = 0.0f;
+    EnvelopeNode::State monoEnv;
     float monoEnvFrequency = 440.0f; // the note's, kept through its release
     bool monoWasHeld = false;
     int monoLastNote = -1;
@@ -411,8 +410,7 @@ private:
         double phase = 0.0;
         uint64_t assignedAtCounter = 0;
         double gateEnvelope = 0.0;
-        EnvelopeNode::Stage envStage = EnvelopeNode::Stage::idle; // its copy of the Volume envelope
-        float envLevel = 0.0f;
+        EnvelopeNode::State env; // its copy of the Volume envelope
         bool envRetrigger = false;
     };
     std::array<Voice, (size_t) maxPolyVoices> voices;

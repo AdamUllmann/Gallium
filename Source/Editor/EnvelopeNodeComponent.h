@@ -8,11 +8,25 @@ namespace gallium::editor
 {
 
 /**
-    Draws an Envelope node's shape from its Attack, Decay, Sustain and
-    Release sliders, with a dot riding along it while it plays. Each
-    stage's width follows the square root of its time, so a short attack
-    next to a long release still shows up; the sustain section is a fixed
-    width, since it lasts as long as the note is held.
+    An Envelope node's shape, drawn to scale and edited by dragging, like
+    Serum's envelope:
+      - the peak point sets Attack (left/right);
+      - the next point sets Decay (left/right) and Sustain (up/down);
+      - the end point sets Release (left/right);
+      - the small handle halfway along each stage bends its curve (up/down).
+    Shift-drag for fine steps; double-click a point or handle to set it
+    back to its default. A point whose value comes from a cable or a macro
+    can't be dragged (it's drawn dimmed).
+
+    Time runs left to right on one scale -- the grid is labelled -- so each
+    point sits at its real time: the peak at Attack, the sustain point at
+    Attack + Decay, the end at Attack + Decay + Release (the time held at
+    Sustain isn't drawn; it lasts as long as the note). The scale fits
+    itself to the envelope whenever you aren't dragging. A dot rides
+    along the curve while it plays.
+
+    Clicks anywhere else on it go to the node, so dragging there moves the
+    node as usual.
 */
 class EnvelopeDisplay : public juce::Component, private juce::Timer
 {
@@ -22,12 +36,39 @@ public:
     ~EnvelopeDisplay() override;
 
     void paint (juce::Graphics&) override;
+    bool hitTest (int x, int y) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
 
 private:
+    enum class Handle { none, attack, decay, release, attackCurve, decayCurve, releaseCurve };
+
     void timerCallback() override;
 
-    /** The curve's corner points: start, peak, sustain start, sustain end, end. */
-    std::array<juce::Point<float>, 5> cornerPoints (juce::Rectangle<float> area) const;
+    juce::Rectangle<float> plotArea() const;
+    float xForMs (double ms) const;
+    float yForLevel (float level) const;
+
+    /** The curve's corner points: start, peak, sustain, end. */
+    std::array<juce::Point<float>, 4> cornerPoints() const;
+
+    /** A point on a stage's curve (stage 0 attack, 1 decay, 2 release), `p` 0 - 1 along it. */
+    juce::Point<float> pointOnStage (int stage, float p) const;
+
+    juce::Point<float> handlePosition (Handle) const;
+    Handle handleAt (juce::Point<float>) const;
+    bool isEditable (Handle) const;
+    juce::String describe (Handle) const;
+
+    /** A time scale that fits the envelope, ending on a round number. */
+    void fitView();
+
+    float curveFor (Handle) const;
+    void setCurve (Handle, float value);
 
     gallium::EnvelopeNode& envelope;
     juce::Slider& attackSlider;
@@ -35,8 +76,16 @@ private:
     juce::Slider& sustainSlider;
     juce::Slider& releaseSlider;
 
+    double viewMs = 1000.0;
+    Handle hovered = Handle::none, dragging = Handle::none;
+    double dragStartA = 0.0, dragStartD = 0.0, dragStartS = 0.0, dragStartR = 0.0;
+    float dragStartCurve = 0.0f;
+    juce::Point<float> grabOffset; // handle position minus where the mouse went down on it
+    bool wasFine = false;          // Shift held: small relative steps (from where it was when Shift went down)
+    juce::Point<float> fineAnchor;
+
     // Last values drawn, to repaint only when something changes.
-    std::array<double, 4> drawnSettings {};
+    std::array<double, 7> drawnSettings {};
     int drawnStage = -1;
     float drawnLevel = -1.0f, drawnProgress = -1.0f;
 };
@@ -62,6 +111,7 @@ private:
 
     MacroLinkableSlider attackSlider, decaySlider, sustainSlider, releaseSlider;
     juce::ToggleButton restartToggle { "Restart on each note" }; // EXPERIMENT
+    static constexpr int displayHeight = 120;
     EnvelopeDisplay display;
 };
 

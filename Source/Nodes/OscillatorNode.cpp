@@ -35,8 +35,7 @@ void OscillatorNode::reset()
 {
     phase = 0.0;
     gateEnvelope = 0.0;
-    monoEnvStage = EnvelopeNode::Stage::idle;
-    monoEnvLevel = 0.0f;
+    monoEnv = {};
     monoWasHeld = false;
     monoLastNote = -1;
 
@@ -46,8 +45,7 @@ void OscillatorNode::reset()
         v.held = false;
         v.phase = 0.0;
         v.gateEnvelope = 0.0;
-        v.envStage = EnvelopeNode::Stage::idle;
-        v.envLevel = 0.0f;
+        v.env = {};
     }
 }
 
@@ -173,7 +171,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         envRetrigger = envGate && (! monoWasHeld || note != monoLastNote);
         monoWasHeld = envGate;
         monoLastNote = envGate ? note : -1;
-        envSounding = envGate || envRetrigger || monoEnvStage != EnvelopeNode::Stage::idle;
+        envSounding = envGate || envRetrigger || monoEnv.stage != EnvelopeNode::Stage::idle;
         noteCurrentlyHeld = envSounding;
     }
 
@@ -279,7 +277,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
             gateEnvelope = juce::jmax (gateTarget, gateEnvelope - gateIncrement);
 
         const float level = perNoteEnvelope
-            ? EnvelopeNode::advance (monoEnvStage, monoEnvLevel, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
+            ? EnvelopeNode::advance (monoEnv, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
             : volume[i];
         out[i] = renderSample (w, phase) * (float) gateEnvelope * level;
 
@@ -431,7 +429,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
                 continue; // genuinely free -- contributes nothing, and its own phase deliberately isn't advanced while silent
 
             // With a Volume envelope, the voice stays open until its envelope has released.
-            const bool sounding = voice.held || (voiceEnvelope != nullptr && (voice.envRetrigger || voice.envStage != EnvelopeNode::Stage::idle));
+            const bool sounding = voice.held || (voiceEnvelope != nullptr && (voice.envRetrigger || voice.env.stage != EnvelopeNode::Stage::idle));
             const double gateTarget = sounding ? 1.0 : 0.0;
             if (voice.gateEnvelope < gateTarget)
                 voice.gateEnvelope = juce::jmin (gateTarget, voice.gateEnvelope + gateIncrement);
@@ -441,7 +439,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
             float env = 1.0f;
             if (voiceEnvelope != nullptr)
             {
-                env = EnvelopeNode::advance (voice.envStage, voice.envLevel, voice.held, voice.envRetrigger, *voiceEnvelope, ctx.sampleRate);
+                env = EnvelopeNode::advance (voice.env, voice.held, voice.envRetrigger, *voiceEnvelope, ctx.sampleRate);
                 voice.envRetrigger = false;
             }
 

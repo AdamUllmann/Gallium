@@ -27,13 +27,21 @@ namespace gallium
     socket, even if another note is still held. Letting go of a key never
     restarts it, even when the "current" note falls back to one still held.
 
-    **Stages.** Attack rises in a straight line to 1 over Attack ms.
-    Decay then falls toward Sustain, and Release falls toward 0 once the
-    gate closes, both on the curve a natural decay follows: fast at first,
-    then easing in, reaching within 1% of their target in the time set
-    (see releaseCoefficient()). Sustain is a level (0 - 1), not a time; it
-    holds there for as long as the gate stays open. Times run from 0
-    (instant) to maxTimeMs.
+    **Stages.** Each timed stage takes exactly its time: Attack rises from
+    0 to 1 in Attack ms, Decay falls from 1 to Sustain in Decay ms, and
+    Release falls from wherever it is to exactly 0 in Release ms once the
+    gate closes. Sustain is a level (0 - 1), not a time; it holds there for
+    as long as the gate stays open. Times run from 0 (instant) to maxTimeMs.
+
+    **Curves.** Each timed stage follows its own curve (attackCurve,
+    decayCurve, releaseCurve), from -1 to 1: 0 is a straight line, and
+    positive bows the line upward on screen, negative downward -- a decay
+    or release bowed down falls fast and then eases in, the way a natural
+    sound fades (the default). See bend().
+
+    **Restarting** from a level above 0 (a new key while it's still
+    sounding) picks up the attack curve where it's already at that level,
+    so it reaches 1 when a fresh attack would have from there.
 
     Its output counts as a value, not sound, for the cable meter.
 
@@ -70,19 +78,52 @@ public:
     // key is up -- one sweep for a whole chord.
     std::atomic<bool> restartOnEachNote { true };
 
-    /** Its current Attack/Decay/Sustain/Release, as resolved this block. */
-    struct Shape { float attackMs = 10.0f, decayMs = 300.0f, sustain = 0.7f, releaseMs = 400.0f; };
+    // The stages' curves, -1 (bowed down) to 1 (bowed up); 0 is straight.
+    static constexpr float defaultAttackCurve = 0.0f;
+    static constexpr float defaultDecayCurve = -0.45f;  // about the old "natural" decay
+    static constexpr float defaultReleaseCurve = -0.45f;
+    std::atomic<float> attackCurve { defaultAttackCurve };
+    std::atomic<float> decayCurve { defaultDecayCurve };
+    std::atomic<float> releaseCurve { defaultReleaseCurve };
+
+    /** Its Attack/Decay/Sustain/Release, as resolved this block, and its curves. */
+    struct Shape
+    {
+        float attackMs = 10.0f, decayMs = 300.0f, sustain = 0.7f, releaseMs = 400.0f;
+        float attackCurve = defaultAttackCurve, decayCurve = defaultDecayCurve, releaseCurve = defaultReleaseCurve;
+    };
     Shape getShape() const noexcept
     {
         return { shapeAttack.load (std::memory_order_relaxed), shapeDecay.load (std::memory_order_relaxed),
-                 shapeSustain.load (std::memory_order_relaxed), shapeRelease.load (std::memory_order_relaxed) };
+                 shapeSustain.load (std::memory_order_relaxed), shapeRelease.load (std::memory_order_relaxed),
+                 attackCurve.load (std::memory_order_relaxed), decayCurve.load (std::memory_order_relaxed),
+                 releaseCurve.load (std::memory_order_relaxed) };
     }
 
-    /** One sample of an ADSR with `shape`: the same math as this node's,
-        for a sound's voice running its own copy (an Oscillator whose
-        Volume socket is wired to an Envelope). Returns the level. */
-    static float advance (Stage& stage, float& level, bool gateOpen, bool retrigger,
-                          const Shape& shape, double sampleRate) noexcept;
+    /** Where an envelope is: its stage, level, and how far into the stage. */
+    struct State
+    {
+        Stage stage = Stage::idle;
+        float level = 0.0f;
+        float from = 0.0f;     // the level a release started from
+        double elapsed = 0.0;  // samples into the stage
+        float progress = 0.0f; // 0 - 1 through the stage, for the display
+    };
+
+    /** One sample of the envelope: the math this node runs, also used by a
+        sound's voice running its own copy (an Oscillator whose Volume
+        socket is wired to an Envelope). Returns the level. */
+    static float advance (State& state, bool gateOpen, bool retrigger, const Shape& shape, double sampleRate) noexcept;
+
+    /** How far (0 - 1) a stage has moved toward its target at `p` (0 - 1)
+        of its time, for a curve `bendAmount`: (1 - e^-kp) / (1 - e^-k),
+        a straight line at k = 0. */
+    static float bend (float p, float k) noexcept;
+
+    /** The bend() k that makes a stage moving up (rising) or down look
+        bowed up on screen for a positive curve. */
+    static float curveToBend (float curve, bool rising) noexcept { return (rising ? 1.0f : -1.0f) * juce::jlimit (-1.0f, 1.0f, curve) * maxBend; }
+    static constexpr float maxBend = 10.0f;
 
     static constexpr float maxTimeMs = 20000.0f;
     static constexpr float gateThreshold = 0.001f; // about -60 dB
@@ -94,7 +135,7 @@ public:
     std::atomic<float> displayProgress { 0.0f }; // 0 - 1 through the current stage
 
     /** Finished releasing (or never started). Audio thread -- for a voice to know it can stop. */
-    bool isIdle() const noexcept { return stage == Stage::idle; }
+    bool isIdle() const noexcept { return state.stage == Stage::idle; }
     bool isStillSounding() const noexcept override { return ! isIdle(); }
 
     /** Copies where `other` is, for the editor's display (a voice shown on the node everyone edits). */
@@ -106,17 +147,12 @@ public:
     }
 
 private:
-    /** Per-sample multiplier that takes a decaying distance to 1% of itself in timeMs. */
-    float releaseCoefficient (float timeMs) const noexcept;
-
     double sampleRate = 44100.0;
-    Stage stage = Stage::idle;
-    float level = 0.0f;
-    float stageStartLevel = 0.0f; // where attack/decay/release started, for displayProgress
+    State state;
     int samplesSinceSignal = 1 << 30; // for the Gate input's hold time
     bool gateWasOpen = false;
-    std::bitset<128> previousHeld;
-    std::atomic<float> shapeAttack { 10.0f }, shapeDecay { 300.0f }, shapeSustain { 0.7f }, shapeRelease { 400.0f }; // the keys held last block: a key not in here is a new note
+    std::bitset<128> previousHeld; // the keys held last block: a key not in here is a new note
+    std::atomic<float> shapeAttack { 10.0f }, shapeDecay { 300.0f }, shapeSustain { 0.7f }, shapeRelease { 400.0f };
 };
 
 } // namespace gallium

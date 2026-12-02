@@ -318,33 +318,56 @@ An Envelope outputs a signal that goes from 0 up to 1 and back down each time
 a note plays. On its own it makes no sound: wire its **Out** to whatever
 should follow the note.
 
-- **Fade a sound in and out:** Oscillator → Math **Multiply** (A) and
-  Envelope → the same Multiply's **B**, then on to Audio Out.
+- **Fade each note in and out:** Envelope → an Oscillator's **Volume**
+  socket. Every note then runs its own copy of the envelope, so chords start
+  note by note and each one fades out over the Release after you let go.
+- **Fade a whole sound:** Oscillator → Math **Multiply** (A) and Envelope →
+  the same Multiply's **B**: one envelope shared by everything through it.
 - **Sweep something:** Envelope → a **Range**'s Input sweeps between the
   Range's Min and Max, so with Min 200 and Max 5000 into a Filter's Cutoff,
   the filter opens with every note. (A Range treats 0 as the middle of its
   range, so to sweep the whole range, scale the envelope to −1…+1 first with
   two Math nodes: × 2, then − 1.)
 
-The four sliders set its shape, drawn on the node, with a dot showing where
-it is while it plays:
+**Shaping it on the graph.** The graph on the node is drawn to scale, with
+the time marked along the bottom, and you shape it by dragging, the way
+Serum's envelope works:
 
-| Stage | |
+| Drag | Sets |
 |---|---|
-| **Attack** | How long it takes to rise from 0 to 1 when the note starts. |
-| **Decay** | How long it then takes to fall to the Sustain level. |
-| **Sustain** | The level (0–100%) it holds at for as long as the note is held. |
-| **Release** | How long it takes to fall back to 0 once the note ends. |
+| The **peak** (top) point, left or right | **Attack**: how long it takes to rise from 0 to 1 |
+| The **next point**, left or right | **Decay**: how long it then takes to fall to the Sustain level |
+| The same point, up or down | **Sustain**: the level (0–100%) it holds for as long as the note is held |
+| The **end point**, left or right | **Release**: how long it takes to fall to 0 once the note ends |
+| The small **hollow handle** halfway along a stage, up or down | That stage's **curve**: straight in the middle, bowed up or down either side |
 
-Times go from 0 to 20 seconds. Decay and Release ease out, quick at first and
-then settling, the way most synths' envelopes do.
+- Hold **Shift** while dragging for fine steps.
+- **Double-click** a point or handle to put it back to its default.
+- Hovering shows the exact value (Sustain also in dB).
+- The time scale fits itself to the envelope when you let go.
+- A dot rides along the curve while it plays.
+
+The four sliders under the graph set the same values and are handy for
+typing an exact time. A point whose value comes from a cable or a macro
+is dimmed and can't be dragged.
+
+Each stage takes exactly its time: a 300 ms Release reaches silence 300 ms
+after you let go, whatever level it starts from. Times go from 0 to 20
+seconds. By default Decay and Release bow downward, falling quickly and then
+settling the way most synths' envelopes do, and Attack is a straight line.
 
 **What starts it:** wire its **MIDI** socket to a MIDI In, and every note
-starts it. Each new note restarts it from wherever it is, so playing quickly
-never clicks back down to 0. To trigger it from something else, connect a
-signal to **Gate**: it counts as a note held for as long as that signal is
-sounding, so an oscillator, a sampler or the audio input can all trigger it.
-Both can be used at once.
+starts it. Each new key restarts it from wherever it is, so playing quickly
+never clicks back down to 0; letting go of one key of a chord never restarts
+it. Untick **Restart on each note** to have it start with the first key and
+run until every key is up, one sweep for a whole chord. To trigger it from
+something else, connect a signal to **Gate**: it counts as a note held for
+as long as that signal is sounding, so an oscillator, a sampler or the audio
+input can all trigger it. Both can be used at once.
+
+In the text view its curves are `attackcurve`, `decaycurve` and
+`releasecurve`, from −1 (bowed down) to 1 (bowed up), and the switch is
+`restart`.
 
 ## Visualizer
 

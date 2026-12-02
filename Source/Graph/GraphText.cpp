@@ -307,6 +307,9 @@ namespace
         {
             if (key == "midi") { env->followMidi = (bool) value; return true; }
             if (key == "restart") { env->restartOnEachNote = (bool) value; return true; }
+            if (key == "attackcurve")  { env->attackCurve = juce::jlimit (-1.0f, 1.0f, (float) (double) value); return true; }
+            if (key == "decaycurve")   { env->decayCurve = juce::jlimit (-1.0f, 1.0f, (float) (double) value); return true; }
+            if (key == "releasecurve") { env->releaseCurve = juce::jlimit (-1.0f, 1.0f, (float) (double) value); return true; }
         }
         else if (auto* range = dynamic_cast<RangeNode*> (&node))
         {
@@ -1116,6 +1119,18 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             propsObj->setProperty ("restart", false);
             hasProps = true;
         }
+        // Curves: only when changed from the default, rounded so the text stays tidy.
+        const auto curve = [&] (const char* key, float v, float def)
+        {
+            if (std::abs (v - def) > 1.0e-4f)
+            {
+                propsObj->setProperty (key, std::round ((double) v * 1000.0) / 1000.0);
+                hasProps = true;
+            }
+        };
+        curve ("attackcurve", env->attackCurve.load(), EnvelopeNode::defaultAttackCurve);
+        curve ("decaycurve", env->decayCurve.load(), EnvelopeNode::defaultDecayCurve);
+        curve ("releasecurve", env->releaseCurve.load(), EnvelopeNode::defaultReleaseCurve);
     }
     else if (auto* range = dynamic_cast<RangeNode*> (n))
     {
