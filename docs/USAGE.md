@@ -12,6 +12,7 @@ through everything you can do with one.
 - [Getting audio in](#getting-audio-in)
 - [Macros and DAW automation](#macros-and-daw-automation)
 - [Tempo sync](#tempo-sync)
+- [Random](#random)
 - [Sampler](#sampler)
 - [Visualizer](#visualizer)
 - [Feedback loops](#feedback-loops)
@@ -125,7 +126,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**. |
 | **Delay** | A clean delay line up to 2 seconds, in ms, samples or tempo-synced. |
 | **Feedback** | A delay with its own feedback built in — an echo in one node. **Feedback** is limited to ±0.98 so it can never run away. |
-| **Random** | White noise: a new random value from −1 to 1 every sample. |
+| **Random** | Random values from −1 to 1: white noise by default, or stepped or smoothly drifting modulation. See [Random](#random). |
 | **Envelope** | An ADSR envelope: a 0–1 signal that rises when a note starts and falls away when it ends. See [Envelope](#envelope). |
 | **MIDI In** | Brings notes from your keyboard or DAW into the patch, for any node with a MIDI socket. See [Playing with MIDI](#playing-with-midi). |
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
@@ -284,8 +285,8 @@ attach anything you want to automate to a macro first.
 
 ![Oscillator and Delay in BPM mode](images/tempo-sync.png)
 
-The Oscillator's **Hz / BPM** switch and the Delay's **ms / BPM / Samples**
-switch put them in time with your DAW. In BPM mode the slider steps through note
+The Oscillator's **Hz / BPM** switch and the Delay's and Random's
+**ms / BPM / Samples** switches put them in time with your DAW. In BPM mode the slider steps through note
 lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 
 - **4/4**, **Trip** and **Dot** choose which note lengths the slider offers:
@@ -296,6 +297,38 @@ lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 
 A slow BPM-synced oscillator makes a tempo-locked LFO: wire it through a
 **Range** node into a filter's Cutoff for a rhythmic wobble.
+
+## Random
+
+![Random as noise, eased steps, and a smooth tempo-synced drift](images/random.png)
+
+The Random node puts out random values from −1 to 1. Its settings decide how
+often a new value comes and how the output gets there:
+
+- **Time** is how long each value lasts before a new one is picked, in
+  **Samples**, **ms** or **BPM** (note lengths, like [Tempo sync](#tempo-sync)).
+  The default, 1 sample, is a new value every sample: white noise. Switching
+  unit keeps the same speed, so 120 ms becomes 5292 samples at 44.1 kHz, or
+  1/16 at 120 BPM. In BPM, while your DAW is playing, new values land exactly
+  on the beat.
+- **Smooth** is how much of each step glides to the new value instead of
+  jumping there. At 0% it jumps instantly. At 50% it glides for the first half
+  of each step and then holds. At 100% it never stops moving.
+- **Glide** is the shape of that glide: **Linear**, **Ease In** (starts slow),
+  **Ease Out** (arrives slowly) or **Ease In/Out**.
+
+The picture at the bottom shows the shape these make (Time sets the speed).
+Both Time and Smooth have sockets, so they can be modulated.
+
+Some ways to use it:
+
+- **Noise**: leave it at 1 sample. Scale it with a Math multiply, as it's
+  loud, and shape it with a Filter.
+- **Sample and hold**: BPM 1/16 with Smooth at 0%, through a **Range** node
+  into a filter's Cutoff, for a stepped random filter.
+- **Drift**: a few hundred ms with Smooth at 100%, through a narrow **Range**
+  into an Oscillator's Frequency or a filter's Cutoff, for slow,
+  analogue-style wander.
 
 ## Sampler
 

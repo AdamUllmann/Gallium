@@ -1,6 +1,7 @@
 #include "NodeComponentFactory.h"
 #include "OscillatorNodeComponent.h"
 #include "DelayNodeComponent.h"
+#include "RandomNodeComponent.h"
 #include "FeedbackNodeComponent.h"
 #include "MathNodeComponent.h"
 #include "ConstantNodeComponent.h"
@@ -12,6 +13,7 @@
 #include "GraphIONodeComponents.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/DelayNode.h"
+#include "../Nodes/RandomNode.h"
 #include "../Nodes/FeedbackNode.h"
 #include "../Nodes/MathNode.h"
 #include "../Nodes/ConstantNode.h"
@@ -43,6 +45,9 @@ std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLi
 
     if (auto* delay = dynamic_cast<gallium::DelayNode*> (&node))
         return std::make_unique<DelayNodeComponent> (*delay, linkController);
+
+    if (auto* rnd = dynamic_cast<gallium::RandomNode*> (&node))
+        return std::make_unique<RandomNodeComponent> (*rnd, linkController);
 
     if (auto* fb = dynamic_cast<gallium::FeedbackNode*> (&node))
         return std::make_unique<FeedbackNodeComponent> (*fb, linkController);

@@ -288,6 +288,40 @@ namespace
             if (key == "syncdotted")   { delayNode->setSyncDotted ((bool) value);   return true; }
             if (key == "followlivetempo") { delayNode->setFollowLiveTempo ((bool) value); return true; }
         }
+        else if (auto* randomNode = dynamic_cast<RandomNode*> (&node))
+        {
+            if (key == "timemode")
+            {
+                const auto m = value.toString().toLowerCase();
+                if (m == "samples")                   { randomNode->setTimeMode (RandomNode::TimeMode::samples);      return true; }
+                if (m == "ms" || m == "milliseconds") { randomNode->setTimeMode (RandomNode::TimeMode::milliseconds); return true; }
+                if (m == "bpm")                       { randomNode->setTimeMode (RandomNode::TimeMode::bpm);          return true; }
+                error = context + ": unknown timemode \"" + value.toString() + "\" (try samples, ms, or bpm).";
+                return false;
+            }
+
+            if (key == "glide")
+            {
+                const auto g = value.toString().toLowerCase().removeCharacters (" -_/");
+                if (g == "linear")    { randomNode->setGlideShape (RandomNode::GlideShape::linear);    return true; }
+                if (g == "easein")    { randomNode->setGlideShape (RandomNode::GlideShape::easeIn);    return true; }
+                if (g == "easeout")   { randomNode->setGlideShape (RandomNode::GlideShape::easeOut);   return true; }
+                if (g == "easeinout") { randomNode->setGlideShape (RandomNode::GlideShape::easeInOut); return true; }
+                error = context + ": unknown glide \"" + value.toString() + "\" (try linear, easein, easeout, or easeinout).";
+                return false;
+            }
+
+            if (key == "notelength")
+            {
+                const double length = (double) value;
+                if (length > 0.0) randomNode->setAnchoredLength (length);
+                return true;
+            }
+
+            if (key == "syncstraight") { randomNode->setSyncStraight ((bool) value); return true; }
+            if (key == "synctriplet")  { randomNode->setSyncTriplet ((bool) value);  return true; }
+            if (key == "syncdotted")   { randomNode->setSyncDotted ((bool) value);   return true; }
+        }
         else if (auto* math = dynamic_cast<MathNode*> (&node))
         {
             if (key == "operation")
@@ -1102,6 +1136,32 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("synctriplet", delayNode->getSyncTriplet());
         propsObj->setProperty ("syncdotted", delayNode->getSyncDotted());
         propsObj->setProperty ("followlivetempo", delayNode->getFollowLiveTempo());
+        hasProps = true;
+    }
+    else if (auto* randomNode = dynamic_cast<RandomNode*> (n))
+    {
+        const char* m = "samples";
+        switch (randomNode->getTimeMode())
+        {
+            case RandomNode::TimeMode::samples:      m = "samples"; break;
+            case RandomNode::TimeMode::milliseconds: m = "ms";      break;
+            case RandomNode::TimeMode::bpm:          m = "bpm";     break;
+        }
+        const char* g = "linear";
+        switch (randomNode->getGlideShape())
+        {
+            case RandomNode::GlideShape::linear:    g = "linear";    break;
+            case RandomNode::GlideShape::easeIn:    g = "easein";    break;
+            case RandomNode::GlideShape::easeOut:   g = "easeout";   break;
+            case RandomNode::GlideShape::easeInOut: g = "easeinout"; break;
+        }
+        propsObj->setProperty ("timemode", juce::String (m));
+        propsObj->setProperty ("glide", juce::String (g));
+        if (randomNode->getTimeMode() == RandomNode::TimeMode::bpm)
+            propsObj->setProperty ("notelength", randomNode->getAnchoredLength());
+        propsObj->setProperty ("syncstraight", randomNode->getSyncStraight());
+        propsObj->setProperty ("synctriplet", randomNode->getSyncTriplet());
+        propsObj->setProperty ("syncdotted", randomNode->getSyncDotted());
         hasProps = true;
     }
     else if (auto* math = dynamic_cast<MathNode*> (n))

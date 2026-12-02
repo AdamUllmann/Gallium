@@ -13,6 +13,8 @@ target_sources(Gallium
         Editor/ConstantNodeComponent.h
         Editor/DelayNodeComponent.cpp
         Editor/DelayNodeComponent.h
+        Editor/RandomNodeComponent.cpp
+        Editor/RandomNodeComponent.h
         Editor/FeedbackNodeComponent.cpp
         Editor/FeedbackNodeComponent.h
         Editor/FilterNodeComponent.cpp
