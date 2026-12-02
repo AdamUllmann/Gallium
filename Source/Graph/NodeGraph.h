@@ -85,6 +85,17 @@ public:
     */
     std::shared_ptr<RenderSequence> compile() const;
 
+    /** EXPERIMENTAL: which nodes play once per note, and with how many voices -- see VoiceGroup. */
+    struct VoiceGroupSpec
+    {
+        std::vector<Node*> members;
+        int voices = 8;
+        std::shared_ptr<std::atomic<int>> playing; // how many voices are sounding, for the editor (may be null)
+    };
+
+    /** Every per-note group in this graph and the subgraphs in it. compile() turns each into a VoiceGroup. */
+    std::vector<VoiceGroupSpec> collectVoiceGroups() const;
+
     // -- Macros -- see Macro.h. Deliberately untouched by compile(): a
     // macro never creates a node-to-node ordering dependency, only a
     // value InputPort::resolve() reads live, so nothing about the

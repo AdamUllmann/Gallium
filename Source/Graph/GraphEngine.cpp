@@ -83,6 +83,7 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
     // specific to how this one caller happens to behave today.
     BlockContext ctx;
     ctx.numSamples = output.getNumSamples();
+    ctx.blockIndex = ++blockCounter;
     ctx.sampleRate = sampleRate;
     ctx.midi = &midiState;
     ctx.midiEvents = &midiMessages;
@@ -136,6 +137,19 @@ void GraphEngine::reset()
             n->reset();
 
     midiState.reset();
+}
+
+void GraphEngine::timerCallback()
+{
+    std::shared_ptr<RenderSequence> seq;
+    {
+        const juce::SpinLock::ScopedLockType lock (sequenceLock);
+        seq = currentSequence;
+    }
+
+    if (seq != nullptr)
+        for (auto& g : seq->voiceGroups)
+            g->syncSettings();
 }
 
 juce::String GraphEngine::getLastError() const

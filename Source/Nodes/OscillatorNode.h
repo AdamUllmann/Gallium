@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Graph/Node.h"
+#include "EnvelopeNode.h"
 
 #include <array>
 #include <cstdint>
@@ -303,6 +304,13 @@ public:
     // RandomNode instance.
     InputPort& phaseInput;
 
+    // EXPERIMENT (Volume socket): the output level, 1 by default. Wired
+    // straight from an Envelope while this plays MIDI notes, every note
+    // runs its own copy of that Envelope's shape instead -- its own attack
+    // when it starts, and it keeps sounding through its own release after
+    // the key is let go. Anything else wired here just scales the output.
+    InputPort& volumeInput;
+
     OutputPort& audioOutput;
 
 private:
@@ -323,7 +331,8 @@ private:
     // resolved once by process() itself (see detuneInput's own comment)
     // and simply passed through -- Poly doesn't need its own copy of
     // that resolve.
-    void processPoly (const BlockContext& ctx, Waveform w, float detuneRatio) noexcept;
+    void processPoly (const BlockContext& ctx, Waveform w, float detuneRatio,
+                      const EnvelopeNode::Shape* voiceEnvelope, const float* volume) noexcept;
 
     /** process(), with ctx.midi being the wired MIDI In's notes when notesFromSocket. */
     void render (const BlockContext& ctx, bool notesFromSocket);
@@ -376,6 +385,13 @@ private:
     // margin against whatever this node's very first sample happens to be.
     double gateEnvelope = 0.0;
 
+    // The single (non-Poly) voice's copy of the Volume envelope.
+    EnvelopeNode::Stage monoEnvStage = EnvelopeNode::Stage::idle;
+    float monoEnvLevel = 0.0f;
+    float monoEnvFrequency = 440.0f; // the note's, kept through its release
+    bool monoWasHeld = false;
+    int monoLastNote = -1;
+
     // Poly-mode voice pool -- audio-thread-only, like `phase` above.
     // noteNumber < 0 means genuinely free (available for a new
     // assignment, including via stealing); a voice whose own note has
@@ -392,6 +408,9 @@ private:
         double phase = 0.0;
         uint64_t assignedAtCounter = 0;
         double gateEnvelope = 0.0;
+        EnvelopeNode::Stage envStage = EnvelopeNode::Stage::idle; // its copy of the Volume envelope
+        float envLevel = 0.0f;
+        bool envRetrigger = false;
     };
     std::array<Voice, (size_t) maxPolyVoices> voices;
     uint64_t voiceAssignCounter = 0; // monotonically increasing; see updatePolyVoices()

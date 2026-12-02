@@ -339,6 +339,9 @@ void SubgraphNode::swapInto (NodeGraph& parent, SubgraphNode& oldNode, std::shar
     if (replacement->baselineSignature.isEmpty())
         replacement->baselineSignature = old->baselineSignature;
     replacement->editorPosition = old->editorPosition;
+    replacement->perNote = old->perNote.load();
+    replacement->voices = old->voices.load();
+    replacement->playing = old->playing;
     replacement->editorWidth = old->editorWidth;
     replacement->editorHeight = old->editorHeight;
 

@@ -37,8 +37,7 @@ void EnvelopeNode::reset()
     stageStartLevel = 0.0f;
     samplesSinceSignal = 1 << 30;
     gateWasOpen = false;
-    previousHeldCount = 0;
-    previousNote = -1;
+    previousHeld.reset();
     displayStage.store ((int) Stage::idle);
     displayLevel.store (0.0f);
     displayProgress.store (0.0f);
@@ -48,6 +47,50 @@ float EnvelopeNode::releaseCoefficient (float timeMs) const noexcept
 {
     const double samples = (double) timeMs * 0.001 * sampleRate;
     return samples < 1.0 ? 0.0f : (float) std::exp (std::log (0.01) / samples);
+}
+
+float EnvelopeNode::advance (Stage& stage, float& level, bool gateOpen, bool retrigger,
+                             const Shape& shape, double sr) noexcept
+{
+    const auto coefficient = [sr] (float ms)
+    {
+        const double samples = (double) juce::jlimit (0.0f, maxTimeMs, ms) * 0.001 * sr;
+        return samples < 1.0 ? 0.0f : (float) std::exp (std::log (0.01) / samples);
+    };
+
+    if (retrigger || (gateOpen && stage == Stage::idle))
+        stage = Stage::attack;
+    else if (! gateOpen && stage != Stage::idle && stage != Stage::release)
+        stage = Stage::release;
+
+    const float sustainLevel = juce::jlimit (0.0f, 1.0f, shape.sustain);
+
+    switch (stage)
+    {
+        case Stage::attack:
+        {
+            const float samples = juce::jlimit (0.0f, maxTimeMs, shape.attackMs) * 0.001f * (float) sr;
+            level = samples < 1.0f ? 1.0f : level + 1.0f / samples;
+            if (level >= 1.0f) { level = 1.0f; stage = Stage::decay; }
+            break;
+        }
+        case Stage::decay:
+            level = sustainLevel + (level - sustainLevel) * coefficient (shape.decayMs);
+            if (std::abs (level - sustainLevel) < 1.0e-4f) { level = sustainLevel; stage = Stage::sustain; }
+            break;
+        case Stage::sustain:
+            level = sustainLevel;
+            break;
+        case Stage::release:
+            level *= coefficient (shape.releaseMs);
+            if (level < 1.0e-4f) { level = 0.0f; stage = Stage::idle; }
+            break;
+        case Stage::idle:
+        default:
+            level = 0.0f;
+            break;
+    }
+    return level;
 }
 
 void EnvelopeNode::process (const BlockContext& ctx)
@@ -65,21 +108,27 @@ void EnvelopeNode::process (const BlockContext& ctx)
     if (notes == nullptr && followMidi.load())
         notes = ctx.midi; // a patch from before MIDI sockets, not yet reloaded
 
+    // A new note is a key held now that wasn't held last block. Comparing
+    // "the current note" instead would also fire when a key of a chord is
+    // let go and the current note falls back to one still held.
     bool midiHeld = false, midiNewNote = false;
+    std::bitset<128> heldNow;
     if (notes != nullptr)
     {
-        const int held = notes->getHeldNotes().size();
-        const int note = notes->getCurrentNote();
+        for (const int n : notes->getHeldNotes())
+            if (juce::isPositiveAndBelow (n, 128))
+                heldNow.set ((size_t) n);
         midiHeld = notes->isNoteHeld();
-        midiNewNote = midiHeld && (held > previousHeldCount || note != previousNote);
-        previousHeldCount = held;
-        previousNote = note;
+        midiNewNote = midiHeld && (heldNow & ~previousHeld).any();
     }
-    else
-    {
-        previousHeldCount = 0;
-        previousNote = -1;
-    }
+    previousHeld = heldNow;
+
+    shapeAttack.store (attack[0], std::memory_order_relaxed);
+    shapeDecay.store (decay[0], std::memory_order_relaxed);
+    shapeSustain.store (sustain[0], std::memory_order_relaxed);
+    shapeRelease.store (release[0], std::memory_order_relaxed);
+    if (! restartOnEachNote.load (std::memory_order_relaxed))
+        midiNewNote = false; // only the gate opening (the first key) starts it
 
     const bool gateUsed = gateInput.mode.load() != InputSourceMode::constant || gate[0] > gateThreshold;
     const int holdSamples = (int) (gateHoldMs * 0.001 * sampleRate);

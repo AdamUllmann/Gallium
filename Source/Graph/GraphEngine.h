@@ -23,9 +23,12 @@ namespace gallium
     immutable snapshot, swap it under a short lock" pattern JUCE's own
     AudioProcessorGraph uses internally.
 */
-class GraphEngine
+class GraphEngine : private juce::Timer
 {
 public:
+    GraphEngine() { startTimerHz (10); }
+    ~GraphEngine() override { stopTimer(); }
+
     void prepare (double newSampleRate, int newMaxBlockSize);
 
     /** Message thread: compiles `graph` and publishes it for the audio thread. */
@@ -50,6 +53,10 @@ private:
     std::shared_ptr<RenderSequence> currentSequence;
 
     MidiState midiState;
+    juce::uint64 blockCounter = 0;
+
+    /** Copies node settings (a waveform, a filter type) to per-note copies -- see VoiceGroup. */
+    void timerCallback() override;
 
     double sampleRate = 44100.0;
     int maxBlockSize = 512;

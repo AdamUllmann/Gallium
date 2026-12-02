@@ -9,6 +9,7 @@ void MidiState::reset()
 {
     heldNotes.clear();
     currentNote = -1;
+    voiceNote = -1;
     currentVelocity = 0.0f;
     pitchBend14bit = 8192;
     channelPressure = 0;
@@ -61,10 +62,25 @@ void MidiState::processBlock (const juce::MidiBuffer& buffer)
 
 float MidiState::getCurrentNoteFrequencyHz() const noexcept
 {
-    if (currentNote < 0)
+    const int note = getSoundingNote();
+    if (note < 0)
         return 0.0f;
 
-    return noteNumberToFrequencyHz (currentNote, getPitchBendSemitones());
+    return noteNumberToFrequencyHz (note, getPitchBendSemitones());
+}
+
+void MidiState::setVoice (const MidiState& source, int note, float velocity, bool gateOpen)
+{
+    heldNotes.clearQuick();
+    voiceNote = note;
+    currentNote = (note >= 0 && gateOpen) ? note : -1;
+    if (currentNote >= 0)
+        heldNotes.add (currentNote);
+    currentVelocity = note >= 0 ? velocity : 0.0f;
+    pitchBend14bit = source.pitchBend14bit;
+    pitchBendRangeSemitones = source.pitchBendRangeSemitones;
+    channelPressure = source.channelPressure;
+    ccValues = source.ccValues;
 }
 
 float MidiState::noteNumberToFrequencyHz (int noteNumber, float pitchBendSemitones) noexcept

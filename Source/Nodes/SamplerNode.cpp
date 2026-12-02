@@ -28,6 +28,14 @@ SamplerNode::SamplerNode (juce::String nodeId)
     formatManager.registerBasicFormats();
 }
 
+void SamplerNode::shareSampleFrom (const SamplerNode& other)
+{
+    auto shared = other.getCurrentSample();
+    sampleFile = other.sampleFile;
+    const juce::SpinLock::ScopedLockType lock (sampleLock);
+    currentSample = std::move (shared);
+}
+
 void SamplerNode::loadFile (const juce::File& file)
 {
     sampleFile = file;
@@ -363,8 +371,9 @@ void SamplerNode::process (const BlockContext& ctx)
 
     if (followMidi && ! poly)
     {
-        const int currentNote = notes != nullptr ? notes->getCurrentNote() : -1;
-        const bool noteHeld = notes != nullptr && notes->isNoteHeld();
+        // getSoundingNote()/isSounding(): a voice's note keeps playing through its release.
+        const int currentNote = notes != nullptr ? notes->getSoundingNote() : -1;
+        const bool noteHeld = notes != nullptr && notes->isSounding();
 
         // Edge-detected against the previous block's current note -- see
         // this class's own header comment (retriggerOnMidi) for the

@@ -186,6 +186,7 @@ public:
     // GraphEngine::rebuild()), never the audio thread, so there's no
     // cross-thread hazard here at all, just an ordinary member read.
     double getSampleRate() const noexcept { return sampleRate; }
+    int getMaxBlockSize() const noexcept { return maxBlockSize; }
 
     /** Called on the audio thread once per block, in topological order. */
     virtual void process (const BlockContext& ctx) = 0;

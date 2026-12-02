@@ -126,6 +126,12 @@ public:
     /** The inner macro behind input socket `index`, or nullptr if that socket is a Graph Input one. Looked up by key each call, so it's always the live object. */
     Macro* getMacroForInput (int index) const;
 
+    /** EXPERIMENT (Volume socket): its inner graph plays once per note,
+        `voices` at a time -- see NodeGraph::collectVoiceGroups(). */
+    std::atomic<bool> perNote { false };
+    std::atomic<int> voices { 8 };
+    std::shared_ptr<std::atomic<int>> playing = std::make_shared<std::atomic<int>> (0);
+
     /** Snapshot of the inner graph's canonical text taken when this instance was last in sync with its definition -- see Project::detectEdits(). */
     juce::String baselineSignature;
 

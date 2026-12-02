@@ -19,6 +19,7 @@ struct TransportState;
 struct BlockContext
 {
     int numSamples = 0;
+    juce::uint64 blockIndex = 0; // counts up once per block -- lets a VoiceGroup do its per-block work once
     double sampleRate = 44100.0;
 
     const MidiState* midi = nullptr;

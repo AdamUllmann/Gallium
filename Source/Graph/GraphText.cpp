@@ -306,6 +306,7 @@ namespace
         else if (auto* env = dynamic_cast<EnvelopeNode*> (&node))
         {
             if (key == "midi") { env->followMidi = (bool) value; return true; }
+            if (key == "restart") { env->restartOnEachNote = (bool) value; return true; }
         }
         else if (auto* range = dynamic_cast<RangeNode*> (&node))
         {
@@ -347,6 +348,9 @@ namespace
             // generic per-property loop doesn't reject it.
             if (key == "graph")
                 return true;
+            auto* sub = dynamic_cast<SubgraphNode*> (&node);
+            if (key == "pernote") { sub->perNote = (bool) value; return true; }
+            if (key == "voices")  { sub->voices = juce::jlimit (1, 64, (int) value); return true; }
         }
         else if (auto* viz = dynamic_cast<VisualizerNode*> (&node))
         {
@@ -973,6 +977,240 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
     return result;
 }
 
+juce::var serializeNodeProperties (const Node& nodeRef)
+{
+    // Settings only ever read here; const_cast because a few getters aren't const.
+    Node* n = const_cast<Node*> (&nodeRef);
+    juce::DynamicObject::Ptr propsObj = new juce::DynamicObject();
+    bool hasProps = false;
+
+    for (auto& in : n->inputs)
+    {
+        if (in->acceptsMidi)
+            continue; // a MIDI socket only ever has a connection, written with the connections below
+
+        const auto key = normaliseKey (in->name);
+
+        switch (in->mode.load())
+        {
+            case InputSourceMode::constant:
+                propsObj->setProperty (key, (double) in->constantValue.load());
+                hasProps = true;
+                break;
+            case InputSourceMode::midi:
+                propsObj->setProperty (key, midiSourceToText (in->midiType.load(), in->midiControllerNumber.load()));
+                hasProps = true;
+                break;
+            case InputSourceMode::connection:
+                break; // represented in "connections", not properties
+            case InputSourceMode::macro:
+                break; // represented in "macros"[].targets, not properties -- see serializeMacros()
+        }
+    }
+
+    // ConstantNode's "value" is written by the generic port loop just
+    // above (its InputPort is named "Value", same as every other
+    // node's own named inputs) -- see the matching comment on the
+    // parse side for why there's no special case for it here anymore.
+    if (auto* osc = dynamic_cast<OscillatorNode*> (n))
+    {
+        const char* w = "sine";
+        switch (osc->getWaveform())
+        {
+            case OscillatorNode::Waveform::sine:     w = "sine";     break;
+            case OscillatorNode::Waveform::saw:      w = "saw";      break;
+            case OscillatorNode::Waveform::square:   w = "square";   break;
+            case OscillatorNode::Waveform::triangle: w = "triangle"; break;
+        }
+        propsObj->setProperty ("waveform", juce::String (w));
+        propsObj->setProperty ("freqmode", osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm ? "bpm" : "hz");
+        propsObj->setProperty ("syncstraight", osc->getSyncStraight());
+        propsObj->setProperty ("synctriplet", osc->getSyncTriplet());
+        propsObj->setProperty ("syncdotted", osc->getSyncDotted());
+        propsObj->setProperty ("followlivetempo", osc->getFollowLiveTempo());
+        propsObj->setProperty ("poly", osc->getPolyMode());
+        hasProps = true;
+    }
+    else if (auto* delayNode = dynamic_cast<DelayNode*> (n))
+    {
+        const char* m = "ms";
+        switch (delayNode->getTimeMode())
+        {
+            case DelayNode::TimeMode::milliseconds: m = "ms";      break;
+            case DelayNode::TimeMode::bpm:           m = "bpm";     break;
+            case DelayNode::TimeMode::samples:       m = "samples"; break;
+        }
+        propsObj->setProperty ("timemode", juce::String (m));
+        propsObj->setProperty ("syncstraight", delayNode->getSyncStraight());
+        propsObj->setProperty ("synctriplet", delayNode->getSyncTriplet());
+        propsObj->setProperty ("syncdotted", delayNode->getSyncDotted());
+        propsObj->setProperty ("followlivetempo", delayNode->getFollowLiveTempo());
+        hasProps = true;
+    }
+    else if (auto* math = dynamic_cast<MathNode*> (n))
+    {
+        const char* op = "add";
+        switch (math->getOperation())
+        {
+            case MathNode::Operation::add:      op = "add";      break;
+            case MathNode::Operation::subtract: op = "subtract"; break;
+            case MathNode::Operation::multiply: op = "multiply"; break;
+            case MathNode::Operation::divide:   op = "divide";   break;
+            case MathNode::Operation::modulo:   op = "modulo";   break;
+            case MathNode::Operation::power:    op = "power";    break;
+        }
+        propsObj->setProperty ("operation", juce::String (op));
+        hasProps = true;
+    }
+    else if (auto* filter = dynamic_cast<FilterNode*> (n))
+    {
+        const char* t = "lowpass";
+        switch (filter->getType())
+        {
+            case FilterNode::Type::lowPass:  t = "lowpass";  break;
+            case FilterNode::Type::highPass: t = "highpass"; break;
+            case FilterNode::Type::bandPass: t = "bandpass"; break;
+        }
+        propsObj->setProperty ("filtertype", juce::String (t));
+
+        int slopeDb = 12;
+        switch (filter->getSlope())
+        {
+            case FilterNode::Slope::db6:  slopeDb = 6;  break;
+            case FilterNode::Slope::db12: slopeDb = 12; break;
+            case FilterNode::Slope::db18: slopeDb = 18; break;
+            case FilterNode::Slope::db24: slopeDb = 24; break;
+        }
+        propsObj->setProperty ("slope", slopeDb);
+
+        hasProps = true;
+    }
+    else if (auto* midiIn = dynamic_cast<MidiInNode*> (n))
+    {
+        propsObj->setProperty ("channel", midiIn->channel.load());
+        propsObj->setProperty ("low", midiIn->lowNote.load());
+        propsObj->setProperty ("high", midiIn->highNote.load());
+        propsObj->setProperty ("transpose", midiIn->transpose.load());
+        propsObj->setProperty ("cc", midiIn->ccNumber.load());
+        propsObj->setProperty ("values", midiIn->showValues);
+        hasProps = true;
+    }
+    else if (auto* env = dynamic_cast<EnvelopeNode*> (n))
+    {
+        if (! env->restartOnEachNote.load())
+        {
+            propsObj->setProperty ("restart", false);
+            hasProps = true;
+        }
+    }
+    else if (auto* range = dynamic_cast<RangeNode*> (n))
+    {
+        propsObj->setProperty ("log", range->getLogMode());
+        hasProps = true;
+    }
+    else if (auto* sampler = dynamic_cast<SamplerNode*> (n))
+    {
+        propsObj->setProperty ("loop", sampler->loop.load());
+        propsObj->setProperty ("gate", sampler->playOnlyWhileMidiHeld.load());
+        propsObj->setProperty ("poly", sampler->polyMode.load());
+        propsObj->setProperty ("retrigger", sampler->retriggerOnMidi.load());
+
+        // Absolute path -- machine/user-specific, same limitation any
+        // plugin that references an external file by path has; a
+        // patch loaded somewhere the file no longer exists at this
+        // exact path simply outputs silence from this node (see
+        // SamplerNode::loadFile()'s own comment) rather than failing
+        // the whole parse. Only written at all once a file has
+        // actually been set -- a fresh Sampler has none yet.
+        if (sampler->getFile() != juce::File())
+            propsObj->setProperty ("file", sampler->getFile().getFullPathName());
+
+        hasProps = true;
+    }
+    else if (auto* viz = dynamic_cast<VisualizerNode*> (n))
+    {
+        const char* m = "oscilloscope";
+        switch (viz->getDisplayMode())
+        {
+            case VisualizerNode::DisplayMode::oscilloscope: m = "oscilloscope"; break;
+            case VisualizerNode::DisplayMode::spectrum:     m = "spectrum";     break;
+            case VisualizerNode::DisplayMode::vectorscope:  m = "vectorscope";  break;
+        }
+        propsObj->setProperty ("displaymode", juce::String (m));
+
+        propsObj->setProperty ("oscupdatehz", (double) viz->getOscUpdateHz());
+        propsObj->setProperty ("oscwindowms", (double) viz->getOscWindowMs());
+        propsObj->setProperty ("oscdbrange", (double) viz->getOscDbRangeGain());
+
+        propsObj->setProperty ("specresolution", viz->getSpecResolution());
+        propsObj->setProperty ("specupdatehz", (double) viz->getSpecUpdateHz());
+        propsObj->setProperty ("specdbrange", (double) viz->getSpecDbRange());
+
+        propsObj->setProperty ("vecupdatehz", (double) viz->getVecUpdateHz());
+        propsObj->setProperty ("vecrange", (double) viz->getVecRange());
+        propsObj->setProperty ("vecsamplecount", viz->getVecSampleCount());
+
+        hasProps = true;
+    }
+
+    else if (auto* gin = dynamic_cast<GraphInputNode*> (n))
+    {
+        propsObj->setProperty ("name", gin->portName);
+        propsObj->setProperty ("default", (double) gin->defaultValue.load());
+        propsObj->setProperty ("order", gin->order);
+        if (gin->isMidi())
+            propsObj->setProperty ("midi", true);
+        hasProps = true;
+    }
+    else if (auto* gout = dynamic_cast<GraphOutputNode*> (n))
+    {
+        propsObj->setProperty ("name", gout->portName);
+        propsObj->setProperty ("order", gout->order);
+        hasProps = true;
+    }
+    else if (auto* sub = dynamic_cast<SubgraphNode*> (n))
+    {
+        propsObj->setProperty ("graph", sub->getDefinitionId());
+        if (sub->perNote.load())
+        {
+            propsObj->setProperty ("pernote", true);
+            propsObj->setProperty ("voices", sub->voices.load());
+        }
+        hasProps = true;
+    }
+
+    return hasProps ? juce::var (propsObj.get()) : juce::var();
+}
+
+bool applyNodeProperties (Node& node, const juce::var& props, juce::String& error, const juce::StringArray& skipKeys)
+{
+    if (auto* obj = props.getDynamicObject())
+        for (auto& p : obj->getProperties())
+            if (! skipKeys.contains (p.name.toString()))
+                if (! applyNodeProperty (node, p.name.toString(), p.value, error))
+                    return false;
+    return true;
+}
+
+std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
+{
+    const auto type = identifyNodeType (master);
+    if (type == NodeType::subgraph)
+        return nullptr;
+
+    auto clone = createNode (type, master.id);
+    if (clone == nullptr)
+        return nullptr;
+
+    juce::String ignored;
+    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file" });
+
+    if (auto* s = dynamic_cast<SamplerNode*> (clone.get()))
+        s->shareSampleFrom (dynamic_cast<const SamplerNode&> (master)); // one decoded copy, not one per voice
+
+    return clone;
+}
+
 juce::String serializeGraphToText (const NodeGraph& graph)
 {
     return juce::JSON::toString (serializeGraphToVar (graph));
@@ -990,193 +1228,9 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
         nodeObj->setProperty ("id", n->id);
         nodeObj->setProperty ("type", nodeTypeToIdentifier (identifyNodeType (*n)));
 
-        juce::DynamicObject::Ptr propsObj = new juce::DynamicObject();
-        bool hasProps = false;
-
-        for (auto& in : n->inputs)
-        {
-            if (in->acceptsMidi)
-                continue; // a MIDI socket only ever has a connection, written with the connections below
-
-            const auto key = normaliseKey (in->name);
-
-            switch (in->mode.load())
-            {
-                case InputSourceMode::constant:
-                    propsObj->setProperty (key, (double) in->constantValue.load());
-                    hasProps = true;
-                    break;
-                case InputSourceMode::midi:
-                    propsObj->setProperty (key, midiSourceToText (in->midiType.load(), in->midiControllerNumber.load()));
-                    hasProps = true;
-                    break;
-                case InputSourceMode::connection:
-                    break; // represented in "connections", not properties
-                case InputSourceMode::macro:
-                    break; // represented in "macros"[].targets, not properties -- see serializeMacros()
-            }
-        }
-
-        // ConstantNode's "value" is written by the generic port loop just
-        // above (its InputPort is named "Value", same as every other
-        // node's own named inputs) -- see the matching comment on the
-        // parse side for why there's no special case for it here anymore.
-        if (auto* osc = dynamic_cast<OscillatorNode*> (n.get()))
-        {
-            const char* w = "sine";
-            switch (osc->getWaveform())
-            {
-                case OscillatorNode::Waveform::sine:     w = "sine";     break;
-                case OscillatorNode::Waveform::saw:      w = "saw";      break;
-                case OscillatorNode::Waveform::square:   w = "square";   break;
-                case OscillatorNode::Waveform::triangle: w = "triangle"; break;
-            }
-            propsObj->setProperty ("waveform", juce::String (w));
-            propsObj->setProperty ("freqmode", osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm ? "bpm" : "hz");
-            propsObj->setProperty ("syncstraight", osc->getSyncStraight());
-            propsObj->setProperty ("synctriplet", osc->getSyncTriplet());
-            propsObj->setProperty ("syncdotted", osc->getSyncDotted());
-            propsObj->setProperty ("followlivetempo", osc->getFollowLiveTempo());
-            propsObj->setProperty ("poly", osc->getPolyMode());
-            hasProps = true;
-        }
-        else if (auto* delayNode = dynamic_cast<DelayNode*> (n.get()))
-        {
-            const char* m = "ms";
-            switch (delayNode->getTimeMode())
-            {
-                case DelayNode::TimeMode::milliseconds: m = "ms";      break;
-                case DelayNode::TimeMode::bpm:           m = "bpm";     break;
-                case DelayNode::TimeMode::samples:       m = "samples"; break;
-            }
-            propsObj->setProperty ("timemode", juce::String (m));
-            propsObj->setProperty ("syncstraight", delayNode->getSyncStraight());
-            propsObj->setProperty ("synctriplet", delayNode->getSyncTriplet());
-            propsObj->setProperty ("syncdotted", delayNode->getSyncDotted());
-            propsObj->setProperty ("followlivetempo", delayNode->getFollowLiveTempo());
-            hasProps = true;
-        }
-        else if (auto* math = dynamic_cast<MathNode*> (n.get()))
-        {
-            const char* op = "add";
-            switch (math->getOperation())
-            {
-                case MathNode::Operation::add:      op = "add";      break;
-                case MathNode::Operation::subtract: op = "subtract"; break;
-                case MathNode::Operation::multiply: op = "multiply"; break;
-                case MathNode::Operation::divide:   op = "divide";   break;
-                case MathNode::Operation::modulo:   op = "modulo";   break;
-                case MathNode::Operation::power:    op = "power";    break;
-            }
-            propsObj->setProperty ("operation", juce::String (op));
-            hasProps = true;
-        }
-        else if (auto* filter = dynamic_cast<FilterNode*> (n.get()))
-        {
-            const char* t = "lowpass";
-            switch (filter->getType())
-            {
-                case FilterNode::Type::lowPass:  t = "lowpass";  break;
-                case FilterNode::Type::highPass: t = "highpass"; break;
-                case FilterNode::Type::bandPass: t = "bandpass"; break;
-            }
-            propsObj->setProperty ("filtertype", juce::String (t));
-
-            int slopeDb = 12;
-            switch (filter->getSlope())
-            {
-                case FilterNode::Slope::db6:  slopeDb = 6;  break;
-                case FilterNode::Slope::db12: slopeDb = 12; break;
-                case FilterNode::Slope::db18: slopeDb = 18; break;
-                case FilterNode::Slope::db24: slopeDb = 24; break;
-            }
-            propsObj->setProperty ("slope", slopeDb);
-
-            hasProps = true;
-        }
-        else if (auto* midiIn = dynamic_cast<MidiInNode*> (n.get()))
-        {
-            propsObj->setProperty ("channel", midiIn->channel.load());
-            propsObj->setProperty ("low", midiIn->lowNote.load());
-            propsObj->setProperty ("high", midiIn->highNote.load());
-            propsObj->setProperty ("transpose", midiIn->transpose.load());
-            propsObj->setProperty ("cc", midiIn->ccNumber.load());
-            propsObj->setProperty ("values", midiIn->showValues);
-            hasProps = true;
-        }
-        else if (auto* range = dynamic_cast<RangeNode*> (n.get()))
-        {
-            propsObj->setProperty ("log", range->getLogMode());
-            hasProps = true;
-        }
-        else if (auto* sampler = dynamic_cast<SamplerNode*> (n.get()))
-        {
-            propsObj->setProperty ("loop", sampler->loop.load());
-            propsObj->setProperty ("gate", sampler->playOnlyWhileMidiHeld.load());
-            propsObj->setProperty ("poly", sampler->polyMode.load());
-            propsObj->setProperty ("retrigger", sampler->retriggerOnMidi.load());
-
-            // Absolute path -- machine/user-specific, same limitation any
-            // plugin that references an external file by path has; a
-            // patch loaded somewhere the file no longer exists at this
-            // exact path simply outputs silence from this node (see
-            // SamplerNode::loadFile()'s own comment) rather than failing
-            // the whole parse. Only written at all once a file has
-            // actually been set -- a fresh Sampler has none yet.
-            if (sampler->getFile() != juce::File())
-                propsObj->setProperty ("file", sampler->getFile().getFullPathName());
-
-            hasProps = true;
-        }
-        else if (auto* viz = dynamic_cast<VisualizerNode*> (n.get()))
-        {
-            const char* m = "oscilloscope";
-            switch (viz->getDisplayMode())
-            {
-                case VisualizerNode::DisplayMode::oscilloscope: m = "oscilloscope"; break;
-                case VisualizerNode::DisplayMode::spectrum:     m = "spectrum";     break;
-                case VisualizerNode::DisplayMode::vectorscope:  m = "vectorscope";  break;
-            }
-            propsObj->setProperty ("displaymode", juce::String (m));
-
-            propsObj->setProperty ("oscupdatehz", (double) viz->getOscUpdateHz());
-            propsObj->setProperty ("oscwindowms", (double) viz->getOscWindowMs());
-            propsObj->setProperty ("oscdbrange", (double) viz->getOscDbRangeGain());
-
-            propsObj->setProperty ("specresolution", viz->getSpecResolution());
-            propsObj->setProperty ("specupdatehz", (double) viz->getSpecUpdateHz());
-            propsObj->setProperty ("specdbrange", (double) viz->getSpecDbRange());
-
-            propsObj->setProperty ("vecupdatehz", (double) viz->getVecUpdateHz());
-            propsObj->setProperty ("vecrange", (double) viz->getVecRange());
-            propsObj->setProperty ("vecsamplecount", viz->getVecSampleCount());
-
-            hasProps = true;
-        }
-
-        else if (auto* gin = dynamic_cast<GraphInputNode*> (n.get()))
-        {
-            propsObj->setProperty ("name", gin->portName);
-            propsObj->setProperty ("default", (double) gin->defaultValue.load());
-            propsObj->setProperty ("order", gin->order);
-            if (gin->isMidi())
-                propsObj->setProperty ("midi", true);
-            hasProps = true;
-        }
-        else if (auto* gout = dynamic_cast<GraphOutputNode*> (n.get()))
-        {
-            propsObj->setProperty ("name", gout->portName);
-            propsObj->setProperty ("order", gout->order);
-            hasProps = true;
-        }
-        else if (auto* sub = dynamic_cast<SubgraphNode*> (n.get()))
-        {
-            propsObj->setProperty ("graph", sub->getDefinitionId());
-            hasProps = true;
-        }
-
-        if (hasProps)
-            nodeObj->setProperty ("properties", juce::var (propsObj.get()));
+        const auto props = serializeNodeProperties (*n);
+        if (props.isObject())
+            nodeObj->setProperty ("properties", props);
 
         nodesArray.add (juce::var (nodeObj.get()));
 

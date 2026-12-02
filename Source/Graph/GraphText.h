@@ -75,6 +75,15 @@ std::shared_ptr<SubgraphNode> instantiateSubgraph (const juce::String& nodeId, c
 */
 juce::String serializeGraphToText (const NodeGraph& graph);
 
+/** One node's settings and on-node values, as the "properties" object a saved patch gives it (void if it has none). */
+juce::var serializeNodeProperties (const Node& node);
+
+/** Applies a "properties" object to `node`, skipping any key in `skipKeys`. False (with `error`) at the first one it rejects. */
+bool applyNodeProperties (Node& node, const juce::var& props, juce::String& error, const juce::StringArray& skipKeys = {});
+
+/** A new node of the same type, same id, with the same settings -- one voice's copy (see VoiceGroup). Sampler copies share its sample. Not for Subgraph nodes (nullptr). */
+std::shared_ptr<Node> cloneNodeForVoice (const Node& master);
+
 /** serializeGraphToText() without the final JSON-to-string step. */
 juce::var serializeGraphToVar (const NodeGraph& graph);
 
