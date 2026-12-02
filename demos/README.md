@@ -1,6 +1,6 @@
 # Demo patches
 
-Ten patches that show what Gallium can do: five effects and five
+Eleven patches that show what Gallium can do: five effects and six
 instruments. Open one with **Load** and pick its file in `demos/Effects` or
 `demos/Instruments`. Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
@@ -211,6 +211,38 @@ C1 kick, D1 snare, F#1 closed hat, A#1 open hat.
 *Shows:* logic built from audio-rate Math, tempo-synced oscillators,
 Envelopes triggered by Gate signals and by MIDI at once, MIDI Ins listening
 to one key each.
+
+### Gallium Bloom
+
+![Gallium Bloom](images/gallium-bloom.png)
+
+Gallium's signature: hold any key and twenty voices begin as a soft, glassy
+shimmer, each drifting on its own. Slowly they gather, then sweep apart and
+down, the lowest falling through octaves, until they land on a huge,
+detuned E♭ add 9 chord over a deep E♭ floor, swelling as they arrive. Let
+go and the chord fades into its reverb, holding its notes to the end.
+
+Each voice is a copy of the **Swarm Voice** subgraph: it wanders around its
+starting pitch on two slow LFOs of its own and glides (evenly, in pitch) to
+its note of the chord as the patch's glide envelope rises.
+
+**Play it:** hold any key for at least 15 seconds, or turn **Play** up (and
+back down to let it fade).
+
+| Macro | Does |
+|---|---|
+| **Play** | Starts it without a keyboard (turn it down to let it fade) |
+| **Gather** | How long the voices take to arrive: 4 to 20 seconds |
+| **Drift** | How far each voice wanders while it waits |
+| **Brightness** | How bright the chord opens up |
+| **Depth** | The deep E♭ underneath |
+| **Space** | The reverb's level and length |
+| **Fade** | How long it fades after you let go |
+
+*Shows:* one subgraph used twenty times with different settings, envelopes
+used as a timeline (their curves shape the gathering and the fade), even
+pitch glides built from Math (power), a reverb from the Glass Hall's
+subgraphs.
 
 ### Nylon Pluck
 

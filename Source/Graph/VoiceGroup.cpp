@@ -324,8 +324,7 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx)
         }
 
         if ((int) v == newestVoice)
-            if (auto* env = dynamic_cast<EnvelopeNode*> (&master))
-                env->copyDisplayFrom (dynamic_cast<const EnvelopeNode&> (clone));
+            master.copyDisplayStateFrom (clone); // the editor shows the newest note's copy
     }
 
     // The cable meters (GraphEngine meters the nodes it runs, and this

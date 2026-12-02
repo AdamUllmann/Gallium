@@ -190,6 +190,11 @@ public:
         any of its nodes says so. Audio thread. */
     virtual bool isStillSounding() const noexcept { return false; }
 
+    /** Takes on what `voice` (a per-note copy of this node -- see
+        VoiceGroup) is showing: the editor watches this node, but in a
+        voice box only its copies run. Audio thread. */
+    virtual void copyDisplayStateFrom (const Node& voice) noexcept { juce::ignoreUnused (voice); }
+
     double getSampleRate() const noexcept { return sampleRate; }
     int getMaxBlockSize() const noexcept { return maxBlockSize; }
 

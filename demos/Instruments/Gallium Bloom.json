@@ -1,0 +1,2425 @@
+{
+ "format": "gallium-project",
+ "version": 2,
+ "name": "Gallium Bloom",
+ "root": {
+  "id": "main",
+  "name": "Gallium Bloom",
+  "nodes": [
+   {
+    "id": "midi",
+    "type": "MidiIn",
+    "x": 25030.0,
+    "y": 25630.0
+   },
+   {
+    "id": "genv",
+    "type": "Envelope",
+    "x": 25310.0,
+    "y": 25370.0,
+    "properties": {
+     "attack": 11000,
+     "decay": 0,
+     "sustain": 1.0,
+     "release": 20000,
+     "attackcurve": -0.7,
+     "releasecurve": 1.0,
+     "restart": false
+    }
+   },
+   {
+    "id": "aenv",
+    "type": "Envelope",
+    "x": 25310.0,
+    "y": 25890.0,
+    "properties": {
+     "attack": 1500,
+     "decay": 0,
+     "sustain": 1.0,
+     "release": 7000,
+     "restart": false
+    }
+   },
+   {
+    "id": "gsq",
+    "type": "Math",
+    "x": 25630.0,
+    "y": 26150.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "swell",
+    "type": "Math",
+    "x": 25870.0,
+    "y": 26150.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.7
+    }
+   },
+   {
+    "id": "swell2",
+    "type": "Math",
+    "x": 26110.0,
+    "y": 26150.0,
+    "properties": {
+     "operation": "add",
+     "b": 0.3
+    }
+   },
+   {
+    "id": "amp",
+    "type": "Math",
+    "x": 26350.0,
+    "y": 26150.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "v00",
+    "type": "Subgraph",
+    "x": 26630.0,
+    "y": 25030.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 995.2,
+     "target": 77.589,
+     "wander": 0.25,
+     "rate a": 0.072,
+     "rate b": 0.32
+    }
+   },
+   {
+    "id": "v01",
+    "type": "Subgraph",
+    "x": 26880.0,
+    "y": 25030.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 787.0,
+     "target": 77.944,
+     "wander": 0.25,
+     "rate a": 0.069,
+     "rate b": 0.312
+    }
+   },
+   {
+    "id": "v02",
+    "type": "Subgraph",
+    "x": 27130.0,
+    "y": 25030.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 571.0,
+     "target": 116.329,
+     "wander": 0.25,
+     "rate a": 0.075,
+     "rate b": 0.289
+    }
+   },
+   {
+    "id": "v03",
+    "type": "Subgraph",
+    "x": 27380.0,
+    "y": 25030.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1123.6,
+     "target": 116.86,
+     "wander": 0.25,
+     "rate a": 0.08,
+     "rate b": 0.233
+    }
+   },
+   {
+    "id": "v04",
+    "type": "Subgraph",
+    "x": 26630.0,
+    "y": 25330.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 941.3,
+     "target": 155.069,
+     "wander": 0.25,
+     "rate a": 0.123,
+     "rate b": 0.443
+    }
+   },
+   {
+    "id": "v05",
+    "type": "Subgraph",
+    "x": 26880.0,
+    "y": 25330.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 554.0,
+     "target": 156.175,
+     "wander": 0.25,
+     "rate a": 0.197,
+     "rate b": 0.251
+    }
+   },
+   {
+    "id": "v06",
+    "type": "Subgraph",
+    "x": 27130.0,
+    "y": 25330.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 745.2,
+     "target": 195.593,
+     "wander": 0.25,
+     "rate a": 0.191,
+     "rate b": 0.221
+    }
+   },
+   {
+    "id": "v07",
+    "type": "Subgraph",
+    "x": 27380.0,
+    "y": 25330.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 944.6,
+     "target": 196.391,
+     "wander": 0.25,
+     "rate a": 0.162,
+     "rate b": 0.274
+    }
+   },
+   {
+    "id": "v08",
+    "type": "Subgraph",
+    "x": 26630.0,
+    "y": 25630.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 563.5,
+     "target": 232.384,
+     "wander": 0.25,
+     "rate a": 0.093,
+     "rate b": 0.361
+    }
+   },
+   {
+    "id": "v09",
+    "type": "Subgraph",
+    "x": 26880.0,
+    "y": 25630.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 832.1,
+     "target": 233.52,
+     "wander": 0.25,
+     "rate a": 0.11,
+     "rate b": 0.334
+    }
+   },
+   {
+    "id": "v10",
+    "type": "Subgraph",
+    "x": 27130.0,
+    "y": 25630.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1099.9,
+     "target": 310.263,
+     "wander": 0.25,
+     "rate a": 0.172,
+     "rate b": 0.238
+    }
+   },
+   {
+    "id": "v11",
+    "type": "Subgraph",
+    "x": 27380.0,
+    "y": 25630.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 939.3,
+     "target": 311.883,
+     "wander": 0.25,
+     "rate a": 0.144,
+     "rate b": 0.415
+    }
+   },
+   {
+    "id": "v12",
+    "type": "Subgraph",
+    "x": 26630.0,
+    "y": 25930.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1235.5,
+     "target": 348.037,
+     "wander": 0.25,
+     "rate a": 0.079,
+     "rate b": 0.287
+    }
+   },
+   {
+    "id": "v13",
+    "type": "Subgraph",
+    "x": 26880.0,
+    "y": 25930.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1072.7,
+     "target": 350.067,
+     "wander": 0.25,
+     "rate a": 0.084,
+     "rate b": 0.307
+    }
+   },
+   {
+    "id": "v14",
+    "type": "Subgraph",
+    "x": 27130.0,
+    "y": 25930.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1078.1,
+     "target": 391.281,
+     "wander": 0.25,
+     "rate a": 0.152,
+     "rate b": 0.415
+    }
+   },
+   {
+    "id": "v15",
+    "type": "Subgraph",
+    "x": 27380.0,
+    "y": 25930.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 749.0,
+     "target": 393.282,
+     "wander": 0.25,
+     "rate a": 0.171,
+     "rate b": 0.336
+    }
+   },
+   {
+    "id": "v16",
+    "type": "Subgraph",
+    "x": 26630.0,
+    "y": 26230.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1133.2,
+     "target": 464.734,
+     "wander": 0.25,
+     "rate a": 0.211,
+     "rate b": 0.303
+    }
+   },
+   {
+    "id": "v17",
+    "type": "Subgraph",
+    "x": 26880.0,
+    "y": 26230.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1004.8,
+     "target": 467.465,
+     "wander": 0.25,
+     "rate a": 0.07,
+     "rate b": 0.366
+    }
+   },
+   {
+    "id": "v18",
+    "type": "Subgraph",
+    "x": 27130.0,
+    "y": 26230.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1120.0,
+     "target": 620.249,
+     "wander": 0.25,
+     "rate a": 0.106,
+     "rate b": 0.278
+    }
+   },
+   {
+    "id": "v19",
+    "type": "Subgraph",
+    "x": 27380.0,
+    "y": 26230.0,
+    "properties": {
+     "graph": "swarm-voice",
+     "start": 1008.1,
+     "target": 624.765,
+     "wander": 0.25,
+     "rate a": 0.064,
+     "rate b": 0.299
+    }
+   },
+   {
+    "id": "mxL0",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 25130.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxL1",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 25290.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxL2",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 25450.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxL3",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 25610.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxL4",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 25770.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxL5",
+    "type": "Math",
+    "x": 27960.0,
+    "y": 25130.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxL6",
+    "type": "Math",
+    "x": 27960.0,
+    "y": 25290.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxL7",
+    "type": "Math",
+    "x": 28190.0,
+    "y": 25130.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxL8",
+    "type": "Math",
+    "x": 28420.0,
+    "y": 25130.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "subL",
+    "type": "Math",
+    "x": 28910.0,
+    "y": 25330.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR0",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 26730.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR1",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 26890.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR2",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 27050.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR3",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 27210.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR4",
+    "type": "Math",
+    "x": 27730.0,
+    "y": 27370.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR5",
+    "type": "Math",
+    "x": 27960.0,
+    "y": 26730.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR6",
+    "type": "Math",
+    "x": 27960.0,
+    "y": 26890.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR7",
+    "type": "Math",
+    "x": 28190.0,
+    "y": 26730.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "mxR8",
+    "type": "Math",
+    "x": 28420.0,
+    "y": 26730.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "subR",
+    "type": "Math",
+    "x": 28910.0,
+    "y": 26930.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "deep",
+    "type": "Oscillator",
+    "x": 28430.0,
+    "y": 25930.0,
+    "properties": {
+     "waveform": "sine",
+     "frequency": 38.891
+    }
+   },
+   {
+    "id": "deepl",
+    "type": "Math",
+    "x": 28670.0,
+    "y": 25930.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.9
+    }
+   },
+   {
+    "id": "deepg",
+    "type": "Math",
+    "x": 28670.0,
+    "y": 26090.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "gb",
+    "type": "Math",
+    "x": 25630.0,
+    "y": 26410.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 2.0
+    }
+   },
+   {
+    "id": "gb2",
+    "type": "Math",
+    "x": 25870.0,
+    "y": 26410.0,
+    "properties": {
+     "operation": "subtract",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "bright",
+    "type": "Range",
+    "x": 26110.0,
+    "y": 26390.0,
+    "properties": {
+     "min": 500,
+     "max": 9000,
+     "log": true
+    }
+   },
+   {
+    "id": "fltL",
+    "type": "Filter",
+    "x": 29150.0,
+    "y": 25330.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 12,
+     "resonance": 0.9
+    }
+   },
+   {
+    "id": "lvlL",
+    "type": "Math",
+    "x": 29390.0,
+    "y": 25330.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "combL0",
+    "type": "Subgraph",
+    "x": 29630.0,
+    "y": 25130.0,
+    "properties": {
+     "graph": "comb",
+     "time": 33.1,
+     "feedback": 0.88,
+     "damping": 5000
+    }
+   },
+   {
+    "id": "combL1",
+    "type": "Subgraph",
+    "x": 29630.0,
+    "y": 25410.0,
+    "properties": {
+     "graph": "comb",
+     "time": 39.7,
+     "feedback": 0.88,
+     "damping": 5000
+    }
+   },
+   {
+    "id": "combL2",
+    "type": "Subgraph",
+    "x": 29630.0,
+    "y": 25690.0,
+    "properties": {
+     "graph": "comb",
+     "time": 44.9,
+     "feedback": 0.88,
+     "damping": 5000
+    }
+   },
+   {
+    "id": "combL3",
+    "type": "Subgraph",
+    "x": 29630.0,
+    "y": 25970.0,
+    "properties": {
+     "graph": "comb",
+     "time": 48.2,
+     "feedback": 0.88,
+     "damping": 5000
+    }
+   },
+   {
+    "id": "raL",
+    "type": "Math",
+    "x": 29880.0,
+    "y": 25250.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "rbL",
+    "type": "Math",
+    "x": 29880.0,
+    "y": 25830.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "rsL",
+    "type": "Math",
+    "x": 30110.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "apL",
+    "type": "Subgraph",
+    "x": 30340.0,
+    "y": 25530.0,
+    "properties": {
+     "graph": "allpass",
+     "time": 5.1,
+     "gain": 0.6
+    }
+   },
+   {
+    "id": "wetL",
+    "type": "Math",
+    "x": 30580.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.12
+    }
+   },
+   {
+    "id": "mixL",
+    "type": "Math",
+    "x": 30820.0,
+    "y": 25380.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "volL",
+    "type": "Math",
+    "x": 31060.0,
+    "y": 25380.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.3
+    }
+   },
+   {
+    "id": "fltR",
+    "type": "Filter",
+    "x": 29150.0,
+    "y": 26930.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 12,
+     "resonance": 0.9
+    }
+   },
+   {
+    "id": "lvlR",
+    "type": "Math",
+    "x": 29390.0,
+    "y": 26930.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "combR0",
+    "type": "Subgraph",
+    "x": 29630.0,
+    "y": 26730.0,
+    "properties": {
+     "graph": "comb",
+     "time": 34.6,
+     "feedback": 0.88,
+     "damping": 5000
+    }
+   },
+   {
+    "id": "combR1",
+    "type": "Subgraph",
+    "x": 29630.0,
+    "y": 27010.0,
+    "properties": {
+     "graph": "comb",
+     "time": 41.3,
+     "feedback": 0.88,
+     "damping": 5000
+    }
+   },
+   {
+    "id": "combR2",
+    "type": "Subgraph",
+    "x": 29630.0,
+    "y": 27290.0,
+    "properties": {
+     "graph": "comb",
+     "time": 46.1,
+     "feedback": 0.88,
+     "damping": 5000
+    }
+   },
+   {
+    "id": "combR3",
+    "type": "Subgraph",
+    "x": 29630.0,
+    "y": 27570.0,
+    "properties": {
+     "graph": "comb",
+     "time": 50.3,
+     "feedback": 0.88,
+     "damping": 5000
+    }
+   },
+   {
+    "id": "raR",
+    "type": "Math",
+    "x": 29880.0,
+    "y": 26850.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "rbR",
+    "type": "Math",
+    "x": 29880.0,
+    "y": 27430.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "rsR",
+    "type": "Math",
+    "x": 30110.0,
+    "y": 27130.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "apR",
+    "type": "Subgraph",
+    "x": 30340.0,
+    "y": 27130.0,
+    "properties": {
+     "graph": "allpass",
+     "time": 5.6,
+     "gain": 0.6
+    }
+   },
+   {
+    "id": "wetR",
+    "type": "Math",
+    "x": 30580.0,
+    "y": 27130.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.12
+    }
+   },
+   {
+    "id": "mixR",
+    "type": "Math",
+    "x": 30820.0,
+    "y": 26980.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "volR",
+    "type": "Math",
+    "x": 31060.0,
+    "y": 26980.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.3
+    }
+   },
+   {
+    "id": "out",
+    "type": "AudioOutput",
+    "x": 31300.0,
+    "y": 26130.0
+   },
+   {
+    "id": "scope",
+    "type": "Visualizer",
+    "x": 31300.0,
+    "y": 26290.0,
+    "properties": {
+     "displaymode": "spectrum"
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "midi.MIDI",
+    "to": "genv.MIDI"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "aenv.MIDI"
+   },
+   {
+    "from": "genv.Out",
+    "to": "gsq.A"
+   },
+   {
+    "from": "genv.Out",
+    "to": "gsq.B"
+   },
+   {
+    "from": "genv.Out",
+    "to": "swell.A"
+   },
+   {
+    "from": "swell.Result",
+    "to": "swell2.A"
+   },
+   {
+    "from": "swell2.Result",
+    "to": "amp.A"
+   },
+   {
+    "from": "aenv.Out",
+    "to": "amp.B"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v00.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v01.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v02.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v03.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v04.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v05.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v06.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v07.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v08.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v09.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v10.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v11.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v12.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v13.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v14.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v15.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v16.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v17.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v18.Glide"
+   },
+   {
+    "from": "genv.Out",
+    "to": "v19.Glide"
+   },
+   {
+    "from": "v00.Out",
+    "to": "mxL0.A"
+   },
+   {
+    "from": "v02.Out",
+    "to": "mxL0.B"
+   },
+   {
+    "from": "v04.Out",
+    "to": "mxL1.A"
+   },
+   {
+    "from": "v06.Out",
+    "to": "mxL1.B"
+   },
+   {
+    "from": "v08.Out",
+    "to": "mxL2.A"
+   },
+   {
+    "from": "v10.Out",
+    "to": "mxL2.B"
+   },
+   {
+    "from": "v12.Out",
+    "to": "mxL3.A"
+   },
+   {
+    "from": "v14.Out",
+    "to": "mxL3.B"
+   },
+   {
+    "from": "v16.Out",
+    "to": "mxL4.A"
+   },
+   {
+    "from": "v18.Out",
+    "to": "mxL4.B"
+   },
+   {
+    "from": "mxL0.Result",
+    "to": "mxL5.A"
+   },
+   {
+    "from": "mxL1.Result",
+    "to": "mxL5.B"
+   },
+   {
+    "from": "mxL2.Result",
+    "to": "mxL6.A"
+   },
+   {
+    "from": "mxL3.Result",
+    "to": "mxL6.B"
+   },
+   {
+    "from": "mxL5.Result",
+    "to": "mxL7.A"
+   },
+   {
+    "from": "mxL6.Result",
+    "to": "mxL7.B"
+   },
+   {
+    "from": "mxL7.Result",
+    "to": "mxL8.A"
+   },
+   {
+    "from": "mxL4.Result",
+    "to": "mxL8.B"
+   },
+   {
+    "from": "mxL8.Result",
+    "to": "subL.A"
+   },
+   {
+    "from": "v01.Out",
+    "to": "mxR0.A"
+   },
+   {
+    "from": "v03.Out",
+    "to": "mxR0.B"
+   },
+   {
+    "from": "v05.Out",
+    "to": "mxR1.A"
+   },
+   {
+    "from": "v07.Out",
+    "to": "mxR1.B"
+   },
+   {
+    "from": "v09.Out",
+    "to": "mxR2.A"
+   },
+   {
+    "from": "v11.Out",
+    "to": "mxR2.B"
+   },
+   {
+    "from": "v13.Out",
+    "to": "mxR3.A"
+   },
+   {
+    "from": "v15.Out",
+    "to": "mxR3.B"
+   },
+   {
+    "from": "v17.Out",
+    "to": "mxR4.A"
+   },
+   {
+    "from": "v19.Out",
+    "to": "mxR4.B"
+   },
+   {
+    "from": "mxR0.Result",
+    "to": "mxR5.A"
+   },
+   {
+    "from": "mxR1.Result",
+    "to": "mxR5.B"
+   },
+   {
+    "from": "mxR2.Result",
+    "to": "mxR6.A"
+   },
+   {
+    "from": "mxR3.Result",
+    "to": "mxR6.B"
+   },
+   {
+    "from": "mxR5.Result",
+    "to": "mxR7.A"
+   },
+   {
+    "from": "mxR6.Result",
+    "to": "mxR7.B"
+   },
+   {
+    "from": "mxR7.Result",
+    "to": "mxR8.A"
+   },
+   {
+    "from": "mxR4.Result",
+    "to": "mxR8.B"
+   },
+   {
+    "from": "mxR8.Result",
+    "to": "subR.A"
+   },
+   {
+    "from": "deep.Out",
+    "to": "deepl.A"
+   },
+   {
+    "from": "deepl.Result",
+    "to": "deepg.A"
+   },
+   {
+    "from": "gsq.Result",
+    "to": "deepg.B"
+   },
+   {
+    "from": "deepg.Result",
+    "to": "subL.B"
+   },
+   {
+    "from": "deepg.Result",
+    "to": "subR.B"
+   },
+   {
+    "from": "genv.Out",
+    "to": "gb.A"
+   },
+   {
+    "from": "gb.Result",
+    "to": "gb2.A"
+   },
+   {
+    "from": "gb2.Result",
+    "to": "bright.Input"
+   },
+   {
+    "from": "subL.Result",
+    "to": "fltL.Audio In"
+   },
+   {
+    "from": "bright.Out",
+    "to": "fltL.Cutoff"
+   },
+   {
+    "from": "fltL.Out",
+    "to": "lvlL.A"
+   },
+   {
+    "from": "amp.Result",
+    "to": "lvlL.B"
+   },
+   {
+    "from": "lvlL.Result",
+    "to": "combL0.In"
+   },
+   {
+    "from": "lvlL.Result",
+    "to": "combL1.In"
+   },
+   {
+    "from": "lvlL.Result",
+    "to": "combL2.In"
+   },
+   {
+    "from": "lvlL.Result",
+    "to": "combL3.In"
+   },
+   {
+    "from": "combL0.Out",
+    "to": "raL.A"
+   },
+   {
+    "from": "combL1.Out",
+    "to": "raL.B"
+   },
+   {
+    "from": "combL2.Out",
+    "to": "rbL.A"
+   },
+   {
+    "from": "combL3.Out",
+    "to": "rbL.B"
+   },
+   {
+    "from": "raL.Result",
+    "to": "rsL.A"
+   },
+   {
+    "from": "rbL.Result",
+    "to": "rsL.B"
+   },
+   {
+    "from": "rsL.Result",
+    "to": "apL.In"
+   },
+   {
+    "from": "apL.Out",
+    "to": "wetL.A"
+   },
+   {
+    "from": "lvlL.Result",
+    "to": "mixL.A"
+   },
+   {
+    "from": "wetL.Result",
+    "to": "mixL.B"
+   },
+   {
+    "from": "mixL.Result",
+    "to": "volL.A"
+   },
+   {
+    "from": "subR.Result",
+    "to": "fltR.Audio In"
+   },
+   {
+    "from": "bright.Out",
+    "to": "fltR.Cutoff"
+   },
+   {
+    "from": "fltR.Out",
+    "to": "lvlR.A"
+   },
+   {
+    "from": "amp.Result",
+    "to": "lvlR.B"
+   },
+   {
+    "from": "lvlR.Result",
+    "to": "combR0.In"
+   },
+   {
+    "from": "lvlR.Result",
+    "to": "combR1.In"
+   },
+   {
+    "from": "lvlR.Result",
+    "to": "combR2.In"
+   },
+   {
+    "from": "lvlR.Result",
+    "to": "combR3.In"
+   },
+   {
+    "from": "combR0.Out",
+    "to": "raR.A"
+   },
+   {
+    "from": "combR1.Out",
+    "to": "raR.B"
+   },
+   {
+    "from": "combR2.Out",
+    "to": "rbR.A"
+   },
+   {
+    "from": "combR3.Out",
+    "to": "rbR.B"
+   },
+   {
+    "from": "raR.Result",
+    "to": "rsR.A"
+   },
+   {
+    "from": "rbR.Result",
+    "to": "rsR.B"
+   },
+   {
+    "from": "rsR.Result",
+    "to": "apR.In"
+   },
+   {
+    "from": "apR.Out",
+    "to": "wetR.A"
+   },
+   {
+    "from": "lvlR.Result",
+    "to": "mixR.A"
+   },
+   {
+    "from": "wetR.Result",
+    "to": "mixR.B"
+   },
+   {
+    "from": "mixR.Result",
+    "to": "volR.A"
+   },
+   {
+    "from": "volL.Result",
+    "to": "out.Left"
+   },
+   {
+    "from": "volR.Result",
+    "to": "out.Right"
+   },
+   {
+    "from": "volL.Result",
+    "to": "scope.Left"
+   },
+   {
+    "from": "volR.Result",
+    "to": "scope.Right"
+   }
+  ],
+  "macros": [
+   {
+    "id": "macro-1",
+    "name": "Play",
+    "color": "#4fa3e0",
+    "value": 0.0,
+    "targets": [
+     {
+      "node": "genv",
+      "input": "Gate",
+      "min": 0.0,
+      "max": 1.0
+     },
+     {
+      "node": "aenv",
+      "input": "Gate",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-2",
+    "name": "Gather",
+    "color": "#e0a030",
+    "value": 0.45,
+    "targets": [
+     {
+      "node": "genv",
+      "input": "Attack",
+      "min": 4000.0,
+      "max": 20000.0
+     }
+    ]
+   },
+   {
+    "id": "macro-3",
+    "name": "Drift",
+    "color": "#e5534b",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "v00",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v01",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v02",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v03",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v04",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v05",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v06",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v07",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v08",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v09",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v10",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v11",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v12",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v13",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v14",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v15",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v16",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v17",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v18",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "v19",
+      "input": "Wander",
+      "min": 0.0,
+      "max": 0.5
+     }
+    ]
+   },
+   {
+    "id": "macro-4",
+    "name": "Brightness",
+    "color": "#3ecf8e",
+    "value": 0.6,
+    "targets": [
+     {
+      "node": "bright",
+      "input": "Max",
+      "min": 2500.0,
+      "max": 14000.0
+     }
+    ]
+   },
+   {
+    "id": "macro-5",
+    "name": "Depth",
+    "color": "#b48cff",
+    "value": 0.6,
+    "targets": [
+     {
+      "node": "deepl",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.5
+     }
+    ]
+   },
+   {
+    "id": "macro-6",
+    "name": "Space",
+    "color": "#ff7ab6",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "wetL",
+      "input": "B",
+      "min": 0.0,
+      "max": 0.25
+     },
+     {
+      "node": "wetR",
+      "input": "B",
+      "min": 0.0,
+      "max": 0.25
+     },
+     {
+      "node": "combL0",
+      "input": "Feedback",
+      "min": 0.8,
+      "max": 0.94
+     },
+     {
+      "node": "combL1",
+      "input": "Feedback",
+      "min": 0.8,
+      "max": 0.94
+     },
+     {
+      "node": "combL2",
+      "input": "Feedback",
+      "min": 0.8,
+      "max": 0.94
+     },
+     {
+      "node": "combL3",
+      "input": "Feedback",
+      "min": 0.8,
+      "max": 0.94
+     },
+     {
+      "node": "combR0",
+      "input": "Feedback",
+      "min": 0.8,
+      "max": 0.94
+     },
+     {
+      "node": "combR1",
+      "input": "Feedback",
+      "min": 0.8,
+      "max": 0.94
+     },
+     {
+      "node": "combR2",
+      "input": "Feedback",
+      "min": 0.8,
+      "max": 0.94
+     },
+     {
+      "node": "combR3",
+      "input": "Feedback",
+      "min": 0.8,
+      "max": 0.94
+     }
+    ]
+   },
+   {
+    "id": "macro-7",
+    "name": "Fade",
+    "color": "#f2c14e",
+    "value": 0.3,
+    "targets": [
+     {
+      "node": "aenv",
+      "input": "Release",
+      "min": 1500.0,
+      "max": 16000.0
+     }
+    ]
+   }
+  ]
+ },
+ "graphs": {
+  "swarm-voice": {
+   "id": "swarm-voice",
+   "name": "Swarm Voice",
+   "nodes": [
+    {
+     "id": "start",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "Start",
+      "order": 0,
+      "default": 800.0
+     }
+    },
+    {
+     "id": "target",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25180.0,
+     "properties": {
+      "name": "Target",
+      "order": 1,
+      "default": 440.0
+     }
+    },
+    {
+     "id": "glide",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25330.0,
+     "properties": {
+      "name": "Glide",
+      "order": 2,
+      "default": 0.0
+     }
+    },
+    {
+     "id": "wander",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25480.0,
+     "properties": {
+      "name": "Wander",
+      "order": 3,
+      "default": 0.25
+     }
+    },
+    {
+     "id": "ra",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25630.0,
+     "properties": {
+      "name": "Rate A",
+      "order": 4,
+      "default": 0.13
+     }
+    },
+    {
+     "id": "rb",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25780.0,
+     "properties": {
+      "name": "Rate B",
+      "order": 5,
+      "default": 0.29
+     }
+    },
+    {
+     "id": "lfoa",
+     "type": "Oscillator",
+     "x": 25290.0,
+     "y": 25590.0,
+     "properties": {
+      "waveform": "sine"
+     }
+    },
+    {
+     "id": "lfob",
+     "type": "Oscillator",
+     "x": 25290.0,
+     "y": 25930.0,
+     "properties": {
+      "waveform": "sine"
+     }
+    },
+    {
+     "id": "lsum",
+     "type": "Math",
+     "x": 25530.0,
+     "y": 25630.0,
+     "properties": {
+      "operation": "add"
+     }
+    },
+    {
+     "id": "lnorm",
+     "type": "Math",
+     "x": 25770.0,
+     "y": 25630.0,
+     "properties": {
+      "operation": "multiply",
+      "b": 2.233419096626644
+     }
+    },
+    {
+     "id": "lamt",
+     "type": "Math",
+     "x": 26010.0,
+     "y": 25630.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "lone",
+     "type": "Math",
+     "x": 26250.0,
+     "y": 25630.0,
+     "properties": {
+      "operation": "add",
+      "b": 1.0
+     }
+    },
+    {
+     "id": "here",
+     "type": "Math",
+     "x": 26490.0,
+     "y": 25180.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "ratio",
+     "type": "Math",
+     "x": 26730.0,
+     "y": 25180.0,
+     "properties": {
+      "operation": "divide"
+     }
+    },
+    {
+     "id": "step",
+     "type": "Math",
+     "x": 26970.0,
+     "y": 25180.0,
+     "properties": {
+      "operation": "power"
+     }
+    },
+    {
+     "id": "freq",
+     "type": "Math",
+     "x": 27210.0,
+     "y": 25180.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "osc",
+     "type": "Oscillator",
+     "x": 27450.0,
+     "y": 25130.0,
+     "properties": {
+      "waveform": "custom",
+      "wave": [
+       0.56,
+       0.545,
+       0.529,
+       0.514,
+       0.504,
+       0.497,
+       0.494,
+       0.492,
+       0.488,
+       0.482,
+       0.471,
+       0.457,
+       0.441,
+       0.426,
+       0.414,
+       0.405,
+       0.4,
+       0.397,
+       0.394,
+       0.388,
+       0.379,
+       0.366,
+       0.351,
+       0.336,
+       0.322,
+       0.312,
+       0.305,
+       0.301,
+       0.297,
+       0.293,
+       0.285,
+       0.274,
+       0.26,
+       0.244,
+       0.23,
+       0.218,
+       0.209,
+       0.204,
+       0.2,
+       0.196,
+       0.189,
+       0.179,
+       0.166,
+       0.152,
+       0.137,
+       0.123,
+       0.113,
+       0.106,
+       0.102,
+       0.097,
+       0.092,
+       0.084,
+       0.072,
+       0.058,
+       0.043,
+       0.029,
+       0.017,
+       0.009,
+       0.003,
+       -0.001,
+       -0.006,
+       -0.013,
+       -0.023,
+       -0.036,
+       -0.051,
+       -0.066,
+       -0.079,
+       -0.088,
+       -0.095,
+       -0.1,
+       -0.104,
+       -0.11,
+       -0.118,
+       -0.13,
+       -0.144,
+       -0.16,
+       -0.174,
+       -0.185,
+       -0.193,
+       -0.198,
+       -0.202,
+       -0.206,
+       -0.213,
+       -0.224,
+       -0.237,
+       -0.252,
+       -0.267,
+       -0.28,
+       -0.289,
+       -0.295,
+       -0.299,
+       -0.303,
+       -0.308,
+       -0.317,
+       -0.329,
+       -0.344,
+       -0.36,
+       -0.374,
+       -0.384,
+       -0.392,
+       -0.396,
+       -0.399,
+       -0.403,
+       -0.409,
+       -0.42,
+       -0.434,
+       -0.45,
+       -0.465,
+       -0.477,
+       -0.486,
+       -0.491,
+       -0.493,
+       -0.495,
+       -0.5,
+       -0.509,
+       -0.522,
+       -0.537,
+       -0.553,
+       -0.567,
+       -0.577,
+       -0.583,
+       -0.585,
+       -0.586,
+       -0.589,
+       -0.595,
+       -0.606,
+       -0.621,
+       -0.637,
+       -0.653,
+       -0.665,
+       -0.672,
+       -0.675,
+       -0.674,
+       -0.674,
+       -0.677,
+       -0.686,
+       -0.699,
+       -0.716,
+       -0.733,
+       -0.748,
+       -0.757,
+       -0.76,
+       -0.758,
+       -0.755,
+       -0.754,
+       -0.759,
+       -0.77,
+       -0.787,
+       -0.806,
+       -0.823,
+       -0.835,
+       -0.839,
+       -0.836,
+       -0.829,
+       -0.823,
+       -0.822,
+       -0.829,
+       -0.845,
+       -0.865,
+       -0.886,
+       -0.902,
+       -0.908,
+       -0.904,
+       -0.891,
+       -0.876,
+       -0.866,
+       -0.866,
+       -0.878,
+       -0.901,
+       -0.929,
+       -0.952,
+       -0.962,
+       -0.955,
+       -0.931,
+       -0.897,
+       -0.864,
+       -0.845,
+       -0.849,
+       -0.878,
+       -0.925,
+       -0.973,
+       -1.0,
+       -0.981,
+       -0.897,
+       -0.738,
+       -0.508,
+       -0.225,
+       0.082,
+       0.381,
+       0.638,
+       0.832,
+       0.951,
+       0.998,
+       0.99,
+       0.948,
+       0.898,
+       0.859,
+       0.844,
+       0.853,
+       0.881,
+       0.916,
+       0.946,
+       0.961,
+       0.959,
+       0.941,
+       0.914,
+       0.888,
+       0.87,
+       0.864,
+       0.871,
+       0.884,
+       0.898,
+       0.907,
+       0.906,
+       0.895,
+       0.875,
+       0.854,
+       0.835,
+       0.824,
+       0.822,
+       0.826,
+       0.833,
+       0.838,
+       0.837,
+       0.829,
+       0.814,
+       0.796,
+       0.777,
+       0.763,
+       0.756,
+       0.754,
+       0.757,
+       0.759,
+       0.759,
+       0.753,
+       0.741,
+       0.724,
+       0.707,
+       0.691,
+       0.681,
+       0.675,
+       0.674,
+       0.675,
+       0.674,
+       0.669,
+       0.659,
+       0.645,
+       0.628,
+       0.612,
+       0.6,
+       0.591,
+       0.587,
+       0.586,
+       0.584,
+       0.581,
+       0.572
+      ]
+     }
+    },
+    {
+     "id": "out",
+     "type": "GraphOutput",
+     "x": 27690.0,
+     "y": 25180.0,
+     "properties": {
+      "name": "Out",
+      "order": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "from": "ra.Out",
+     "to": "lfoa.Frequency"
+    },
+    {
+     "from": "rb.Out",
+     "to": "lfob.Frequency"
+    },
+    {
+     "from": "lfoa.Out",
+     "to": "lsum.A"
+    },
+    {
+     "from": "lfob.Out",
+     "to": "lsum.B"
+    },
+    {
+     "from": "lsum.Result",
+     "to": "lnorm.A"
+    },
+    {
+     "from": "lnorm.Result",
+     "to": "lamt.A"
+    },
+    {
+     "from": "wander.Out",
+     "to": "lamt.B"
+    },
+    {
+     "from": "lamt.Result",
+     "to": "lone.A"
+    },
+    {
+     "from": "start.Out",
+     "to": "here.A"
+    },
+    {
+     "from": "lone.Result",
+     "to": "here.B"
+    },
+    {
+     "from": "target.Out",
+     "to": "ratio.A"
+    },
+    {
+     "from": "here.Result",
+     "to": "ratio.B"
+    },
+    {
+     "from": "ratio.Result",
+     "to": "step.A"
+    },
+    {
+     "from": "glide.Out",
+     "to": "step.B"
+    },
+    {
+     "from": "here.Result",
+     "to": "freq.A"
+    },
+    {
+     "from": "step.Result",
+     "to": "freq.B"
+    },
+    {
+     "from": "freq.Result",
+     "to": "osc.Frequency"
+    },
+    {
+     "from": "osc.Out",
+     "to": "out.In"
+    }
+   ],
+   "macros": [],
+   "format": "gallium-graph",
+   "version": 2,
+   "draft": false
+  },
+  "comb": {
+   "id": "comb",
+   "name": "Comb",
+   "nodes": [
+    {
+     "id": "in",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "In",
+      "order": 0
+     }
+    },
+    {
+     "id": "time",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25170.0,
+     "properties": {
+      "name": "Time",
+      "order": 1,
+      "default": 30.0
+     }
+    },
+    {
+     "id": "fb",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25310.0,
+     "properties": {
+      "name": "Feedback",
+      "order": 2,
+      "default": 0.8
+     }
+    },
+    {
+     "id": "damp",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25450.0,
+     "properties": {
+      "name": "Damping",
+      "order": 3,
+      "default": 6000.0
+     }
+    },
+    {
+     "id": "sum",
+     "type": "Math",
+     "x": 25290.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "add"
+     }
+    },
+    {
+     "id": "delay",
+     "type": "Delay",
+     "x": 25530.0,
+     "y": 25030.0
+    },
+    {
+     "id": "lp",
+     "type": "Filter",
+     "x": 25770.0,
+     "y": 25030.0,
+     "properties": {
+      "filtertype": "lowpass",
+      "slope": 6,
+      "resonance": 0.707
+     }
+    },
+    {
+     "id": "gain",
+     "type": "Math",
+     "x": 26010.0,
+     "y": 25250.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "out",
+     "type": "GraphOutput",
+     "x": 26030.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "Out",
+      "order": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "from": "in.Out",
+     "to": "sum.A"
+    },
+    {
+     "from": "sum.Result",
+     "to": "delay.In"
+    },
+    {
+     "from": "time.Out",
+     "to": "delay.Time"
+    },
+    {
+     "from": "delay.Out",
+     "to": "lp.Audio In"
+    },
+    {
+     "from": "damp.Out",
+     "to": "lp.Cutoff"
+    },
+    {
+     "from": "lp.Out",
+     "to": "gain.A"
+    },
+    {
+     "from": "fb.Out",
+     "to": "gain.B"
+    },
+    {
+     "from": "gain.Result",
+     "to": "sum.B"
+    },
+    {
+     "from": "delay.Out",
+     "to": "out.In"
+    }
+   ],
+   "macros": [],
+   "format": "gallium-graph",
+   "version": 2,
+   "draft": false
+  },
+  "allpass": {
+   "id": "allpass",
+   "name": "Allpass",
+   "nodes": [
+    {
+     "id": "in",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "In",
+      "order": 0
+     }
+    },
+    {
+     "id": "time",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25190.0,
+     "properties": {
+      "name": "Time",
+      "order": 1,
+      "default": 5.0
+     }
+    },
+    {
+     "id": "g",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25350.0,
+     "properties": {
+      "name": "Gain",
+      "order": 2,
+      "default": 0.6
+     }
+    },
+    {
+     "id": "v",
+     "type": "Math",
+     "x": 25290.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "add"
+     }
+    },
+    {
+     "id": "delay",
+     "type": "Delay",
+     "x": 25530.0,
+     "y": 25030.0
+    },
+    {
+     "id": "gd",
+     "type": "Math",
+     "x": 25530.0,
+     "y": 25250.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "gv",
+     "type": "Math",
+     "x": 25770.0,
+     "y": 25250.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "y",
+     "type": "Math",
+     "x": 26010.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "subtract"
+     }
+    },
+    {
+     "id": "out",
+     "type": "GraphOutput",
+     "x": 26250.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "Out",
+      "order": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "from": "in.Out",
+     "to": "v.A"
+    },
+    {
+     "from": "gd.Result",
+     "to": "v.B"
+    },
+    {
+     "from": "v.Result",
+     "to": "delay.In"
+    },
+    {
+     "from": "time.Out",
+     "to": "delay.Time"
+    },
+    {
+     "from": "delay.Out",
+     "to": "gd.A"
+    },
+    {
+     "from": "g.Out",
+     "to": "gd.B"
+    },
+    {
+     "from": "v.Result",
+     "to": "gv.A"
+    },
+    {
+     "from": "g.Out",
+     "to": "gv.B"
+    },
+    {
+     "from": "delay.Out",
+     "to": "y.A"
+    },
+    {
+     "from": "gv.Result",
+     "to": "y.B"
+    },
+    {
+     "from": "y.Result",
+     "to": "out.In"
+    }
+   ],
+   "macros": [],
+   "format": "gallium-graph",
+   "version": 2,
+   "draft": false
+  }
+ }
+}

@@ -138,7 +138,13 @@ public:
     bool isIdle() const noexcept { return state.stage == Stage::idle; }
     bool isStillSounding() const noexcept override { return ! isIdle(); }
 
-    /** Copies where `other` is, for the editor's display (a voice shown on the node everyone edits). */
+    /** Copies where a voice's copy of it is, for the editor's display. */
+    void copyDisplayStateFrom (const Node& voice) noexcept override
+    {
+        if (auto* other = dynamic_cast<const EnvelopeNode*> (&voice))
+            copyDisplayFrom (*other);
+    }
+
     void copyDisplayFrom (const EnvelopeNode& other) noexcept
     {
         displayStage.store (other.displayStage.load (std::memory_order_relaxed), std::memory_order_relaxed);

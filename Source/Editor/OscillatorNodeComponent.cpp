@@ -167,6 +167,11 @@ void OscillatorNodeComponent::timerCallback()
     if (freqSlider.isMouseButtonDown())
         return; // don't fight an active drag gesture
 
+    // Not played yet (or, in a voice box, no note yet): its last rate means
+    // nothing, so keep the step it shows.
+    if (! osc.hasRunOnce())
+        return;
+
     const double targetLength = gallium::TempoSync::lengthInQuarterNotesFromFrequencyHz (
         osc.getLastKnownBpm(), (double) osc.getLastEffectiveFrequencyHz());
     const int nearest = gallium::TempoSync::findNearestStepIndex (currentSteps, targetLength);

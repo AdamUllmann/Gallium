@@ -176,6 +176,9 @@ public:
     double getLastKnownBpm() const noexcept { return lastKnownBpm.load (std::memory_order_relaxed); }
     float getLastEffectiveFrequencyHz() const noexcept { return lastEffectiveFrequencyHz.load (std::memory_order_relaxed); }
 
+    /** It (or, in a voice box, a copy of it) has played at least one block, so the values above are real. */
+    bool hasRunOnce() const noexcept { return hasRun.load (std::memory_order_relaxed); }
+
     void setFollowLiveTempo (bool enabled) noexcept { followLiveTempo.store (enabled, std::memory_order_relaxed); }
     bool getFollowLiveTempo() const noexcept { return followLiveTempo.load (std::memory_order_relaxed); }
 
@@ -325,6 +328,17 @@ public:
     /** Its own copy of a Volume envelope is still releasing. */
     bool isStillSounding() const noexcept override { return monoEnv.stage != EnvelopeNode::Stage::idle; }
 
+    /** The rate and tempo a voice's copy of it is running at (its BPM slider shows these). */
+    void copyDisplayStateFrom (const Node& voice) noexcept override
+    {
+        if (auto* other = dynamic_cast<const OscillatorNode*> (&voice))
+        {
+            lastEffectiveFrequencyHz.store (other->getLastEffectiveFrequencyHz(), std::memory_order_relaxed);
+            lastKnownBpm.store (other->getLastKnownBpm(), std::memory_order_relaxed);
+            hasRun.store (other->hasRunOnce(), std::memory_order_relaxed);
+        }
+    }
+
     OutputPort& audioOutput;
 
 private:
@@ -396,6 +410,7 @@ private:
 
     std::atomic<double> lastKnownBpm { 120.0 };
     std::atomic<float> lastEffectiveFrequencyHz { 440.0f };
+    std::atomic<bool> hasRun { false };
 
     std::atomic<bool> followLiveTempo { false };
     std::atomic<double> anchoredLengthInQuarterNotes { 1.0 };

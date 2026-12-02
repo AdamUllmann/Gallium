@@ -115,6 +115,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     // currently held, see below) rather than freezing until sound resumes.
     const double liveBpm = ctx.transport != nullptr ? ctx.transport->bpm : 120.0;
     lastKnownBpm.store (liveBpm, std::memory_order_relaxed);
+    hasRun.store (true, std::memory_order_relaxed);
 
     // When frequency is set to "follow the held MIDI note", 0 Hz (what
     // MidiState reports when nothing is held) is NOT the same as silence --
