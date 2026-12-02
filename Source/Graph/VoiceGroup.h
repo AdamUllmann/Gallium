@@ -31,9 +31,10 @@ class MidiInNode;
       - a value output: the newest voice's value.
 
     Voices: each held key gets a voice (the oldest is stolen past
-    numVoices). A released voice keeps sounding until every Envelope in
-    the group has finished releasing; with no Envelope it stops when the
-    key is let go. A voice starting from silence resets its copies first
+    numVoices). A released voice keeps sounding while any node in it is
+    still sounding (Node::isStillSounding(): an Envelope releasing, or an
+    Oscillator's own Volume envelope); otherwise it stops when the key is
+    let go. A voice starting from silence resets its copies first
     (oscillator phase, filter state, delay lines).
 
     Settings that aren't inputs (a waveform, a filter type) are copied to
@@ -106,7 +107,6 @@ private:
     Node* midiSourceNode = nullptr;
     int midiSourceOutput = 0;
     MidiInNode* midiSourceIn = nullptr;
-    bool hasEnvelopes = false;
     juce::uint64 lastBlock = ~(juce::uint64) 0;
     juce::uint64 noteCounter = 0;
     int newestVoice = 0;

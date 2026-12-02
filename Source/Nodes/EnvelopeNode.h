@@ -65,6 +65,25 @@ public:
     // follows the whole MIDI stream.
     std::atomic<bool> followMidi { false };
 
+    // EXPERIMENT (Volume socket): on (the default), every newly pressed key
+    // restarts it; off, it starts with the first key and runs until every
+    // key is up -- one sweep for a whole chord.
+    std::atomic<bool> restartOnEachNote { true };
+
+    /** Its current Attack/Decay/Sustain/Release, as resolved this block. */
+    struct Shape { float attackMs = 10.0f, decayMs = 300.0f, sustain = 0.7f, releaseMs = 400.0f; };
+    Shape getShape() const noexcept
+    {
+        return { shapeAttack.load (std::memory_order_relaxed), shapeDecay.load (std::memory_order_relaxed),
+                 shapeSustain.load (std::memory_order_relaxed), shapeRelease.load (std::memory_order_relaxed) };
+    }
+
+    /** One sample of an ADSR with `shape`: the same math as this node's,
+        for a sound's voice running its own copy (an Oscillator whose
+        Volume socket is wired to an Envelope). Returns the level. */
+    static float advance (Stage& stage, float& level, bool gateOpen, bool retrigger,
+                          const Shape& shape, double sampleRate) noexcept;
+
     static constexpr float maxTimeMs = 20000.0f;
     static constexpr float gateThreshold = 0.001f; // about -60 dB
     static constexpr float gateHoldMs = 30.0f;     // longer than one cycle of anything audible
@@ -76,6 +95,7 @@ public:
 
     /** Finished releasing (or never started). Audio thread -- for a voice to know it can stop. */
     bool isIdle() const noexcept { return stage == Stage::idle; }
+    bool isStillSounding() const noexcept override { return ! isIdle(); }
 
     /** Copies where `other` is, for the editor's display (a voice shown on the node everyone edits). */
     void copyDisplayFrom (const EnvelopeNode& other) noexcept
@@ -95,7 +115,8 @@ private:
     float stageStartLevel = 0.0f; // where attack/decay/release started, for displayProgress
     int samplesSinceSignal = 1 << 30; // for the Gate input's hold time
     bool gateWasOpen = false;
-    std::bitset<128> previousHeld; // the keys held last block: a key not in here is a new note
+    std::bitset<128> previousHeld;
+    std::atomic<float> shapeAttack { 10.0f }, shapeDecay { 300.0f }, shapeSustain { 0.7f }, shapeRelease { 400.0f }; // the keys held last block: a key not in here is a new note
 };
 
 } // namespace gallium

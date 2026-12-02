@@ -61,6 +61,7 @@ private:
     gallium::EnvelopeNode& envelope;
 
     MacroLinkableSlider attackSlider, decaySlider, sustainSlider, releaseSlider;
+    juce::ToggleButton restartToggle { "Restart on each note" }; // EXPERIMENT
     EnvelopeDisplay display;
 };
 

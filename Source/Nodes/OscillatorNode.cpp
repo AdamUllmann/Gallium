@@ -14,9 +14,11 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       frequencyInput (addInput ("Frequency")),
       detuneInput (addInput ("Detune")),
       phaseInput (addInput ("Phase")),
+      volumeInput (addInput ("Volume")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
     frequencyInput.constantValue = 440.0f;
+    volumeInput.constantValue = 1.0f;
     // detuneInput and phaseInput both deliberately left at InputPort's
     // own base default (0.0f) -- 0 cents / phase 0 are already each
     // one's correct "no effect" value, so there's nothing to override
@@ -33,6 +35,10 @@ void OscillatorNode::reset()
 {
     phase = 0.0;
     gateEnvelope = 0.0;
+    monoEnvStage = EnvelopeNode::Stage::idle;
+    monoEnvLevel = 0.0f;
+    monoWasHeld = false;
+    monoLastNote = -1;
 
     for (auto& v : voices)
     {
@@ -40,6 +46,8 @@ void OscillatorNode::reset()
         v.held = false;
         v.phase = 0.0;
         v.gateEnvelope = 0.0;
+        v.envStage = EnvelopeNode::Stage::idle;
+        v.envLevel = 0.0f;
     }
 }
 
@@ -112,7 +120,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     const bool trackingMidiNote = notesFromSocket
         || (frequencyInput.mode.load (std::memory_order_relaxed) == InputSourceMode::midi
             && frequencyInput.midiType.load (std::memory_order_relaxed) == MidiSourceType::noteFrequencyHz);
-    const bool noteCurrentlyHeld = ctx.midi != nullptr && ctx.midi->isSounding(); // a voice's note keeps sounding through its release
+    bool noteCurrentlyHeld = ctx.midi != nullptr && ctx.midi->isSounding(); // a voice's note keeps sounding through its release
 
     const Waveform w = getWaveform();
     const FrequencyMode mode = getFrequencyMode();
@@ -140,10 +148,33 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     // once nothing at all is held any more -- it handles that fast exit
     // entirely internally, on its own per-voice state, rather than
     // sharing this path's.
+    // Volume: an Envelope wired here plays per note (see volumeInput).
+    auto* volumeEnvelope = volumeInput.mode.load (std::memory_order_relaxed) == InputSourceMode::connection
+                               ? dynamic_cast<EnvelopeNode*> (volumeInput.sourceNode.load (std::memory_order_relaxed)) : nullptr;
+    const bool perNoteEnvelope = volumeEnvelope != nullptr && trackingMidiNote && ctx.midi != nullptr;
+    const EnvelopeNode::Shape envShape = perNoteEnvelope ? volumeEnvelope->getShape() : EnvelopeNode::Shape();
+    const float* volume = perNoteEnvelope ? nullptr : volumeInput.resolve (ctx);
+
     if (trackingMidiNote && mode == FrequencyMode::hz && getPolyMode() && ctx.midi != nullptr)
     {
-        processPoly (ctx, w, detuneRatio);
+        processPoly (ctx, w, detuneRatio, perNoteEnvelope ? &envShape : nullptr, volume);
         return;
+    }
+
+    // The single voice with its own envelope: keeps sounding (at the
+    // note's pitch) until that envelope has released.
+    bool envGate = false, envRetrigger = false, envSounding = false;
+    if (perNoteEnvelope)
+    {
+        envGate = ctx.midi->isNoteHeld();
+        const int note = ctx.midi->getCurrentNote();
+        if (envGate)
+            monoEnvFrequency = ctx.midi->getCurrentNoteFrequencyHz();
+        envRetrigger = envGate && (! monoWasHeld || note != monoLastNote);
+        monoWasHeld = envGate;
+        monoLastNote = envGate ? note : -1;
+        envSounding = envGate || envRetrigger || monoEnvStage != EnvelopeNode::Stage::idle;
+        noteCurrentlyHeld = envSounding;
     }
 
     const bool gateShouldBeOpen = (! trackingMidiNote) || noteCurrentlyHeld;
@@ -164,7 +195,8 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     if (notesFromSocket && ctx.midi != nullptr && midiFrequency.getNumSamples() >= ctx.numSamples)
     {
         // The note's frequency, exactly as Frequency set to follow MIDI gives it.
-        juce::FloatVectorOperations::fill (midiFrequency.getWritePointer (0), ctx.midi->getCurrentNoteFrequencyHz(), ctx.numSamples);
+        juce::FloatVectorOperations::fill (midiFrequency.getWritePointer (0),
+                                           perNoteEnvelope ? monoEnvFrequency : ctx.midi->getCurrentNoteFrequencyHz(), ctx.numSamples);
         freqHz = midiFrequency.getReadPointer (0);
     }
     float* out = audioOutput.buffer.getWritePointer (0);
@@ -246,7 +278,10 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         else if (gateEnvelope > gateTarget)
             gateEnvelope = juce::jmax (gateTarget, gateEnvelope - gateIncrement);
 
-        out[i] = renderSample (w, phase) * (float) gateEnvelope;
+        const float level = perNoteEnvelope
+            ? EnvelopeNode::advance (monoEnvStage, monoEnvLevel, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
+            : volume[i];
+        out[i] = renderSample (w, phase) * (float) gateEnvelope * level;
 
         phase += (double) effectiveFreq / ctx.sampleRate;
         phase -= std::floor (phase); // wrap back into [0, 1)
@@ -317,11 +352,13 @@ void OscillatorNode::updatePolyVoices (const juce::Array<int>& heldNotes, float 
         // unless something's actually been patched into Phase.
         target->phase = (double) initialPhase;
         target->gateEnvelope = 0.0; // fresh fade-in -- see this class's own header comment
+        target->envRetrigger = true; // its Volume envelope (if any) starts again, from where it is
         target->assignedAtCounter = ++voiceAssignCounter;
     }
 }
 
-void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float detuneRatio) noexcept
+void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float detuneRatio,
+                                  const EnvelopeNode::Shape* voiceEnvelope, const float* volume) noexcept
 {
     jassert (ctx.midi != nullptr); // only ever called with a non-null ctx.midi -- see process()'s own guard
 
@@ -393,19 +430,28 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
             if (voice.noteNumber < 0)
                 continue; // genuinely free -- contributes nothing, and its own phase deliberately isn't advanced while silent
 
-            const double gateTarget = voice.held ? 1.0 : 0.0;
+            // With a Volume envelope, the voice stays open until its envelope has released.
+            const bool sounding = voice.held || (voiceEnvelope != nullptr && (voice.envRetrigger || voice.envStage != EnvelopeNode::Stage::idle));
+            const double gateTarget = sounding ? 1.0 : 0.0;
             if (voice.gateEnvelope < gateTarget)
                 voice.gateEnvelope = juce::jmin (gateTarget, voice.gateEnvelope + gateIncrement);
             else if (voice.gateEnvelope > gateTarget)
                 voice.gateEnvelope = juce::jmax (gateTarget, voice.gateEnvelope - gateIncrement);
 
-            sum += renderSample (w, voice.phase) * (float) voice.gateEnvelope;
+            float env = 1.0f;
+            if (voiceEnvelope != nullptr)
+            {
+                env = EnvelopeNode::advance (voice.envStage, voice.envLevel, voice.held, voice.envRetrigger, *voiceEnvelope, ctx.sampleRate);
+                voice.envRetrigger = false;
+            }
+
+            sum += renderSample (w, voice.phase) * (float) voice.gateEnvelope * env;
 
             voice.phase += (double) voiceFreqHz[(size_t) v] / ctx.sampleRate;
             voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)
         }
 
-        out[i] = sum; // unscaled by voice count -- see this class's own header comment
+        out[i] = sum * (volume != nullptr ? volume[i] : 1.0f); // unscaled by voice count -- see this class's own header comment
     }
 
     // Fully free any voice that's finished fading out after its note was

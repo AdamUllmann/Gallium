@@ -159,6 +159,11 @@ EnvelopeNodeComponent::EnvelopeNodeComponent (gallium::EnvelopeNode& envelopeNod
     sustainSlider.onValueChange = [this] { envelope.sustainInput.constantValue = (float) sustainSlider.getValue(); };
     addAndMakeVisible (sustainSlider);
 
+    restartToggle.setTooltip ("On: every new key restarts it. Off: it starts with the first key and runs until every key is up -- one sweep for a whole chord.");
+    restartToggle.setToggleState (envelope.restartOnEachNote.load(), juce::dontSendNotification);
+    restartToggle.onClick = [this] { envelope.restartOnEachNote = restartToggle.getToggleState(); };
+    addAndMakeVisible (restartToggle);
+
     updateSize();
 }
 
@@ -188,7 +193,8 @@ void EnvelopeNodeComponent::setUpTimeSlider (MacroLinkableSlider& slider, galliu
 int EnvelopeNodeComponent::getExtraContentHeight() const
 {
     return 6 + 56 + 6       // curve display
-         + 4 * (sliderRowHeight + 6);
+         + 4 * (sliderRowHeight + 6)
+         + 26;
 }
 
 void EnvelopeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
@@ -203,6 +209,7 @@ void EnvelopeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
         slider->setBounds (area.removeFromTop (sliderRowHeight));
         area.removeFromTop (6);
     }
+    restartToggle.setBounds (area.removeFromTop (24));
 }
 
 } // namespace gallium::editor

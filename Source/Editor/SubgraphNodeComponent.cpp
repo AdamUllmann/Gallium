@@ -1,4 +1,5 @@
 #include "SubgraphNodeComponent.h"
+#include "NodeGraphCanvas.h"
 #include "Skin.h"
 #include "../Graph/Project.h"
 
@@ -187,6 +188,25 @@ SubgraphNodeComponent::SubgraphNodeComponent (gallium::SubgraphNode& nodeToShow,
     };
     addAndMakeVisible (openButton);
 
+    perNoteToggle.setTooltip ("Everything inside this subgraph plays once per note: each key gets its own copy.");
+    perNoteToggle.setToggleState (subgraph.perNote.load(), juce::dontSendNotification);
+    for (int n : { 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64 })
+        voicesBox.addItem (juce::String (n) + (n == 1 ? " voice" : " voices"), n);
+    voicesBox.setSelectedId (subgraph.voices.load(), juce::dontSendNotification);
+    voicesBox.setEnabled (subgraph.perNote.load());
+    const auto changed = [this]
+    {
+        subgraph.perNote = perNoteToggle.getToggleState();
+        subgraph.voices = juce::jmax (1, voicesBox.getSelectedId());
+        voicesBox.setEnabled (subgraph.perNote.load());
+        if (auto* canvas = dynamic_cast<NodeGraphCanvas*> (getParentComponent()))
+            canvas->graphChangedByNode();
+    };
+    perNoteToggle.onClick = changed;
+    voicesBox.onChange = changed;
+    addAndMakeVisible (perNoteToggle);
+    addAndMakeVisible (voicesBox);
+
     for (int i = subgraph.getNumSignalInputs(); i < (int) subgraph.inputs.size(); ++i)
     {
         auto knob = std::make_unique<MacroPortKnob> (subgraph, i, linkController);
@@ -217,6 +237,13 @@ juce::String SubgraphNodeComponent::getTitleText() const
 
 juce::String SubgraphNodeComponent::getStatusText() const
 {
+    if (subgraph.perNote.load())
+    {
+        const int playing = subgraph.playing->load (std::memory_order_relaxed);
+        if (playing > 0)
+            return "Per note - " + juce::String (playing) + " playing";
+    }
+
     if (context.project == nullptr)
         return {};
 
@@ -246,12 +273,12 @@ void SubgraphNodeComponent::timerCallback()
 
 int SubgraphNodeComponent::getExtraContentHeight() const
 {
-    return statusRowHeight + openRowHeight + 8 + (int) knobs.size() * macroRowHeight + 6;
+    return statusRowHeight + openRowHeight + perNoteRowHeight + 8 + (int) knobs.size() * macroRowHeight + 6;
 }
 
 juce::Rectangle<int> SubgraphNodeComponent::macroRowBounds (int macroRow) const
 {
-    const int top = extraTop + statusRowHeight + openRowHeight + 8 + macroRow * macroRowHeight;
+    const int top = extraTop + statusRowHeight + openRowHeight + perNoteRowHeight + 8 + macroRow * macroRowHeight;
     return { 0, top, getWidth(), macroRowHeight };
 }
 
@@ -267,6 +294,9 @@ void SubgraphNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 
     area.removeFromTop (statusRowHeight);
     openButton.setBounds (area.removeFromTop (openRowHeight).reduced (8, 0));
+    auto row = area.removeFromTop (perNoteRowHeight).reduced (6, 3);
+    voicesBox.setBounds (row.removeFromRight (96));
+    perNoteToggle.setBounds (row);
 
     for (int i = 0; i < (int) knobs.size(); ++i)
     {

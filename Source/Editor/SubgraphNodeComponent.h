@@ -90,6 +90,11 @@ private:
     NodeComponentContext context;
 
     juce::TextButton openButton { "Open" };
+
+    // EXPERIMENT: play the whole subgraph once per note.
+    juce::ToggleButton perNoteToggle { "Once per note" };
+    juce::ComboBox voicesBox;
+    static constexpr int perNoteRowHeight = 28;
     std::vector<std::unique_ptr<MacroPortKnob>> knobs;
 
     int extraTop = 0; // y where layoutExtraContent()'s area starts -- macro rows hang off it

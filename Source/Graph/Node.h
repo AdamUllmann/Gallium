@@ -185,6 +185,11 @@ public:
     // message thread: prepare() itself only ever runs there too (see
     // GraphEngine::rebuild()), never the audio thread, so there's no
     // cross-thread hazard here at all, just an ordinary member read.
+    /** Still making sound after its note's key was let go -- an Envelope
+        releasing, say. A per-note voice (VoiceGroup) keeps playing while
+        any of its nodes says so. Audio thread. */
+    virtual bool isStillSounding() const noexcept { return false; }
+
     double getSampleRate() const noexcept { return sampleRate; }
     int getMaxBlockSize() const noexcept { return maxBlockSize; }
 

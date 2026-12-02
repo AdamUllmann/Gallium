@@ -306,6 +306,7 @@ namespace
         else if (auto* env = dynamic_cast<EnvelopeNode*> (&node))
         {
             if (key == "midi") { env->followMidi = (bool) value; return true; }
+            if (key == "restart") { env->restartOnEachNote = (bool) value; return true; }
         }
         else if (auto* range = dynamic_cast<RangeNode*> (&node))
         {
@@ -347,6 +348,9 @@ namespace
             // generic per-property loop doesn't reject it.
             if (key == "graph")
                 return true;
+            auto* sub = dynamic_cast<SubgraphNode*> (&node);
+            if (key == "pernote") { sub->perNote = (bool) value; return true; }
+            if (key == "voices")  { sub->voices = juce::jlimit (1, 64, (int) value); return true; }
         }
         else if (auto* viz = dynamic_cast<VisualizerNode*> (&node))
         {
@@ -1105,6 +1109,14 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("values", midiIn->showValues);
         hasProps = true;
     }
+    else if (auto* env = dynamic_cast<EnvelopeNode*> (n))
+    {
+        if (! env->restartOnEachNote.load())
+        {
+            propsObj->setProperty ("restart", false);
+            hasProps = true;
+        }
+    }
     else if (auto* range = dynamic_cast<RangeNode*> (n))
     {
         propsObj->setProperty ("log", range->getLogMode());
@@ -1173,6 +1185,11 @@ juce::var serializeNodeProperties (const Node& nodeRef)
     else if (auto* sub = dynamic_cast<SubgraphNode*> (n))
     {
         propsObj->setProperty ("graph", sub->getDefinitionId());
+        if (sub->perNote.load())
+        {
+            propsObj->setProperty ("pernote", true);
+            propsObj->setProperty ("voices", sub->voices.load());
+        }
         hasProps = true;
     }
 

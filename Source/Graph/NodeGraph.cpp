@@ -174,6 +174,11 @@ std::vector<Node*> NodeGraph::nodesInVoiceBox (const VoiceBox& box) const
 
 std::vector<NodeGraph::VoiceGroupSpec> NodeGraph::collectVoiceGroups() const
 {
+    // Two ways to make nodes play once per note (both EXPERIMENTAL):
+    //  - a voice box: the nodes inside it on the canvas;
+    //  - a Subgraph node switched to "Once per note": everything inside it.
+    // A voice box inside a per-note subgraph adds nothing -- all of it is
+    // per note already -- so those aren't looked at.
     std::vector<VoiceGroupSpec> specs;
 
     for (auto& box : voiceBoxes)
@@ -186,12 +191,29 @@ std::vector<NodeGraph::VoiceGroupSpec> NodeGraph::collectVoiceGroups() const
             specs.push_back (std::move (spec));
     }
 
-    // Voice boxes inside subgraphs, too.
     for (auto& n : nodes)
-        if (auto* sub = dynamic_cast<SubgraphNode*> (n.get()))
+    {
+        auto* sub = dynamic_cast<SubgraphNode*> (n.get());
+        if (sub == nullptr)
+            continue;
+
+        if (sub->perNote.load())
+        {
+            VoiceGroupSpec spec;
+            for (auto& inner : sub->getInnerGraph().getNodes())
+                if (canPlayPerNote (*inner))
+                    spec.members.push_back (inner.get());
+            spec.voices = sub->voices.load();
+            spec.playing = sub->playing;
+            if (! spec.members.empty())
+                specs.push_back (std::move (spec));
+        }
+        else
+        {
             for (auto& spec : sub->getInnerGraph().collectVoiceGroups())
                 specs.push_back (spec);
-
+        }
+    }
     return specs;
 }
 

@@ -93,7 +93,6 @@ VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numV
     for (auto& m : members)
     {
         m.lastSettings = juce::JSON::toString (serializeNodeProperties (*m.master));
-        hasEnvelopes = hasEnvelopes || dynamic_cast<EnvelopeNode*> (m.master.get()) != nullptr;
 
         for (int v = 0; v < numVoices; ++v)
         {
@@ -209,15 +208,13 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
                 continue;
             }
 
+            // Finished once no node in it is still sounding (an Envelope, or
+            // an Oscillator's own Volume envelope, releasing) -- and a
+            // couple of blocks on, so the click guard has faded it.
             ++voice.releasedBlocks;
-            bool finished = voice.releasedBlocks > 2; // no Envelope: the click guard has faded it
-            if (hasEnvelopes)
-            {
-                finished = voice.releasedBlocks > 1;
-                for (auto& m : members)
-                    if (auto* env = dynamic_cast<EnvelopeNode*> (m.clones[v].get()))
-                        finished = finished && env->isIdle();
-            }
+            bool finished = voice.releasedBlocks > 2;
+            for (auto& m : members)
+                finished = finished && ! m.clones[v]->isStillSounding();
 
             if (finished)
             {
