@@ -1,8 +1,8 @@
 # Demo patches
 
 Eleven patches that show what Gallium can do: five effects and six
-instruments. Open one with **Load** and pick its file in `demos/Effects` or
-`demos/Instruments`. Every patch has a row of macros along the top. Turn
+instruments. They're built into Gallium: click **Patches** in the toolbar
+and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
 
 The **effects** process whatever comes into Gallium (see

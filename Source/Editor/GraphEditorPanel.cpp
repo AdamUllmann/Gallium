@@ -3,6 +3,7 @@
 #include "../Graph/GraphText.h"
 #include "../Graph/GraphState.h"
 #include "../Graph/DefaultPatch.h"
+#include "../Graph/PatchLibrary.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/SubgraphNode.h"
 
@@ -109,6 +110,10 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     };
     addAndMakeVisible (explorerButton);
 
+    patchesButton.setTooltip ("Browse the demo patches and your own");
+    patchesButton.onClick = [this] { patchBrowser.show(); };
+    addAndMakeVisible (patchesButton);
+
     newButton.setTooltip ("Start a new project: an empty graph with just an Audio Out node");
     newButton.onClick = [this] { requestNew(); };
     addAndMakeVisible (newButton);
@@ -135,7 +140,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
 
     // Toolbar buttons: borderless, each with a small icon (GalliumLookAndFeel).
     const std::pair<juce::TextButton*, const char*> toolbarIcons[] = {
-        { &explorerButton, "sidebar" }, { &newButton, "new" }, { &loadFileButton, "open" },
+        { &explorerButton, "sidebar" }, { &patchesButton, "patches" }, { &newButton, "new" }, { &loadFileButton, "open" },
         { &saveFileButton, "save" }, { &settingsButton, "gear" } };
     for (const auto& [button, icon] : toolbarIcons)
     {
@@ -177,6 +182,16 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     settingsPanel.onNewSkin = [this] { requestNewSkin(); };
     settingsPanel.onInstallSkin = [this] { showInstallSkinChooser(); };
     addChildComponent (settingsPanel);  // over everything but the dialogs it opens; starts hidden
+
+    patchBrowser.onLoad = [this] (const gallium::patches::Patch& patch)
+    {
+        if (patch.isBuiltIn())
+            performLoadText (patch.name, patch.builtInText);
+        else
+            performLoad (patch.file);
+        markLoaded (patch.key());
+    };
+    addChildComponent (patchBrowser);
 
     addChildComponent (confirmOverlay); // last: on top when shown; starts hidden
 
@@ -298,6 +313,12 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     explorer.setCurrentPath (currentPath);
     setStatus ({});
 
+    // The new canvas goes in on top: put open overlays back over it (the
+    // patch browser stays open while you load patch after patch from it).
+    if (settingsPanel.isVisible())
+        settingsPanel.toFront (false);
+    if (patchBrowser.isVisible())
+        patchBrowser.toFront (true); // keeps the arrow keys working
     confirmOverlay.toFront (false);
     resized();
 }
@@ -315,6 +336,10 @@ void GraphEditorPanel::refreshAfterUndo (const juce::String& status)
     explorer.refresh();
     resized();
     setStatus (status);
+
+    // The browser's "Loaded" mark stays only while that patch is the one here.
+    const auto it = loadedKeysByName.find (project.getRootName());
+    patchBrowser.setLoadedKey (it != loadedKeysByName.end() ? it->second : juce::String());
 }
 
 bool GraphEditorPanel::isShowingOverlayOrText() const
@@ -458,6 +483,8 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     row.removeFromRight (8);
 
     explorerButton.setBounds (row.removeFromLeft (84));
+    row.removeFromLeft (2);
+    patchesButton.setBounds (row.removeFromLeft (84));
     row.removeFromLeft (8);
     newButton.setBounds (row.removeFromLeft (64));
     row.removeFromLeft (2);
@@ -474,6 +501,7 @@ void GraphEditorPanel::resized()
 {
     confirmOverlay.setBounds (getLocalBounds());
     settingsPanel.setBounds (getLocalBounds());
+    patchBrowser.setBounds (getLocalBounds());
 
     auto area = getLocalBounds();
     layoutToolbar (area.removeFromTop (30));
@@ -740,6 +768,7 @@ void GraphEditorPanel::performNew()
     viewStates.clear();
     currentPath.clear();
     showGraph ({});
+    markLoaded ({});
 }
 
 void GraphEditorPanel::requestLoad()
@@ -802,6 +831,40 @@ void GraphEditorPanel::performLoad (const juce::File& file)
     currentPath.clear();
     showGraph ({});
     setStatus ("Loaded " + file.getFileName());
+    markLoaded ("file:" + file.getFullPathName());
+}
+
+void GraphEditorPanel::performLoadText (const juce::String& name, const juce::String& text)
+{
+    auto loaded = gallium::Project::load (text, juce::File());
+
+    if (! loaded.success)
+    {
+        showError ("Couldn't load", "\"" + name + "\" couldn't be loaded:\n" + loaded.error);
+        return;
+    }
+
+    macroToolbar.reset();
+    nodeEditor.reset();
+
+    replaceGraphContents (project.getRoot(), *loaded.root, true);
+    project.adopt (loaded);
+    lastProjectFile = juce::File(); // a demo: Save starts a new file in your patches folder
+
+    if (notifyEngine)
+        notifyEngine();
+
+    viewStates.clear();
+    currentPath.clear();
+    showGraph ({});
+    setStatus ("Loaded " + name);
+}
+
+void GraphEditorPanel::markLoaded (const juce::String& key)
+{
+    if (key.isNotEmpty())
+        loadedKeysByName[project.getRootName()] = key;
+    patchBrowser.setLoadedKey (key);
 }
 
 // -- Save menu & graph actions --------------------------------------------------
@@ -931,7 +994,7 @@ void GraphEditorPanel::requestSaveProject()
 {
     auto start = lastProjectFile;
     if (start == juce::File())
-        start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+        start = gallium::patches::userFolder()
                     .getChildFile (gallium::GraphLibrary::slugify (project.getRootName()) + ".json");
 
     fileChooser = std::make_unique<juce::FileChooser> ("Save project as...", start, "*.json");

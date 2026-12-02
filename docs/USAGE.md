@@ -510,17 +510,29 @@ The full list of node properties is in the
 Your DAW saves the whole patch with your project automatically, including where
 every node sits.
 
-To save to a file, use **Save ▸ Save Project…**. It writes the patch twice, side
-by side: as one `.json` file, and as a folder with a separate file for each
-subgraph. **Load** opens either one, a single subgraph file, or a patch from an
-older version of Gallium. **New** clears everything back to an empty patch.
+To save to a file, use **Save ▸ Save Project…**. It starts in your patches
+folder, `Documents/Gallium/Patches`, and writes the patch twice, side by side:
+as one `.json` file, and as a folder with a separate file for each subgraph.
+**Load** opens either one, a single subgraph file, or a patch from an older
+version of Gallium. **New** clears everything back to an empty patch.
 
-**Demo patches:** the `demos` folder has eleven patches to load and take
-apart, five effects (a flanger, a vocoder, a hall reverb, a tape echo, a bit
-mangler) and six instruments (a supersaw, a pad, a growl bass, a drum
-machine, a plucked string, and Gallium Bloom), each with its own set of
-macros. See
-[the demos' guide](../demos/README.md).
+### Patches
+
+![The patch browser](images/patch-browser.png)
+
+**Patches** in the toolbar opens the patch browser:
+
+- **Instruments** and **Effects** are the eleven demo patches, built into
+  Gallium: five effects (a vocoder, a hall reverb, a tape echo, a flanger, a
+  bit mangler) and six instruments (Gallium Bloom, a supersaw, a pad, a growl
+  bass, a plucked string, and a drum machine), each with its own macros. See
+  [the demos' guide](../demos/README.md) for what each one shows.
+- **Your patches** are the patches saved in your patches folder. **Open
+  Folder** shows it, so you can add or tidy patches there.
+
+Click a patch to load it. The browser stays open, so you can play one, click
+the next and play that; the up and down arrow keys step through the list too.
+Loading is undoable like any edit, so Ctrl+Z brings back what you had.
 
 ## Subgraphs
 

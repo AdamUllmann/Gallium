@@ -14,6 +14,8 @@ target_sources(Gallium
         Editor/DelayNodeComponent.cpp
         Editor/DelayNodeComponent.h
         Editor/RandomNodeComponent.cpp
+        Editor/PatchBrowser.cpp
+        Editor/PatchBrowser.h
         Editor/RandomNodeComponent.h
         Editor/FeedbackNodeComponent.cpp
         Editor/FeedbackNodeComponent.h
@@ -100,6 +102,8 @@ target_sources(Gallium
         Graph/NodeTypes.h
         Graph/Project.cpp
         Graph/UndoHistory.cpp
+        Graph/PatchLibrary.cpp
+        Graph/PatchLibrary.h
         Graph/UndoHistory.h
         Graph/Project.h
         Graph/RenderSequence.h

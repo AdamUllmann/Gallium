@@ -8,6 +8,7 @@
 #include "GraphExplorer.h"
 #include "SkinManager.h"
 #include "SettingsPanel.h"
+#include "PatchBrowser.h"
 #include "../Graph/Project.h"
 #include "../MacroParameterPool.h"
 
@@ -119,6 +120,15 @@ private:
     void showLoadFileChooser();
     void performLoad (const juce::File& file);
 
+    /** Loads a project from text -- a built-in demo, from the patch browser. */
+    void performLoadText (const juce::String& name, const juce::String& text);
+
+    // The patch browser's "Loaded" mark. Every patch loaded from it is
+    // remembered by project name, so an undo or redo back to one of them
+    // puts the mark back on it (and anything else clears it).
+    void markLoaded (const juce::String& key);
+    std::map<juce::String, juce::String> loadedKeysByName;
+
     void showSaveMenu();
     void requestNewSkin();
     void showInstallSkinChooser();
@@ -167,6 +177,8 @@ private:
     juce::Label statusLabel;
     juce::TextButton settingsButton { "Settings" };
     SettingsPanel settingsPanel;
+    juce::TextButton patchesButton { "Patches" };
+    PatchBrowser patchBrowser;
 
     juce::SharedResourcePointer<gallium::skin::SkinManager> skins;
     bool showingSkinWarning = false;

@@ -315,6 +315,15 @@ juce::String UndoHistory::describeChange (const juce::String& beforeText, const 
     const auto rootBefore = before.getProperty ("root", juce::var());
     const auto rootAfter = after.getProperty ("root", juce::var());
 
+    // A whole different patch: New, Load, or the patch browser.
+    if (before.getProperty ("name", juce::var()) != after.getProperty ("name", juce::var()))
+    {
+        const auto nodes = rootAfter.getProperty ("nodes", juce::var());
+        if (nodes.isArray() && nodes.size() == 1 && nodes[0].getProperty ("type", juce::var()).toString() == "AudioOutput")
+            return "New project";
+        return "Loaded " + after.getProperty ("name", "a patch").toString();
+    }
+
     if (auto d = describeGraphChange (rootBefore, rootAfter, true); d.isNotEmpty())
         return d;
 
@@ -342,9 +351,6 @@ juce::String UndoHistory::describeChange (const juce::String& beforeText, const 
 
     if (toText (before.getProperty ("graphs", juce::var())) != toText (after.getProperty ("graphs", juce::var())))
         return "Edited a subgraph";
-
-    if (before.getProperty ("name", juce::var()) != after.getProperty ("name", juce::var()))
-        return "Renamed the patch";
 
     return "Edited the patch";
 }

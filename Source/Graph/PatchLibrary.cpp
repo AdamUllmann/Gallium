@@ -1,0 +1,86 @@
+#include "PatchLibrary.h"
+#include "GalliumDemos.h"
+
+namespace gallium::patches
+{
+
+namespace
+{
+    juce::String resourceText (const juce::String& originalFilename)
+    {
+        for (int i = 0; i < GalliumDemos::namedResourceListSize; ++i)
+        {
+            if (originalFilename != GalliumDemos::originalFilenames[i])
+                continue;
+
+            int size = 0;
+            if (const auto* data = GalliumDemos::getNamedResource (GalliumDemos::namedResourceList[i], size))
+                return juce::String::fromUTF8 (data, size);
+        }
+        return {};
+    }
+}
+
+std::vector<Patch> demos()
+{
+    std::vector<Patch> list;
+
+    const auto index = juce::JSON::parse (resourceText ("index.json"));
+    if (auto* entries = index.getProperty ("demos", juce::var()).getArray())
+    {
+        for (auto& e : *entries)
+        {
+            const auto fileName = e.getProperty ("file", juce::var()).toString();
+            const auto text = resourceText (fileName);
+            if (text.isEmpty())
+                continue; // listed but not built in: skip rather than show a patch that won't load
+
+            Patch p;
+            p.name = juce::JSON::parse (text).getProperty ("name", fileName.upToLastOccurrenceOf (".", false, false)).toString();
+            p.category = e.getProperty ("category", "Instruments").toString();
+            p.description = e.getProperty ("description", juce::var()).toString();
+            p.builtInText = text;
+            list.push_back (std::move (p));
+        }
+    }
+
+    return list;
+}
+
+juce::File userFolder()
+{
+    auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                      .getChildFile ("Gallium").getChildFile ("Patches");
+    folder.createDirectory();
+    return folder;
+}
+
+std::vector<Patch> userPatches()
+{
+    std::vector<Patch> list;
+
+    for (auto& f : userFolder().findChildFiles (juce::File::findFiles, false, "*.json"))
+    {
+        // Anything Load would take: a project, a single graph, or an older
+        // patch (a plain graph from before projects existed).
+        const auto v = juce::JSON::parse (f.loadFileAsString());
+        const auto format = v.getProperty ("format", juce::var()).toString();
+        if (! (format == "gallium-project" || format == "gallium-graph" || v.getProperty ("nodes", juce::var()).isArray()))
+            continue;
+
+        Patch p;
+        p.name = f.getFileNameWithoutExtension();
+        p.category = "Your patches";
+        p.description = "Saved " + f.getLastModificationTime().toString (true, true, false);
+        p.file = f;
+        list.push_back (std::move (p));
+    }
+
+    std::sort (list.begin(), list.end(), [] (const Patch& a, const Patch& b)
+    {
+        return a.name.compareNatural (b.name) < 0;
+    });
+    return list;
+}
+
+} // namespace gallium::patches

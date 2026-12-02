@@ -1091,6 +1091,17 @@ void GalliumLookAndFeel::drawToolbarIcon (juce::Graphics& g, const juce::String&
         p.startNewSubPath (x + w * 0.38f, y + 0.5f);
         p.lineTo (x + w * 0.38f, y + h - 0.5f);
     }
+    else if (icon == "patches")
+    {
+        // A list: three rows, each a dot and a line.
+        for (int i = 0; i < 3; ++i)
+        {
+            const float yy = y + h * (0.18f + 0.32f * (float) i);
+            p.addEllipse (x + 0.5f, yy - 1.2f, 2.4f, 2.4f);
+            p.startNewSubPath (x + w * 0.32f, yy);
+            p.lineTo (x + w - 0.5f, yy);
+        }
+    }
     else if (icon == "new")
     {
         p.startNewSubPath (x + w * 0.5f, y + 1.0f);

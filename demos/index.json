@@ -1,0 +1,17 @@
+{
+  "format": "gallium-demo-index",
+  "about": "The demo patches built into Gallium's patch browser, in the order it lists them. Adding a demo: put its .json in Instruments or Effects and add it here.",
+  "demos": [
+    { "file": "Gallium Bloom.json",       "category": "Instruments", "description": "Hold a key: twenty drifting voices gather, then sweep down into a huge chord." },
+    { "file": "Hyper Supersaw.json",      "category": "Instruments", "description": "Seven detuned saws per note, wide and bright: the trance and EDM lead." },
+    { "file": "Aurora Pad.json",          "category": "Instruments", "description": "A slow, breathing pad of glassy custom waveforms, each note with its own filter." },
+    { "file": "Tearing Growl.json",       "category": "Instruments", "description": "A talking bass: folded saw and square through tempo-locked vowel filters." },
+    { "file": "Nylon Pluck.json",         "category": "Instruments", "description": "A plucked string, modelled from a burst of noise ringing in a tuned delay." },
+    { "file": "Circuit Drums.json",       "category": "Instruments", "description": "A synthesised drum machine that plays itself in time with your DAW." },
+    { "file": "Robot Choir Vocoder.json", "category": "Effects",     "description": "Sing into Gallium and play chords: the chords speak your words." },
+    { "file": "Glass Hall Reverb.json",   "category": "Effects",     "description": "A stereo hall reverb built from scratch out of comb and allpass subgraphs." },
+    { "file": "Tape Ping-Pong.json",      "category": "Effects",     "description": "A tempo-synced echo that bounces left and right, darker and warmer each repeat." },
+    { "file": "Jet Flanger.json",         "category": "Effects",     "description": "The classic jet-plane sweep, with the two sides sweeping in opposite directions." },
+    { "file": "Bit Mangler.json",         "category": "Effects",     "description": "Destruction in stages: a wavefolder, a bitcrusher and a ring modulator." }
+  ]
+}
