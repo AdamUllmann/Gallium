@@ -1,0 +1,1060 @@
+{
+ "format": "gallium-project",
+ "version": 2,
+ "name": "Circuit Drums",
+ "root": {
+  "id": "main",
+  "name": "Circuit Drums",
+  "nodes": [
+   {
+    "id": "bar",
+    "type": "Oscillator",
+    "x": 25030.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "square",
+     "freqmode": "bpm",
+     "frequency": 0.5,
+     "syncstraight": true,
+     "synctriplet": false,
+     "syncdotted": false,
+     "followlivetempo": true
+    }
+   },
+   {
+    "id": "half",
+    "type": "Oscillator",
+    "x": 25260.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "square",
+     "freqmode": "bpm",
+     "frequency": 1.0,
+     "syncstraight": true,
+     "synctriplet": false,
+     "syncdotted": false,
+     "followlivetempo": true
+    }
+   },
+   {
+    "id": "beat",
+    "type": "Oscillator",
+    "x": 25490.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "square",
+     "freqmode": "bpm",
+     "frequency": 2.0,
+     "syncstraight": true,
+     "synctriplet": false,
+     "syncdotted": false,
+     "followlivetempo": true
+    }
+   },
+   {
+    "id": "eighth",
+    "type": "Oscillator",
+    "x": 25720.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "square",
+     "freqmode": "bpm",
+     "frequency": 4.0,
+     "syncstraight": true,
+     "synctriplet": false,
+     "syncdotted": false,
+     "followlivetempo": true
+    }
+   },
+   {
+    "id": "six",
+    "type": "Oscillator",
+    "x": 25950.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "square",
+     "freqmode": "bpm",
+     "frequency": 8.0,
+     "syncstraight": true,
+     "synctriplet": false,
+     "syncdotted": false,
+     "followlivetempo": true
+    }
+   },
+   {
+    "id": "kickg",
+    "type": "Math",
+    "x": 25030.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "add",
+     "b": 0.223872
+    }
+   },
+   {
+    "id": "snareg",
+    "type": "Math",
+    "x": 25260.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "subtract",
+     "a": 0.223872
+    }
+   },
+   {
+    "id": "off8",
+    "type": "Math",
+    "x": 25490.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "subtract",
+     "a": 0.223872
+    }
+   },
+   {
+    "id": "off16",
+    "type": "Math",
+    "x": 25720.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "subtract",
+     "a": 0.223872
+    }
+   },
+   {
+    "id": "late",
+    "type": "Math",
+    "x": 25950.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "subtract",
+     "a": 0.223872
+    }
+   },
+   {
+    "id": "chop",
+    "type": "Math",
+    "x": 26180.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "add",
+     "b": 0.223872
+    }
+   },
+   {
+    "id": "first16",
+    "type": "Math",
+    "x": 25490.0,
+    "y": 25610.0,
+    "properties": {
+     "operation": "add",
+     "b": 0.223872
+    }
+   },
+   {
+    "id": "and8",
+    "type": "Math",
+    "x": 25490.0,
+    "y": 25790.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "dens",
+    "type": "Math",
+    "x": 25720.0,
+    "y": 25610.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.0
+    }
+   },
+   {
+    "id": "hats",
+    "type": "Math",
+    "x": 25950.0,
+    "y": 25610.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "hatg",
+    "type": "Math",
+    "x": 26180.0,
+    "y": 25610.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "o1",
+    "type": "Math",
+    "x": 26410.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "openg",
+    "type": "Math",
+    "x": 26640.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "kp",
+    "type": "Math",
+    "x": 25030.0,
+    "y": 25850.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "sp",
+    "type": "Math",
+    "x": 25260.0,
+    "y": 25850.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "hp",
+    "type": "Math",
+    "x": 26180.0,
+    "y": 25790.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "op",
+    "type": "Math",
+    "x": 26640.0,
+    "y": 25850.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "mk",
+    "type": "MidiIn",
+    "x": 25030.0,
+    "y": 26010.0,
+    "properties": {
+     "low": 36,
+     "high": 36
+    }
+   },
+   {
+    "id": "kenv",
+    "type": "Envelope",
+    "x": 25290.0,
+    "y": 26010.0,
+    "properties": {
+     "attack": 0.5,
+     "decay": 320,
+     "sustain": 0,
+     "release": 60
+    }
+   },
+   {
+    "id": "kpenv",
+    "type": "Envelope",
+    "x": 25290.0,
+    "y": 26530.0,
+    "properties": {
+     "attack": 0,
+     "decay": 40,
+     "sustain": 0,
+     "release": 20
+    }
+   },
+   {
+    "id": "kpd",
+    "type": "Math",
+    "x": 25590.0,
+    "y": 26530.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 220.0
+    }
+   },
+   {
+    "id": "kf",
+    "type": "Math",
+    "x": 25830.0,
+    "y": 26530.0,
+    "properties": {
+     "operation": "add",
+     "b": 45.0
+    }
+   },
+   {
+    "id": "kosc",
+    "type": "Oscillator",
+    "x": 25830.0,
+    "y": 26050.0,
+    "properties": {
+     "waveform": "sine"
+    }
+   },
+   {
+    "id": "kl",
+    "type": "Math",
+    "x": 26070.0,
+    "y": 26050.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 3.2
+    }
+   },
+   {
+    "id": "noise",
+    "type": "Random",
+    "x": 26330.0,
+    "y": 27090.0
+   },
+   {
+    "id": "ms",
+    "type": "MidiIn",
+    "x": 26330.0,
+    "y": 26010.0,
+    "properties": {
+     "low": 38,
+     "high": 38
+    }
+   },
+   {
+    "id": "senv",
+    "type": "Envelope",
+    "x": 26590.0,
+    "y": 26010.0,
+    "properties": {
+     "attack": 0,
+     "decay": 170,
+     "sustain": 0,
+     "release": 60
+    }
+   },
+   {
+    "id": "stenv",
+    "type": "Envelope",
+    "x": 26590.0,
+    "y": 26530.0,
+    "properties": {
+     "attack": 0,
+     "decay": 70,
+     "sustain": 0,
+     "release": 30
+    }
+   },
+   {
+    "id": "sbp",
+    "type": "Filter",
+    "x": 26890.0,
+    "y": 26010.0,
+    "properties": {
+     "filtertype": "bandpass",
+     "slope": 12,
+     "cutoff": 2200,
+     "resonance": 0.7
+    }
+   },
+   {
+    "id": "snz",
+    "type": "Math",
+    "x": 27130.0,
+    "y": 26010.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "stone",
+    "type": "Oscillator",
+    "x": 26890.0,
+    "y": 26450.0,
+    "properties": {
+     "waveform": "triangle",
+     "frequency": 185.0
+    }
+   },
+   {
+    "id": "stl",
+    "type": "Math",
+    "x": 27130.0,
+    "y": 26450.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 2.0
+    }
+   },
+   {
+    "id": "snare",
+    "type": "Math",
+    "x": 27370.0,
+    "y": 26210.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "snl",
+    "type": "Math",
+    "x": 27610.0,
+    "y": 26210.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.9
+    }
+   },
+   {
+    "id": "mh",
+    "type": "MidiIn",
+    "x": 27630.0,
+    "y": 26610.0,
+    "properties": {
+     "low": 42,
+     "high": 42
+    }
+   },
+   {
+    "id": "mo",
+    "type": "MidiIn",
+    "x": 27630.0,
+    "y": 27090.0,
+    "properties": {
+     "low": 46,
+     "high": 46
+    }
+   },
+   {
+    "id": "henv",
+    "type": "Envelope",
+    "x": 27890.0,
+    "y": 26610.0,
+    "properties": {
+     "attack": 0,
+     "decay": 45,
+     "sustain": 0,
+     "release": 20
+    }
+   },
+   {
+    "id": "oenv",
+    "type": "Envelope",
+    "x": 27890.0,
+    "y": 27110.0,
+    "properties": {
+     "attack": 0,
+     "decay": 380,
+     "sustain": 0,
+     "release": 80
+    }
+   },
+   {
+    "id": "hhp",
+    "type": "Filter",
+    "x": 28190.0,
+    "y": 26610.0,
+    "properties": {
+     "filtertype": "highpass",
+     "slope": 24,
+     "cutoff": 7500,
+     "resonance": 0.9
+    }
+   },
+   {
+    "id": "ohp",
+    "type": "Filter",
+    "x": 28190.0,
+    "y": 27110.0,
+    "properties": {
+     "filtertype": "highpass",
+     "slope": 24,
+     "cutoff": 6200,
+     "resonance": 0.9
+    }
+   },
+   {
+    "id": "hat",
+    "type": "Math",
+    "x": 28430.0,
+    "y": 26610.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "open",
+    "type": "Math",
+    "x": 28430.0,
+    "y": 27110.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "hats2",
+    "type": "Math",
+    "x": 28670.0,
+    "y": 26850.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "hl",
+    "type": "Math",
+    "x": 28910.0,
+    "y": 26850.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.35
+    }
+   },
+   {
+    "id": "d1",
+    "type": "Math",
+    "x": 28430.0,
+    "y": 26150.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "d2",
+    "type": "Math",
+    "x": 28670.0,
+    "y": 26250.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "drum",
+    "type": "Math",
+    "x": 28910.0,
+    "y": 26350.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "drv",
+    "type": "Math",
+    "x": 29150.0,
+    "y": 26150.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.5
+    }
+   },
+   {
+    "id": "sq",
+    "type": "Math",
+    "x": 29150.0,
+    "y": 26310.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "absx",
+    "type": "Math",
+    "x": 29390.0,
+    "y": 26310.0,
+    "properties": {
+     "operation": "power",
+     "b": 0.5
+    }
+   },
+   {
+    "id": "den",
+    "type": "Math",
+    "x": 29630.0,
+    "y": 26310.0,
+    "properties": {
+     "operation": "add",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "clip",
+    "type": "Math",
+    "x": 29630.0,
+    "y": 26150.0,
+    "properties": {
+     "operation": "divide"
+    }
+   },
+   {
+    "id": "vol",
+    "type": "Math",
+    "x": 29870.0,
+    "y": 26150.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.9
+    }
+   },
+   {
+    "id": "out",
+    "type": "AudioOutput",
+    "x": 30110.0,
+    "y": 26150.0
+   },
+   {
+    "id": "scope",
+    "type": "Visualizer",
+    "x": 30110.0,
+    "y": 26310.0,
+    "properties": {
+     "displaymode": "oscilloscope"
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "beat.Out",
+    "to": "kickg.A"
+   },
+   {
+    "from": "half.Out",
+    "to": "snareg.B"
+   },
+   {
+    "from": "beat.Out",
+    "to": "off8.B"
+   },
+   {
+    "from": "eighth.Out",
+    "to": "off16.B"
+   },
+   {
+    "from": "bar.Out",
+    "to": "late.B"
+   },
+   {
+    "from": "six.Out",
+    "to": "chop.A"
+   },
+   {
+    "from": "eighth.Out",
+    "to": "first16.A"
+   },
+   {
+    "from": "off8.Result",
+    "to": "and8.A"
+   },
+   {
+    "from": "first16.Result",
+    "to": "and8.B"
+   },
+   {
+    "from": "off16.Result",
+    "to": "dens.A"
+   },
+   {
+    "from": "and8.Result",
+    "to": "hats.A"
+   },
+   {
+    "from": "dens.Result",
+    "to": "hats.B"
+   },
+   {
+    "from": "hats.Result",
+    "to": "hatg.A"
+   },
+   {
+    "from": "chop.Result",
+    "to": "hatg.B"
+   },
+   {
+    "from": "off8.Result",
+    "to": "o1.A"
+   },
+   {
+    "from": "snareg.Result",
+    "to": "o1.B"
+   },
+   {
+    "from": "o1.Result",
+    "to": "openg.A"
+   },
+   {
+    "from": "late.Result",
+    "to": "openg.B"
+   },
+   {
+    "from": "kickg.Result",
+    "to": "kp.A"
+   },
+   {
+    "from": "snareg.Result",
+    "to": "sp.A"
+   },
+   {
+    "from": "hatg.Result",
+    "to": "hp.A"
+   },
+   {
+    "from": "openg.Result",
+    "to": "op.A"
+   },
+   {
+    "from": "mk.MIDI",
+    "to": "kenv.MIDI"
+   },
+   {
+    "from": "kp.Result",
+    "to": "kenv.Gate"
+   },
+   {
+    "from": "mk.MIDI",
+    "to": "kpenv.MIDI"
+   },
+   {
+    "from": "kp.Result",
+    "to": "kpenv.Gate"
+   },
+   {
+    "from": "kpenv.Out",
+    "to": "kpd.A"
+   },
+   {
+    "from": "kpd.Result",
+    "to": "kf.A"
+   },
+   {
+    "from": "kf.Result",
+    "to": "kosc.Frequency"
+   },
+   {
+    "from": "kenv.Out",
+    "to": "kosc.Volume"
+   },
+   {
+    "from": "kosc.Out",
+    "to": "kl.A"
+   },
+   {
+    "from": "ms.MIDI",
+    "to": "senv.MIDI"
+   },
+   {
+    "from": "sp.Result",
+    "to": "senv.Gate"
+   },
+   {
+    "from": "ms.MIDI",
+    "to": "stenv.MIDI"
+   },
+   {
+    "from": "sp.Result",
+    "to": "stenv.Gate"
+   },
+   {
+    "from": "noise.Out",
+    "to": "sbp.Audio In"
+   },
+   {
+    "from": "sbp.Out",
+    "to": "snz.A"
+   },
+   {
+    "from": "senv.Out",
+    "to": "snz.B"
+   },
+   {
+    "from": "stenv.Out",
+    "to": "stone.Volume"
+   },
+   {
+    "from": "stone.Out",
+    "to": "stl.A"
+   },
+   {
+    "from": "snz.Result",
+    "to": "snare.A"
+   },
+   {
+    "from": "stl.Result",
+    "to": "snare.B"
+   },
+   {
+    "from": "snare.Result",
+    "to": "snl.A"
+   },
+   {
+    "from": "mh.MIDI",
+    "to": "henv.MIDI"
+   },
+   {
+    "from": "hp.Result",
+    "to": "henv.Gate"
+   },
+   {
+    "from": "mo.MIDI",
+    "to": "oenv.MIDI"
+   },
+   {
+    "from": "op.Result",
+    "to": "oenv.Gate"
+   },
+   {
+    "from": "noise.Out",
+    "to": "hhp.Audio In"
+   },
+   {
+    "from": "noise.Out",
+    "to": "ohp.Audio In"
+   },
+   {
+    "from": "hhp.Out",
+    "to": "hat.A"
+   },
+   {
+    "from": "henv.Out",
+    "to": "hat.B"
+   },
+   {
+    "from": "ohp.Out",
+    "to": "open.A"
+   },
+   {
+    "from": "oenv.Out",
+    "to": "open.B"
+   },
+   {
+    "from": "hat.Result",
+    "to": "hats2.A"
+   },
+   {
+    "from": "open.Result",
+    "to": "hats2.B"
+   },
+   {
+    "from": "hats2.Result",
+    "to": "hl.A"
+   },
+   {
+    "from": "kl.Result",
+    "to": "d1.A"
+   },
+   {
+    "from": "snl.Result",
+    "to": "d1.B"
+   },
+   {
+    "from": "d1.Result",
+    "to": "d2.A"
+   },
+   {
+    "from": "hl.Result",
+    "to": "d2.B"
+   },
+   {
+    "from": "d2.Result",
+    "to": "drum.A"
+   },
+   {
+    "from": "drum.Result",
+    "to": "drv.A"
+   },
+   {
+    "from": "drv.Result",
+    "to": "sq.A"
+   },
+   {
+    "from": "drv.Result",
+    "to": "sq.B"
+   },
+   {
+    "from": "sq.Result",
+    "to": "absx.A"
+   },
+   {
+    "from": "absx.Result",
+    "to": "den.A"
+   },
+   {
+    "from": "drv.Result",
+    "to": "clip.A"
+   },
+   {
+    "from": "den.Result",
+    "to": "clip.B"
+   },
+   {
+    "from": "clip.Result",
+    "to": "vol.A"
+   },
+   {
+    "from": "vol.Result",
+    "to": "out.Left"
+   },
+   {
+    "from": "vol.Result",
+    "to": "out.Right"
+   },
+   {
+    "from": "vol.Result",
+    "to": "scope.Left"
+   },
+   {
+    "from": "vol.Result",
+    "to": "scope.Right"
+   }
+  ],
+  "macros": [
+   {
+    "id": "macro-1",
+    "name": "Pattern",
+    "color": "#4fa3e0",
+    "value": 1.0,
+    "targets": [
+     {
+      "node": "kp",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     },
+     {
+      "node": "sp",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     },
+     {
+      "node": "hp",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     },
+     {
+      "node": "op",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-2",
+    "name": "Kick Punch",
+    "color": "#e0a030",
+    "value": 0.45,
+    "targets": [
+     {
+      "node": "kpd",
+      "input": "B",
+      "min": 60.0,
+      "max": 420.0
+     }
+    ]
+   },
+   {
+    "id": "macro-3",
+    "name": "Kick Decay",
+    "color": "#e5534b",
+    "value": 0.35,
+    "targets": [
+     {
+      "node": "kenv",
+      "input": "Decay",
+      "min": 120.0,
+      "max": 800.0
+     }
+    ]
+   },
+   {
+    "id": "macro-4",
+    "name": "Snare Snap",
+    "color": "#3ecf8e",
+    "value": 0.4,
+    "targets": [
+     {
+      "node": "senv",
+      "input": "Decay",
+      "min": 60.0,
+      "max": 320.0
+     },
+     {
+      "node": "sbp",
+      "input": "Cutoff",
+      "min": 1200.0,
+      "max": 4200.0
+     }
+    ]
+   },
+   {
+    "id": "macro-5",
+    "name": "Hat Decay",
+    "color": "#b48cff",
+    "value": 0.2,
+    "targets": [
+     {
+      "node": "henv",
+      "input": "Decay",
+      "min": 15.0,
+      "max": 160.0
+     },
+     {
+      "node": "oenv",
+      "input": "Decay",
+      "min": 150.0,
+      "max": 700.0
+     }
+    ]
+   },
+   {
+    "id": "macro-6",
+    "name": "16ths",
+    "color": "#ff7ab6",
+    "value": 0.0,
+    "targets": [
+     {
+      "node": "dens",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-7",
+    "name": "Drive",
+    "color": "#f2c14e",
+    "value": 0.25,
+    "targets": [
+     {
+      "node": "drv",
+      "input": "B",
+      "min": 1.0,
+      "max": 6.0
+     },
+     {
+      "node": "vol",
+      "input": "B",
+      "min": 1.0,
+      "max": 0.6
+     }
+    ]
+   }
+  ]
+ },
+ "graphs": {}
+}

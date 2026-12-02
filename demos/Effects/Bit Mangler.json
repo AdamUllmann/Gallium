@@ -1,0 +1,805 @@
+{
+ "format": "gallium-project",
+ "version": 2,
+ "name": "Bit Mangler",
+ "root": {
+  "id": "main",
+  "name": "Bit Mangler",
+  "nodes": [
+   {
+    "id": "in",
+    "type": "AudioInput",
+    "x": 25030.0,
+    "y": 25530.0
+   },
+   {
+    "id": "ring",
+    "type": "Oscillator",
+    "x": 25030.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "sine",
+     "frequency": 330.0
+    }
+   },
+   {
+    "id": "ringn",
+    "type": "Math",
+    "x": 25270.0,
+    "y": 25030.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 4.466838193253288
+    }
+   },
+   {
+    "id": "foldL",
+    "type": "Subgraph",
+    "x": 25290.0,
+    "y": 25290.0,
+    "properties": {
+     "graph": "wavefolder",
+     "drive": 3.0
+    }
+   },
+   {
+    "id": "upL",
+    "type": "Math",
+    "x": 25530.0,
+    "y": 25230.0,
+    "properties": {
+     "operation": "add",
+     "b": 1000.0
+    }
+   },
+   {
+    "id": "mdL",
+    "type": "Math",
+    "x": 25770.0,
+    "y": 25230.0,
+    "properties": {
+     "operation": "modulo",
+     "b": 0.05
+    }
+   },
+   {
+    "id": "qzL",
+    "type": "Math",
+    "x": 26010.0,
+    "y": 25230.0,
+    "properties": {
+     "operation": "subtract"
+    }
+   },
+   {
+    "id": "dnL",
+    "type": "Math",
+    "x": 26250.0,
+    "y": 25230.0,
+    "properties": {
+     "operation": "subtract",
+     "b": 1000.0
+    }
+   },
+   {
+    "id": "rmL",
+    "type": "Math",
+    "x": 26490.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "rdL",
+    "type": "Math",
+    "x": 26730.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "subtract"
+    }
+   },
+   {
+    "id": "raL",
+    "type": "Math",
+    "x": 26970.0,
+    "y": 25430.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.0
+    }
+   },
+   {
+    "id": "rsL",
+    "type": "Math",
+    "x": 27210.0,
+    "y": 25290.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "toneL",
+    "type": "Filter",
+    "x": 27450.0,
+    "y": 25290.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 12,
+     "cutoff": 8000
+    }
+   },
+   {
+    "id": "wetL",
+    "type": "Math",
+    "x": 27690.0,
+    "y": 25290.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "dryL",
+    "type": "Math",
+    "x": 27690.0,
+    "y": 25450.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.0
+    }
+   },
+   {
+    "id": "mixL",
+    "type": "Math",
+    "x": 27930.0,
+    "y": 25350.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "volL",
+    "type": "Math",
+    "x": 28170.0,
+    "y": 25350.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "foldR",
+    "type": "Subgraph",
+    "x": 25290.0,
+    "y": 25810.0,
+    "properties": {
+     "graph": "wavefolder",
+     "drive": 3.0
+    }
+   },
+   {
+    "id": "upR",
+    "type": "Math",
+    "x": 25530.0,
+    "y": 25750.0,
+    "properties": {
+     "operation": "add",
+     "b": 1000.0
+    }
+   },
+   {
+    "id": "mdR",
+    "type": "Math",
+    "x": 25770.0,
+    "y": 25750.0,
+    "properties": {
+     "operation": "modulo",
+     "b": 0.05
+    }
+   },
+   {
+    "id": "qzR",
+    "type": "Math",
+    "x": 26010.0,
+    "y": 25750.0,
+    "properties": {
+     "operation": "subtract"
+    }
+   },
+   {
+    "id": "dnR",
+    "type": "Math",
+    "x": 26250.0,
+    "y": 25750.0,
+    "properties": {
+     "operation": "subtract",
+     "b": 1000.0
+    }
+   },
+   {
+    "id": "rmR",
+    "type": "Math",
+    "x": 26490.0,
+    "y": 25950.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "rdR",
+    "type": "Math",
+    "x": 26730.0,
+    "y": 25950.0,
+    "properties": {
+     "operation": "subtract"
+    }
+   },
+   {
+    "id": "raR",
+    "type": "Math",
+    "x": 26970.0,
+    "y": 25950.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.0
+    }
+   },
+   {
+    "id": "rsR",
+    "type": "Math",
+    "x": 27210.0,
+    "y": 25810.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "toneR",
+    "type": "Filter",
+    "x": 27450.0,
+    "y": 25810.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 12,
+     "cutoff": 8000
+    }
+   },
+   {
+    "id": "wetR",
+    "type": "Math",
+    "x": 27690.0,
+    "y": 25810.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "dryR",
+    "type": "Math",
+    "x": 27690.0,
+    "y": 25970.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.0
+    }
+   },
+   {
+    "id": "mixR",
+    "type": "Math",
+    "x": 27930.0,
+    "y": 25870.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "volR",
+    "type": "Math",
+    "x": 28170.0,
+    "y": 25870.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "out",
+    "type": "AudioOutput",
+    "x": 28410.0,
+    "y": 25530.0
+   },
+   {
+    "id": "scope",
+    "type": "Visualizer",
+    "x": 28410.0,
+    "y": 25690.0,
+    "properties": {
+     "displaymode": "oscilloscope"
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "ring.Out",
+    "to": "ringn.A"
+   },
+   {
+    "from": "in.Left",
+    "to": "foldL.In"
+   },
+   {
+    "from": "foldL.Out",
+    "to": "upL.A"
+   },
+   {
+    "from": "upL.Result",
+    "to": "mdL.A"
+   },
+   {
+    "from": "upL.Result",
+    "to": "qzL.A"
+   },
+   {
+    "from": "mdL.Result",
+    "to": "qzL.B"
+   },
+   {
+    "from": "qzL.Result",
+    "to": "dnL.A"
+   },
+   {
+    "from": "dnL.Result",
+    "to": "rmL.A"
+   },
+   {
+    "from": "ringn.Result",
+    "to": "rmL.B"
+   },
+   {
+    "from": "rmL.Result",
+    "to": "rdL.A"
+   },
+   {
+    "from": "dnL.Result",
+    "to": "rdL.B"
+   },
+   {
+    "from": "rdL.Result",
+    "to": "raL.A"
+   },
+   {
+    "from": "dnL.Result",
+    "to": "rsL.A"
+   },
+   {
+    "from": "raL.Result",
+    "to": "rsL.B"
+   },
+   {
+    "from": "rsL.Result",
+    "to": "toneL.Audio In"
+   },
+   {
+    "from": "toneL.Out",
+    "to": "wetL.A"
+   },
+   {
+    "from": "in.Left",
+    "to": "dryL.A"
+   },
+   {
+    "from": "wetL.Result",
+    "to": "mixL.A"
+   },
+   {
+    "from": "dryL.Result",
+    "to": "mixL.B"
+   },
+   {
+    "from": "mixL.Result",
+    "to": "volL.A"
+   },
+   {
+    "from": "in.Right",
+    "to": "foldR.In"
+   },
+   {
+    "from": "foldR.Out",
+    "to": "upR.A"
+   },
+   {
+    "from": "upR.Result",
+    "to": "mdR.A"
+   },
+   {
+    "from": "upR.Result",
+    "to": "qzR.A"
+   },
+   {
+    "from": "mdR.Result",
+    "to": "qzR.B"
+   },
+   {
+    "from": "qzR.Result",
+    "to": "dnR.A"
+   },
+   {
+    "from": "dnR.Result",
+    "to": "rmR.A"
+   },
+   {
+    "from": "ringn.Result",
+    "to": "rmR.B"
+   },
+   {
+    "from": "rmR.Result",
+    "to": "rdR.A"
+   },
+   {
+    "from": "dnR.Result",
+    "to": "rdR.B"
+   },
+   {
+    "from": "rdR.Result",
+    "to": "raR.A"
+   },
+   {
+    "from": "dnR.Result",
+    "to": "rsR.A"
+   },
+   {
+    "from": "raR.Result",
+    "to": "rsR.B"
+   },
+   {
+    "from": "rsR.Result",
+    "to": "toneR.Audio In"
+   },
+   {
+    "from": "toneR.Out",
+    "to": "wetR.A"
+   },
+   {
+    "from": "in.Right",
+    "to": "dryR.A"
+   },
+   {
+    "from": "wetR.Result",
+    "to": "mixR.A"
+   },
+   {
+    "from": "dryR.Result",
+    "to": "mixR.B"
+   },
+   {
+    "from": "mixR.Result",
+    "to": "volR.A"
+   },
+   {
+    "from": "volL.Result",
+    "to": "out.Left"
+   },
+   {
+    "from": "volR.Result",
+    "to": "out.Right"
+   },
+   {
+    "from": "volL.Result",
+    "to": "scope.Left"
+   },
+   {
+    "from": "volR.Result",
+    "to": "scope.Right"
+   }
+  ],
+  "macros": [
+   {
+    "id": "macro-1",
+    "name": "Fold",
+    "color": "#4fa3e0",
+    "value": 0.25,
+    "targets": [
+     {
+      "node": "foldL",
+      "input": "Drive",
+      "min": 1.0,
+      "max": 14.0
+     },
+     {
+      "node": "foldR",
+      "input": "Drive",
+      "min": 1.0,
+      "max": 14.0
+     }
+    ]
+   },
+   {
+    "id": "macro-2",
+    "name": "Bits",
+    "color": "#e0a030",
+    "value": 0.3,
+    "targets": [
+     {
+      "node": "mdL",
+      "input": "B",
+      "min": 0.004,
+      "max": 0.25
+     },
+     {
+      "node": "mdR",
+      "input": "B",
+      "min": 0.004,
+      "max": 0.25
+     }
+    ]
+   },
+   {
+    "id": "macro-3",
+    "name": "Ring",
+    "color": "#e5534b",
+    "value": 0.0,
+    "targets": [
+     {
+      "node": "raL",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     },
+     {
+      "node": "raR",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     },
+     {
+      "node": "ring",
+      "input": "Frequency",
+      "min": 40.0,
+      "max": 1200.0
+     }
+    ]
+   },
+   {
+    "id": "macro-4",
+    "name": "Tone",
+    "color": "#3ecf8e",
+    "value": 0.6,
+    "targets": [
+     {
+      "node": "toneL",
+      "input": "Cutoff",
+      "min": 600.0,
+      "max": 18000.0
+     },
+     {
+      "node": "toneR",
+      "input": "Cutoff",
+      "min": 600.0,
+      "max": 18000.0
+     }
+    ]
+   },
+   {
+    "id": "macro-5",
+    "name": "Mix",
+    "color": "#b48cff",
+    "value": 1.0,
+    "targets": [
+     {
+      "node": "wetL",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     },
+     {
+      "node": "wetR",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     },
+     {
+      "node": "dryL",
+      "input": "B",
+      "min": 1.0,
+      "max": 0.0
+     },
+     {
+      "node": "dryR",
+      "input": "B",
+      "min": 1.0,
+      "max": 0.0
+     }
+    ]
+   },
+   {
+    "id": "macro-6",
+    "name": "Output",
+    "color": "#ff7ab6",
+    "value": 0.6,
+    "targets": [
+     {
+      "node": "volL",
+      "input": "B",
+      "min": 0.0,
+      "max": 2.0
+     },
+     {
+      "node": "volR",
+      "input": "B",
+      "min": 0.0,
+      "max": 2.0
+     }
+    ]
+   }
+  ]
+ },
+ "graphs": {
+  "wavefolder": {
+   "id": "wavefolder",
+   "name": "Wavefolder",
+   "nodes": [
+    {
+     "id": "in",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "In",
+      "order": 0
+     }
+    },
+    {
+     "id": "drive",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25190.0,
+     "properties": {
+      "name": "Drive",
+      "order": 1,
+      "default": 4.0
+     }
+    },
+    {
+     "id": "gain",
+     "type": "Math",
+     "x": 25290.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "lift",
+     "type": "Math",
+     "x": 25530.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "add",
+      "b": 401.0
+     }
+    },
+    {
+     "id": "wrap",
+     "type": "Math",
+     "x": 25770.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "modulo",
+      "b": 4.0
+     }
+    },
+    {
+     "id": "centre",
+     "type": "Math",
+     "x": 26010.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "subtract",
+      "b": 2.0
+     }
+    },
+    {
+     "id": "square",
+     "type": "Math",
+     "x": 25290.0,
+     "y": 25250.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "root",
+     "type": "Math",
+     "x": 25530.0,
+     "y": 25250.0,
+     "properties": {
+      "operation": "power",
+      "b": 0.5
+     }
+    },
+    {
+     "id": "flip",
+     "type": "Math",
+     "x": 25770.0,
+     "y": 25250.0,
+     "properties": {
+      "operation": "subtract",
+      "a": 1.0
+     }
+    },
+    {
+     "id": "level",
+     "type": "Math",
+     "x": 26010.0,
+     "y": 25250.0,
+     "properties": {
+      "operation": "multiply",
+      "b": 0.25
+     }
+    },
+    {
+     "id": "out",
+     "type": "GraphOutput",
+     "x": 26250.0,
+     "y": 25140.0,
+     "properties": {
+      "name": "Out",
+      "order": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "from": "in.Out",
+     "to": "gain.A"
+    },
+    {
+     "from": "drive.Out",
+     "to": "gain.B"
+    },
+    {
+     "from": "gain.Result",
+     "to": "lift.A"
+    },
+    {
+     "from": "lift.Result",
+     "to": "wrap.A"
+    },
+    {
+     "from": "wrap.Result",
+     "to": "centre.A"
+    },
+    {
+     "from": "centre.Result",
+     "to": "square.A"
+    },
+    {
+     "from": "centre.Result",
+     "to": "square.B"
+    },
+    {
+     "from": "square.Result",
+     "to": "root.A"
+    },
+    {
+     "from": "root.Result",
+     "to": "flip.B"
+    },
+    {
+     "from": "flip.Result",
+     "to": "level.A"
+    },
+    {
+     "from": "level.Result",
+     "to": "out.In"
+    }
+   ],
+   "macros": [],
+   "format": "gallium-graph",
+   "version": 2,
+   "draft": false
+  }
+ }
+}

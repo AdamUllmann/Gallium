@@ -97,7 +97,16 @@ const float* InputPort::resolve (const BlockContext& ctx)
 
 void OutputPort::prepare (int newMaxBlockSize)
 {
+    // Silent until written: a loop through a Delay reads its last node's
+    // output from the block before, so on the very first block (or after
+    // the buffer grows) that has to be zeros, not whatever was in memory --
+    // which could be a huge value that then rings around the loop. Only
+    // when it's (re)allocated, so a rebuild doesn't drop a block from a
+    // loop that's already running.
+    const bool fresh = buffer.getNumChannels() != 1 || buffer.getNumSamples() != newMaxBlockSize;
     buffer.setSize (1, newMaxBlockSize, false, false, true);
+    if (fresh)
+        buffer.clear();
 }
 
 Node::Node (juce::String nodeId, juce::String name)

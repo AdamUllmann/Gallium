@@ -469,6 +469,12 @@ by side: as one `.json` file, and as a folder with a separate file for each
 subgraph. **Load** opens either one, a single subgraph file, or a patch from an
 older version of Gallium. **New** clears everything back to an empty patch.
 
+**Demo patches:** the `demos` folder has ten patches to load and take apart,
+five effects (a flanger, a vocoder, a hall reverb, a tape echo, a bit
+mangler) and five instruments (a supersaw, a pad, a growl bass, a drum
+machine, a plucked string), each with its own set of macros. See
+[the demos' guide](../demos/README.md).
+
 ## Subgraphs
 
 A subgraph is a graph used as a node: build something once — a filter section,
