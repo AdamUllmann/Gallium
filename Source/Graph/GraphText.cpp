@@ -19,6 +19,7 @@
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/RandomNode.h"
 #include "../Nodes/RangeNode.h"
+#include "../Nodes/EnvelopeNode.h"
 #include "../Nodes/SamplerNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "../Nodes/VisualizerNode.h"
@@ -98,6 +99,7 @@ namespace
         if (dynamic_cast<const SamplerNode*> (&node) != nullptr)     return NodeType::sampler;
         if (dynamic_cast<const VisualizerNode*> (&node) != nullptr)  return NodeType::visualizer;
         if (dynamic_cast<const RandomNode*> (&node) != nullptr)      return NodeType::random;
+        if (dynamic_cast<const EnvelopeNode*> (&node) != nullptr)    return NodeType::envelope;
         if (dynamic_cast<const GraphInputNode*> (&node) != nullptr)  return NodeType::graphInput;
         if (dynamic_cast<const GraphOutputNode*> (&node) != nullptr) return NodeType::graphOutput;
         if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)    return NodeType::subgraph;
@@ -286,6 +288,10 @@ namespace
                 error = context + ": \"slope\" must be 6, 12, 18, or 24 (dB/octave).";
                 return false;
             }
+        }
+        else if (auto* env = dynamic_cast<EnvelopeNode*> (&node))
+        {
+            if (key == "midi") { env->followMidi = (bool) value; return true; }
         }
         else if (auto* range = dynamic_cast<RangeNode*> (&node))
         {
@@ -1057,6 +1063,11 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
             }
             propsObj->setProperty ("slope", slopeDb);
 
+            hasProps = true;
+        }
+        else if (auto* env = dynamic_cast<EnvelopeNode*> (n.get()))
+        {
+            propsObj->setProperty ("midi", env->followMidi.load());
             hasProps = true;
         }
         else if (auto* range = dynamic_cast<RangeNode*> (n.get()))

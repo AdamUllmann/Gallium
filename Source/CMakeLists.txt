@@ -46,6 +46,8 @@ target_sources(Gallium
         Editor/NodeGraphEditor.h
         Editor/OscillatorNodeComponent.cpp
         Editor/OscillatorNodeComponent.h
+        Editor/EnvelopeNodeComponent.cpp
+        Editor/EnvelopeNodeComponent.h
         Editor/RangeNodeComponent.cpp
         Editor/RangeNodeComponent.h
         Editor/SegmentedModeToggle.cpp
@@ -103,6 +105,8 @@ target_sources(Gallium
         Nodes/ConstantNode.h
         Nodes/DelayNode.cpp
         Nodes/DelayNode.h
+        Nodes/EnvelopeNode.cpp
+        Nodes/EnvelopeNode.h
         Nodes/FeedbackNode.cpp
         Nodes/FeedbackNode.h
         Nodes/FilterNode.cpp

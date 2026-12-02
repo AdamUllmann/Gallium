@@ -6,6 +6,7 @@
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/ConstantNode.h"
 #include "../Nodes/DelayNode.h"
+#include "../Nodes/EnvelopeNode.h"
 #include "../Nodes/FeedbackNode.h"
 #include "../Nodes/FilterNode.h"
 #include "../Nodes/GraphIONodes.h"
@@ -35,6 +36,7 @@ juce::String nodeTypeToString (NodeType type)
         case NodeType::sampler:     return "Sampler";
         case NodeType::visualizer:  return "Visualizer";
         case NodeType::random:      return "Random";
+        case NodeType::envelope:    return "Envelope";
         case NodeType::graphInput:  return "Graph Input";
         case NodeType::graphOutput: return "Graph Output";
         case NodeType::subgraph:    return "Subgraph";
@@ -60,6 +62,7 @@ juce::String nodeTypeToIdentifier (NodeType type)
         case NodeType::sampler:     return "Sampler";
         case NodeType::visualizer:  return "Visualizer";
         case NodeType::random:      return "Random";
+        case NodeType::envelope:    return "Envelope";
         case NodeType::graphInput:  return "GraphInput";
         case NodeType::graphOutput: return "GraphOutput";
         case NodeType::subgraph:    return "Subgraph";
@@ -85,6 +88,7 @@ std::optional<NodeType> nodeTypeFromIdentifier (const juce::String& identifier)
     if (id.equalsIgnoreCase ("Sampler"))                                          return NodeType::sampler;
     if (id.equalsIgnoreCase ("Visualizer"))                                       return NodeType::visualizer;
     if (id.equalsIgnoreCase ("Random"))                                           return NodeType::random;
+    if (id.equalsIgnoreCase ("Envelope") || id.equalsIgnoreCase ("ADSR"))         return NodeType::envelope;
     if (id.equalsIgnoreCase ("GraphInput") || id.equalsIgnoreCase ("Graph Input"))   return NodeType::graphInput;
     if (id.equalsIgnoreCase ("GraphOutput") || id.equalsIgnoreCase ("Graph Output")) return NodeType::graphOutput;
     if (id.equalsIgnoreCase ("Subgraph"))                                         return NodeType::subgraph;
@@ -108,6 +112,7 @@ std::shared_ptr<Node> createNode (NodeType type, const juce::String& id)
         case NodeType::sampler:     return std::make_shared<SamplerNode> (id);
         case NodeType::visualizer:  return std::make_shared<VisualizerNode> (id);
         case NodeType::random:      return std::make_shared<RandomNode> (id);
+        case NodeType::envelope:    return std::make_shared<EnvelopeNode> (id);
         case NodeType::graphInput:  return std::make_shared<GraphInputNode> (id);
         case NodeType::graphOutput: return std::make_shared<GraphOutputNode> (id);
         case NodeType::subgraph:    return nullptr; // needs a graph definition -- see this function's own comment

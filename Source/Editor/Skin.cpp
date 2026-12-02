@@ -165,7 +165,7 @@ std::optional<juce::Colour> Skin::colourNamed (juce::StringRef keyRef) const
 
 juce::Colour Skin::categoryColourFor (const juce::String& nodeName) const
 {
-    if (nodeName == "Oscillator" || nodeName == "Sampler" || nodeName == "Random")
+    if (nodeName == "Oscillator" || nodeName == "Sampler" || nodeName == "Random" || nodeName == "Envelope")
         return categories.source;
     if (nodeName == "Filter" || nodeName == "Delay" || nodeName == "Feedback")
         return categories.process;

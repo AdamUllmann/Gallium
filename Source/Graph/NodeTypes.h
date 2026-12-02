@@ -41,6 +41,7 @@ enum class NodeType
     sampler,
     visualizer,
     random,
+    envelope,
     graphInput,
     graphOutput,
     subgraph // never created by createNode() -- a Subgraph node needs a graph definition; see Graph/Project.h

@@ -117,6 +117,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Delay** | A clean delay line up to 2 seconds, in ms, samples or tempo-synced. |
 | **Feedback** | A delay with its own feedback built in — an echo in one node. **Feedback** is limited to ±0.98 so it can never run away. |
 | **Random** | White noise: a new random value from −1 to 1 every sample. |
+| **Envelope** | An ADSR envelope: a 0–1 signal that rises when a note starts and falls away when it ends. See [Envelope](#envelope). |
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
 | **Audio Input** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
 | **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
@@ -136,6 +137,8 @@ keep a **Math** multiply (or a Volume macro) before Audio Out.
   a random starting phase: **Random → Range (0 to 1) → Phase**.
 - **Sampler → Follow MIDI** triggers and transposes a sample from the keyboard
   (see [Sampler](#sampler)).
+- **Envelope → Follow MIDI** (on by default) starts an envelope with each note
+  and releases it when you let go (see [Envelope](#envelope)).
 
 Other MIDI sources are available from the [text view](#text-view), by setting
 an input to one of these values instead of a number:
@@ -250,6 +253,42 @@ Play/Stop and MIDI work independently and can sound at the same time.
 
 Patches store the sample's file path, not the audio itself, so on another
 computer you'll need to load the file again.
+
+## Envelope
+
+![An Envelope node](images/envelope.png)
+
+An Envelope outputs a signal that goes from 0 up to 1 and back down each time
+a note plays. On its own it makes no sound: wire its **Out** to whatever
+should follow the note.
+
+- **Fade a sound in and out:** Oscillator → Math **Multiply** (A) and
+  Envelope → the same Multiply's **B**, then on to Audio Out.
+- **Sweep something:** Envelope → a **Range**'s Input sweeps between the
+  Range's Min and Max, so with Min 200 and Max 5000 into a Filter's Cutoff,
+  the filter opens with every note. (A Range treats 0 as the middle of its
+  range, so to sweep the whole range, scale the envelope to −1…+1 first with
+  two Math nodes: × 2, then − 1.)
+
+The four sliders set its shape, drawn on the node, with a dot showing where
+it is while it plays:
+
+| Stage | |
+|---|---|
+| **Attack** | How long it takes to rise from 0 to 1 when the note starts. |
+| **Decay** | How long it then takes to fall to the Sustain level. |
+| **Sustain** | The level (0–100%) it holds at for as long as the note is held. |
+| **Release** | How long it takes to fall back to 0 once the note ends. |
+
+Times go from 0 to 20 seconds. Decay and Release ease out, quick at first and
+then settling, the way most synths' envelopes do.
+
+**What starts it:** with **Follow MIDI** ticked (the default), any MIDI note.
+Each new note restarts it from wherever it is, so playing quickly never clicks
+back down to 0. To trigger it from something else, connect a signal to
+**Gate**: it counts as a note held for as long as that signal is sounding, so
+an oscillator, a sampler or the audio input can all trigger it. Both can be
+used at once.
 
 ## Visualizer
 
