@@ -31,6 +31,10 @@ void MidiInNode::reset()
     state.reset();
     for (auto& ch : sounding)
         ch.fill (-1);
+    for (auto& p : pressed)
+        p.reset();
+    for (auto& w : pressedWords)
+        w.store (0);
     lastNote = 60;
     lastVelocity = 0.0f;
 }
@@ -64,6 +68,7 @@ void MidiInNode::process (const BlockContext& ctx)
                     continue;
 
                 const int key = msg.getNoteNumber();
+                pressed[(size_t) (ch - 1)].set ((size_t) key);
                 lastIncomingNote.store (key, std::memory_order_relaxed);
                 incomingNoteCount.fetch_add (1, std::memory_order_relaxed);
 
@@ -85,6 +90,7 @@ void MidiInNode::process (const BlockContext& ctx)
             {
                 // Whatever the filters say now: release what got through.
                 const int key = msg.getNoteNumber();
+                pressed[(size_t) (ch - 1)].reset ((size_t) key);
                 if (held[(size_t) key] >= 0)
                 {
                     filtered.addEvent (juce::MidiMessage::noteOff (ch, held[(size_t) key], msg.getVelocity()), pos);
@@ -93,6 +99,7 @@ void MidiInNode::process (const BlockContext& ctx)
             }
             else if (msg.isAllNotesOff() || msg.isAllSoundOff())
             {
+                pressed[(size_t) (ch - 1)].reset();
                 for (auto& note : held)
                 {
                     if (note >= 0)
@@ -110,6 +117,21 @@ void MidiInNode::process (const BlockContext& ctx)
     }
 
     state.processBlock (filtered);
+
+    // Keys down on any channel, for the editor's keyboard.
+    {
+        std::bitset<128> any;
+        for (auto& p : pressed)
+            any |= p;
+        for (size_t w = 0; w < 4; ++w)
+        {
+            juce::uint32 word = 0;
+            for (size_t b = 0; b < 32; ++b)
+                if (any[w * 32 + b])
+                    word |= (1u << b);
+            pressedWords[w].store (word, std::memory_order_relaxed);
+        }
+    }
 
     // -- Values --
     const bool noteHeld = state.isNoteHeld();

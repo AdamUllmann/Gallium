@@ -24,6 +24,26 @@ namespace
 MidiRangeStrip::MidiRangeStrip (gallium::MidiInNode& node) : midiIn (node)
 {
     setTooltip ("Drag the handles to choose which keys this MIDI In listens to; double-click for every key");
+    startTimerHz (30);
+}
+
+MidiRangeStrip::~MidiRangeStrip()
+{
+    stopTimer();
+}
+
+void MidiRangeStrip::timerCallback()
+{
+    std::bitset<128> now;
+    for (int n = 0; n < 128; ++n)
+        if (midiIn.isKeyPressed (n))
+            now.set ((size_t) n);
+
+    if (now != shownKeys)
+    {
+        shownKeys = now;
+        repaint();
+    }
 }
 
 float MidiRangeStrip::xForNote (float note) const
@@ -82,6 +102,26 @@ void MidiRangeStrip::paint (juce::Graphics& g)
     g.setColour (c.nodeBody.withAlpha (0.78f));
     g.fillRect (keys.withRight (loX));
     g.fillRect (keys.withLeft (hiX));
+
+    // Keys being played: a lit bar on each, wider than the key itself (the
+    // whole keyboard fits in the node, so one key is barely a pixel) --
+    // MIDI colour inside the range it listens to, grey outside it.
+    for (int n = 0; n < 128; ++n)
+    {
+        if (! shownKeys[(size_t) n])
+            continue;
+
+        const float x0 = xForNote ((float) n), x1 = xForNote ((float) n + 1.0f);
+        const float w = juce::jmax (x1 - x0, 3.0f);
+        const auto bar = juce::Rectangle<float> ((x0 + x1) * 0.5f - w * 0.5f, keys.getY(), w, keys.getHeight());
+        const bool listened = n >= juce::jmin (lo, hi) && n <= juce::jmax (lo, hi);
+        const auto colour = listened ? c.portMidi : c.textSecondary;
+
+        g.setColour (colour.withAlpha (0.35f));
+        g.fillRect (bar.expanded (2.0f, 0.0f));
+        g.setColour (colour);
+        g.fillRect (bar);
+    }
     g.restoreState();
 
     // The two handles, with a tab above each to grab.

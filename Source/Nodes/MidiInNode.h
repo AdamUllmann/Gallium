@@ -3,6 +3,8 @@
 #include "../Graph/Node.h"
 #include "../Graph/MidiState.h"
 
+#include <bitset>
+
 #include <array>
 
 namespace gallium
@@ -77,6 +79,14 @@ public:
     std::atomic<int> lastIncomingNote { -1 };
     std::atomic<int> incomingNoteCount { 0 };
 
+    /** Whether a key is down right now on its channel (before the note
+        range or transpose), for the editor's keyboard. Message thread safe. */
+    bool isKeyPressed (int key) const noexcept
+    {
+        return juce::isPositiveAndBelow (key, 128)
+            && (pressedWords[(size_t) key / 32].load (std::memory_order_relaxed) >> (key % 32)) & 1u;
+    }
+
     /** The CC output's name for a controller number, e.g. "CC 74". */
     static juce::String ccOutputName (int cc) { return "CC " + juce::String (cc); }
 
@@ -87,6 +97,11 @@ private:
     // For each key played (by channel), the note it was sent on as, or -1
     // if it didn't get through -- see the class comment.
     std::array<std::array<int, 128>, 16> sounding {};
+
+    // Keys down, by channel (audio thread), and all channels' together
+    // as four 32-bit words for the editor (isKeyPressed()).
+    std::array<std::bitset<128>, 16> pressed {};
+    std::array<std::atomic<juce::uint32>, 4> pressedWords {};
 
     int lastNote = 60;
     float lastVelocity = 0.0f;

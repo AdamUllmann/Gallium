@@ -1,5 +1,7 @@
 #pragma once
 
+#include <bitset>
+
 #include "NodeComponent.h"
 #include "../Nodes/MidiInNode.h"
 
@@ -14,10 +16,11 @@ namespace gallium::editor
     change it (double-click for the whole keyboard). Notes as a DAW names
     them, middle C being C3.
 */
-class MidiRangeStrip : public juce::Component, public juce::SettableTooltipClient
+class MidiRangeStrip : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     explicit MidiRangeStrip (gallium::MidiInNode& node);
+    ~MidiRangeStrip() override;
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -32,9 +35,11 @@ private:
     float xForNote (float note) const;  // the left edge of a note's slot; note 128 is the right edge
     int noteAt (float x) const;
     int handleNear (float x) const;     // 0 = low, 1 = high, -1 = neither
+    void timerCallback() override;      // repaints when the keys held change
 
     gallium::MidiInNode& midiIn;
     int dragging = -1;
+    std::bitset<128> shownKeys;         // the keys lit up as pressed, last drawn
 };
 
 /**

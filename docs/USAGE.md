@@ -167,7 +167,8 @@ straight away.
   DAW tracks or keyboard zones.
 - **Notes**: the range of keys it passes on. Drag the purple handles on the key
   strip (double-click it for every key), or click **Learn** and play the lowest
-  key, then the highest.
+  key, then the highest. Keys you play light up on the strip: purple when the
+  node passes them on, grey when they're outside its range.
 - **Transpose**: shifts every note by this many semitones (12 = an octave).
 
 Use several MIDI In nodes to **split** the keyboard (a bass oscillator on the
