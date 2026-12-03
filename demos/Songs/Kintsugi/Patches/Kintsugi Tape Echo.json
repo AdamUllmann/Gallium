@@ -1,0 +1,408 @@
+{
+ "format": "gallium-project",
+ "version": 2,
+ "name": "Kintsugi Tape Echo",
+ "root": {
+  "id": "main",
+  "name": "Kintsugi Tape Echo",
+  "nodes": [
+   {
+    "id": "in",
+    "type": "AudioInput",
+    "x": 25030.0,
+    "y": 25590.0
+   },
+   {
+    "id": "mono",
+    "type": "Math",
+    "x": 25270.0,
+    "y": 25590.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "monoh",
+    "type": "Math",
+    "x": 25510.0,
+    "y": 25590.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.5
+    }
+   },
+   {
+    "id": "wow",
+    "type": "Oscillator",
+    "x": 25270.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "sine",
+     "frequency": 0.5
+    }
+   },
+   {
+    "id": "wowd",
+    "type": "Math",
+    "x": 25510.0,
+    "y": 25030.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.7867352773013152
+    }
+   },
+   {
+    "id": "wowt",
+    "type": "Math",
+    "x": 25750.0,
+    "y": 25030.0,
+    "properties": {
+     "operation": "add",
+     "b": 3.0
+    }
+   },
+   {
+    "id": "sumL",
+    "type": "Math",
+    "x": 25750.0,
+    "y": 25350.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "dL",
+    "type": "Delay",
+    "x": 25990.0,
+    "y": 25350.0,
+    "properties": {
+     "timemode": "bpm",
+     "time": 348.56,
+     "syncstraight": true,
+     "syncdotted": true,
+     "synctriplet": false
+    }
+   },
+   {
+    "id": "wL",
+    "type": "Delay",
+    "x": 26230.0,
+    "y": 25350.0
+   },
+   {
+    "id": "lpL",
+    "type": "Filter",
+    "x": 26470.0,
+    "y": 25290.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 12,
+     "cutoff": 2800,
+     "resonance": 0.7
+    }
+   },
+   {
+    "id": "hpL",
+    "type": "Filter",
+    "x": 26710.0,
+    "y": 25290.0,
+    "properties": {
+     "filtertype": "highpass",
+     "slope": 12,
+     "cutoff": 350,
+     "resonance": 0.7
+    }
+   },
+   {
+    "id": "fbL",
+    "type": "Math",
+    "x": 26950.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.45
+    }
+   },
+   {
+    "id": "sumR",
+    "type": "Math",
+    "x": 25750.0,
+    "y": 25950.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "dR",
+    "type": "Delay",
+    "x": 25990.0,
+    "y": 25950.0,
+    "properties": {
+     "timemode": "bpm",
+     "time": 348.56,
+     "syncstraight": true,
+     "syncdotted": true,
+     "synctriplet": false
+    }
+   },
+   {
+    "id": "wR",
+    "type": "Delay",
+    "x": 26230.0,
+    "y": 25950.0
+   },
+   {
+    "id": "lpR",
+    "type": "Filter",
+    "x": 26470.0,
+    "y": 25890.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 12,
+     "cutoff": 2800,
+     "resonance": 0.7
+    }
+   },
+   {
+    "id": "hpR",
+    "type": "Filter",
+    "x": 26710.0,
+    "y": 25890.0,
+    "properties": {
+     "filtertype": "highpass",
+     "slope": 12,
+     "cutoff": 350,
+     "resonance": 0.7
+    }
+   },
+   {
+    "id": "fbR",
+    "type": "Math",
+    "x": 26950.0,
+    "y": 26130.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.45
+    }
+   },
+   {
+    "id": "voll",
+    "type": "Math",
+    "x": 27190.0,
+    "y": 25590.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "volr",
+    "type": "Math",
+    "x": 27190.0,
+    "y": 25750.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "out",
+    "type": "AudioOutput",
+    "x": 27450.0,
+    "y": 25630.0
+   },
+   {
+    "id": "scope",
+    "type": "Visualizer",
+    "x": 27450.0,
+    "y": 25810.0,
+    "properties": {
+     "displaymode": "oscilloscope"
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "in.Left",
+    "to": "mono.A"
+   },
+   {
+    "from": "in.Right",
+    "to": "mono.B"
+   },
+   {
+    "from": "mono.Result",
+    "to": "monoh.A"
+   },
+   {
+    "from": "wow.Out",
+    "to": "wowd.A"
+   },
+   {
+    "from": "wowd.Result",
+    "to": "wowt.A"
+   },
+   {
+    "from": "sumL.Result",
+    "to": "dL.In"
+   },
+   {
+    "from": "dL.Out",
+    "to": "wL.In"
+   },
+   {
+    "from": "wowt.Result",
+    "to": "wL.Time"
+   },
+   {
+    "from": "wL.Out",
+    "to": "lpL.Audio In"
+   },
+   {
+    "from": "lpL.Out",
+    "to": "hpL.Audio In"
+   },
+   {
+    "from": "hpL.Out",
+    "to": "fbL.A"
+   },
+   {
+    "from": "sumR.Result",
+    "to": "dR.In"
+   },
+   {
+    "from": "dR.Out",
+    "to": "wR.In"
+   },
+   {
+    "from": "wowt.Result",
+    "to": "wR.Time"
+   },
+   {
+    "from": "wR.Out",
+    "to": "lpR.Audio In"
+   },
+   {
+    "from": "lpR.Out",
+    "to": "hpR.Audio In"
+   },
+   {
+    "from": "hpR.Out",
+    "to": "fbR.A"
+   },
+   {
+    "from": "monoh.Result",
+    "to": "sumL.A"
+   },
+   {
+    "from": "fbR.Result",
+    "to": "sumL.B"
+   },
+   {
+    "from": "fbL.Result",
+    "to": "sumR.A"
+   },
+   {
+    "from": "hpL.Out",
+    "to": "voll.A"
+   },
+   {
+    "from": "hpR.Out",
+    "to": "volr.A"
+   },
+   {
+    "from": "voll.Result",
+    "to": "out.Left"
+   },
+   {
+    "from": "volr.Result",
+    "to": "out.Right"
+   },
+   {
+    "from": "voll.Result",
+    "to": "scope.Left"
+   },
+   {
+    "from": "volr.Result",
+    "to": "scope.Right"
+   }
+  ],
+  "macros": [
+   {
+    "id": "macro-1",
+    "name": "Feedback",
+    "color": "#4fa3e0",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "fbL",
+      "input": "B",
+      "min": 0.0,
+      "max": 0.9
+     },
+     {
+      "node": "fbR",
+      "input": "B",
+      "min": 0.0,
+      "max": 0.9
+     }
+    ]
+   },
+   {
+    "id": "macro-2",
+    "name": "Tone",
+    "color": "#f2c14e",
+    "value": 0.2571,
+    "targets": [
+     {
+      "node": "lpL",
+      "input": "Cutoff",
+      "min": 1000.0,
+      "max": 8000.0
+     },
+     {
+      "node": "lpR",
+      "input": "Cutoff",
+      "min": 1000.0,
+      "max": 8000.0
+     }
+    ]
+   },
+   {
+    "id": "macro-3",
+    "name": "Wobble",
+    "color": "#5bd1d7",
+    "value": 0.2667,
+    "targets": [
+     {
+      "node": "wowd",
+      "input": "B",
+      "min": 0.0,
+      "max": 6.700257289879932
+     }
+    ]
+   },
+   {
+    "id": "macro-4",
+    "name": "Volume",
+    "color": "#c4c4cc",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "voll",
+      "input": "B",
+      "min": 0.0,
+      "max": 2.0
+     },
+     {
+      "node": "volr",
+      "input": "B",
+      "min": 0.0,
+      "max": 2.0
+     }
+    ]
+   }
+  ]
+ },
+ "graphs": {}
+}
