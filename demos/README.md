@@ -10,7 +10,7 @@ The **effects** process whatever comes into Gallium (see
 play from MIDI.
 
 For a whole song made from twelve Gallium instances in FL Studio, with its
-MIDI and mixer routing, see [Afterglow](Afterglow/README.md).
+MIDI and mixer routing, see [Afterglow](Songs/Afterglow/README.md).
 
 ## Effects
 
