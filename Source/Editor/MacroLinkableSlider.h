@@ -100,8 +100,27 @@ public:
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
 
 private:
+    // -- EXPERIMENT: per-socket modulation depth (see ModulationUi.h) --
+    // While a cable moves this knob, a bar in the cable's colour runs from
+    // the knob to where the cable's full swing takes it (and faintly the
+    // other way, for a cable that swings both ways), with a dot at its end
+    // to drag; a tick shows where the cable has it right now. Alt-drag
+    // anywhere also sets the depth. While a cable sets the value instead,
+    // the slider is dimmed and only right-click does anything.
+    void publishKnob();
+    float xForProportion (float proportion) const;
+    juce::Point<float> depthHandlePosition() const;
+    bool isNearDepthHandle (juce::Point<float> p) const;
+    bool draggingDepth = false, depthDragRelative = false, hoveringDepth = false;
+    float depthDragStartX = 0.0f, depthDragStartDepth = 0.0f;
+    float lastShownModulated = 0.0f;
+    juce::String ownTooltip;
+    bool ownTooltipSaved = false;
+
     enum class RangeEdge { none, min, max };
 
     void timerCallback() override;

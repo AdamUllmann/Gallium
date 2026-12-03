@@ -295,8 +295,18 @@ bool GalliumAudioProcessor::applyInPlace (const juce::var& from, const juce::var
         return false;
 
     if (withoutKeys (from, { "root" }) != withoutKeys (to, { "root" })
-        || withoutKeys (rootFrom, { "nodes", "macros" }) != withoutKeys (rootTo, { "nodes", "macros" }))
+        || withoutKeys (rootFrom, { "nodes", "macros", "connections" }) != withoutKeys (rootTo, { "nodes", "macros", "connections" }))
         return false;
+
+    // Cables: the same ones, though how they modulate may differ (EXPERIMENT).
+    const auto* cablesFrom = rootFrom.getProperty ("connections", juce::var()).getArray();
+    const auto* cablesTo = rootTo.getProperty ("connections", juce::var()).getArray();
+    const int numCables = cablesTo != nullptr ? cablesTo->size() : 0;
+    if ((cablesFrom != nullptr ? cablesFrom->size() : 0) != numCables)
+        return false;
+    for (int i = 0; i < numCables; ++i)
+        if (withoutKeys (cablesFrom->getReference (i), { "mod", "knob" }) != withoutKeys (cablesTo->getReference (i), { "mod", "knob" }))
+            return false;
 
     // Macros: only their values may differ.
     const auto macrosFrom = rootFrom.getProperty ("macros", juce::var());
@@ -362,6 +372,34 @@ bool GalliumAudioProcessor::applyInPlace (const juce::var& from, const juce::var
         c.node->editorPosition = { (float) (double) c.target.getProperty ("x", 0.0), (float) (double) c.target.getProperty ("y", 0.0) };
         c.node->editorWidth = (float) (double) c.target.getProperty ("editorwidth", 0.0);
         c.node->editorHeight = (float) (double) c.target.getProperty ("editorheight", 0.0);
+    }
+
+    // How each cable modulates.
+    for (int i = 0; i < numCables; ++i)
+    {
+        const auto& c = cablesTo->getReference (i);
+        const auto to = c.getProperty ("to", juce::var()).toString();
+        auto* node = graph.findNode (to.upToLastOccurrenceOf (".", false, false));
+        if (node == nullptr)
+            continue;
+        const auto portName = to.fromLastOccurrenceOf (".", false, false);
+        for (auto& in : node->inputs)
+        {
+            if (in->name != portName)
+                continue;
+            const auto mod = c.getProperty ("mod", juce::var());
+            if (mod.isVoid())
+            {
+                in->modulates = false;
+            }
+            else
+            {
+                in->modDepth = (float) (double) mod;
+                if (auto* knob = c.getProperty ("knob", juce::var()).getArray(); knob != nullptr && knob->size() == 3)
+                    in->setKnob ((float) (double) (*knob)[0], (float) (double) (*knob)[1], (float) (double) (*knob)[2]);
+                in->modulates = true;
+            }
+        }
     }
 
     for (int i = 0; i < numMacros; ++i)

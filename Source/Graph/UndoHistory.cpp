@@ -257,6 +257,10 @@ namespace
             return "Changed cables";
         }
 
+        // The same cables, moving their knobs differently (EXPERIMENT: modulation depth).
+        if (toText (before.getProperty ("connections", juce::var())) != toText (after.getProperty ("connections", juce::var())))
+            return "Changed a modulation";
+
         // Settings, positions and sizes of nodes that are in both.
         std::vector<juce::var> changed, moved, resized;
         for (auto& [id, a] : nodesAfter)

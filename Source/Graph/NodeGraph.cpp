@@ -32,6 +32,7 @@ void NodeGraph::removeNode (const juce::String& nodeId)
                 {
                     in->sourceNode = nullptr;
                     in->sourceOutputIndex = -1;
+                    in->modulates = false;
                     in->mode = InputSourceMode::constant;
                 }
             }
@@ -92,8 +93,28 @@ bool NodeGraph::connect (const juce::String& srcId, int outIdx, const juce::Stri
 
     in.sourceNode = src;
     in.sourceOutputIndex = outIdx;
+    in.modulates = false; // a cable sets the value unless told otherwise (see useDefaultModulation())
     in.mode = InputSourceMode::connection;
     return true;
+}
+
+void NodeGraph::useDefaultModulation (const juce::String& dstId, int inIdx)
+{
+    auto* dst = findNode (dstId);
+    if (dst == nullptr || ! juce::isPositiveAndBelow (inIdx, (int) dst->inputs.size()))
+        return;
+
+    auto& in = *dst->inputs[(size_t) inIdx];
+    auto* src = in.sourceNode.load();
+    const int outIdx = in.sourceOutputIndex.load();
+    if (src == nullptr || ! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+        return;
+
+    if (src->outputs[(size_t) outIdx]->modulator && in.hasKnob.load())
+    {
+        in.modDepth = 0.25f;
+        in.modulates = true;
+    }
 }
 
 void NodeGraph::disconnect (const juce::String& dstId, int inIdx)
@@ -105,6 +126,7 @@ void NodeGraph::disconnect (const juce::String& dstId, int inIdx)
     auto& in = *dst->inputs[(size_t) inIdx];
     in.sourceNode = nullptr;
     in.sourceOutputIndex = -1;
+    in.modulates = false;
     in.mode = InputSourceMode::constant;
 }
 

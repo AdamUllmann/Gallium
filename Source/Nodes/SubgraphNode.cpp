@@ -26,6 +26,7 @@ namespace
         to.macroSource = from.macroSource.load();
         to.macroRangeMin = from.macroRangeMin.load();
         to.macroRangeMax = from.macroRangeMax.load();
+        to.copyModulationFrom (from);
         to.mode = from.mode.load(); // last, so a reader never sees the new mode with stale fields
     }
 

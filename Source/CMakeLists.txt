@@ -15,6 +15,8 @@ target_sources(Gallium
         Editor/DelayNodeComponent.h
         Editor/RandomNodeComponent.cpp
         Editor/PatchBrowser.cpp
+        Editor/ModulationUi.cpp
+        Editor/ModulationUi.h
         Editor/PatchBrowser.h
         Editor/RandomNodeComponent.h
         Editor/FeedbackNodeComponent.cpp

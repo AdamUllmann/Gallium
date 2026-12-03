@@ -153,6 +153,7 @@ void VoiceGroup::copyPortState (const InputPort& from, InputPort& to) noexcept
     to.macroSource.store (from.macroSource.load (std::memory_order_relaxed), std::memory_order_relaxed);
     to.macroRangeMin.store (from.macroRangeMin.load (std::memory_order_relaxed), std::memory_order_relaxed);
     to.macroRangeMax.store (from.macroRangeMax.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    to.copyModulationFrom (from);
 
     const auto mode = from.mode.load (std::memory_order_relaxed);
     if (mode != InputSourceMode::connection) // a copy's cables are its own (wired in the constructor)

@@ -496,6 +496,19 @@ namespace
                               : "a MIDI socket only takes a cable from a MIDI output (a MIDI In's \"MIDI\").");
             return false;
         }
+
+        // EXPERIMENT: a cable that moves the knob rather than setting the
+        // value: "mod" is its depth, "knob" the knob's [min, max, skew].
+        // Absent (every patch from before this): the cable sets the value.
+        const auto mod = connVar.getProperty ("mod", juce::var());
+        if (! mod.isVoid())
+        {
+            auto& in = *dstNode->inputs[(size_t) dstIdx];
+            in.modDepth = juce::jlimit (-1.0f, 1.0f, (float) (double) mod);
+            if (auto* knob = connVar.getProperty ("knob", juce::var()).getArray(); knob != nullptr && knob->size() == 3)
+                in.setKnob ((float) (double) (*knob)[0], (float) (double) (*knob)[1], (float) (double) (*knob)[2]);
+            in.modulates = true;
+        }
         return true;
     }
 
@@ -1086,7 +1099,13 @@ juce::var serializeNodeProperties (const Node& nodeRef)
                 hasProps = true;
                 break;
             case InputSourceMode::connection:
-                break; // represented in "connections", not properties
+                // The knob still matters while the cable moves it (EXPERIMENT).
+                if (in->modulates.load())
+                {
+                    propsObj->setProperty (key, (double) in->constantValue.load());
+                    hasProps = true;
+                }
+                break; // the cable itself: in "connections", not properties
             case InputSourceMode::macro:
                 break; // represented in "macros"[].targets, not properties -- see serializeMacros()
         }
@@ -1381,6 +1400,12 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
             juce::DynamicObject::Ptr connObj = new juce::DynamicObject();
             connObj->setProperty ("from", src->id + "." + src->outputs[(size_t) outIdx]->name);
             connObj->setProperty ("to", n->id + "." + in->name);
+            if (in->modulates.load())
+            {
+                connObj->setProperty ("mod", (double) in->modDepth.load());
+                if (in->hasKnob.load())
+                    connObj->setProperty ("knob", juce::Array<juce::var> { (double) in->knobMin.load(), (double) in->knobMax.load(), (double) in->knobSkew.load() });
+            }
             connsArray.add (juce::var (connObj.get()));
         }
     }

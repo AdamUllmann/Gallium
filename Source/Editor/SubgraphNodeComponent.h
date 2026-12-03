@@ -52,6 +52,16 @@ private:
 
     bool awaitingArmDrag = false;
     juce::Point<float> armStart;
+
+    // EXPERIMENT: per-socket modulation depth (see ModulationUi.h). While
+    // a cable moves this knob, a ring in the cable's colour runs from the
+    // knob's position to where the cable's full swing takes it, with a dot
+    // at its end to drag (up/down), or Alt-drag anywhere on the knob.
+    float angleFor (float proportion) const;
+    juce::Point<float> depthHandlePosition() const;
+    float ringRadius() const;
+    bool draggingDepth = false;
+    float depthDragStartY = 0.0f, depthDragStartDepth = 0.0f, lastShownModulated = 0.0f;
 };
 
 /**

@@ -1,4 +1,6 @@
 #include "Node.h"
+
+#include <cmath>
 #include "MidiState.h"
 
 namespace gallium
@@ -19,7 +21,39 @@ const float* InputPort::resolve (const BlockContext& ctx)
             {
                 const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
                 if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
-                    return src->outputs[(size_t) outIdx]->buffer.getReadPointer (0);
+                {
+                    const auto& output = *src->outputs[(size_t) outIdx];
+                    const float* signal = output.buffer.getReadPointer (0);
+
+                    if (! (modulates.load (std::memory_order_relaxed) && hasKnob.load (std::memory_order_relaxed)))
+                        return signal; // the cable sets the value
+
+                    // The cable moves the knob: in the knob's own 0..1
+                    // travel, then back to a value (see `modulates`).
+                    const float lo = knobMin.load (std::memory_order_relaxed);
+                    const float hi = knobMax.load (std::memory_order_relaxed);
+                    const float skew = knobSkew.load (std::memory_order_relaxed);
+                    const float depth = modDepth.load (std::memory_order_relaxed) * output.modulationScale;
+                    const float base = knobProportion (constantValue.load (std::memory_order_relaxed));
+                    const float span = hi - lo;
+                    float* out = scratch.getWritePointer (0);
+
+                    if (std::abs (skew - 1.0f) < 1.0e-6f)
+                    {
+                        for (int i = 0; i < ctx.numSamples; ++i)
+                            out[i] = lo + span * juce::jlimit (0.0f, 1.0f, base + depth * signal[i]);
+                    }
+                    else
+                    {
+                        const float inverseSkew = 1.0f / skew;
+                        for (int i = 0; i < ctx.numSamples; ++i)
+                            out[i] = lo + span * std::pow (juce::jlimit (0.0f, 1.0f, base + depth * signal[i]), inverseSkew);
+                    }
+
+                    if (ctx.numSamples > 0)
+                        lastModulated.store (out[ctx.numSamples - 1], std::memory_order_relaxed);
+                    return scratch.getReadPointer (0);
+                }
             }
             // Dangling/mid-rewire connection -- fall back to silence rather
             // than risk reading from an invalid index.
@@ -93,6 +127,36 @@ const float* InputPort::resolve (const BlockContext& ctx)
             return scratch.getReadPointer (0);
         }
     }
+}
+
+float InputPort::knobProportion (float value) const noexcept
+{
+    const float lo = knobMin.load (std::memory_order_relaxed);
+    const float hi = knobMax.load (std::memory_order_relaxed);
+    if (std::abs (hi - lo) < 1.0e-12f)
+        return 0.0f;
+    const float p = juce::jlimit (0.0f, 1.0f, (value - lo) / (hi - lo));
+    const float skew = knobSkew.load (std::memory_order_relaxed);
+    return std::abs (skew - 1.0f) < 1.0e-6f ? p : std::pow (p, skew);
+}
+
+float InputPort::knobValueAt (float proportion) const noexcept
+{
+    const float lo = knobMin.load (std::memory_order_relaxed);
+    const float hi = knobMax.load (std::memory_order_relaxed);
+    const float skew = knobSkew.load (std::memory_order_relaxed);
+    const float p = juce::jlimit (0.0f, 1.0f, proportion);
+    return lo + (hi - lo) * (std::abs (skew - 1.0f) < 1.0e-6f ? p : std::pow (p, 1.0f / skew));
+}
+
+void InputPort::copyModulationFrom (const InputPort& other) noexcept
+{
+    modDepth.store (other.modDepth.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    knobMin.store (other.knobMin.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    knobMax.store (other.knobMax.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    knobSkew.store (other.knobSkew.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    hasKnob.store (other.hasKnob.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    modulates.store (other.modulates.load (std::memory_order_relaxed), std::memory_order_relaxed);
 }
 
 void OutputPort::prepare (int newMaxBlockSize)

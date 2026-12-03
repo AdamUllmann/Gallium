@@ -1,6 +1,7 @@
 #include "SubgraphNodeComponent.h"
 #include "NodeGraphCanvas.h"
 #include "Skin.h"
+#include "ModulationUi.h"
 #include "../Graph/Project.h"
 
 namespace gallium::editor
@@ -20,9 +21,12 @@ MacroPortKnob::MacroPortKnob (gallium::SubgraphNode& nodeToControl, int index, M
 
     onValueChange = [this]
     {
-        if (port().mode.load() == gallium::InputSourceMode::constant)
+        // Its own value -- also the centre a modulating cable moves it around.
+        if (port().mode.load() == gallium::InputSourceMode::constant || port().isModulating())
             port().constantValue = (float) getValue();
     };
+
+    port().setKnob (0.0f, 1.0f, 1.0f); // a 0..1 knob: what a modulating cable moves it along
 
     const auto c = getMacroColour();
     setColour (juce::Slider::rotarySliderFillColourId, c);
@@ -53,6 +57,28 @@ void MacroPortKnob::timerCallback()
     }
 
     const auto mode = port().mode.load();
+
+    if (mode == gallium::InputSourceMode::connection)
+    {
+        // Enabled either way, so right-click can switch how the cable acts.
+        setEnabled (true);
+        const bool modulating = port().isModulating();
+        setAlpha (modulating ? 1.0f : 0.45f);
+        setTooltip (modulation::tooltipFor (port()));
+        if (modulating && ! isMouseButtonDown())
+        {
+            setValue ((double) port().constantValue.load(), juce::dontSendNotification);
+            if (port().lastModulated.load() != lastShownModulated)
+            {
+                lastShownModulated = port().lastModulated.load();
+                repaint();
+            }
+        }
+        return;
+    }
+
+    setAlpha (1.0f);
+    setTooltip ({});
     setEnabled (mode == gallium::InputSourceMode::constant || mode == gallium::InputSourceMode::macro);
 
     if (isMouseButtonDown())
@@ -78,6 +104,11 @@ void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
+        if (mode == gallium::InputSourceMode::connection)
+        {
+            modulation::showMenu (port(), *this, [this] { repaint(); });
+            return;
+        }
         if (mode != gallium::InputSourceMode::macro)
             return;
 
@@ -99,6 +130,23 @@ void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
     if (mode == gallium::InputSourceMode::macro)
         return; // follows its parent macro -- nothing to drag
 
+    if (mode == gallium::InputSourceMode::connection)
+    {
+        if (! port().isModulating())
+            return; // the cable sets the value: nothing to drag
+
+        if (e.mods.isAltDown() || e.position.getDistanceFrom (depthHandlePosition()) <= 7.0f)
+        {
+            draggingDepth = true;
+            depthDragStartY = e.position.y;
+            depthDragStartDepth = port().modDepth.load();
+            repaint();
+            return;
+        }
+        juce::Slider::mouseDown (e); // the knob itself: the centre the cable moves around
+        return;
+    }
+
     if (mode == gallium::InputSourceMode::constant && linkController.getArmedMacro() != nullptr)
     {
         awaitingArmDrag = true;
@@ -111,6 +159,21 @@ void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
 
 void MacroPortKnob::mouseDrag (const juce::MouseEvent& e)
 {
+    if (draggingDepth)
+    {
+        // Up for more, down for less (or negative); Shift for finer.
+        const float perPixel = e.mods.isShiftDown() ? 0.0025f : 0.01f;
+        port().modDepth = juce::jlimit (-1.0f, 1.0f, depthDragStartDepth + (depthDragStartY - e.position.y) * perPixel);
+        repaint();
+        return;
+    }
+
+    if (port().isModulating())
+    {
+        juce::Slider::mouseDrag (e);
+        return;
+    }
+
     if (awaitingArmDrag)
     {
         if (e.position.getDistanceFrom (armStart) >= 4.0f)
@@ -143,6 +206,19 @@ void MacroPortKnob::mouseDrag (const juce::MouseEvent& e)
 
 void MacroPortKnob::mouseUp (const juce::MouseEvent& e)
 {
+    if (draggingDepth)
+    {
+        draggingDepth = false;
+        repaint();
+        return;
+    }
+
+    if (port().isModulating())
+    {
+        juce::Slider::mouseUp (e);
+        return;
+    }
+
     if (awaitingArmDrag)
     {
         awaitingArmDrag = false;
@@ -155,9 +231,68 @@ void MacroPortKnob::mouseUp (const juce::MouseEvent& e)
     juce::Slider::mouseUp (e);
 }
 
+float MacroPortKnob::ringRadius() const
+{
+    return juce::jmin (getWidth(), getHeight()) * 0.5f - 2.5f;
+}
+
+float MacroPortKnob::angleFor (float proportion) const
+{
+    const auto rotary = getRotaryParameters();
+    return rotary.startAngleRadians + juce::jlimit (0.0f, 1.0f, proportion) * (rotary.endAngleRadians - rotary.startAngleRadians);
+}
+
+juce::Point<float> MacroPortKnob::depthHandlePosition() const
+{
+    const float p0 = port().knobProportion (port().constantValue.load());
+    const float a = angleFor (p0 + port().modDepth.load());
+    const auto c = getLocalBounds().toFloat().getCentre();
+    return c + juce::Point<float> (std::sin (a), -std::cos (a)) * ringRadius();
+}
+
 void MacroPortKnob::paint (juce::Graphics& g)
 {
     juce::Slider::paint (g);
+
+    if (port().isModulating())
+    {
+        // The ring: from the knob's position to where the cable's full
+        // swing takes it, faintly the other way for a two-way cable.
+        const auto colour = modulation::colourFor (port());
+        const auto c = getLocalBounds().toFloat().getCentre();
+        const float r = ringRadius();
+        const float p0 = port().knobProportion (port().constantValue.load());
+        const float depth = port().modDepth.load();
+
+        const auto arc = [&] (float from, float to, float alpha, float thickness)
+        {
+            juce::Path path;
+            path.addCentredArc (c.x, c.y, r, r, 0.0f, angleFor (from), angleFor (to), true);
+            g.setColour (colour.withAlpha (alpha));
+            g.strokePath (path, juce::PathStrokeType (thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        };
+        if (! modulation::isUnipolar (port()))
+            arc (p0, p0 - depth, 0.35f, 2.5f);
+        arc (p0, p0 + depth, 0.95f, 2.5f);
+
+        // Where the cable has it now, and the dot to drag.
+        const float aNow = angleFor (port().knobProportion (port().lastModulated.load()));
+        const auto now = c + juce::Point<float> (std::sin (aNow), -std::cos (aNow)) * r;
+        g.setColour (colour.brighter (0.6f));
+        g.fillEllipse (juce::Rectangle<float> (3.0f, 3.0f).withCentre (now));
+        const auto handle = depthHandlePosition();
+        g.setColour (colour);
+        g.fillEllipse (juce::Rectangle<float> (draggingDepth ? 8.0f : 6.0f, draggingDepth ? 8.0f : 6.0f).withCentre (handle));
+
+        if (draggingDepth)
+        {
+            g.setFont (juce::FontOptions (9.5f));
+            g.setColour (colour.brighter (0.5f));
+            g.drawText (modulation::depthText (depth), getLocalBounds().toFloat().withSizeKeepingCentre (40.0f, 12.0f),
+                        juce::Justification::centred, false);
+        }
+        return;
+    }
 
     // A ring in the *parent* macro's colour while one drives this knob.
     if (port().mode.load() == gallium::InputSourceMode::macro)

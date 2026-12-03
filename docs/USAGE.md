@@ -12,6 +12,7 @@ through everything you can do with one.
 - [Getting audio in](#getting-audio-in)
 - [Macros and DAW automation](#macros-and-daw-automation)
 - [Tempo sync](#tempo-sync)
+- [Modulating a knob (experimental)](#modulating-a-knob-experimental)
 - [Random](#random)
 - [Sampler](#sampler)
 - [Visualizer](#visualizer)
@@ -309,6 +310,43 @@ lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 
 A slow BPM-synced oscillator makes a tempo-locked LFO: wire it through a
 **Range** node into a filter's Cutoff for a rhythmic wobble.
+
+## Modulating a knob (experimental)
+
+![An LFO moving a filter's Cutoff, and a Random moving its Resonance](images/modulation.png)
+
+A cable into a socket can do one of two things:
+
+- **Set the value.** The knob is set aside and the socket takes whatever the
+  cable carries, as it is. This is what a **Range** node's output into a
+  Cutoff does, and what every cable did before this feature.
+- **Move the knob.** The knob stays where you put it, and the cable moves it
+  up and down from there, like dragging an LFO onto a knob in Serum. A bar
+  under the slider (or a ring around a Subgraph node's knob), in the colour
+  of the cable's node, shows how far the cable's full swing takes it; a tick
+  shows where it is right now.
+
+A new cable from an **Oscillator**, **Envelope** or **Random** into a socket
+with a knob moves the knob by 25% of its travel. Any other cable sets the
+value. So an LFO wired straight into a Cutoff wobbles around wherever the
+Cutoff knob is, with no Range or Math node in between.
+
+| To | Do this |
+|---|---|
+| Change how far | Drag the dot at the end of the bar (or ring). Alt-drag anywhere on the slider or knob does it too. Shift for fine steps. |
+| Change where it's centred | Drag the knob itself, as usual. |
+| Make it go the other way | Drag the dot past the knob, or right-click ▸ **Flip the direction**. |
+| Switch between moving the knob and setting the value | Right-click the slider or knob. |
+
+How far is measured along the knob's own scale, so on a Cutoff the same
+depth is the same number of octaves wherever the knob sits. An Envelope only
+moves a knob one way (up for a positive depth); an Oscillator or a Random
+moves it both ways. A cable picked up and dropped on another knob keeps its
+depth. To add vibrato to an Oscillator played from MIDI, modulate its
+**Detune**: its Frequency knob is set aside while MIDI plays it.
+
+This is an experiment, on its own branch, so it can be taken back out easily.
+Patches from before it play exactly as they did.
 
 ## Random
 

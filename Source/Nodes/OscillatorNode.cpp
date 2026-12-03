@@ -18,6 +18,11 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       volumeInput (addInput ("Volume")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
+    // A modulator: a new cable from it into a knob moves the knob (see
+    // OutputPort::modulator), its +-0.22 output counted as a full +-1.
+    audioOutput.modulator = true;
+    audioOutput.modulationScale = 1.0f / outputGain;
+
     frequencyInput.constantValue = 440.0f;
     volumeInput.constantValue = 1.0f;
     // detuneInput and phaseInput both deliberately left at InputPort's

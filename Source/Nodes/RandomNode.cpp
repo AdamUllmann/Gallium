@@ -14,6 +14,8 @@ RandomNode::RandomNode (juce::String nodeId)
       output (addOutput ("Out", SignalKind::value)),
       randomGen (makeSeed (id))
 {
+    output.modulator = true; // a new cable from it into a knob moves the knob
+
     timeInput.constantValue = 1.0f;   // 1 sample: white noise, as this node always made
     smoothInput.constantValue = 0.0f; // instant jumps
 }

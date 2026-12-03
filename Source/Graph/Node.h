@@ -101,6 +101,48 @@ struct InputPort
     std::atomic<float> macroRangeMin { 0.0f };
     std::atomic<float> macroRangeMax { 1.0f };
 
+    // -- modulation (EXPERIMENT: per-socket modulation depth) --
+    // A cable normally *sets* this socket's value: the knob is set aside
+    // and the socket reads the cable's signal as it is. With `modulates`
+    // on, the cable *moves the knob* instead, Serum-style: the knob
+    // (constantValue) stays the centre, and the signal pushes it by
+    // modDepth of the knob's travel at full strength (an LFO at +1 moves
+    // it up by modDepth, at -1 down by modDepth; an envelope at 1 up by
+    // modDepth). That travel is measured in the knob's own scale -- its
+    // range and skew (knobMin/knobMax/knobSkew, the same mapping as its
+    // slider) -- so on a log-feeling knob like Cutoff a depth is a number
+    // of octaves wherever the knob sits, not a number of Hz.
+    //
+    // hasKnob: the knob's scale is known (its slider published it, or a
+    // saved patch carried it). A socket without one can't be modulated
+    // this way, and a modulating cable falls back to setting the value.
+    std::atomic<bool> modulates { false };
+    std::atomic<float> modDepth { 0.25f }; // -1..1 of the knob's travel
+    std::atomic<bool> hasKnob { false };
+    std::atomic<float> knobMin { 0.0f }, knobMax { 1.0f }, knobSkew { 1.0f };
+    std::atomic<float> lastModulated { 0.0f }; // the value last used while modulating, for the editor
+
+    bool isModulating() const noexcept
+    {
+        return mode.load (std::memory_order_relaxed) == InputSourceMode::connection
+            && modulates.load (std::memory_order_relaxed) && hasKnob.load (std::memory_order_relaxed);
+    }
+
+    void setKnob (float minValue, float maxValue, float skew) noexcept
+    {
+        knobMin.store (minValue, std::memory_order_relaxed);
+        knobMax.store (maxValue, std::memory_order_relaxed);
+        knobSkew.store (skew > 0.0f ? skew : 1.0f, std::memory_order_relaxed);
+        hasKnob.store (true, std::memory_order_relaxed);
+    }
+
+    /** Where `value` sits along the knob, 0..1, and back -- the slider's own mapping. */
+    float knobProportion (float value) const noexcept;
+    float knobValueAt (float proportion) const noexcept;
+
+    /** Copies the modulation settings (not the cable itself). */
+    void copyModulationFrom (const InputPort& other) noexcept;
+
     void prepare (int maxBlockSize);
 
     /** Returns a pointer to ctx.numSamples resolved, ready-to-read values. */
@@ -144,6 +186,16 @@ struct OutputPort
     // this output -- once, for a MIDI In; every block, for a MIDI Graph
     // Input passing on what its Subgraph's socket is wired to. Audio thread.
     const MidiState* midiData = nullptr;
+
+    // EXPERIMENT: per-socket modulation depth (see InputPort::modulates).
+    // A modulator's output -- an Oscillator, Envelope or Random -- starts
+    // a new cable into a socket with a knob in modulate mode. Its
+    // modulationScale makes its full swing +-1 (an Oscillator's is about
+    // +-0.22, its calibrated level), and unipolar marks one that only
+    // goes 0..1 (an Envelope), so a depth moves the knob one way only.
+    bool modulator = false;
+    bool unipolar = false;
+    float modulationScale = 1.0f;
 
     // Whether it's carrying a value rather than sound: always for a value
     // output, never for an audio one, and for an `either` output when it

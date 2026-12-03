@@ -229,6 +229,8 @@ private:
         end of the wire, even though the latter case is picked up from an
         input; for a drag started on an empty input, it's that input itself.
     */
+    void startModulating (gallium::Node& target, int inputIndex);
+
     struct PendingConnection
     {
         bool active = false;
@@ -236,6 +238,12 @@ private:
         bool anchorIsOutput = false;
         int anchorPortIndex = -1;
         juce::Point<float> currentPos;
+
+        // A cable picked up off an input brings how it modulated with it
+        // (EXPERIMENT: modulation depth), so dropping it on another knob
+        // keeps its depth.
+        bool carriesModulation = false;
+        float carriedDepth = 0.25f;
     };
     // MIDI (see midiSocketClicked() and addNodeAt())
     void midiSocketClicked (NodeComponent& source, int inputPortIndex) override;

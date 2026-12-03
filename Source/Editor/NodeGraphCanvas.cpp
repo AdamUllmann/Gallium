@@ -882,6 +882,8 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
         // same output there.
         auto* originalSource = in.sourceNode.load();
         const int originalSourceIndex = in.sourceOutputIndex.load();
+        const bool wasModulating = in.modulates.load();
+        const float depth = in.modDepth.load();
 
         graph.disconnect (sourceNode.id, portIndex);
         if (onGraphChanged)
@@ -892,6 +894,8 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
         pending.anchorIsOutput = true;
         pending.anchorPortIndex = originalSourceIndex;
         pending.currentPos = canvasPos;
+        pending.carriesModulation = wasModulating;
+        pending.carriedDepth = depth;
         showDragTargets();
         repaint();
         return;
@@ -899,6 +903,7 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
 
     // Empty input -- nothing to pick up, so just allow dragging out a brand
     // new connection from here (dropping on an output completes it).
+    pending.carriesModulation = false;
     pending.active = true;
     pending.anchorNode = &sourceNode;
     pending.anchorIsOutput = false;
@@ -953,6 +958,22 @@ void NodeGraphCanvas::portDragged (juce::Point<float> canvasPos)
     repaint();
 }
 
+void NodeGraphCanvas::startModulating (gallium::Node& target, int inputIndex)
+{
+    // A cable moved from another input keeps how it modulated; a new one
+    // from a modulator into a knob starts moving the knob (EXPERIMENT).
+    auto& in = *target.inputs[(size_t) inputIndex];
+    if (pending.carriesModulation && in.hasKnob.load())
+    {
+        in.modDepth = pending.carriedDepth;
+        in.modulates = true;
+    }
+    else if (! pending.carriesModulation)
+    {
+        graph.useDefaultModulation (target.id, inputIndex);
+    }
+}
+
 void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
 {
     if (! pending.active)
@@ -987,7 +1008,11 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
                     continue; // can't take this cable: look past it
                 const auto portPos = comp.getPosition().toFloat() + comp.getInputPortCenter (i);
                 if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
+                {
                     connected = graph.connect (pending.anchorNode->id, pending.anchorPortIndex, targetNode.id, i);
+                    if (connected)
+                        startModulating (targetNode, i);
+                }
             }
         }
         else
@@ -998,7 +1023,11 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
                     continue;
                 const auto portPos = comp.getPosition().toFloat() + comp.getOutputPortCenter (i);
                 if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
+                {
                     connected = graph.connect (targetNode.id, i, pending.anchorNode->id, pending.anchorPortIndex);
+                    if (connected)
+                        startModulating (*pending.anchorNode, pending.anchorPortIndex);
+                }
             }
         }
     }

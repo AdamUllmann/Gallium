@@ -28,6 +28,12 @@ public:
         output into a MIDI socket, and nothing else goes into one (canConnect()). */
     bool connect (const juce::String& srcId, int outIdx, const juce::String& dstId, int inIdx);
 
+    /** For a cable just drawn in the editor (EXPERIMENT: modulation depth):
+        from a modulator (an Oscillator, Envelope or Random) into a socket
+        with a knob, it moves the knob by 25% instead of setting the value.
+        See InputPort::modulates. Anything else still sets the value. */
+    void useDefaultModulation (const juce::String& dstId, int inIdx);
+
     /** Whether `out` can feed `in`: both MIDI, or neither. */
     static bool canConnect (const OutputPort& out, const InputPort& in) noexcept
     {

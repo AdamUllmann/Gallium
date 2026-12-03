@@ -17,6 +17,10 @@ EnvelopeNode::EnvelopeNode (juce::String nodeId)
       releaseInput (addInput ("Release")),
       envelopeOutput (addOutput ("Out", SignalKind::value))
 {
+    // A modulator, one-way: 0..1 moves a knob up from where it's set.
+    envelopeOutput.modulator = true;
+    envelopeOutput.unipolar = true;
+
     gateInput.constantValue = 0.0f; // closed unless something opens it
     attackInput.constantValue = 10.0f;
     decayInput.constantValue = 300.0f;

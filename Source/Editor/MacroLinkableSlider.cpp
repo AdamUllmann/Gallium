@@ -1,4 +1,6 @@
 #include "MacroLinkableSlider.h"
+#include "ModulationUi.h"
+#include "Skin.h"
 
 #include <cmath>
 
@@ -196,6 +198,52 @@ void MacroLinkableSlider::paint (juce::Graphics& g)
 {
     juce::Slider::paint (g);
 
+    if (port.isModulating())
+    {
+        const auto area = trackArea();
+        constexpr float barHeight = 4.0f;
+        const float barY = area.getBottom() - barHeight - 2.0f;
+        const auto colour = modulation::colourFor (port);
+        const float p0 = port.knobProportion (port.constantValue.load());
+        const float depth = port.modDepth.load();
+        const float x0 = xForProportion (p0);
+
+        // The other way, faintly, for a cable that swings both ways.
+        if (! modulation::isUnipolar (port))
+        {
+            const float xBack = xForProportion (juce::jlimit (0.0f, 1.0f, p0 - depth));
+            g.setColour (colour.withAlpha (0.35f));
+            g.fillRoundedRectangle (juce::jmin (x0, xBack), barY, std::abs (x0 - xBack), barHeight, barHeight * 0.5f);
+        }
+
+        const auto handle = depthHandlePosition();
+        g.setColour (colour.withAlpha (0.9f));
+        g.fillRoundedRectangle (juce::jmin (x0, handle.x), barY, std::abs (x0 - handle.x), barHeight, barHeight * 0.5f);
+
+        // Where the cable has it right now.
+        const float xNow = xForProportion (port.knobProportion (port.lastModulated.load()));
+        g.setColour (colour.brighter (0.6f));
+        g.fillRect (xNow - 1.0f, barY - 3.0f, 2.0f, barHeight + 6.0f);
+
+        const float r = (hoveringDepth || draggingDepth) ? 4.5f : 3.5f;
+        g.setColour (colour);
+        g.fillEllipse (handle.x - r, handle.y - r, r * 2.0f, r * 2.0f);
+
+        if (hoveringDepth || draggingDepth)
+        {
+            const auto text = modulation::depthText (depth);
+            g.setFont (juce::FontOptions (10.0f));
+            const float w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 8.0f;
+            auto box = juce::Rectangle<float> (w, 12.0f).withCentre ({ handle.x, area.getY() + 6.0f });
+            box = box.withX (juce::jlimit (area.getX(), area.getRight() - w, box.getX()));
+            g.setColour (gallium::skin::get().colours.display.withAlpha (0.9f));
+            g.fillRoundedRectangle (box, 3.0f);
+            g.setColour (colour.brighter (0.4f));
+            g.drawText (text, box, juce::Justification::centred, false);
+        }
+        return;
+    }
+
     if (! isAttached())
         return;
 
@@ -222,10 +270,33 @@ void MacroLinkableSlider::paint (juce::Graphics& g)
 
 void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
 {
+    const bool cable = port.mode.load() == gallium::InputSourceMode::connection;
+
     if (e.mods.isPopupMenu())
     {
         if (isAttached())
             showUnassignMenu();
+        else if (cable)
+            modulation::showMenu (port, *this, [this] { repaint(); });
+        return;
+    }
+
+    if (cable)
+    {
+        if (! port.isModulating())
+            return; // the cable sets the value: nothing to drag
+
+        if (e.mods.isAltDown() || isNearDepthHandle (e.position))
+        {
+            draggingDepth = true;
+            depthDragRelative = ! isNearDepthHandle (e.position);
+            depthDragStartX = e.position.x;
+            depthDragStartDepth = port.modDepth.load();
+            repaint();
+            return;
+        }
+
+        juce::Slider::mouseDown (e); // the knob itself: the centre the cable moves around
         return;
     }
 
@@ -252,6 +323,26 @@ void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
 
 void MacroLinkableSlider::mouseDrag (const juce::MouseEvent& e)
 {
+    if (draggingDepth)
+    {
+        // From the dot: the depth follows the mouse. Alt-drag from anywhere:
+        // the depth moves with the mouse from where it was. Shift: finer.
+        const auto area = trackArea();
+        const float width = juce::jmax (1.0f, area.getWidth());
+        const float fine = e.mods.isShiftDown() ? 0.25f : 1.0f;
+        float depth;
+        if (depthDragRelative || e.mods.isShiftDown())
+            depth = depthDragStartDepth + (e.position.x - depthDragStartX) / width * fine;
+        else
+            depth = juce::jlimit (0.0f, 1.0f, (e.position.x - area.getX()) / width) - port.knobProportion (port.constantValue.load());
+        port.modDepth = juce::jlimit (-1.0f, 1.0f, depth);
+        repaint();
+        return;
+    }
+
+    if (port.mode.load() == gallium::InputSourceMode::connection && ! port.isModulating())
+        return;
+
     if (draggingEdge != RangeEdge::none)
     {
         const double newValue = valueForX (e.position.x);
@@ -287,6 +378,16 @@ void MacroLinkableSlider::mouseDrag (const juce::MouseEvent& e)
 
 void MacroLinkableSlider::mouseUp (const juce::MouseEvent& e)
 {
+    if (draggingDepth)
+    {
+        draggingDepth = false;
+        repaint();
+        return;
+    }
+
+    if (port.mode.load() == gallium::InputSourceMode::connection && ! port.isModulating())
+        return;
+
     if (draggingEdge != RangeEdge::none)
     {
         draggingEdge = RangeEdge::none;
@@ -311,9 +412,109 @@ void MacroLinkableSlider::mouseUp (const juce::MouseEvent& e)
     juce::Slider::mouseUp (e);
 }
 
+void MacroLinkableSlider::publishKnob()
+{
+    // The socket learns this slider's scale, so a cable can move the knob
+    // along it -- not for a slider showing something other than the
+    // socket's own value (a BPM step index), which can't be modulated.
+    if (! macroLinkingAllowed || getSliderStyle() != juce::Slider::LinearHorizontal || getMaximum() <= getMinimum())
+    {
+        port.hasKnob = false;
+        return;
+    }
+    port.setKnob ((float) getMinimum(), (float) getMaximum(), (float) getSkewFactor());
+}
+
+float MacroLinkableSlider::xForProportion (float proportion) const
+{
+    const auto area = trackArea();
+    return area.getX() + juce::jlimit (0.0f, 1.0f, proportion) * area.getWidth();
+}
+
+juce::Point<float> MacroLinkableSlider::depthHandlePosition() const
+{
+    const auto area = trackArea();
+    const float p0 = port.knobProportion (port.constantValue.load());
+    return { xForProportion (p0 + port.modDepth.load()), area.getBottom() - 4.0f };
+}
+
+bool MacroLinkableSlider::isNearDepthHandle (juce::Point<float> p) const
+{
+    if (! port.isModulating())
+        return false;
+    const auto h = depthHandlePosition();
+    return std::abs (p.x - h.x) <= 7.0f && std::abs (p.y - h.y) <= 6.0f;
+}
+
+void MacroLinkableSlider::mouseMove (const juce::MouseEvent& e)
+{
+    const bool near = isNearDepthHandle (e.position);
+    if (near != hoveringDepth)
+    {
+        hoveringDepth = near;
+        setMouseCursor (near ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+    juce::Slider::mouseMove (e);
+}
+
+void MacroLinkableSlider::mouseExit (const juce::MouseEvent& e)
+{
+    if (hoveringDepth)
+    {
+        hoveringDepth = false;
+        repaint();
+    }
+    juce::Slider::mouseExit (e);
+}
+
 void MacroLinkableSlider::timerCallback()
 {
+    publishKnob();
+
     const auto mode = port.mode.load();
+
+    // A cable plugged in: its own tooltip, and the slider's own back after.
+    if (mode == gallium::InputSourceMode::connection)
+    {
+        if (! ownTooltipSaved)
+        {
+            ownTooltip = getTooltip();
+            ownTooltipSaved = true;
+        }
+        setTooltip (modulation::tooltipFor (port));
+    }
+    else if (ownTooltipSaved)
+    {
+        setTooltip (ownTooltip);
+        ownTooltipSaved = false;
+    }
+
+    if (mode == gallium::InputSourceMode::connection)
+    {
+        // Enabled either way, so right-click can switch how the cable acts;
+        // dimmed while the cable sets the value and the knob does nothing.
+        setEnabled (true);
+        const bool modulating = port.isModulating();
+        setAlpha (modulating ? 1.0f : 0.45f);
+        setTextBoxIsEditable (modulating);
+
+        if (modulating)
+        {
+            if (! isMouseButtonDown() && ! draggingDepth)
+                setValue ((double) port.constantValue.load(), juce::dontSendNotification); // after an undo, say
+            const float now = port.lastModulated.load();
+            if (now != lastShownModulated)
+            {
+                lastShownModulated = now;
+                repaint();
+            }
+        }
+        return;
+    }
+
+    setAlpha (1.0f);
+    setTextBoxIsEditable (true);
 
     if (mode == gallium::InputSourceMode::macro)
     {
