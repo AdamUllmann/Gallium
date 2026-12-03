@@ -524,10 +524,11 @@ version of Gallium. **New** clears everything back to an empty patch.
 
 **Patches** in the toolbar opens the patch browser:
 
-- **Instruments** and **Effects** are the eleven demo patches, built into
+- **Instruments** and **Effects** are the twelve demo patches, built into
   Gallium: five effects (a vocoder, a hall reverb, a tape echo, a flanger, a
-  bit mangler) and six instruments (Gallium Bloom, a supersaw, a pad, a growl
-  bass, a plucked string, and a drum machine), each with its own macros. See
+  bit mangler) and seven instruments (Gallium Bloom, a supersaw, a pad, a growl
+  bass, a plucked string, a drum kit to play from MIDI, and a drum machine
+  that plays itself), each with its own macros. See
   [the demos' guide](../demos/README.md) for what each one shows.
 - **Your patches** are the patches saved in your patches folder. **Open
   Folder** shows it, so you can add or tidy patches there.

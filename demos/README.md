@@ -1,6 +1,6 @@
 # Demo patches
 
-Eleven patches that show what Gallium can do: five effects and six
+Twelve patches that show what Gallium can do: five effects and seven
 instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
@@ -182,6 +182,64 @@ the LFO Oscillator (it's tempo-synced: 1/4, 1/8, 1/16, triplets...).
 
 *Shows:* a tempo-synced LFO, formant filtering, a one-voice voice box, a
 subgraph shared with Bit Mangler.
+
+### Drum Kit
+
+![Drum Kit](images/drum-kit.png)
+
+A full drum kit to play from MIDI: 34 drums on the General MIDI drum map,
+the notes every drum pad, drum machine and drum track already uses, so a
+drum part plays straight away. Nothing is sampled. Each drum is synthesised
+from one of five little engines: a **membrane** (a sine that drops in pitch,
+plus a click: kicks, toms, bongos, congas), a **snare** (a pitched body plus
+noise), a **clap** (three quick bursts and a tail), **metal** (six detuned
+square waves, the way an 808 makes its hats and cymbals, plus noise) and a
+**bell** (squares through a resonant filter: cowbell, agogos, claves, wood
+blocks).
+
+Every drum is a Subgraph node named for it, beside a MIDI In listening to
+just its note, and plays louder the harder you hit. Its own knobs (Pitch,
+Decay, Tone, Level, Pan...) tune it; Open it to change how it's made. Each
+plays once per note, with two voices, so a quick second hit doesn't cut the
+first off, and a drum that isn't sounding costs nothing. A Mixer at the top
+of each column adds up its drums.
+
+**Play it:** any MIDI channel; MIDI drum notes:
+
+| Note | Key | Drum | Note | Key | Drum |
+|---|---|---|---|---|---|
+| 35 | B0 | Kick 2 | 52 | E2 | China |
+| 36 | C1 | Kick | 53 | F2 | Ride Bell |
+| 37 | C#1 | Side Stick | 54 | F#2 | Tambourine |
+| 38 | D1 | Snare | 55 | G2 | Splash |
+| 39 | D#1 | Clap | 56 | G#2 | Cowbell |
+| 40 | E1 | Snare 2 | 57 | A2 | Crash 2 |
+| 41 | F1 | Low Floor Tom | 59 | B2 | Ride 2 |
+| 42 | F#1 | Closed Hat | 60 | C3 | High Bongo |
+| 43 | G1 | High Floor Tom | 61 | C#3 | Low Bongo |
+| 44 | G#1 | Pedal Hat | 62 | D3 | Mute High Conga |
+| 45 | A1 | Low Tom | 63 | D#3 | Open High Conga |
+| 46 | A#1 | Open Hat | 64 | E3 | Low Conga |
+| 47 | B1 | Low-Mid Tom | 67 | G3 | High Agogo |
+| 48 | C2 | Hi-Mid Tom | 68 | G#3 | Low Agogo |
+| 49 | C#2 | Crash | 75 | D#4 | Claves |
+| 50 | D2 | High Tom | 76 | E4 | High Wood Block |
+| 51 | D#2 | Ride | 77 | F4 | Low Wood Block |
+
+| Macro | Does |
+|---|---|
+| **Kick** | Both kicks shorter and tighter (left) or longer and boomier (right) |
+| **Snare** | The snares' rattle: how loud and how long |
+| **Toms** | Tunes all six toms down or up together |
+| **Hats** | How long the hats ring |
+| **Cymbals** | How long the crashes, rides, china and splash ring |
+| **Brightness** | Every hat and cymbal darker or brighter |
+| **Drive** | Saturation on the whole kit |
+| **Volume** | Volume |
+
+*Shows:* MIDI Ins listening to one key each, Subgraphs that play once per
+note, one design reused as many differently tuned drums, Envelopes that
+always ring out however short the note.
 
 ### Circuit Drums
 

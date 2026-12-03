@@ -7,6 +7,7 @@
     { "file": "Aurora Pad.json",          "category": "Instruments", "description": "A slow, breathing pad of glassy custom waveforms, each note with its own filter." },
     { "file": "Tearing Growl.json",       "category": "Instruments", "description": "A talking bass: folded saw and square through tempo-locked vowel filters." },
     { "file": "Nylon Pluck.json",         "category": "Instruments", "description": "A plucked string, modelled from a burst of noise ringing in a tuned delay." },
+    { "file": "Drum Kit.json",            "category": "Instruments", "description": "A full General MIDI drum kit, every drum synthesised: play it from any drum pads." },
     { "file": "Circuit Drums.json",       "category": "Instruments", "description": "A synthesised drum machine that plays itself in time with your DAW." },
     { "file": "Robot Choir Vocoder.json", "category": "Effects",     "description": "Sing into Gallium and play chords: the chords speak your words." },
     { "file": "Glass Hall Reverb.json",   "category": "Effects",     "description": "A stereo hall reverb built from scratch out of comb and allpass subgraphs." },
