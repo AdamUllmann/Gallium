@@ -9,8 +9,11 @@ The **effects** process whatever comes into Gallium (see
 [Getting audio in](../docs/USAGE.md#getting-audio-in)). The **instruments**
 play from MIDI.
 
-For a whole song made from twelve Gallium instances in FL Studio, with its
-MIDI and mixer routing, see [Afterglow](Songs/Afterglow/README.md).
+Two whole songs made entirely from Gallium in FL Studio are in `Songs`, each with
+its patches, MIDI, mixer routing and a preview:
+[Afterglow](Songs/Afterglow/README.md) (melodic progressive house) and
+[Tessellate](Songs/Tessellate/README.md) (prog with jazz harmony, odd meters and
+quarter tones).
 
 ## Effects
 

@@ -1,0 +1,115 @@
+{
+  "format": "gallium-graph",
+  "version": 2,
+  "id": "smooth-limit",
+  "name": "Smooth Limit",
+  "draft": false,
+  "nodes": [
+    {
+      "id": "in",
+      "type": "GraphInput",
+      "x": 25030.0,
+      "y": 25030.0,
+      "properties": {
+        "name": "In",
+        "order": 0
+      }
+    },
+    {
+      "id": "sq",
+      "type": "Math",
+      "x": 25290.0,
+      "y": 25230.0,
+      "properties": {
+        "operation": "multiply"
+      }
+    },
+    {
+      "id": "q4",
+      "type": "Math",
+      "x": 25530.0,
+      "y": 25230.0,
+      "properties": {
+        "operation": "multiply"
+      }
+    },
+    {
+      "id": "one",
+      "type": "Math",
+      "x": 25770.0,
+      "y": 25230.0,
+      "properties": {
+        "operation": "add",
+        "b": 1.0
+      }
+    },
+    {
+      "id": "root",
+      "type": "Math",
+      "x": 26010.0,
+      "y": 25230.0,
+      "properties": {
+        "operation": "power",
+        "b": 0.25
+      }
+    },
+    {
+      "id": "y",
+      "type": "Math",
+      "x": 26250.0,
+      "y": 25030.0,
+      "properties": {
+        "operation": "divide"
+      }
+    },
+    {
+      "id": "out",
+      "type": "GraphOutput",
+      "x": 26490.0,
+      "y": 25030.0,
+      "properties": {
+        "name": "Out",
+        "order": 0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "in.Out",
+      "to": "sq.A"
+    },
+    {
+      "from": "in.Out",
+      "to": "sq.B"
+    },
+    {
+      "from": "sq.Result",
+      "to": "q4.A"
+    },
+    {
+      "from": "sq.Result",
+      "to": "q4.B"
+    },
+    {
+      "from": "q4.Result",
+      "to": "one.A"
+    },
+    {
+      "from": "one.Result",
+      "to": "root.A"
+    },
+    {
+      "from": "in.Out",
+      "to": "y.A"
+    },
+    {
+      "from": "root.Result",
+      "to": "y.B"
+    },
+    {
+      "from": "y.Result",
+      "to": "out.In"
+    }
+  ],
+  "macros": []
+}

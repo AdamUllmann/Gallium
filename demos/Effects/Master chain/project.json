@@ -1,0 +1,363 @@
+{
+  "format": "gallium-project",
+  "version": 2,
+  "name": "Afterglow Master",
+  "root": {
+    "id": "main",
+    "name": "Afterglow Master",
+    "nodes": [
+      {
+        "id": "in",
+        "type": "AudioInput",
+        "x": 25030.0,
+        "y": 25330.0
+      },
+      {
+        "id": "hpL",
+        "type": "Filter",
+        "properties": {
+          "cutoff": 28.0,
+          "resonance": 0.699999988079071,
+          "filtertype": "highpass",
+          "slope": 12
+        },
+        "x": 25270.0,
+        "y": 25030.0
+      },
+      {
+        "id": "airL",
+        "type": "Filter",
+        "properties": {
+          "cutoff": 9000.0,
+          "resonance": 0.699999988079071,
+          "filtertype": "highpass",
+          "slope": 6
+        },
+        "x": 25510.0,
+        "y": 25230.0
+      },
+      {
+        "id": "airgL",
+        "type": "Math",
+        "properties": {
+          "operation": "multiply"
+        },
+        "x": 25750.0,
+        "y": 25230.0
+      },
+      {
+        "id": "eqL",
+        "type": "Math",
+        "properties": {
+          "operation": "add"
+        },
+        "x": 25990.0,
+        "y": 25030.0
+      },
+      {
+        "id": "hpR",
+        "type": "Filter",
+        "properties": {
+          "cutoff": 28.0,
+          "resonance": 0.699999988079071,
+          "filtertype": "highpass",
+          "slope": 12
+        },
+        "x": 25270.0,
+        "y": 25630.0
+      },
+      {
+        "id": "airR",
+        "type": "Filter",
+        "properties": {
+          "cutoff": 9000.0,
+          "resonance": 0.699999988079071,
+          "filtertype": "highpass",
+          "slope": 6
+        },
+        "x": 25510.0,
+        "y": 25830.0
+      },
+      {
+        "id": "airgR",
+        "type": "Math",
+        "properties": {
+          "operation": "multiply"
+        },
+        "x": 25750.0,
+        "y": 25830.0
+      },
+      {
+        "id": "eqR",
+        "type": "Math",
+        "properties": {
+          "operation": "add"
+        },
+        "x": 25990.0,
+        "y": 25630.0
+      },
+      {
+        "id": "comp",
+        "type": "Subgraph",
+        "properties": {
+          "speed": 4.0,
+          "graph": "compressor"
+        },
+        "x": 26230.0,
+        "y": 25330.0
+      },
+      {
+        "id": "loudL",
+        "type": "Math",
+        "properties": {
+          "operation": "multiply"
+        },
+        "x": 26490.0,
+        "y": 25030.0
+      },
+      {
+        "id": "limL",
+        "type": "Subgraph",
+        "properties": {
+          "graph": "smooth-limit"
+        },
+        "x": 26730.0,
+        "y": 25030.0
+      },
+      {
+        "id": "ceilL",
+        "type": "Math",
+        "properties": {
+          "b": 0.930000007152557,
+          "operation": "multiply"
+        },
+        "x": 26970.0,
+        "y": 25030.0
+      },
+      {
+        "id": "loudR",
+        "type": "Math",
+        "properties": {
+          "operation": "multiply"
+        },
+        "x": 26490.0,
+        "y": 25630.0
+      },
+      {
+        "id": "limR",
+        "type": "Subgraph",
+        "properties": {
+          "graph": "smooth-limit"
+        },
+        "x": 26730.0,
+        "y": 25630.0
+      },
+      {
+        "id": "ceilR",
+        "type": "Math",
+        "properties": {
+          "b": 0.930000007152557,
+          "operation": "multiply"
+        },
+        "x": 26970.0,
+        "y": 25630.0
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 27230.0,
+        "y": 25330.0
+      },
+      {
+        "id": "scope",
+        "type": "Visualizer",
+        "properties": {
+          "displaymode": "spectrum",
+          "oscupdatehz": 60.0,
+          "oscwindowms": 40.0,
+          "oscdbrange": 0.0,
+          "specresolution": 2048,
+          "specupdatehz": 60.0,
+          "specdbrange": 60.0,
+          "vecupdatehz": 60.0,
+          "vecrange": 1.0,
+          "vecsamplecount": 2048
+        },
+        "x": 27230.0,
+        "y": 25530.0
+      }
+    ],
+    "connections": [
+      {
+        "from": "in.Left",
+        "to": "hpL.Audio In"
+      },
+      {
+        "from": "hpL.Out",
+        "to": "airL.Audio In"
+      },
+      {
+        "from": "airL.Out",
+        "to": "airgL.A"
+      },
+      {
+        "from": "hpL.Out",
+        "to": "eqL.A"
+      },
+      {
+        "from": "airgL.Result",
+        "to": "eqL.B"
+      },
+      {
+        "from": "in.Right",
+        "to": "hpR.Audio In"
+      },
+      {
+        "from": "hpR.Out",
+        "to": "airR.Audio In"
+      },
+      {
+        "from": "airR.Out",
+        "to": "airgR.A"
+      },
+      {
+        "from": "hpR.Out",
+        "to": "eqR.A"
+      },
+      {
+        "from": "airgR.Result",
+        "to": "eqR.B"
+      },
+      {
+        "from": "eqL.Result",
+        "to": "comp.L"
+      },
+      {
+        "from": "eqR.Result",
+        "to": "comp.R"
+      },
+      {
+        "from": "comp.L",
+        "to": "loudL.A"
+      },
+      {
+        "from": "loudL.Result",
+        "to": "limL.In"
+      },
+      {
+        "from": "limL.Out",
+        "to": "ceilL.A"
+      },
+      {
+        "from": "comp.R",
+        "to": "loudR.A"
+      },
+      {
+        "from": "loudR.Result",
+        "to": "limR.In"
+      },
+      {
+        "from": "limR.Out",
+        "to": "ceilR.A"
+      },
+      {
+        "from": "ceilL.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "ceilR.Result",
+        "to": "out.Right"
+      },
+      {
+        "from": "ceilL.Result",
+        "to": "scope.Left"
+      },
+      {
+        "from": "ceilR.Result",
+        "to": "scope.Right"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Loudness",
+        "color": "#e5534b",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "loudL",
+            "input": "B",
+            "min": 0.5,
+            "max": 6.699999809265137
+          },
+          {
+            "node": "loudR",
+            "input": "B",
+            "min": 0.5,
+            "max": 6.699999809265137
+          }
+        ],
+        "hostslot": 0
+      },
+      {
+        "id": "macro-2",
+        "name": "Air",
+        "color": "#5bd1d7",
+        "value": 0.149999991059303,
+        "targets": [
+          {
+            "node": "airgL",
+            "input": "B",
+            "min": 0.0,
+            "max": 1.0
+          },
+          {
+            "node": "airgR",
+            "input": "B",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ],
+        "hostslot": 1
+      },
+      {
+        "id": "macro-3",
+        "name": "Glue",
+        "color": "#4fa3e0",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "comp",
+            "input": "Ratio",
+            "min": 1.0,
+            "max": 3.0
+          }
+        ],
+        "hostslot": 2
+      },
+      {
+        "id": "macro-4",
+        "name": "Threshold",
+        "color": "#b48cff",
+        "value": 0.109999999403954,
+        "targets": [
+          {
+            "node": "comp",
+            "input": "Threshold",
+            "min": 0.100000001490116,
+            "max": 0.550000011920929
+          }
+        ],
+        "hostslot": 3
+      }
+    ]
+  },
+  "graphs": {
+    "compressor": {
+      "file": "graphs/compressor.json"
+    },
+    "smooth-limit": {
+      "file": "graphs/smooth-limit.json"
+    }
+  }
+}
