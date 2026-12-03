@@ -78,6 +78,10 @@ public:
     /** Unconditionally clears any macro attachment (mode -> constant, macroSource -> nullptr) -- a no-op if not currently attached. */
     void forceDetach();
 
+    /** Something else sets this parameter (an Oscillator's frequency, while
+        MIDI plays it): greyed out like a wired input, whatever its mode. */
+    void setOverridden (bool isOverridden);
+
     // -- Editing this parameter from another control -------------------------
     // For a second control over the same parameter (the Sampler's waveform
     // markers): each call does what the matching drag on this slider would.
@@ -136,6 +140,7 @@ private:
 
     RangeEdge draggingEdge = RangeEdge::none;
     bool draggingBody = false;
+    bool overridden = false;
 };
 
 } // namespace gallium::editor

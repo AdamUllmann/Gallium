@@ -311,8 +311,20 @@ void MacroLinkableSlider::mouseUp (const juce::MouseEvent& e)
     juce::Slider::mouseUp (e);
 }
 
+void MacroLinkableSlider::setOverridden (bool isOverridden)
+{
+    overridden = isOverridden;
+    timerCallback();
+}
+
 void MacroLinkableSlider::timerCallback()
 {
+    if (overridden)
+    {
+        setEnabled (false);
+        return;
+    }
+
     const auto mode = port.mode.load();
 
     if (mode == gallium::InputSourceMode::macro)

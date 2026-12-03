@@ -55,7 +55,9 @@ float EnvelopeNode::advance (State& s, bool gateOpen, bool retrigger, const Shap
     const float sustain = juce::jlimit (0.0f, 1.0f, shape.sustain);
     const float kAttack = curveToBend (shape.attackCurve, true);
 
-    if (retrigger || (gateOpen && s.stage == Stage::idle))
+    // The gate opening again while releasing is a new note too, even if
+    // the caller didn't flag it.
+    if (retrigger || (gateOpen && (s.stage == Stage::idle || s.stage == Stage::release)))
     {
         // Pick the attack up where its curve is already at this level.
         const float from = juce::jlimit (0.0f, 1.0f, s.level);
@@ -170,7 +172,9 @@ void EnvelopeNode::process (const BlockContext& ctx)
             if (juce::isPositiveAndBelow (n, 128))
                 heldNow.set ((size_t) n);
         midiHeld = notes->isNoteHeld();
-        midiNewNote = midiHeld && (heldNow & ~previousHeld).any();
+        // ...or a key pressed again this block (let go and pressed within
+        // one block, it was held at both block edges).
+        midiNewNote = midiHeld && ((heldNow & ~previousHeld).any() || notes->anyPressed());
     }
     previousHeld = heldNow;
 

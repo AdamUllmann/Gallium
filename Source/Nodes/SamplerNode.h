@@ -290,6 +290,7 @@ private:
         double gateEnvelope = 0.0;
         int noteNumber = -1; // Poly voices only
         uint64_t assignedAtCounter = 0; // Poly voices only -- stealing order, see updatePolyVoices()
+        bool keyDown = false, keyWasDown = false; // Poly voices only -- this block's and the last's, see updatePolyVoices()
         double pendingSeek = -1.0; // crop-relative position to jump to once faded out (seekPlayheads()); -1 = none
     };
 
@@ -350,7 +351,7 @@ private:
     // free), always starting a freshly (re)assigned voice at position 0
     // -- see retriggerOnMidi's own comment for why that's unconditional
     // here even though the single MIDI voice's own retrigger is not.
-    void updatePolyVoices (const juce::Array<int>& heldNotes, bool onlyWhileHeld) noexcept;
+    void updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept;
 
     static float noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) noexcept;
 

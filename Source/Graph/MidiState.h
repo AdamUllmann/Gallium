@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include <array>
+#include <bitset>
 
 namespace gallium
 {
@@ -58,7 +59,15 @@ public:
         getSoundingNote()) -- the voice is releasing -- but isNoteHeld() is
         false, so an Envelope releases. note < 0: no note at all.
     */
-    void setVoice (const MidiState& source, int note, float velocity, bool gateOpen);
+    void setVoice (const MidiState& source, int note, float velocity, bool gateOpen, bool pressedNow = false);
+
+    /** A note-on for `note` arrived this block -- including a key pressed
+        again while it was still held, or pressed and let go within the one
+        block (its note-off then waits for the next block, so it's still
+        held here). What tells a repeated press of the same key from a key
+        simply kept down. */
+    bool  wasPressed (int note) const noexcept   { return juce::isPositiveAndBelow (note, 128) && pressed[(size_t) note]; }
+    bool  anyPressed() const noexcept            { return pressed.any(); }
     int   getCurrentNote() const noexcept       { return currentNote; }
     float getCurrentNoteFrequencyHz() const noexcept;
     float getVelocity() const noexcept          { return currentVelocity; }
@@ -101,6 +110,10 @@ private:
     float pitchBendRangeSemitones = 2.0f;
     int   channelPressure = 0;
     std::array<int, 128> ccValues {};
+    std::bitset<128> pressed;     // note-ons this block
+    std::bitset<128> releaseNext; // pressed and let go this block: released at the start of the next
+
+    void release (int note);
 };
 
 } // namespace gallium

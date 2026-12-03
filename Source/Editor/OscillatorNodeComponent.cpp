@@ -71,7 +71,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     // Wired to a MIDI In, the note sets the frequency: the slider steps
     // aside, and Poly appears. Wiring changes from the canvas, so watch for it.
     playsMidi = isPlayingMidi();
-    freqSlider.setEnabled (! playsMidi);
+    freqSlider.setOverridden (playsMidi);
     if (playsMidi && osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
         setSliderCaption (freqSlider, "Freq (set by MIDI)");
     wiringWatch.startTimerHz (8);
@@ -291,7 +291,7 @@ void OscillatorNodeComponent::checkWiring()
     if (now == playsMidi)
         return;
     playsMidi = now;
-    freqSlider.setEnabled (! now);
+    freqSlider.setOverridden (now);
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
         setSliderCaption (freqSlider, now ? "Freq (set by MIDI)" : "Freq");
     updateSize(); // Poly shows only while it plays MIDI

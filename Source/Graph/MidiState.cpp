@@ -14,16 +14,51 @@ void MidiState::reset()
     pitchBend14bit = 8192;
     channelPressure = 0;
     ccValues.fill (0);
+    pressed.reset();
+    releaseNext.reset();
+}
+
+void MidiState::release (int note)
+{
+    heldNotes.removeAllInstancesOf (note);
+
+    if (! heldNotes.isEmpty())
+    {
+        currentNote = heldNotes.getLast();
+    }
+    else
+    {
+        currentNote = -1;
+        currentVelocity = 0.0f;
+    }
 }
 
 void MidiState::processBlock (const juce::MidiBuffer& buffer)
 {
+    // Notes are read once per block, so a key pressed and let go within one
+    // block would never be seen. Its note-off waits until now instead: the
+    // note is held for one block, long enough to start an envelope.
+    pressed.reset();
+    if (releaseNext.any())
+    {
+        for (int n = 0; n < 128; ++n)
+            if (releaseNext[(size_t) n])
+                release (n);
+        releaseNext.reset();
+    }
+
     for (const auto metadata : buffer)
     {
         const auto msg = metadata.getMessage();
 
         if (msg.isNoteOn())
         {
+            const int n = msg.getNoteNumber();
+            if (juce::isPositiveAndBelow (n, 128))
+            {
+                pressed.set ((size_t) n);
+                releaseNext.reset ((size_t) n);
+            }
             heldNotes.removeAllInstancesOf (msg.getNoteNumber());
             heldNotes.add (msg.getNoteNumber());
             currentNote = msg.getNoteNumber();
@@ -31,17 +66,11 @@ void MidiState::processBlock (const juce::MidiBuffer& buffer)
         }
         else if (msg.isNoteOff())
         {
-            heldNotes.removeAllInstancesOf (msg.getNoteNumber());
-
-            if (! heldNotes.isEmpty())
-            {
-                currentNote = heldNotes.getLast();
-            }
+            const int n = msg.getNoteNumber();
+            if (juce::isPositiveAndBelow (n, 128) && pressed[(size_t) n])
+                releaseNext.set ((size_t) n); // pressed this block: let go next block
             else
-            {
-                currentNote = -1;
-                currentVelocity = 0.0f;
-            }
+                release (n);
         }
         else if (msg.isPitchWheel())
         {
@@ -69,9 +98,13 @@ float MidiState::getCurrentNoteFrequencyHz() const noexcept
     return noteNumberToFrequencyHz (note, getPitchBendSemitones());
 }
 
-void MidiState::setVoice (const MidiState& source, int note, float velocity, bool gateOpen)
+void MidiState::setVoice (const MidiState& source, int note, float velocity, bool gateOpen, bool pressedNow)
 {
     heldNotes.clearQuick();
+    pressed.reset();
+    releaseNext.reset();
+    if (pressedNow && gateOpen && juce::isPositiveAndBelow (note, 128))
+        pressed.set ((size_t) note);
     voiceNote = note;
     currentNote = (note >= 0 && gateOpen) ? note : -1;
     if (currentNote >= 0)

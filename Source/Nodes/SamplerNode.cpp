@@ -199,8 +199,19 @@ void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double
         voice.active = false; // fully faded out and not wanted -- genuinely idle now
 }
 
-void SamplerNode::updatePolyVoices (const juce::Array<int>& heldNotes, bool onlyWhileHeld) noexcept
+void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept
 {
+    static const juce::Array<int> noHeldNotes; // stays empty
+    const auto& heldNotes = midi != nullptr ? midi->getHeldNotes() : noHeldNotes;
+
+    // Whose key was down last block -- a key down now that wasn't (or one
+    // pressed again within the block) is a new press, see below.
+    for (auto& v : polyVoices)
+    {
+        v.keyWasDown = v.noteNumber >= 0 && v.keyDown;
+        v.keyDown = v.noteNumber >= 0 && heldNotes.contains (v.noteNumber);
+    }
+
     // Mark each already-assigned voice's own `held` flag -- only actually
     // tracks note-hold state when onlyWhileHeld is on; otherwise a voice
     // keeps `held == true` (playing/looping through release) exactly as
@@ -213,17 +224,29 @@ void SamplerNode::updatePolyVoices (const juce::Array<int>& heldNotes, bool only
 
     for (const int note : heldNotes)
     {
-        bool alreadyHasVoice = false;
+        Voice* existing = nullptr;
         for (auto& v : polyVoices)
         {
             if (v.noteNumber == note)
             {
-                alreadyHasVoice = true;
+                existing = &v;
                 break;
             }
         }
-        if (alreadyHasVoice)
-            continue; // sticky -- see this class's own header comment
+        if (existing != nullptr)
+        {
+            // Sticky -- see this class's own header comment -- but the key
+            // pressed again plays it again from the start, on the same voice.
+            if (! existing->keyWasDown || (midi != nullptr && midi->wasPressed (note)))
+            {
+                existing->held = true;
+                existing->active = true;
+                existing->readPosition = 0.0;
+                existing->gateEnvelope = 0.0;
+                existing->assignedAtCounter = ++voiceAssignCounter;
+            }
+            continue;
+        }
 
         Voice* target = nullptr;
         for (auto& v : polyVoices)
@@ -248,6 +271,7 @@ void SamplerNode::updatePolyVoices (const juce::Array<int>& heldNotes, bool only
 
         target->noteNumber = note;
         target->held = true;
+        target->keyDown = true;
         target->active = true;
         target->readPosition = 0.0; // always a clean retrigger on a fresh assignment -- see this class's own header comment
         target->gateEnvelope = 0.0;
@@ -380,7 +404,8 @@ void SamplerNode::process (const BlockContext& ctx)
         // honest caveat: this is "the current note changed", not a
         // literal note-on MIDI message, since MidiState's own once-a-
         // block, state-based design doesn't expose the latter.
-        const bool noteChanged = currentNote != previousMidiNote && currentNote >= 0;
+        const bool noteChanged = currentNote >= 0
+                              && (currentNote != previousMidiNote || notes->wasPressed (currentNote)); // or the same key again
         previousMidiNote = currentNote;
 
         if (noteChanged)
@@ -404,8 +429,7 @@ void SamplerNode::process (const BlockContext& ctx)
 
     if (poly)
     {
-        static const juce::Array<int> noHeldNotes; // stays empty -- see below
-        updatePolyVoices (notes != nullptr ? notes->getHeldNotes() : noHeldNotes, onlyHeld);
+        updatePolyVoices (notes, onlyHeld);
 
         if (doManualStop)
             for (auto& v : polyVoices)

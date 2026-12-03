@@ -383,7 +383,7 @@ private:
     // than resolved again in here, since it only actually needs
     // resolving once per block regardless of how many voices this call
     // happens to freshly assign.
-    void updatePolyVoices (const juce::Array<int>& heldNotes, float initialPhase) noexcept;
+    void updatePolyVoices (const MidiState& midi, float initialPhase) noexcept;
 
     std::atomic<int> waveform { (int) Waveform::sine };
 
@@ -448,6 +448,7 @@ private:
     {
         int noteNumber = -1;
         bool held = false;
+        bool wasHeld = false; // held as of the last block -- see updatePolyVoices()
         double phase = 0.0;
         uint64_t assignedAtCounter = 0;
         double gateEnvelope = 0.0;

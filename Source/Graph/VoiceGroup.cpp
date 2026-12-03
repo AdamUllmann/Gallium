@@ -24,9 +24,9 @@ VoiceMidiNode::VoiceMidiNode (const juce::String& id)
         addOutput (name, SignalKind::value);
 }
 
-void VoiceMidiNode::update (const MidiState& source, int note, float velocity, bool gateOpen, int ccNumber, int numSamples)
+void VoiceMidiNode::update (const MidiState& source, int note, float velocity, bool gateOpen, int ccNumber, int numSamples, bool pressedNow)
 {
-    state.setVoice (source, note, velocity, gateOpen);
+    state.setVoice (source, note, velocity, gateOpen, pressedNow);
 
     const float bend = state.getPitchBendSemitones();
     const float values[] = {
@@ -259,7 +259,14 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
         const int cc = midiSourceIn != nullptr ? midiSourceIn->ccNumber.load (std::memory_order_relaxed) : 1;
         for (size_t v = 0; v < voices.size(); ++v)
             if (voices[v].active)
-                voiceMidi[v]->update (*src, voices[v].note, voices[v].velocity, voices[v].held, cc, ctx.numSamples);
+            {
+                // A key pressed again while its voice still plays: the same
+                // voice, its envelopes started again, at the new velocity.
+                const bool pressedNow = voices[v].held && src->wasPressed (voices[v].note);
+                if (pressedNow)
+                    voices[v].velocity = src->getVelocity();
+                voiceMidi[v]->update (*src, voices[v].note, voices[v].velocity, voices[v].held, cc, ctx.numSamples, pressedNow);
+            }
     }
 
     int count = 0;

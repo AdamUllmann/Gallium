@@ -50,7 +50,7 @@ public:
     void process (const BlockContext&) override {}
 
     /** One voice's note and values, laid out like a MIDI In's outputs. Audio thread. */
-    void update (const MidiState& source, int note, float velocity, bool gateOpen, int ccNumber, int numSamples);
+    void update (const MidiState& source, int note, float velocity, bool gateOpen, int ccNumber, int numSamples, bool pressedNow = false);
 
     MidiState state;
 };

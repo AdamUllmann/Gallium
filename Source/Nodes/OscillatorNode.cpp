@@ -192,7 +192,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         const int note = ctx.midi->getCurrentNote();
         if (envGate)
             monoEnvFrequency = ctx.midi->getCurrentNoteFrequencyHz();
-        envRetrigger = envGate && (! monoWasHeld || note != monoLastNote);
+        envRetrigger = envGate && (! monoWasHeld || note != monoLastNote || ctx.midi->wasPressed (note));
         monoWasHeld = envGate;
         monoLastNote = envGate ? note : -1;
         envSounding = envGate || envRetrigger || monoEnv.stage != EnvelopeNode::Stage::idle;
@@ -313,14 +313,18 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     }
 }
 
-void OscillatorNode::updatePolyVoices (const juce::Array<int>& heldNotes, float initialPhase) noexcept
+void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase) noexcept
 {
+    for (auto& v : voices)
+        v.wasHeld = v.noteNumber >= 0 && v.held;
+
     // Mark whether each currently-assigned voice's own note is still
     // held -- process()/processPoly() handles the actual gate ramp and
     // only ever fully frees a voice (noteNumber -> -1) once that ramp
     // has completed, so releasing a note here never cuts its voice off
     // mid-fade; this just decides which direction each voice's own gate
     // should currently be heading, not how fast it gets there.
+    const auto& heldNotes = midi.getHeldNotes();
     for (auto& v : voices)
         if (v.noteNumber >= 0)
             v.held = heldNotes.contains (v.noteNumber);
@@ -328,17 +332,29 @@ void OscillatorNode::updatePolyVoices (const juce::Array<int>& heldNotes, float 
     // Assign: any held note that doesn't already have a voice needs one.
     for (const int note : heldNotes)
     {
-        bool alreadyHasVoice = false;
+        Voice* existing = nullptr;
         for (auto& v : voices)
         {
             if (v.noteNumber == note)
             {
-                alreadyHasVoice = true;
+                existing = &v;
                 break;
             }
         }
-        if (alreadyHasVoice)
-            continue; // sticky -- see this class's own header comment
+        if (existing != nullptr)
+        {
+            // Sticky -- see this class's own header comment -- but a key
+            // pressed again (while its voice was still releasing, or let go
+            // and pressed within one block) starts its envelope again, from
+            // where it is, on the same voice.
+            const bool wasReleasing = ! existing->wasHeld;
+            if (wasReleasing || midi.wasPressed (note))
+            {
+                existing->envRetrigger = true;
+                existing->assignedAtCounter = ++voiceAssignCounter;
+            }
+            continue;
+        }
 
         Voice* target = nullptr;
         for (auto& v : voices)
@@ -405,7 +421,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
     const float rawPhase = phaseInput.resolve (ctx)[0];
     const float initialPhase = rawPhase - std::floor (rawPhase);
 
-    updatePolyVoices (ctx.midi->getHeldNotes(), initialPhase);
+    updatePolyVoices (*ctx.midi, initialPhase);
 
     // Fast exit: no voice active or still fading out -- the common case
     // once nothing's held and every voice already finished its own
