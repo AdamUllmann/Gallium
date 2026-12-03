@@ -16,7 +16,7 @@ Click **Settings**, at the top right, and pick one under **Skin**.
 Gallium remembers your choice for every project and every instance of
 the plugin. It's a setting on your computer, not part of a patch.
 
-Gallium comes with fifteen skins. Five are listed first:
+Gallium comes with sixteen skins. Five are listed first:
 
 | Skin | Look |
 |---|---|
@@ -26,16 +26,17 @@ Gallium comes with fifteen skins. Five are listed first:
 | **Classic** | Gallium's original look: the system font, thick arc knobs, flat controls. |
 | **Neon** | Cyan and magenta on deep violet, glowing cables, a ruled canvas. |
 
-The other ten are under **More skins**, at the bottom of the built-in
+The other eleven are under **More skins**, at the bottom of the built-in
 skins in the list:
 
-![The ten skins under More skins](images/more-skins.png)
+![The eleven skins under More skins](images/more-skins.png)
 
 | Skin | Look |
 |---|---|
 | **Arcade** | Chunky 8-bit pixel type in primary colours on navy: square corners, pie knobs, diamond handles, stepped cables. |
 | **Blueprint** | White linework on drafting blue: graph-paper canvas, gauge knobs, outlined parts, right-angled cables. |
 | **Candy** | Pastel pink, mint and lilac on white: extra-round corners, pie knobs, pill buttons, hanging cables. |
+| **DAWdle** | Gallium's ancestor, faithfully unlovely: lime-green boxes on flat grey, black title bars and fields, thin white cables, the system font, no corners or shading. |
 | **Ember** | Charcoal and glowing coals: orange and red on near-black, vintage dials, fader caps, glassy buttons, glowing ports. |
 | **Forest** | Moss, bark and lichen: soft rounded type, pill buttons, ring handles, cables that hang like vines. |
 | **Hardware** | Grey aluminium faceplate and black dials, like a rack unit: condensed type, bevelled buttons, fader caps, hanging cables. |
