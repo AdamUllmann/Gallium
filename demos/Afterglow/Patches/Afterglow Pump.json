@@ -1,0 +1,274 @@
+{
+ "format": "gallium-project",
+ "version": 2,
+ "name": "Afterglow Pump",
+ "root": {
+  "id": "main",
+  "name": "Afterglow Pump",
+  "nodes": [
+   {
+    "id": "in",
+    "type": "AudioInput",
+    "x": 25030.0,
+    "y": 25130.0
+   },
+   {
+    "id": "lfo",
+    "type": "Oscillator",
+    "x": 25030.0,
+    "y": 25530.0,
+    "properties": {
+     "waveform": "saw",
+     "freqmode": "bpm",
+     "frequency": 2.066666666666667
+    }
+   },
+   {
+    "id": "norm",
+    "type": "Math",
+    "x": 25290.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 2.233419096626644
+    }
+   },
+   {
+    "id": "ramp",
+    "type": "Math",
+    "x": 25530.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "add",
+     "b": 0.5
+    }
+   },
+   {
+    "id": "fall",
+    "type": "Math",
+    "x": 25770.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "subtract",
+     "a": 1.0
+    }
+   },
+   {
+    "id": "shape",
+    "type": "Math",
+    "x": 26010.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "power",
+     "b": 3.0
+    }
+   },
+   {
+    "id": "depth",
+    "type": "Math",
+    "x": 26250.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.6
+    }
+   },
+   {
+    "id": "gain",
+    "type": "Math",
+    "x": 26490.0,
+    "y": 25530.0,
+    "properties": {
+     "operation": "subtract",
+     "a": 1.0
+    }
+   },
+   {
+    "id": "smooth",
+    "type": "Filter",
+    "x": 26730.0,
+    "y": 25530.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 6,
+     "cutoff": 70,
+     "resonance": 0.707
+    }
+   },
+   {
+    "id": "gl",
+    "type": "Math",
+    "x": 26970.0,
+    "y": 25030.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "gr",
+    "type": "Math",
+    "x": 26970.0,
+    "y": 25230.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "voll",
+    "type": "Math",
+    "x": 27230.0,
+    "y": 25090.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "volr",
+    "type": "Math",
+    "x": 27230.0,
+    "y": 25250.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "out",
+    "type": "AudioOutput",
+    "x": 27490.0,
+    "y": 25130.0
+   },
+   {
+    "id": "scope",
+    "type": "Visualizer",
+    "x": 27490.0,
+    "y": 25310.0,
+    "properties": {
+     "displaymode": "oscilloscope"
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "lfo.Out",
+    "to": "norm.A"
+   },
+   {
+    "from": "norm.Result",
+    "to": "ramp.A"
+   },
+   {
+    "from": "ramp.Result",
+    "to": "fall.B"
+   },
+   {
+    "from": "fall.Result",
+    "to": "shape.A"
+   },
+   {
+    "from": "shape.Result",
+    "to": "depth.A"
+   },
+   {
+    "from": "depth.Result",
+    "to": "gain.B"
+   },
+   {
+    "from": "gain.Result",
+    "to": "smooth.Audio In"
+   },
+   {
+    "from": "in.Left",
+    "to": "gl.A"
+   },
+   {
+    "from": "smooth.Out",
+    "to": "gl.B"
+   },
+   {
+    "from": "in.Right",
+    "to": "gr.A"
+   },
+   {
+    "from": "smooth.Out",
+    "to": "gr.B"
+   },
+   {
+    "from": "gl.Result",
+    "to": "voll.A"
+   },
+   {
+    "from": "gr.Result",
+    "to": "volr.A"
+   },
+   {
+    "from": "voll.Result",
+    "to": "out.Left"
+   },
+   {
+    "from": "volr.Result",
+    "to": "out.Right"
+   },
+   {
+    "from": "voll.Result",
+    "to": "scope.Left"
+   },
+   {
+    "from": "volr.Result",
+    "to": "scope.Right"
+   }
+  ],
+  "macros": [
+   {
+    "id": "macro-1",
+    "name": "Depth",
+    "color": "#e5534b",
+    "value": 0.6,
+    "targets": [
+     {
+      "node": "depth",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-2",
+    "name": "Release",
+    "color": "#f2c14e",
+    "value": 0.33,
+    "targets": [
+     {
+      "node": "shape",
+      "input": "B",
+      "min": 1.5,
+      "max": 6.0
+     }
+    ]
+   },
+   {
+    "id": "macro-3",
+    "name": "Volume",
+    "color": "#c4c4cc",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "voll",
+      "input": "B",
+      "min": 0.0,
+      "max": 2.0
+     },
+     {
+      "node": "volr",
+      "input": "B",
+      "min": 0.0,
+      "max": 2.0
+     }
+    ]
+   }
+  ]
+ },
+ "graphs": {}
+}

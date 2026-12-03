@@ -306,6 +306,9 @@ lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 - The rate follows tempo changes automatically, staying on the note length you
   picked. Tick **Live tempo** instead to re-pick the nearest length every time
   the tempo changes, like a hardware sync knob.
+- While the DAW plays, a BPM-mode Oscillator also stays lined up with the song:
+  a 1/4 cycle restarts on every beat and a 1 bar cycle on every bar, wherever
+  you start playback or loop from. (With **Live tempo** ticked it free-runs.)
 
 A slow BPM-synced oscillator makes a tempo-locked LFO: wire it through a
 **Range** node into a filter's Cutoff for a rhythmic wobble.

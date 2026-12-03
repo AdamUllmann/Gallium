@@ -9,6 +9,9 @@ The **effects** process whatever comes into Gallium (see
 [Getting audio in](../docs/USAGE.md#getting-audio-in)). The **instruments**
 play from MIDI.
 
+For a whole song made from twelve Gallium instances in FL Studio, with its
+MIDI and mixer routing, see [Afterglow](Afterglow/README.md).
+
 ## Effects
 
 ### Jet Flanger

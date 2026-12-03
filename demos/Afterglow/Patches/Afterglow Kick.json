@@ -1,0 +1,697 @@
+{
+ "format": "gallium-project",
+ "version": 2,
+ "name": "Afterglow Kick",
+ "root": {
+  "id": "main",
+  "name": "Afterglow Kick",
+  "nodes": [
+   {
+    "id": "midi",
+    "type": "MidiIn",
+    "x": 25030.0,
+    "y": 25070.0
+   },
+   {
+    "id": "kick",
+    "type": "Subgraph",
+    "x": 25330.0,
+    "y": 25070.0,
+    "properties": {
+     "graph": "afterglow-kick",
+     "pernote": true,
+     "voices": 2,
+     "pitch": 0.4,
+     "punch": 0.5,
+     "decay": 0.4,
+     "click": 0.35,
+     "drive": 0.15
+    }
+   },
+   {
+    "id": "voll",
+    "type": "Math",
+    "x": 25630.0,
+    "y": 25030.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.55
+    }
+   },
+   {
+    "id": "volr",
+    "type": "Math",
+    "x": 25630.0,
+    "y": 25190.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.55
+    }
+   },
+   {
+    "id": "out",
+    "type": "AudioOutput",
+    "x": 25890.0,
+    "y": 25070.0
+   },
+   {
+    "id": "scope",
+    "type": "Visualizer",
+    "x": 25890.0,
+    "y": 25250.0,
+    "properties": {
+     "displaymode": "oscilloscope"
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "midi.MIDI",
+    "to": "kick.MIDI"
+   },
+   {
+    "from": "midi.Velocity",
+    "to": "kick.Velocity"
+   },
+   {
+    "from": "kick.Out",
+    "to": "voll.A"
+   },
+   {
+    "from": "kick.Out",
+    "to": "volr.A"
+   },
+   {
+    "from": "voll.Result",
+    "to": "out.Left"
+   },
+   {
+    "from": "volr.Result",
+    "to": "out.Right"
+   },
+   {
+    "from": "voll.Result",
+    "to": "scope.Left"
+   },
+   {
+    "from": "volr.Result",
+    "to": "scope.Right"
+   }
+  ],
+  "macros": [
+   {
+    "id": "macro-1",
+    "name": "Pitch",
+    "color": "#4fa3e0",
+    "value": 0.4,
+    "targets": [
+     {
+      "node": "kick",
+      "input": "Pitch",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-2",
+    "name": "Punch",
+    "color": "#5bd1d7",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "kick",
+      "input": "Punch",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-3",
+    "name": "Decay",
+    "color": "#3ecf8e",
+    "value": 0.4,
+    "targets": [
+     {
+      "node": "kick",
+      "input": "Decay",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-4",
+    "name": "Click",
+    "color": "#f2c14e",
+    "value": 0.35,
+    "targets": [
+     {
+      "node": "kick",
+      "input": "Click",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-5",
+    "name": "Drive",
+    "color": "#ff7ab6",
+    "value": 0.15,
+    "targets": [
+     {
+      "node": "kick",
+      "input": "Drive",
+      "min": 0.0,
+      "max": 1.0
+     }
+    ]
+   },
+   {
+    "id": "macro-6",
+    "name": "Volume",
+    "color": "#c4c4cc",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "voll",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.1
+     },
+     {
+      "node": "volr",
+      "input": "B",
+      "min": 0.0,
+      "max": 1.1
+     }
+    ]
+   }
+  ]
+ },
+ "graphs": {
+  "soft-clip": {
+   "id": "soft-clip",
+   "name": "Soft Clip",
+   "nodes": [
+    {
+     "id": "in",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "In",
+      "order": 0
+     }
+    },
+    {
+     "id": "drive",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25230.0,
+     "properties": {
+      "name": "Drive",
+      "order": 1,
+      "default": 1.0
+     }
+    },
+    {
+     "id": "d",
+     "type": "Math",
+     "x": 25290.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "sq",
+     "type": "Math",
+     "x": 25530.0,
+     "y": 25230.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "ab",
+     "type": "Math",
+     "x": 25770.0,
+     "y": 25230.0,
+     "properties": {
+      "operation": "power",
+      "b": 0.5
+     }
+    },
+    {
+     "id": "den",
+     "type": "Math",
+     "x": 26010.0,
+     "y": 25230.0,
+     "properties": {
+      "operation": "add",
+      "b": 1.0
+     }
+    },
+    {
+     "id": "q",
+     "type": "Math",
+     "x": 26250.0,
+     "y": 25030.0,
+     "properties": {
+      "operation": "divide"
+     }
+    },
+    {
+     "id": "out",
+     "type": "GraphOutput",
+     "x": 26490.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "Out",
+      "order": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "from": "in.Out",
+     "to": "d.A"
+    },
+    {
+     "from": "drive.Out",
+     "to": "d.B"
+    },
+    {
+     "from": "d.Result",
+     "to": "sq.A"
+    },
+    {
+     "from": "d.Result",
+     "to": "sq.B"
+    },
+    {
+     "from": "sq.Result",
+     "to": "ab.A"
+    },
+    {
+     "from": "ab.Result",
+     "to": "den.A"
+    },
+    {
+     "from": "d.Result",
+     "to": "q.A"
+    },
+    {
+     "from": "den.Result",
+     "to": "q.B"
+    },
+    {
+     "from": "q.Result",
+     "to": "out.In"
+    }
+   ],
+   "macros": [],
+   "format": "gallium-graph",
+   "version": 2,
+   "draft": false
+  },
+  "afterglow-kick": {
+   "id": "afterglow-kick",
+   "name": "Kick Voice",
+   "nodes": [
+    {
+     "id": "midi",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25030.0,
+     "properties": {
+      "name": "MIDI",
+      "order": 0,
+      "midi": true
+     }
+    },
+    {
+     "id": "vel",
+     "type": "GraphInput",
+     "x": 25030.0,
+     "y": 25190.0,
+     "properties": {
+      "name": "Velocity",
+      "order": 1,
+      "default": 1.0
+     }
+    },
+    {
+     "id": "vs",
+     "type": "Math",
+     "x": 25290.0,
+     "y": 25190.0,
+     "properties": {
+      "operation": "multiply",
+      "b": 0.5
+     }
+    },
+    {
+     "id": "va",
+     "type": "Math",
+     "x": 25530.0,
+     "y": 25190.0,
+     "properties": {
+      "operation": "add",
+      "b": 0.5
+     }
+    },
+    {
+     "id": "aenv",
+     "type": "Envelope",
+     "x": 25290.0,
+     "y": 25430.0,
+     "properties": {
+      "attack": 0.3,
+      "decay": 430,
+      "sustain": 0.0,
+      "release": 430
+     }
+    },
+    {
+     "id": "penv",
+     "type": "Envelope",
+     "x": 25290.0,
+     "y": 25830.0,
+     "properties": {
+      "attack": 0.0,
+      "decay": 55,
+      "sustain": 0.0,
+      "release": 55
+     }
+    },
+    {
+     "id": "cenv",
+     "type": "Envelope",
+     "x": 25290.0,
+     "y": 26230.0,
+     "properties": {
+      "attack": 0.0,
+      "decay": 5,
+      "sustain": 0.0,
+      "release": 5
+     }
+    },
+    {
+     "id": "bend",
+     "type": "Math",
+     "x": 25590.0,
+     "y": 25830.0,
+     "properties": {
+      "operation": "multiply",
+      "b": 5.0
+     }
+    },
+    {
+     "id": "bend1",
+     "type": "Math",
+     "x": 25830.0,
+     "y": 25830.0,
+     "properties": {
+      "operation": "add",
+      "b": 1.0
+     }
+    },
+    {
+     "id": "freq",
+     "type": "Math",
+     "x": 26070.0,
+     "y": 25830.0,
+     "properties": {
+      "operation": "multiply",
+      "b": 47.0
+     }
+    },
+    {
+     "id": "osc",
+     "type": "Oscillator",
+     "x": 26310.0,
+     "y": 25530.0,
+     "properties": {
+      "waveform": "sine"
+     }
+    },
+    {
+     "id": "body",
+     "type": "Math",
+     "x": 26550.0,
+     "y": 25530.0,
+     "properties": {
+      "operation": "multiply",
+      "b": 4.4
+     }
+    },
+    {
+     "id": "noise",
+     "type": "Random",
+     "x": 25590.0,
+     "y": 26230.0
+    },
+    {
+     "id": "chp",
+     "type": "Filter",
+     "x": 25830.0,
+     "y": 26230.0,
+     "properties": {
+      "filtertype": "highpass",
+      "slope": 12,
+      "cutoff": 2500,
+      "resonance": 0.7
+     }
+    },
+    {
+     "id": "click",
+     "type": "Math",
+     "x": 26070.0,
+     "y": 26230.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "clicka",
+     "type": "Math",
+     "x": 26310.0,
+     "y": 26230.0,
+     "properties": {
+      "operation": "multiply",
+      "b": 0.35
+     }
+    },
+    {
+     "id": "sum",
+     "type": "Math",
+     "x": 26790.0,
+     "y": 25730.0,
+     "properties": {
+      "operation": "add"
+     }
+    },
+    {
+     "id": "clip",
+     "type": "Subgraph",
+     "x": 27030.0,
+     "y": 25730.0,
+     "properties": {
+      "graph": "soft-clip",
+      "drive": 1.6
+     }
+    },
+    {
+     "id": "v",
+     "type": "Math",
+     "x": 27270.0,
+     "y": 25730.0,
+     "properties": {
+      "operation": "multiply"
+     }
+    },
+    {
+     "id": "out",
+     "type": "GraphOutput",
+     "x": 27510.0,
+     "y": 25730.0,
+     "properties": {
+      "name": "Out",
+      "order": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "from": "vel.Out",
+     "to": "vs.A"
+    },
+    {
+     "from": "vs.Result",
+     "to": "va.A"
+    },
+    {
+     "from": "midi.Out",
+     "to": "aenv.MIDI"
+    },
+    {
+     "from": "midi.Out",
+     "to": "penv.MIDI"
+    },
+    {
+     "from": "midi.Out",
+     "to": "cenv.MIDI"
+    },
+    {
+     "from": "penv.Out",
+     "to": "bend.A"
+    },
+    {
+     "from": "bend.Result",
+     "to": "bend1.A"
+    },
+    {
+     "from": "bend1.Result",
+     "to": "freq.A"
+    },
+    {
+     "from": "freq.Result",
+     "to": "osc.Frequency"
+    },
+    {
+     "from": "aenv.Out",
+     "to": "osc.Volume"
+    },
+    {
+     "from": "osc.Out",
+     "to": "body.A"
+    },
+    {
+     "from": "noise.Out",
+     "to": "chp.Audio In"
+    },
+    {
+     "from": "chp.Out",
+     "to": "click.A"
+    },
+    {
+     "from": "cenv.Out",
+     "to": "click.B"
+    },
+    {
+     "from": "click.Result",
+     "to": "clicka.A"
+    },
+    {
+     "from": "body.Result",
+     "to": "sum.A"
+    },
+    {
+     "from": "clicka.Result",
+     "to": "sum.B"
+    },
+    {
+     "from": "sum.Result",
+     "to": "clip.In"
+    },
+    {
+     "from": "clip.Out",
+     "to": "v.A"
+    },
+    {
+     "from": "va.Result",
+     "to": "v.B"
+    },
+    {
+     "from": "v.Result",
+     "to": "out.In"
+    }
+   ],
+   "macros": [
+    {
+     "id": "macro-1",
+     "name": "Pitch",
+     "color": "#4fa3e0",
+     "value": 0.4,
+     "targets": [
+      {
+       "node": "freq",
+       "input": "B",
+       "min": 35.0,
+       "max": 65.0
+      }
+     ]
+    },
+    {
+     "id": "macro-2",
+     "name": "Punch",
+     "color": "#5bd1d7",
+     "value": 0.5,
+     "targets": [
+      {
+       "node": "bend",
+       "input": "B",
+       "min": 1.0,
+       "max": 9.0
+      }
+     ]
+    },
+    {
+     "id": "macro-3",
+     "name": "Decay",
+     "color": "#3ecf8e",
+     "value": 0.5,
+     "targets": [
+      {
+       "node": "aenv",
+       "input": "Decay",
+       "min": 180.0,
+       "max": 680.0
+      },
+      {
+       "node": "aenv",
+       "input": "Release",
+       "min": 180.0,
+       "max": 680.0
+      }
+     ]
+    },
+    {
+     "id": "macro-4",
+     "name": "Click",
+     "color": "#f2c14e",
+     "value": 0.35,
+     "targets": [
+      {
+       "node": "clicka",
+       "input": "B",
+       "min": 0.0,
+       "max": 1.0
+      }
+     ]
+    },
+    {
+     "id": "macro-5",
+     "name": "Drive",
+     "color": "#ff7ab6",
+     "value": 0.15,
+     "targets": [
+      {
+       "node": "clip",
+       "input": "Drive",
+       "min": 1.0,
+       "max": 5.0
+      }
+     ]
+    }
+   ],
+   "format": "gallium-graph",
+   "version": 2,
+   "draft": false
+  }
+ }
+}

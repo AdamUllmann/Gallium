@@ -271,6 +271,15 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
 
             const double anchoredLength = anchoredLengthInQuarterNotes.load (std::memory_order_relaxed);
             anchoredFreq = anchoredLength > 0.0 ? (float) (liveBpm / (60.0 * anchoredLength)) : 0.0f;
+
+            // While the DAW plays, the cycle lines up with the song: a 1/4
+            // LFO restarts on every beat, a 1 bar one on every bar, however
+            // the song was started or looped.
+            if (ctx.transport != nullptr && ctx.transport->isPlaying && anchoredLength > 0.0 && ! trackingMidiNote)
+            {
+                const double cycles = ctx.transport->ppqPosition / anchoredLength;
+                phase = cycles - std::floor (cycles);
+            }
         }
         else
         {

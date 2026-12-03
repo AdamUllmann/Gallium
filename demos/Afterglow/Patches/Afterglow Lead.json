@@ -1,0 +1,619 @@
+{
+ "format": "gallium-project",
+ "version": 2,
+ "name": "Afterglow Lead",
+ "root": {
+  "id": "main",
+  "name": "Afterglow Lead",
+  "nodes": [
+   {
+    "id": "midi",
+    "type": "MidiIn",
+    "x": 25030.0,
+    "y": 25790.0
+   },
+   {
+    "id": "aenv",
+    "type": "Envelope",
+    "x": 25310.0,
+    "y": 26150.0,
+    "properties": {
+     "attack": 4,
+     "decay": 700,
+     "sustain": 0.7,
+     "release": 320
+    }
+   },
+   {
+    "id": "fenv",
+    "type": "Envelope",
+    "x": 25310.0,
+    "y": 26590.0,
+    "properties": {
+     "attack": 1,
+     "decay": 500,
+     "sustain": 0.3,
+     "release": 400
+    }
+   },
+   {
+    "id": "saw0",
+    "type": "Oscillator",
+    "x": 25630.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "saw",
+     "poly": true,
+     "detune": -22.0
+    }
+   },
+   {
+    "id": "saw1",
+    "type": "Oscillator",
+    "x": 25870.0,
+    "y": 25030.0,
+    "properties": {
+     "waveform": "saw",
+     "poly": true,
+     "detune": -13.64
+    }
+   },
+   {
+    "id": "saw2",
+    "type": "Oscillator",
+    "x": 25630.0,
+    "y": 25430.0,
+    "properties": {
+     "waveform": "saw",
+     "poly": true,
+     "detune": -6.16
+    }
+   },
+   {
+    "id": "saw3",
+    "type": "Oscillator",
+    "x": 25870.0,
+    "y": 25430.0,
+    "properties": {
+     "waveform": "saw",
+     "poly": true,
+     "detune": 0.0
+    }
+   },
+   {
+    "id": "saw4",
+    "type": "Oscillator",
+    "x": 25630.0,
+    "y": 25830.0,
+    "properties": {
+     "waveform": "saw",
+     "poly": true,
+     "detune": 6.16
+    }
+   },
+   {
+    "id": "saw5",
+    "type": "Oscillator",
+    "x": 25870.0,
+    "y": 25830.0,
+    "properties": {
+     "waveform": "saw",
+     "poly": true,
+     "detune": 13.64
+    }
+   },
+   {
+    "id": "saw6",
+    "type": "Oscillator",
+    "x": 25630.0,
+    "y": 26230.0,
+    "properties": {
+     "waveform": "saw",
+     "poly": true,
+     "detune": 22.0
+    }
+   },
+   {
+    "id": "L0",
+    "type": "Math",
+    "x": 26150.0,
+    "y": 25190.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "L1",
+    "type": "Math",
+    "x": 26390.0,
+    "y": 25250.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "L2",
+    "type": "Math",
+    "x": 26630.0,
+    "y": 25310.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "fltL",
+    "type": "Filter",
+    "x": 26870.0,
+    "y": 25250.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 24,
+     "resonance": 1.1
+    }
+   },
+   {
+    "id": "hpL",
+    "type": "Filter",
+    "x": 27110.0,
+    "y": 25250.0,
+    "properties": {
+     "filtertype": "highpass",
+     "slope": 12,
+     "cutoff": 260,
+     "resonance": 0.7
+    }
+   },
+   {
+    "id": "R0",
+    "type": "Math",
+    "x": 26150.0,
+    "y": 25770.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "R1",
+    "type": "Math",
+    "x": 26390.0,
+    "y": 25830.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "R2",
+    "type": "Math",
+    "x": 26630.0,
+    "y": 25890.0,
+    "properties": {
+     "operation": "add"
+    }
+   },
+   {
+    "id": "fltR",
+    "type": "Filter",
+    "x": 26870.0,
+    "y": 25830.0,
+    "properties": {
+     "filtertype": "lowpass",
+     "slope": 24,
+     "resonance": 1.1
+    }
+   },
+   {
+    "id": "hpR",
+    "type": "Filter",
+    "x": 27110.0,
+    "y": 25830.0,
+    "properties": {
+     "filtertype": "highpass",
+     "slope": 12,
+     "cutoff": 260,
+     "resonance": 0.7
+    }
+   },
+   {
+    "id": "cut",
+    "type": "Range",
+    "x": 25630.0,
+    "y": 27090.0,
+    "properties": {
+     "min": 700,
+     "max": 9000,
+     "mid": 2600,
+     "log": true
+    }
+   },
+   {
+    "id": "veln",
+    "type": "Math",
+    "x": 25390.0,
+    "y": 27090.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 2.0
+    }
+   },
+   {
+    "id": "velc",
+    "type": "Math",
+    "x": 25510.0,
+    "y": 27270.0,
+    "properties": {
+     "operation": "subtract",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "famt",
+    "type": "Math",
+    "x": 25630.0,
+    "y": 26590.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 1.2
+    }
+   },
+   {
+    "id": "fplus",
+    "type": "Math",
+    "x": 25870.0,
+    "y": 26590.0,
+    "properties": {
+     "operation": "add",
+     "b": 1.0
+    }
+   },
+   {
+    "id": "fcut",
+    "type": "Math",
+    "x": 26110.0,
+    "y": 26890.0,
+    "properties": {
+     "operation": "multiply"
+    }
+   },
+   {
+    "id": "voll",
+    "type": "Math",
+    "x": 27370.0,
+    "y": 25490.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.25
+    }
+   },
+   {
+    "id": "volr",
+    "type": "Math",
+    "x": 27370.0,
+    "y": 25650.0,
+    "properties": {
+     "operation": "multiply",
+     "b": 0.25
+    }
+   },
+   {
+    "id": "out",
+    "type": "AudioOutput",
+    "x": 27630.0,
+    "y": 25530.0
+   },
+   {
+    "id": "scope",
+    "type": "Visualizer",
+    "x": 27630.0,
+    "y": 25710.0,
+    "properties": {
+     "displaymode": "oscilloscope"
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "midi.MIDI",
+    "to": "aenv.MIDI"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "fenv.MIDI"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "saw0.MIDI"
+   },
+   {
+    "from": "aenv.Out",
+    "to": "saw0.Volume"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "saw1.MIDI"
+   },
+   {
+    "from": "aenv.Out",
+    "to": "saw1.Volume"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "saw2.MIDI"
+   },
+   {
+    "from": "aenv.Out",
+    "to": "saw2.Volume"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "saw3.MIDI"
+   },
+   {
+    "from": "aenv.Out",
+    "to": "saw3.Volume"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "saw4.MIDI"
+   },
+   {
+    "from": "aenv.Out",
+    "to": "saw4.Volume"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "saw5.MIDI"
+   },
+   {
+    "from": "aenv.Out",
+    "to": "saw5.Volume"
+   },
+   {
+    "from": "midi.MIDI",
+    "to": "saw6.MIDI"
+   },
+   {
+    "from": "aenv.Out",
+    "to": "saw6.Volume"
+   },
+   {
+    "from": "saw0.Out",
+    "to": "L0.A"
+   },
+   {
+    "from": "saw2.Out",
+    "to": "L0.B"
+   },
+   {
+    "from": "L0.Result",
+    "to": "L1.A"
+   },
+   {
+    "from": "saw5.Out",
+    "to": "L1.B"
+   },
+   {
+    "from": "L1.Result",
+    "to": "L2.A"
+   },
+   {
+    "from": "saw3.Out",
+    "to": "L2.B"
+   },
+   {
+    "from": "L2.Result",
+    "to": "fltL.Audio In"
+   },
+   {
+    "from": "fltL.Out",
+    "to": "hpL.Audio In"
+   },
+   {
+    "from": "saw6.Out",
+    "to": "R0.A"
+   },
+   {
+    "from": "saw4.Out",
+    "to": "R0.B"
+   },
+   {
+    "from": "R0.Result",
+    "to": "R1.A"
+   },
+   {
+    "from": "saw1.Out",
+    "to": "R1.B"
+   },
+   {
+    "from": "R1.Result",
+    "to": "R2.A"
+   },
+   {
+    "from": "saw3.Out",
+    "to": "R2.B"
+   },
+   {
+    "from": "R2.Result",
+    "to": "fltR.Audio In"
+   },
+   {
+    "from": "fltR.Out",
+    "to": "hpR.Audio In"
+   },
+   {
+    "from": "midi.Velocity",
+    "to": "veln.A"
+   },
+   {
+    "from": "veln.Result",
+    "to": "velc.A"
+   },
+   {
+    "from": "velc.Result",
+    "to": "cut.Input"
+   },
+   {
+    "from": "fenv.Out",
+    "to": "famt.A"
+   },
+   {
+    "from": "famt.Result",
+    "to": "fplus.A"
+   },
+   {
+    "from": "cut.Out",
+    "to": "fcut.A"
+   },
+   {
+    "from": "fplus.Result",
+    "to": "fcut.B"
+   },
+   {
+    "from": "fcut.Result",
+    "to": "fltL.Cutoff"
+   },
+   {
+    "from": "fcut.Result",
+    "to": "fltR.Cutoff"
+   },
+   {
+    "from": "hpL.Out",
+    "to": "voll.A"
+   },
+   {
+    "from": "hpR.Out",
+    "to": "volr.A"
+   },
+   {
+    "from": "voll.Result",
+    "to": "out.Left"
+   },
+   {
+    "from": "volr.Result",
+    "to": "out.Right"
+   },
+   {
+    "from": "voll.Result",
+    "to": "scope.Left"
+   },
+   {
+    "from": "volr.Result",
+    "to": "scope.Right"
+   }
+  ],
+  "macros": [
+   {
+    "id": "macro-1",
+    "name": "Detune",
+    "color": "#5bd1d7",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "saw0",
+      "input": "Detune",
+      "min": 0.0,
+      "max": -44.0
+     },
+     {
+      "node": "saw1",
+      "input": "Detune",
+      "min": 0.0,
+      "max": -27.28
+     },
+     {
+      "node": "saw2",
+      "input": "Detune",
+      "min": 0.0,
+      "max": -12.32
+     },
+     {
+      "node": "saw4",
+      "input": "Detune",
+      "min": 0.0,
+      "max": 12.32
+     },
+     {
+      "node": "saw5",
+      "input": "Detune",
+      "min": 0.0,
+      "max": 27.28
+     },
+     {
+      "node": "saw6",
+      "input": "Detune",
+      "min": 0.0,
+      "max": 44.0
+     }
+    ]
+   },
+   {
+    "id": "macro-2",
+    "name": "Brightness",
+    "color": "#4fa3e0",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "cut",
+      "input": "Max",
+      "min": 3000.0,
+      "max": 15000.0
+     },
+     {
+      "node": "cut",
+      "input": "Mid",
+      "min": 1200.0,
+      "max": 4500.0
+     }
+    ]
+   },
+   {
+    "id": "macro-3",
+    "name": "Bite",
+    "color": "#f2c14e",
+    "value": 0.3,
+    "targets": [
+     {
+      "node": "famt",
+      "input": "B",
+      "min": 0.0,
+      "max": 4.0
+     }
+    ]
+   },
+   {
+    "id": "macro-4",
+    "name": "Release",
+    "color": "#b48cff",
+    "value": 0.25,
+    "targets": [
+     {
+      "node": "aenv",
+      "input": "Release",
+      "min": 60.0,
+      "max": 1100.0
+     }
+    ]
+   },
+   {
+    "id": "macro-5",
+    "name": "Volume",
+    "color": "#c4c4cc",
+    "value": 0.5,
+    "targets": [
+     {
+      "node": "voll",
+      "input": "B",
+      "min": 0.0,
+      "max": 0.5
+     },
+     {
+      "node": "volr",
+      "input": "B",
+      "min": 0.0,
+      "max": 0.5
+     }
+    ]
+   }
+  ]
+ },
+ "graphs": {}
+}
