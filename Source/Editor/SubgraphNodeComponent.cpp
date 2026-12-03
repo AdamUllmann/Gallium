@@ -67,7 +67,10 @@ void MacroPortKnob::timerCallback()
         setTooltip (modulation::tooltipFor (port()));
         if (modulating && ! isMouseButtonDown())
         {
-            setValue ((double) port().constantValue.load(), juce::dontSendNotification);
+            // Where its macro puts it, or its own value.
+            const float centre = port().knobMacro() != nullptr ? port().knobMacro()->value.load() * (port().macroRangeMax.load() - port().macroRangeMin.load()) + port().macroRangeMin.load()
+                                                                : port().constantValue.load();
+            setValue ((double) centre, juce::dontSendNotification);
             if (port().lastModulated.load() != lastShownModulated)
             {
                 lastShownModulated = port().lastModulated.load();
@@ -119,9 +122,7 @@ void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
             {
                 if (safeThis == nullptr || result != 1)
                     return;
-                auto& p = safeThis->port();
-                p.macroSource = nullptr;
-                p.mode = gallium::InputSourceMode::constant;
+                safeThis->port().detachMacro();
                 safeThis->repaint();
             });
         return;
@@ -143,6 +144,14 @@ void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
             repaint();
             return;
         }
+        if (linkController.getArmedMacro() != nullptr && port().knobMacro() == nullptr)
+        {
+            awaitingArmDrag = true; // claim the armed macro: it'll set the centre
+            armStart = e.position;
+            return;
+        }
+        if (port().knobMacro() != nullptr)
+            return; // its macro sets the centre: only the depth to drag
         juce::Slider::mouseDown (e); // the knob itself: the centre the cable moves around
         return;
     }
@@ -168,9 +177,10 @@ void MacroPortKnob::mouseDrag (const juce::MouseEvent& e)
         return;
     }
 
-    if (port().isModulating())
+    if (port().isModulating() && ! awaitingArmDrag)
     {
-        juce::Slider::mouseDrag (e);
+        if (port().knobMacro() == nullptr)
+            juce::Slider::mouseDrag (e);
         return;
     }
 
@@ -184,11 +194,7 @@ void MacroPortKnob::mouseDrag (const juce::MouseEvent& e)
             {
                 // The full knob range: the parent macro sweeps this inner
                 // macro from 0 to 1, exactly as if you'd turned this knob.
-                auto& p = port();
-                p.macroSource = parentMacro;
-                p.macroRangeMin = 0.0f;
-                p.macroRangeMax = 1.0f;
-                p.mode = gallium::InputSourceMode::macro;
+                port().attachMacro (parentMacro, 0.0f, 1.0f); // keeps a cable that moves the knob
                 linkController.setArmedMacro (nullptr);
 
                 if (auto* parent = getParentComponent())
@@ -213,7 +219,7 @@ void MacroPortKnob::mouseUp (const juce::MouseEvent& e)
         return;
     }
 
-    if (port().isModulating())
+    if (port().isModulating() && ! awaitingArmDrag)
     {
         juce::Slider::mouseUp (e);
         return;
@@ -233,7 +239,8 @@ void MacroPortKnob::mouseUp (const juce::MouseEvent& e)
 
 float MacroPortKnob::ringRadius() const
 {
-    return juce::jmin (getWidth(), getHeight()) * 0.5f - 2.5f;
+    // Just inside the macro's ring when a macro sets the centre too.
+    return juce::jmin (getWidth(), getHeight()) * 0.5f - (port().knobMacro() != nullptr ? 6.0f : 2.5f);
 }
 
 float MacroPortKnob::angleFor (float proportion) const
@@ -244,7 +251,7 @@ float MacroPortKnob::angleFor (float proportion) const
 
 juce::Point<float> MacroPortKnob::depthHandlePosition() const
 {
-    const float p0 = port().knobProportion (port().constantValue.load());
+    const float p0 = port().knobProportion (port().knobCentre());
     const float a = angleFor (p0 + port().modDepth.load());
     const auto c = getLocalBounds().toFloat().getCentre();
     return c + juce::Point<float> (std::sin (a), -std::cos (a)) * ringRadius();
@@ -261,7 +268,7 @@ void MacroPortKnob::paint (juce::Graphics& g)
         const auto colour = modulation::colourFor (port());
         const auto c = getLocalBounds().toFloat().getCentre();
         const float r = ringRadius();
-        const float p0 = port().knobProportion (port().constantValue.load());
+        const float p0 = port().knobProportion (port().knobCentre());
         const float depth = port().modDepth.load();
 
         const auto arc = [&] (float from, float to, float alpha, float thickness)
@@ -291,12 +298,11 @@ void MacroPortKnob::paint (juce::Graphics& g)
             g.drawText (modulation::depthText (depth), getLocalBounds().toFloat().withSizeKeepingCentre (40.0f, 12.0f),
                         juce::Justification::centred, false);
         }
-        return;
     }
 
-    // A ring in the *parent* macro's colour while one drives this knob.
-    if (port().mode.load() == gallium::InputSourceMode::macro)
-        if (auto* parentMacro = port().macroSource.load())
+    // A ring in the *parent* macro's colour while one drives this knob
+    // (on its own, or setting the centre a cable moves it around).
+    if (auto* parentMacro = port().knobMacro())
         {
             const auto ring = getLocalBounds().toFloat().reduced (2.0f);
             g.setColour (parentMacro->colour.withMultipliedAlpha (0.2f));

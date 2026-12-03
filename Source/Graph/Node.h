@@ -136,6 +136,34 @@ struct InputPort
         hasKnob.store (true, std::memory_order_relaxed);
     }
 
+    // A macro and a modulating cable together (Serum-style): the macro
+    // sets where the knob is -- the centre -- and the cable moves it from
+    // there. The macro is held in macroSource/macroRangeMin/Max as always;
+    // the socket's mode stays `connection`, for the cable.
+
+    /** The macro turning this socket's knob, if any: attached on its own
+        (macro mode), or under a cable that moves the knob. */
+    Macro* knobMacro() const noexcept
+    {
+        auto* m = macroSource.load (std::memory_order_relaxed);
+        if (m == nullptr)
+            return nullptr;
+        const auto md = mode.load (std::memory_order_relaxed);
+        return (md == InputSourceMode::macro || (md == InputSourceMode::connection && modulates.load (std::memory_order_relaxed))) ? m : nullptr;
+    }
+
+    /** Attaches a macro over [rangeMin, rangeMax], keeping a cable that moves
+        the knob (the macro then sets its centre). Message thread. */
+    void attachMacro (Macro* macro, float rangeMin, float rangeMax) noexcept;
+
+    /** Detaches the macro: back to the knob's own value, still moved by a
+        modulating cable if there is one. Message thread. */
+    void detachMacro() noexcept;
+
+    /** Where the knob is (before any modulating cable moves it): the
+        macro's value through its range, or the knob's own value. */
+    float knobCentre() const noexcept;
+
     /** Where `value` sits along the knob, 0..1, and back -- the slider's own mapping. */
     float knobProportion (float value) const noexcept;
     float knobValueAt (float proportion) const noexcept;

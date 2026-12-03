@@ -30,10 +30,7 @@ void NodeGraph::removeNode (const juce::String& nodeId)
             {
                 if (src->id == nodeId)
                 {
-                    in->sourceNode = nullptr;
-                    in->sourceOutputIndex = -1;
-                    in->modulates = false;
-                    in->mode = InputSourceMode::constant;
+                    unplug (*in);
                 }
             }
         }
@@ -124,10 +121,19 @@ void NodeGraph::disconnect (const juce::String& dstId, int inIdx)
         return;
 
     auto& in = *dst->inputs[(size_t) inIdx];
+    unplug (in);
+}
+
+void NodeGraph::unplug (InputPort& in)
+{
+    // A macro that was centring a modulating cable takes the knob back.
+    const bool macroStays = in.macroSource.load() != nullptr && in.modulates.load();
     in.sourceNode = nullptr;
     in.sourceOutputIndex = -1;
     in.modulates = false;
-    in.mode = InputSourceMode::constant;
+    if (! macroStays)
+        in.macroSource = nullptr;
+    in.mode = macroStays ? InputSourceMode::macro : InputSourceMode::constant;
 }
 
 namespace
@@ -352,6 +358,8 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
                 {
                     if (auto* src = in->sourceNode.load (std::memory_order_relaxed))
                         addEdge (src, i);
+                    if (in->knobMacro() != nullptr)
+                        readsEnclosingMacro = true; // a macro centring a modulating cable
                 }
                 else if (mode == InputSourceMode::macro)
                 {
@@ -454,11 +462,8 @@ void NodeGraph::removeMacro (const juce::String& macroId)
     // and equally correct choice.
     for (auto& n : nodes)
         for (auto& in : n->inputs)
-            if (in->mode.load() == InputSourceMode::macro && in->macroSource.load() == target)
-            {
-                in->macroSource = nullptr;
-                in->mode = InputSourceMode::constant;
-            }
+            if (in->macroSource.load() == target)
+                in->detachMacro(); // keeps a cable that moves the knob
 
     macros.erase (
         std::remove_if (macros.begin(), macros.end(),
@@ -498,10 +503,7 @@ bool NodeGraph::attachMacroToPort (const juce::String& macroId, const juce::Stri
         return false;
 
     auto& in = *dst->inputs[(size_t) inIdx];
-    in.macroSource = macro;
-    in.macroRangeMin = rangeMin;
-    in.macroRangeMax = rangeMax;
-    in.mode = InputSourceMode::macro;
+    in.attachMacro (macro, rangeMin, rangeMax); // keeps a cable that moves the knob
     return true;
 }
 

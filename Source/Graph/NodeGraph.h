@@ -41,6 +41,10 @@ public:
     }
     void disconnect (const juce::String& dstId, int inIdx);
 
+    /** Takes the cable out of `in`, leaving its knob -- or the macro, if one
+        was centring a modulating cable there. */
+    static void unplug (InputPort& in);
+
     /** Swaps `replacement` into the slot held by the node with `nodeId` (same position in getNodes()), returning the old node. Doesn't touch any connection -- see SubgraphNode::syncInterface(), the one caller, which rewires them first. */
     std::shared_ptr<Node> replaceNode (const juce::String& nodeId, std::shared_ptr<Node> replacement);
 

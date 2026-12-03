@@ -23,14 +23,13 @@ void MacroLinkableSlider::forceDetach()
     if (! isAttached())
         return;
 
-    port.macroSource = nullptr;
-    port.mode = gallium::InputSourceMode::constant;
+    port.detachMacro();
     repaint();
 }
 
 bool MacroLinkableSlider::isAttached() const noexcept
 {
-    return port.mode.load() == gallium::InputSourceMode::macro;
+    return port.knobMacro() != nullptr; // on its own, or centring a cable that moves the knob
 }
 
 juce::Rectangle<float> MacroLinkableSlider::trackArea() const
@@ -92,10 +91,7 @@ void MacroLinkableSlider::attachToArmedMacro()
     const float current = (float) getValue();
     const float spread = juce::jmax (1.0f, std::abs (current) * 0.5f);
 
-    port.macroSource = macro;
-    port.macroRangeMin = current - spread;
-    port.macroRangeMax = current + spread;
-    port.mode = gallium::InputSourceMode::macro;
+    port.attachMacro (macro, current - spread, current + spread); // keeps a cable that moves the knob
 
     linkController.setArmedMacro (nullptr); // only one slider can ever claim a single arm gesture
     repaint();
@@ -188,8 +184,7 @@ void MacroLinkableSlider::showUnassignMenu()
             if (safeThis == nullptr || result != 1)
                 return;
 
-            safeThis->port.macroSource = nullptr;
-            safeThis->port.mode = gallium::InputSourceMode::constant;
+            safeThis->port.detachMacro();
             safeThis->repaint();
         });
 }
@@ -200,11 +195,12 @@ void MacroLinkableSlider::paint (juce::Graphics& g)
 
     if (port.isModulating())
     {
+        // Along the top of the track (a macro's range bar is along the bottom).
         const auto area = trackArea();
         constexpr float barHeight = 4.0f;
-        const float barY = area.getBottom() - barHeight - 2.0f;
+        const float barY = area.getY() + 2.0f;
         const auto colour = modulation::colourFor (port);
-        const float p0 = port.knobProportion (port.constantValue.load());
+        const float p0 = port.knobProportion (port.knobCentre());
         const float depth = port.modDepth.load();
         const float x0 = xForProportion (p0);
 
@@ -234,14 +230,13 @@ void MacroLinkableSlider::paint (juce::Graphics& g)
             const auto text = modulation::depthText (depth);
             g.setFont (juce::FontOptions (10.0f));
             const float w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 8.0f;
-            auto box = juce::Rectangle<float> (w, 12.0f).withCentre ({ handle.x, area.getY() + 6.0f });
+            auto box = juce::Rectangle<float> (w, 12.0f).withCentre ({ handle.x, area.getBottom() - 6.0f });
             box = box.withX (juce::jlimit (area.getX(), area.getRight() - w, box.getX()));
             g.setColour (gallium::skin::get().colours.display.withAlpha (0.9f));
             g.fillRoundedRectangle (box, 3.0f);
             g.setColour (colour.brighter (0.4f));
             g.drawText (text, box, juce::Justification::centred, false);
         }
-        return;
     }
 
     if (! isAttached())
@@ -274,31 +269,32 @@ void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
-        if (isAttached())
+        if (cable)
+            modulation::showMenu (port, *this, [this] { repaint(); }); // includes unassigning a macro
+        else if (isAttached())
             showUnassignMenu();
-        else if (cable)
-            modulation::showMenu (port, *this, [this] { repaint(); });
         return;
     }
 
-    if (cable)
+    if (cable && ! port.isModulating())
+        return; // the cable sets the value: nothing to drag
+
+    if (port.isModulating() && (e.mods.isAltDown() || isNearDepthHandle (e.position)))
     {
-        if (! port.isModulating())
-            return; // the cable sets the value: nothing to drag
+        draggingDepth = true;
+        depthDragRelative = ! isNearDepthHandle (e.position);
+        depthDragStartX = e.position.x;
+        depthDragStartDepth = port.modDepth.load();
+        repaint();
+        return;
+    }
 
-        if (e.mods.isAltDown() || isNearDepthHandle (e.position))
-        {
-            draggingDepth = true;
-            depthDragRelative = ! isNearDepthHandle (e.position);
-            depthDragStartX = e.position.x;
-            depthDragStartDepth = port.modDepth.load();
-            repaint();
-            return;
-        }
-
+    if (cable && ! isAttached() && ! (macroLinkingAllowed && linkController.getArmedMacro() != nullptr))
+    {
         juce::Slider::mouseDown (e); // the knob itself: the centre the cable moves around
         return;
     }
+    // Otherwise as without a cable: a macro's range bar, or claiming an armed macro.
 
     if (isAttached())
     {
@@ -334,7 +330,7 @@ void MacroLinkableSlider::mouseDrag (const juce::MouseEvent& e)
         if (depthDragRelative || e.mods.isShiftDown())
             depth = depthDragStartDepth + (e.position.x - depthDragStartX) / width * fine;
         else
-            depth = juce::jlimit (0.0f, 1.0f, (e.position.x - area.getX()) / width) - port.knobProportion (port.constantValue.load());
+            depth = juce::jlimit (0.0f, 1.0f, (e.position.x - area.getX()) / width) - port.knobProportion (port.knobCentre());
         port.modDepth = juce::jlimit (-1.0f, 1.0f, depth);
         repaint();
         return;
@@ -434,8 +430,8 @@ float MacroLinkableSlider::xForProportion (float proportion) const
 juce::Point<float> MacroLinkableSlider::depthHandlePosition() const
 {
     const auto area = trackArea();
-    const float p0 = port.knobProportion (port.constantValue.load());
-    return { xForProportion (p0 + port.modDepth.load()), area.getBottom() - 4.0f };
+    const float p0 = port.knobProportion (port.knobCentre());
+    return { xForProportion (p0 + port.modDepth.load()), area.getY() + 4.0f };
 }
 
 bool MacroLinkableSlider::isNearDepthHandle (juce::Point<float> p) const
@@ -501,8 +497,8 @@ void MacroLinkableSlider::timerCallback()
 
         if (modulating)
         {
-            if (! isMouseButtonDown() && ! draggingDepth)
-                setValue ((double) port.constantValue.load(), juce::dontSendNotification); // after an undo, say
+            if (! isMouseButtonDown() && ! draggingDepth && draggingEdge == RangeEdge::none && ! draggingBody)
+                setValue ((double) port.knobCentre(), juce::dontSendNotification); // a macro turning it, or after an undo
             const float now = port.lastModulated.load();
             if (now != lastShownModulated)
             {

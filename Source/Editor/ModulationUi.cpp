@@ -1,5 +1,6 @@
 #include "ModulationUi.h"
 #include "Skin.h"
+#include "../Graph/Macro.h"
 
 namespace gallium::editor::modulation
 {
@@ -50,6 +51,11 @@ void showMenu (gallium::InputPort& port, juce::Component& owner, std::function<v
         menu.addItem (3, "Flip the direction (" + depthText (port.modDepth.load()) + " to "
                              + depthText (-port.modDepth.load()) + ")");
     }
+    if (auto* macro = port.knobMacro())
+    {
+        menu.addSeparator();
+        menu.addItem (4, "Unassign from Macro \"" + macro->name + "\"");
+    }
 
     menu.showMenuAsync (juce::PopupMenu::Options(),
         [&port, changed, safeOwner = juce::Component::SafePointer<juce::Component> (&owner)] (int result)
@@ -72,6 +78,10 @@ void showMenu (gallium::InputPort& port, juce::Component& owner, std::function<v
         {
             port.modDepth = -port.modDepth.load();
         }
+        else if (result == 4)
+        {
+            port.detachMacro();
+        }
         if (changed)
             changed();
     });
@@ -81,6 +91,7 @@ juce::String tooltipFor (const gallium::InputPort& port)
 {
     if (port.isModulating())
         return "A cable moves this knob by " + depthText (port.modDepth.load())
+             + (port.knobMacro() != nullptr ? juce::String (", from where its macro puts it") : juce::String())
              + ". Drag the dot at the end of its bar, or Alt-drag, to change how far. Right-click for options.";
     return "A cable sets this. Right-click to make it move the knob instead.";
 }

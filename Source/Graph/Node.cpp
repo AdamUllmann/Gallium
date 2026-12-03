@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include "MidiState.h"
+#include "Macro.h"
 
 namespace gallium
 {
@@ -34,11 +35,25 @@ const float* InputPort::resolve (const BlockContext& ctx)
                     const float hi = knobMax.load (std::memory_order_relaxed);
                     const float skew = knobSkew.load (std::memory_order_relaxed);
                     const float depth = modDepth.load (std::memory_order_relaxed) * output.modulationScale;
-                    const float base = knobProportion (constantValue.load (std::memory_order_relaxed));
                     const float span = hi - lo;
                     float* out = scratch.getWritePointer (0);
 
-                    if (std::abs (skew - 1.0f) < 1.0e-6f)
+                    // The centre: a subgraph macro's per-sample signal, a
+                    // macro's value, or the knob's own value.
+                    auto* macro = macroSource.load (std::memory_order_relaxed);
+                    const bool perSampleCentre = macro != nullptr && macro->signalActive.load (std::memory_order_relaxed)
+                                                 && macro->signal.getNumSamples() >= ctx.numSamples;
+                    const float base = knobProportion (knobCentre());
+
+                    if (perSampleCentre)
+                    {
+                        const float mLo = macroRangeMin.load (std::memory_order_relaxed);
+                        const float mSpan = macroRangeMax.load (std::memory_order_relaxed) - mLo;
+                        const float* t = macro->signal.getReadPointer (0);
+                        for (int i = 0; i < ctx.numSamples; ++i)
+                            out[i] = knobValueAt (knobProportion (mLo + t[i] * mSpan) + depth * signal[i]);
+                    }
+                    else if (std::abs (skew - 1.0f) < 1.0e-6f)
                     {
                         for (int i = 0; i < ctx.numSamples; ++i)
                             out[i] = lo + span * juce::jlimit (0.0f, 1.0f, base + depth * signal[i]);
@@ -147,6 +162,33 @@ float InputPort::knobValueAt (float proportion) const noexcept
     const float skew = knobSkew.load (std::memory_order_relaxed);
     const float p = juce::jlimit (0.0f, 1.0f, proportion);
     return lo + (hi - lo) * (std::abs (skew - 1.0f) < 1.0e-6f ? p : std::pow (p, 1.0f / skew));
+}
+
+void InputPort::attachMacro (Macro* macro, float rangeMin, float rangeMax) noexcept
+{
+    macroRangeMin = rangeMin;
+    macroRangeMax = rangeMax;
+    macroSource = macro;
+    const bool cableMovesKnob = mode.load() == InputSourceMode::connection && modulates.load();
+    if (! cableMovesKnob)
+        mode = InputSourceMode::macro;
+}
+
+void InputPort::detachMacro() noexcept
+{
+    macroSource = nullptr;
+    if (mode.load() == InputSourceMode::macro)
+        mode = InputSourceMode::constant;
+}
+
+float InputPort::knobCentre() const noexcept
+{
+    if (auto* macro = knobMacro())
+    {
+        const float lo = macroRangeMin.load (std::memory_order_relaxed);
+        return lo + macro->value.load (std::memory_order_relaxed) * (macroRangeMax.load (std::memory_order_relaxed) - lo);
+    }
+    return constantValue.load (std::memory_order_relaxed);
 }
 
 void InputPort::copyModulationFrom (const InputPort& other) noexcept

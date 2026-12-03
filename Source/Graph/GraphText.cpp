@@ -604,7 +604,7 @@ namespace
                 for (int i = 0; i < (int) n->inputs.size(); ++i)
                 {
                     auto& in = *n->inputs[(size_t) i];
-                    if (in.mode.load() != InputSourceMode::macro || in.macroSource.load() != m.get())
+                    if (in.knobMacro() != m.get()) // attached, on its own or under a modulating cable
                         continue;
 
                     juce::DynamicObject::Ptr targetObj = new juce::DynamicObject();

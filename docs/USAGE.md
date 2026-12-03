@@ -345,6 +345,14 @@ moves it both ways. A cable picked up and dropped on another knob keeps its
 depth. To add vibrato to an Oscillator played from MIDI, modulate its
 **Detune**: its Frequency knob is set aside while MIDI plays it.
 
+**With a macro too:** a knob can have a macro and a modulating cable at the
+same time. The macro sets where the knob is, and the cable moves it from
+there, so turning the macro moves the whole wobble. Its range bar stays
+along the bottom of the slider and the cable's bar runs along the top. Link
+a macro as usual, before or after plugging the cable in; right-click offers
+**Unassign from Macro** alongside the cable's options. Unplugging the cable
+leaves the macro in charge.
+
 This is an experiment, on its own branch, so it can be taken back out easily.
 Patches from before it play exactly as they did.
 

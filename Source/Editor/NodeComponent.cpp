@@ -206,7 +206,7 @@ void NodeComponent::paint (juce::Graphics& g)
         }
         else
         {
-            const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
+            const auto* macro = in.knobMacro();
             gallium::skin::drawPortDot (g, dot, (macro != nullptr ? macro->colour : c.portIn).withMultipliedAlpha (alpha),
                                         in.mode.load() != gallium::InputSourceMode::constant);
             g.setColour (c.textSecondary.withMultipliedAlpha (alpha));
@@ -384,7 +384,7 @@ void NodeComponent::showPortContextMenu (int inputPortIndex)
         return;
 
     auto& port = *node.inputs[(size_t) inputPortIndex];
-    if (port.mode.load() != gallium::InputSourceMode::macro)
+    if (port.knobMacro() == nullptr)
         return; // nothing to offer for a plain/connected/MIDI input right now
 
     juce::PopupMenu menu;
@@ -402,9 +402,7 @@ void NodeComponent::showPortContextMenu (int inputPortIndex)
             if (! juce::isPositiveAndBelow (inputPortIndex, (int) safeThis->node.inputs.size()))
                 return;
 
-            auto& p = *safeThis->node.inputs[(size_t) inputPortIndex];
-            p.macroSource = nullptr;
-            p.mode = gallium::InputSourceMode::constant;
+            safeThis->node.inputs[(size_t) inputPortIndex]->detachMacro();
             safeThis->repaint();
         });
 }
