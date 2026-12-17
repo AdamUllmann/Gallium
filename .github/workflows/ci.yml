@@ -27,14 +27,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # Runner images are retired every year or two (macos-14 was in November
+      # 2026); when a job says its configuration "is not supported", move it to
+      # a current label from https://github.com/actions/runner-images.
       matrix:
         include:
           - { name: Linux,   os: ubuntu-24.04, audio_gate: true,  generator: "-G Ninja" }
-          - { name: macOS,   os: macos-14,     audio_gate: false, generator: "" }
+          - { name: macOS,   os: macos-15,     audio_gate: false, generator: "" }
           - { name: Windows, os: windows-2022, audio_gate: false, generator: "-A x64" }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -47,7 +50,7 @@ jobs:
       # JUCE is downloaded by CMake (FetchContent); keep it between runs. The
       # key follows CMakeLists.txt, so changing GALLIUM_JUCE_TAG fetches anew.
       - name: Cache JUCE
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .deps
           key: juce-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
@@ -68,7 +71,7 @@ jobs:
 
       - name: Upload rendered audio
         if: failure() || steps.audio.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: audio-${{ matrix.name }}
           path: build/tests/audio-out
@@ -76,7 +79,7 @@ jobs:
           retention-days: 14
 
       - name: Upload plugin
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Gallium-${{ matrix.name }}
           path: |
