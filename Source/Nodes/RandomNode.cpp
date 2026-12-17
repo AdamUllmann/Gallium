@@ -18,12 +18,26 @@ RandomNode::RandomNode (juce::String nodeId)
     smoothInput.constantValue = 0.0f; // instant jumps
 }
 
+namespace
+{
+    std::atomic<bool> fixedSeeds { false };
+    std::atomic<juce::int64> fixedSeedBase { 0 };
+}
+
+void RandomNode::useFixedSeeds (juce::int64 base) noexcept
+{
+    fixedSeedBase.store (base);
+    fixedSeeds.store (true);
+}
+
 juce::int64 RandomNode::makeSeed (const juce::String& nodeId)
 {
     static std::atomic<juce::uint64> made { 0 };
     const auto n = made.fetch_add (1, std::memory_order_relaxed) + 1;
+    const auto when = fixedSeeds.load() ? (juce::uint64) fixedSeedBase.load()
+                                        : (juce::uint64) juce::Time::getMillisecondCounterHiRes();
     return (juce::int64) ((juce::uint64) nodeId.hashCode()
-                          ^ (juce::uint64) juce::Time::getMillisecondCounterHiRes()
+                          ^ when
                           ^ (n * 0x9E3779B97F4A7C15ull));
 }
 

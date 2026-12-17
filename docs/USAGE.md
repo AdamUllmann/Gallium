@@ -473,8 +473,7 @@ flanger use the **Feedback** node, which has its feedback built in.
 ![The text view](images/text-view.png)
 
 Click the **{;}** side of the toggle to see the graph you're in as JSON. Edit it,
-paste in a patch someone shared, or ask an AI to write one, then click **Save &
-Apply**. If the text has a mistake, the error is shown and nothing changes.
+or paste in a patch someone shared, then click **Save & Apply**. If the text has a mistake, the error is shown and nothing changes.
 
 Applying text lays the nodes out fresh, so it replaces your arrangement on the
 canvas.

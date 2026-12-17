@@ -1,0 +1,34 @@
+# gallium-render: plays a patch offline into a WAV file (see main.cpp, and
+# docs/TESTING.md). Built from the same sources as the plugin, so it sounds
+# exactly like it. Only built with -DGALLIUM_BUILD_TOOLS=ON, so the everyday
+# plugin build stays as fast as before.
+juce_add_console_app(GalliumRender PRODUCT_NAME "gallium-render")
+set_target_properties(GalliumRender PROPERTIES OUTPUT_NAME "gallium-render")
+juce_generate_juce_header(GalliumRender)
+
+target_sources(GalliumRender PRIVATE main.cpp ${GALLIUM_SOURCES})
+target_include_directories(GalliumRender PRIVATE ${GALLIUM_SOURCE_DIR})
+
+target_compile_definitions(GalliumRender
+    PRIVATE
+        JucePlugin_Name="Gallium"
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_STRICT_REFCOUNTEDPOINTER=1
+)
+
+target_link_libraries(GalliumRender
+    PRIVATE
+        GalliumBinaryData
+        GalliumDemos
+        juce::juce_audio_utils
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+
+# Where the executable ended up, for scripts/test.sh and scripts/test.bat
+# (the folder differs between generators and configurations).
+file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/gallium-render-$<CONFIG>.txt"
+              CONTENT "$<TARGET_FILE:GalliumRender>")

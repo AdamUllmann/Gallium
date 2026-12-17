@@ -119,6 +119,13 @@ public:
     static constexpr float maxTimeHz = 192000.0f; // every sample, at any sample rate
     static constexpr float maxTimeSamples = 480000.0f;
 
+    /** For offline rendering and tests only (tools/render): every RandomNode
+        made after this call seeds from `base` instead of the clock, so the same
+        patch renders the same noise on every run. Each node still gets its own
+        seed (from its id and the order nodes are made), so copies don't share
+        noise. Never called by the plugin, whose noise differs every session. */
+    static void useFixedSeeds (juce::int64 base) noexcept;
+
 private:
     // Seeded from the node's id, the moment it's made, and a count of
     // every RandomNode made -- id alone would replay the same noise every

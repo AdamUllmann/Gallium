@@ -1,0 +1,87 @@
+# Builds Gallium on Linux, macOS and Windows and runs the tests (docs/TESTING.md).
+#
+# - The plugin must build on all three.
+# - Every demo patch must load on all three.
+# - The audio regression tests must pass on Linux, where the references were
+#   made. On macOS and Windows they run and report, but don't fail the build
+#   yet: different compilers round floats slightly differently, so give them a
+#   few runs, then remove `continue-on-error` (or loosen a case's tolerance in
+#   tests/audio/cases.json) once they're known to agree.
+# - The built plugins (and, if the audio tests fail, the rendered audio) are
+#   attached to each run, under "Artifacts".
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux,   os: ubuntu-24.04, audio_gate: true,  generator: "-G Ninja" }
+          - { name: macOS,   os: macos-14,     audio_gate: false, generator: "" }
+          - { name: Windows, os: windows-2022, audio_gate: false, generator: "-A x64" }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build \
+            libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxext-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
+
+      # JUCE is downloaded by CMake (FetchContent); keep it between runs. The
+      # key follows CMakeLists.txt, so changing GALLIUM_JUCE_TAG fetches anew.
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: juce-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -B build ${{ matrix.generator }} -DCMAKE_BUILD_TYPE=Release -DGALLIUM_BUILD_TOOLS=ON -DFETCHCONTENT_BASE_DIR=${{ github.workspace }}/.deps
+
+      - name: Build plugin and gallium-render
+        run: cmake --build build --config Release --parallel
+
+      - name: Demo patches load
+        run: ctest --test-dir build -C Release --output-on-failure -R demos-load
+
+      - name: Audio regression tests
+        id: audio
+        continue-on-error: ${{ !matrix.audio_gate }}
+        run: ctest --test-dir build -C Release --output-on-failure -R audio-regression
+
+      - name: Upload rendered audio
+        if: failure() || steps.audio.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-${{ matrix.name }}
+          path: build/tests/audio-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gallium-${{ matrix.name }}
+          path: |
+            build/Gallium_artefacts/Release/VST3
+            build/Gallium_artefacts/Release/AU
+            build/Gallium_artefacts/Release/Standalone
+          if-no-files-found: ignore
+          retention-days: 14

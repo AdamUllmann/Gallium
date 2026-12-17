@@ -182,6 +182,19 @@ set_target_properties(GalliumDemos PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 add_subdirectory(Source)
 
+# -----------------------------------------------------------------------------
+# Developer tools and tests (docs/TESTING.md): gallium-render, which plays a
+# patch offline into a WAV file, and the audio regression tests built on it
+# (run with ctest, or scripts/test.sh / scripts/test.bat). Off by default so
+# the everyday plugin build compiles nothing extra.
+# -----------------------------------------------------------------------------
+option(GALLIUM_BUILD_TOOLS "Build gallium-render and the audio tests. See docs/TESTING.md." OFF)
+if(GALLIUM_BUILD_TOOLS)
+    add_subdirectory(tools/render)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
 target_compile_definitions(Gallium
     PUBLIC
         JUCE_WEB_BROWSER=0

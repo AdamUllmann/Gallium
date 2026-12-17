@@ -66,9 +66,11 @@ To try Gallium without a DAW, run the app in `Standalone/`.
 |---|---|
 | `-DGALLIUM_BUILD_AS_INSTRUMENT=OFF` | Builds **Gallium FX**, an audio effect, instead of the instrument. Use it to process a track's audio directly. Both can be installed side by side. |
 | `-DGALLIUM_COPY_PLUGIN_AFTER_BUILD=ON` | Copies the plugin into the system folder after each build. On Windows this needs an administrator terminal. |
+| `-DGALLIUM_BUILD_TOOLS=ON` | Also builds `gallium-render` (plays a patch offline into a WAV file) and the audio tests. See [Testing](docs/TESTING.md). |
 
 ## More
 
 - [How to use Gallium](docs/USAGE.md) — every feature, step by step.
 - [Skins](docs/SKINS.md) — making, sharing and installing skins, and every setting a skin can change.
+- [Testing](docs/TESTING.md) — `scripts/test.sh` / `scripts\test.bat`, offline rendering, and the audio regression tests that run in CI.
 - [Development notes](docs/NOTES_BY_CLAUDE.md) — how the code works internally.

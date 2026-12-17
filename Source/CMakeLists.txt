@@ -1,5 +1,9 @@
-target_sources(Gallium
-    PRIVATE
+# Every source file of Gallium's engine and editor. Kept as a list (not
+# written straight into target_sources) so other targets can build from the
+# same code: the plugin, and the developer tools in tools/ (gallium-render,
+# used by the audio tests), which must play patches exactly as the plugin
+# does. Add a new file here and every target picks it up.
+set(GALLIUM_SOURCES
         PluginProcessor.cpp
         PluginProcessor.h
         PluginEditor.cpp
@@ -150,5 +154,10 @@ target_sources(Gallium
         Nodes/VisualizerNode.cpp
         Nodes/VisualizerNode.h
 )
+list(TRANSFORM GALLIUM_SOURCES PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
+set(GALLIUM_SOURCES ${GALLIUM_SOURCES} PARENT_SCOPE)
+set(GALLIUM_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR} PARENT_SCOPE)
+
+target_sources(Gallium PRIVATE ${GALLIUM_SOURCES})
 
 target_include_directories(Gallium PRIVATE ${CMAKE_CURRENT_LIST_DIR})
