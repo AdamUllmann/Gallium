@@ -25,15 +25,18 @@ jobs:
   build-and-test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60   # a normal run takes 10-30 minutes; don't let a stuck one run for GitHub's default 6 hours
     strategy:
       fail-fast: false
       # Runner images are retired every year or two (macos-14 was in November
       # 2026); when a job says its configuration "is not supported", move it to
       # a current label from https://github.com/actions/runner-images.
+      # Use Ninja wherever it's installed: with Makefiles, `cmake --build
+      # --parallel` starts every compile at once and the runner runs out of memory.
       matrix:
         include:
           - { name: Linux,   os: ubuntu-24.04, audio_gate: true,  generator: "-G Ninja" }
-          - { name: macOS,   os: macos-15,     audio_gate: false, generator: "" }
+          - { name: macOS,   os: macos-15,     audio_gate: false, generator: "-G Ninja" }
           - { name: Windows, os: windows-2022, audio_gate: false, generator: "-A x64" }
 
     steps:

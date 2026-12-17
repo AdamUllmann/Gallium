@@ -11,12 +11,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 GENERATOR_ARGS=()
+PARALLEL_ARGS=(--parallel)
 if command -v ninja >/dev/null 2>&1; then
     GENERATOR_ARGS=(-G Ninja)
+else
+    # Without a number, make starts every compile at once and can run out of memory.
+    PARALLEL_ARGS=(--parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)")
 fi
 
 cmake -B build "${GENERATOR_ARGS[@]}" -DCMAKE_BUILD_TYPE=Release "$@"
-cmake --build build --config Release --parallel
+cmake --build build --config Release "${PARALLEL_ARGS[@]}"
 
 echo
 echo "Build finished."
