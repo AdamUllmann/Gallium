@@ -22,8 +22,8 @@ outside this repository depends on them.
 scripts\test.bat
 ```
 
-This builds `gallium-render` into `build-tests/` (your `build/` folder is left
-alone), then:
+This builds `gallium-render` into `build/testing/`, a build of its own (your
+normal build in `build/` isn't changed), then:
 
 1. checks that every patch in `demos/` loads;
 2. renders each test case and compares it with its reference;
@@ -32,7 +32,9 @@ alone), then:
 4. saves and reopens each case and checks nothing changed (`--roundtrip`,
    below);
 5. checks the tail each case reports to the host is long enough (`--tail`);
-6. on Linux, checks the audio thread never allocates, frees or locks
+6. checks a project holding a patch from a newer Gallium is kept intact
+   (`--newer-state-check`, under "Saving and reopening");
+7. on Linux, checks the audio thread never allocates, frees or locks
    (`--rt`).
 
 The first run takes a few minutes; after that, a run takes about a minute
@@ -64,7 +66,7 @@ Arguments go to `tests/audio/run.py`:
 | `--list` | list the cases |
 
 The tests are also registered with CTest, for a build configured with
-`-DGALLIUM_BUILD_TOOLS=ON`: `ctest --test-dir build-tests -C Release`.
+`-DGALLIUM_BUILD_TOOLS=ON`: `ctest --test-dir build/testing -C Release`.
 
 ## When a test fails
 
@@ -147,6 +149,14 @@ The two renders must be identical, sample for sample, and saving the
 reopened instance must give back exactly the state it was loaded from. A
 failure means something that affects the sound isn't saved or isn't
 restored.
+
+`gallium-render PATCH --newer-state-check` covers the other direction: a
+project saved by a newer Gallium and opened in this one (see
+[Compatibility](COMPATIBILITY.md)). It gives the plugin the patch as a newer
+version would save it -- a format version this one can't read -- and checks
+the plugin says so, saves it back byte for byte, stays silent with notes
+playing, and lets it go once another patch is loaded or the patch is edited.
+CI runs it on one demo patch.
 
 ## Tail length
 

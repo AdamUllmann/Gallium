@@ -28,7 +28,7 @@ AudioOutputNode* resetGraphToDefaultPatch (NodeGraph& graph)
         return node.get();
     };
 
-    // EXPERIMENT (Volume socket): the Envelope goes into the Oscillator's
+    // The Envelope goes into the Oscillator's
     // Volume socket, so every note runs its own copy of it.
     auto* midiIn = place (NodeType::midiIn, "midi-in", c + 30.0f, c + 140.0f);
     auto* env = place (NodeType::envelope, "envelope", c + 310.0f, c + 260.0f);

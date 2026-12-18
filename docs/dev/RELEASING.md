@@ -8,7 +8,9 @@ check and publish.
 
 ## Making a release
 
-1. Make sure CI passed on the commit you're releasing.
+1. Make sure CI passed on the commit you're releasing, and nothing in
+   [Compatibility](COMPATIBILITY.md) broke: open a project and patches saved
+   with the previous release, and check they load and sound the same.
 2. Pick the version, `MAJOR.MINOR.PATCH`: raise PATCH for fixes, MINOR for
    new features, MAJOR when old patches or projects stop working the same.
    (Before 1.0, MINOR is enough for anything.)
@@ -39,7 +41,7 @@ To try the build without releasing anything, run the workflow by hand
 
 Each one holds the instrument (Gallium), the effect (Gallium FX) as VST3
 (and AU on macOS), the standalone app, `INSTALL.txt` for that system
-(`packaging/INSTALL-*.txt`), `LICENSE.txt`, and in `Licenses/` the font
+(from `docs/manual/install/`), `LICENSE.txt`, and in `Licenses/` the font
 licences and `THIRD-PARTY-NOTICES.txt`. It's made by
 `scripts/package-release.sh`.
 
@@ -72,4 +74,4 @@ certificate instead of the ad-hoc signature, and the workflow would send the
 bundles to Apple's notary service (`xcrun notarytool submit --wait`) and
 staple the result to each (`xcrun stapler staple`) before zipping them; the certificate and an
 app-specific password go in the repository's Actions secrets. Then
-`INSTALL-macOS.txt` can drop step 1.
+`docs/manual/install/macOS.txt` can drop step 1.

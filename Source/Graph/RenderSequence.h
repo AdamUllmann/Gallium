@@ -29,7 +29,7 @@ struct RenderSequence
     std::vector<bool> deferInput;
     std::vector<size_t> deferredIndices;
 
-    // EXPERIMENTAL: per-note groups in this sequence (see VoiceGroup.h).
+    // Per-note groups in this sequence (see VoiceGroup.h).
     // Their members' places in `order` are taken by VoiceMemberNodes.
     std::vector<std::shared_ptr<VoiceGroup>> voiceGroups;
 

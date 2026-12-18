@@ -117,6 +117,12 @@ public:
         project. Doesn't touch the editor: the caller refreshes it. */
     bool restoreUndoSnapshot (const juce::String& currentSnapshot, const juce::String& snapshot);
 
+    /** Why the patch saved in the host's project couldn't be opened (made
+        with a newer Gallium, say), or empty when it was. While it's set,
+        that patch is kept, untouched, and saved back into the project as it
+        was -- see setStateInformation(). The editor shows this. */
+    juce::String getUnopenedStateReason() const;
+
 private:
     void buildDefaultPatch();
 
@@ -128,8 +134,17 @@ private:
     void updateTailLength();
     void timerCallback() override { updateTailLength(); }
 
-    /** Replaces the whole project with one loaded from `json`. False (and nothing changed) if it can't be read. */
-    bool loadProjectText (const juce::String& json);
+    /** Replaces the whole project with one loaded from `json`. False (and nothing changed) if it can't be read; `error` says why. */
+    bool loadProjectText (const juce::String& json, juce::String* error = nullptr);
+    void keepUnopenedState (const juce::String& json, const juce::String& error);
+
+    // A patch from the host that couldn't be opened, kept exactly as it came
+    // (see setStateInformation()), with the reason, and the project as it
+    // was just after: until the project differs from that -- a new patch
+    // started, loaded or built -- getStateInformation() returns the kept
+    // patch, so saving the host's project doesn't lose it.
+    juce::String unopenedState, unopenedReason, projectWhileUnopened;
+    juce::CriticalSection unopenedLock;
     bool applyInPlace (const juce::var& from, const juce::var& to);
     void updateTransport();
 

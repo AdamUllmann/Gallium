@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packs built plugins into one release download for this system, with its
-# install steps (packaging/INSTALL-<system>.txt), Gallium's LICENSE, and the
+# install steps (docs/manual/install/<system>.txt), Gallium's LICENSE, and the
 # licences of the fonts and of the third-party code in the build.
 # Used by .github/workflows/release.yml; see docs/dev/RELEASING.md.
 #
@@ -43,7 +43,9 @@ case $os in
     Windows) cp "$inst/Standalone/Gallium.exe" "$stage/" ;;
     Linux)   cp "$inst/Standalone/Gallium" "$stage/" ;;
 esac
-cp "$root/packaging/INSTALL-$os.txt" "$stage/INSTALL.txt"
+# The install steps link to the manual as it was for this version, so the
+# link keeps working, and keeps matching, whatever changes later.
+sed "s#/blob/main/#/blob/v$version/#g" "$root/docs/manual/install/$os.txt" > "$stage/INSTALL.txt"
 cp "$root/LICENSE" "$stage/LICENSE.txt"
 cp "$root"/Resources/Fonts/*-LICENSE.txt "$stage/Licenses/"
 

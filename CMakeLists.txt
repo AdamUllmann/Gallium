@@ -86,15 +86,20 @@ option(GALLIUM_BUILD_AS_INSTRUMENT
     "Build Gallium as a VST3/AU Instrument instead of an Effect. See the comment above this option in CMakeLists.txt."
     ON)
 
+# The plugin codes and bundle IDs are what hosts know each plugin by: a saved
+# project finds Gallium again through them. Never change them -- see
+# docs/dev/COMPATIBILITY.md.
 if(GALLIUM_BUILD_AS_INSTRUMENT)
     set(GALLIUM_PRODUCT_NAME     "Gallium")
     set(GALLIUM_PLUGIN_CODE      "Gal1")
+    set(GALLIUM_BUNDLE_ID        "com.adamullmann.gallium")
     set(GALLIUM_IS_SYNTH         TRUE)
     set(GALLIUM_VST3_CATEGORIES  Instrument Synth)
     set(GALLIUM_AU_MAIN_TYPE     kAudioUnitType_MusicDevice)
 else()
     set(GALLIUM_PRODUCT_NAME     "Gallium FX")
-    set(GALLIUM_PLUGIN_CODE      "GalF")
+    set(GALLIUM_PLUGIN_CODE      "Galf")   # one capital letter only, as Audio Units require
+    set(GALLIUM_BUNDLE_ID        "com.adamullmann.gallium-fx")
     set(GALLIUM_IS_SYNTH         FALSE)
     set(GALLIUM_VST3_CATEGORIES  Fx)
     # kAudioUnitType_MusicEffect, not the plain kAudioUnitType_Effect --
@@ -125,8 +130,10 @@ option(GALLIUM_COPY_PLUGIN_AFTER_BUILD
     OFF)
 
 juce_add_plugin(Gallium
-    COMPANY_NAME                "GalliumProject"
-    BUNDLE_ID                   "com.galliumproject.gallium"
+    COMPANY_NAME                "Adam Ullmann"
+    COMPANY_COPYRIGHT           "Copyright 2026 Adam Ullmann"
+    COMPANY_WEBSITE             "https://github.com/AdamUllmann/Gallium"
+    BUNDLE_ID                   "${GALLIUM_BUNDLE_ID}"
     PLUGIN_MANUFACTURER_CODE    Galm
     PLUGIN_CODE                 ${GALLIUM_PLUGIN_CODE}
     FORMATS                     ${GALLIUM_FORMATS}
@@ -207,6 +214,7 @@ endif()
 
 target_compile_definitions(Gallium
     PUBLIC
+        GALLIUM_VERSION="${Gallium_VERSION}"   # written into saved projects and patches
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0

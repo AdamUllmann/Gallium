@@ -724,7 +724,7 @@ void GraphEditorPanel::replaceGraphContents (gallium::NodeGraph& target, const g
         target.addMacro (m);
     }
 
-    target.voiceBoxes = parsedGraph.voiceBoxes; // EXPERIMENT
+    target.voiceBoxes = parsedGraph.voiceBoxes;
 
     // Assigns a fresh hostSlot to any macro that came in without one
     // (parseGraphFromText()'s own schema doesn't carry it at all -- see
@@ -741,7 +741,7 @@ void GraphEditorPanel::requestNew()
 {
     confirmOverlay.show (
         "Start a new, empty project?",
-        "This replaces the entire project -- every graph in it -- with a single Audio Out node. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
+        "This replaces the entire project -- every graph in it -- with the starter synth. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
         "New",
         [this] (bool confirmed)
         {

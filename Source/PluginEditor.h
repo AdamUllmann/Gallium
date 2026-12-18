@@ -5,6 +5,7 @@
 #include "PluginProcessor.h"
 #include "Editor/GraphEditorPanel.h"
 #include "Editor/SkinManager.h"
+#include "Editor/ConfirmationOverlay.h"
 
 /**
     Editor: just the graph editor panel -- which itself switches between
@@ -32,7 +33,7 @@ public:
         found via AudioProcessor::getActiveEditor() and this method,
         without the processor needing to know anything about
         GraphEditorPanel itself. */
-    void refreshFromGraph() { graphEditorPanel.refreshFromGraph(); }
+    void refreshFromGraph() { graphEditorPanel.refreshFromGraph(); showUnopenedNotice(); }
 
     /** Ctrl+Z undoes, Ctrl+Shift+Z redoes (Cmd on a Mac) -- see Graph/UndoHistory.h. */
     bool keyPressed (const juce::KeyPress&) override;
@@ -76,6 +77,12 @@ private:
     // Shows the tooltips set throughout the editor; only exists while the
     // "Show tooltips" setting is on.
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
+
+    // Says so when the host's project held a patch this Gallium couldn't
+    // open (see GalliumAudioProcessor::getUnopenedStateReason()). Last, so
+    // it covers everything else.
+    gallium::editor::ConfirmationOverlay unopenedNotice;
+    void showUnopenedNotice();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GalliumAudioProcessorEditor)
 };

@@ -150,7 +150,7 @@ public:
 
     void paint (juce::Graphics& g) override;
 
-    // -- EXPERIMENT: voice boxes (see NodeGraph::VoiceBox) --
+    // -- Voice boxes (see NodeGraph::VoiceBox) --
 
     /** A voice box at worldPos, or around the selected nodes if any are selected. */
     void addVoiceBoxAt (juce::Point<float> worldPos);
@@ -249,7 +249,7 @@ private:
 
     PendingConnection pending;
 
-    // -- EXPERIMENT: voice boxes --
+    // -- Voice boxes --
     class VoiceBoxHandle;
     std::vector<std::unique_ptr<VoiceBoxHandle>> voiceBoxHandles;
     juce::String voiceBoxSignature; // which nodes each box holds: a change rebuilds the audio

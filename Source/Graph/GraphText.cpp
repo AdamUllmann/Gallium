@@ -1032,7 +1032,7 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
         }
     }
 
-    // EXPERIMENT: voice boxes.
+    // Voice boxes.
     if (auto* boxes = parsed.getProperty ("voiceboxes", juce::var()).getArray())
     {
         for (auto& b : *boxes)

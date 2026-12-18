@@ -11,9 +11,37 @@
 namespace gallium
 {
 
+#ifndef GALLIUM_VERSION
+ #define GALLIUM_VERSION "unknown"
+#endif
+
 namespace
 {
+    // The version of the file format this Gallium writes, and the newest
+    // it can read. Raise it when a file uses anything an older Gallium would
+    // misread or silently drop, so that older versions refuse it instead
+    // (see docs/dev/COMPATIBILITY.md); files from every earlier version must
+    // keep loading.
     constexpr int projectFormatVersion = 2;
+
+    // Stamped next to "version" on every save: which Gallium wrote the file,
+    // for messages and for working out where a file came from. Never read
+    // to decide anything.
+    const juce::String savedBy = juce::String ("Gallium ") + GALLIUM_VERSION;
+
+    /** A file from a newer Gallium than this one: say so, rather than half-load it. */
+    bool isFromNewerVersion (const juce::var& v, juce::String& error)
+    {
+        const int version = (int) v.getProperty ("version", 0);
+        if (version <= projectFormatVersion)
+            return false;
+
+        const auto writer = v.getProperty ("savedby", juce::var()).toString();
+        error = "This was made with a newer version of Gallium"
+                + (writer.isNotEmpty() ? " (" + writer + ")" : juce::String())
+                + ", which saves in a format this one (" + savedBy + ") can't read. Update Gallium to open it.";
+        return true;
+    }
 
     juce::var deepCopy (const juce::var& v)
     {
@@ -581,6 +609,7 @@ juce::var Project::makeGraphFileVar (const GraphDefinition& def) const
     juce::DynamicObject::Ptr obj = new juce::DynamicObject();
     obj->setProperty ("format", "gallium-graph");
     obj->setProperty ("version", projectFormatVersion);
+    obj->setProperty ("savedby", savedBy);
     obj->setProperty ("id", def.id);
     obj->setProperty ("name", def.name);
     obj->setProperty ("draft", def.draft);
@@ -608,6 +637,7 @@ juce::var Project::toBundleVar()
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
     bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("savedby", savedBy);
     bundle->setProperty ("name", rootName);
     bundle->setProperty ("root", withMeta (graphStateToVar (root), "main", rootName));
     bundle->setProperty ("graphs", juce::var (graphs.get()));
@@ -642,6 +672,7 @@ juce::String Project::toUndoSnapshotText() const
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
     bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("savedby", savedBy);
     bundle->setProperty ("name", rootName);
     bundle->setProperty ("root", withMeta (graphStateToVar (root), "main", rootName));
     bundle->setProperty ("graphs", juce::var (graphs.get()));
@@ -710,6 +741,7 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
     juce::DynamicObject::Ptr manifest = new juce::DynamicObject();
     manifest->setProperty ("format", "gallium-project");
     manifest->setProperty ("version", projectFormatVersion);
+    manifest->setProperty ("savedby", savedBy);
     manifest->setProperty ("name", rootName);
     manifest->setProperty ("root", bundle.getProperty ("root", juce::var()));
     manifest->setProperty ("graphs", juce::var (refs.get()));
@@ -750,6 +782,7 @@ bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
     bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("savedby", savedBy);
     bundle->setProperty ("name", name);
     bundle->setProperty ("root", withMeta (graphStateToVar (*graph), "main", name));
     bundle->setProperty ("graphs", juce::var (graphs.get()));
@@ -781,6 +814,9 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
 
     const auto format = v.getProperty ("format", juce::var()).toString();
     juce::var rootVar;
+
+    if (format.isNotEmpty() && isFromNewerVersion (v, r.error))
+        return r;
 
     if (format.isEmpty())
     {

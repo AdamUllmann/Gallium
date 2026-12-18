@@ -24,7 +24,7 @@ play them with MIDI and automate them from your DAW.
 
 Get the latest version for Windows, macOS or Linux from the
 **[Releases page](https://github.com/AdamUllmann/Gallium/releases)**, and
-follow `INSTALL.txt` inside. Each download has the instrument (Gallium), the
+follow `INSTALL.txt` inside (also [here](docs/manual/install)). Each download has the instrument (Gallium), the
 effect (Gallium FX) and a standalone app. See the [changelog](CHANGELOG.md)
 for what's new.
 
@@ -99,4 +99,5 @@ requests can't be accepted; bug reports and ideas are welcome as issues.
 
 - [Testing](docs/dev/TESTING.md) — `scripts/test.sh` / `scripts\test.bat`, offline rendering, and the tests that run in CI.
 - [Releasing](docs/dev/RELEASING.md) — making a release, and what's in the downloads.
+- [Compatibility](docs/dev/COMPATIBILITY.md) — what must never change once released, and how to change the rest safely.
 - [Development notes](docs/dev/NOTES_BY_CLAUDE.md) — how the code works internally.

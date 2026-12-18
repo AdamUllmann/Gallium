@@ -85,7 +85,7 @@ public:
     */
     std::shared_ptr<RenderSequence> compile() const;
 
-    /** EXPERIMENTAL: which nodes play once per note, and with how many voices -- see VoiceGroup. */
+    /** Which nodes play once per note, and with how many voices -- see VoiceGroup. */
     struct VoiceGroupSpec
     {
         std::vector<Node*> members;
@@ -94,7 +94,7 @@ public:
     };
 
     /**
-        EXPERIMENT (voice box): a frame on the canvas. Every node whose
+        A voice box: a frame on the canvas. Every node whose
         top-left corner is inside it plays once per note, `voices` at a
         time -- except nodes that only make sense once (MIDI In, Audio
         In/Out, Visualizer, Graph Input/Output, Subgraph), which stay

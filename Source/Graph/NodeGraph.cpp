@@ -174,7 +174,7 @@ std::vector<Node*> NodeGraph::nodesInVoiceBox (const VoiceBox& box) const
 
 std::vector<NodeGraph::VoiceGroupSpec> NodeGraph::collectVoiceGroups() const
 {
-    // Two ways to make nodes play once per note (both EXPERIMENTAL):
+    // Two ways to make nodes play once per note:
     //  - a voice box: the nodes inside it on the canvas;
     //  - a Subgraph node switched to "Once per note": everything inside it.
     // A voice box inside a per-note subgraph adds nothing -- all of it is
@@ -235,7 +235,7 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
 
     const auto byKey = [&flat] (size_t a, size_t b) { return flat[a].sortKey < flat[b].sortKey; };
 
-    // EXPERIMENTAL: per-note groups. Each member runs as a VoiceMemberNode
+    // Per-note groups. Each member runs as a VoiceMemberNode
     // at its own place in the order; every member also waits on the
     // group's MIDI source, so voices are assigned before any of them runs.
     std::unordered_map<Node*, std::pair<std::shared_ptr<VoiceGroup>, size_t>> voiceMemberOf;

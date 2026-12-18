@@ -4,6 +4,8 @@
 #include "Graph/GraphState.h"
 #include "Graph/DefaultPatch.h"
 #include "Graph/GraphText.h"
+#include "Graph/CanvasGeometry.h"
+#include "Nodes/AudioOutputNode.h"
 
 #include <algorithm>
 
@@ -199,6 +201,26 @@ void GalliumAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     // shows. Only atomics are touched, so any thread may call this.
     macroParameterPool.syncFromHost();
 
+    // A patch from the host this Gallium couldn't open (made with a newer
+    // version, say) goes back exactly as it came, unless the user has since
+    // replaced it with a patch of their own.
+    {
+        const juce::ScopedLock sl (unopenedLock);
+        if (unopenedState.isNotEmpty())
+        {
+            if (project.toUndoSnapshotText() == projectWhileUnopened)
+            {
+                juce::MemoryOutputStream keep (destData, true);
+                keep.writeString (unopenedState);
+                return;
+            }
+
+            unopenedState.clear();
+            unopenedReason.clear();
+            projectWhileUnopened.clear();
+        }
+    }
+
     // The whole project -- root graph plus every graph its subgraphs use --
     // as one self-contained bundle (see Graph/Project.h), so a DAW session
     // never depends on any file outside itself.
@@ -227,8 +249,12 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     juce::MemoryInputStream stream (data, (size_t) sizeInBytes, false);
     const juce::String json = stream.readString();
 
-    if (! loadProjectText (json))
+    juce::String error;
+    if (! loadProjectText (json, &error))
+    {
+        keepUnopenedState (json, error);
         return;
+    }
 
     // Every host parameter gets back the value it was saved with
     // (getStateInformation()), whether or not a macro owns it -- including a
@@ -253,13 +279,65 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
         editor->refreshFromGraph();
 }
 
-bool GalliumAudioProcessor::loadProjectText (const juce::String& json)
+void GalliumAudioProcessor::keepUnopenedState (const juce::String& json, const juce::String& error)
+{
+    // The host restored a patch this Gallium can't open: most likely one
+    // saved by a newer version (Project::load() refuses those rather than
+    // half-load them), or a damaged one. Playing the starter patch in its
+    // place would put the wrong sound in the user's song, and saving that
+    // would overwrite their real patch in the project. So: silence -- just
+    // an Audio Out -- and the patch kept as it came, saved back unchanged
+    // (getStateInformation()) until the user replaces it with their own.
+    macroParameterPool.clearAllSlots();
+    graph.clear();
+    auto out = std::make_shared<gallium::AudioOutputNode> ("out-1");
+    out->editorPosition = { gallium::canvasWorldCenter + 850.0f, gallium::canvasWorldCenter + 120.0f };
+    defaultAudioOutput = out.get();
+    graph.addNode (out);
+    project.clearForNew();
+    macroParameterPool.reconcileSlots (graph);
+    notifyGraphChanged();
+
+    const auto snapshot = project.toUndoSnapshotText();
+    undoHistory.reset (snapshot);
+
+    {
+        const juce::ScopedLock sl (unopenedLock);
+        unopenedState = json;
+        unopenedReason = error.isNotEmpty() ? error : juce::String ("It couldn't be read.");
+        projectWhileUnopened = snapshot;
+    }
+
+    if (auto* editor = dynamic_cast<GalliumAudioProcessorEditor*> (getActiveEditor()))
+        editor->refreshFromGraph();
+}
+
+juce::String GalliumAudioProcessor::getUnopenedStateReason() const
+{
+    const juce::ScopedLock sl (unopenedLock);
+    if (unopenedState.isEmpty() || project.toUndoSnapshotText() != projectWhileUnopened)
+        return {};
+    return unopenedReason;
+}
+
+bool GalliumAudioProcessor::loadProjectText (const juce::String& json, juce::String* error)
 {
     // Accepts both the project bundle and a plain graph saved by a version
     // of Gallium from before subgraphs existed.
     auto parsed = gallium::Project::load (json, juce::File());
     if (! parsed.success)
-        return false; // corrupt or foreign state -- leave the current graph untouched rather than half-apply it
+    {
+        if (error != nullptr)
+            *error = parsed.error;
+        return false; // corrupt, foreign or newer state -- leave the current graph untouched rather than half-apply it
+    }
+
+    {
+        const juce::ScopedLock sl (unopenedLock);
+        unopenedState.clear();
+        unopenedReason.clear();
+        projectWhileUnopened.clear();
+    }
 
     // Before graph.clear() below destroys the current macros: clears
     // every slot in the pool first, so the audio thread's own
@@ -274,7 +352,7 @@ bool GalliumAudioProcessor::loadProjectText (const juce::String& json)
         graph.addNode (n);
     for (auto& m : parsed.root->getMacros())
         graph.addMacro (m);
-    graph.voiceBoxes = parsed.root->voiceBoxes; // EXPERIMENT
+    graph.voiceBoxes = parsed.root->voiceBoxes;
     project.adopt (parsed);
 
     // Fixes up hostSlot for any macro whose own saved slot (see

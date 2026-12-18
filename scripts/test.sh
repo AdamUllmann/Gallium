@@ -5,7 +5,8 @@
 # long enough tail, and (on Linux) never allocate or lock on the audio thread.
 # See docs/dev/TESTING.md.
 #
-# Builds into build-tests/, so your normal build/ folder isn't touched. The
+# Builds into build/testing/, a build of its own with the test tools, so your
+# normal build in build/ isn't changed. The
 # first run takes a while (JUCE downloads again for this folder).
 #
 # Any arguments are passed to tests/audio/run.py -- e.g.
@@ -24,10 +25,10 @@ else
     PARALLEL_ARGS=(--parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)")
 fi
 
-cmake -B build-tests "${GENERATOR_ARGS[@]}" -DCMAKE_BUILD_TYPE=Release -DGALLIUM_BUILD_TOOLS=ON >/dev/null
-cmake --build build-tests --config Release --target GalliumRender "${PARALLEL_ARGS[@]}"
+cmake -B build/testing "${GENERATOR_ARGS[@]}" -DCMAKE_BUILD_TYPE=Release -DGALLIUM_BUILD_TOOLS=ON >/dev/null
+cmake --build build/testing --config Release --target GalliumRender "${PARALLEL_ARGS[@]}"
 
-RENDER="$(cat build-tests/gallium-render-Release.txt)"
+RENDER="$(cat build/testing/gallium-render-Release.txt)"
 PYTHON="$(command -v python3 || command -v python)"
 
 "$PYTHON" tests/audio/run.py --renderer "$RENDER" --load-check-all
@@ -40,5 +41,6 @@ if [ $# -eq 0 ]; then
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --block-sweep
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --roundtrip
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --tail
+    "$RENDER" "demos/Instruments/Gallium Bloom.json" --newer-state-check
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --rt     # skips itself off Linux
 fi

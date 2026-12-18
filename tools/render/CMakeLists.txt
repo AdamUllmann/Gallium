@@ -19,6 +19,7 @@ target_include_directories(GalliumRender PRIVATE ${GALLIUM_SOURCE_DIR})
 target_compile_definitions(GalliumRender
     PRIVATE
         JucePlugin_Name="Gallium"
+        GALLIUM_VERSION="${Gallium_VERSION}"
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STRICT_REFCOUNTEDPOINTER=1

@@ -5,6 +5,7 @@
 # - Each case must sound the same at several block sizes, and survive
 #   saving and reopening unchanged, on all three.
 # - The tail each case reports to hosts must cover its decay, on all three.
+# - A project holding a patch from a newer Gallium must be kept intact.
 # - On Linux: the audio thread must never allocate, free or lock, and no
 #   case may cost more than 15% more instructions than its baseline.
 # - pluginval (strictness 10) must pass on the built VST3 on all three.
@@ -80,6 +81,10 @@ jobs:
 
       - name: Save and reopen
         run: ctest --test-dir build -C Release --output-on-failure -R state-roundtrip
+
+      # A project holding a newer Gallium's patch keeps it intact (docs/dev/COMPATIBILITY.md).
+      - name: Newer projects kept
+        run: ctest --test-dir build -C Release --output-on-failure -R newer-state
 
       - name: Tail length
         run: ctest --test-dir build -C Release --output-on-failure -R tail-length

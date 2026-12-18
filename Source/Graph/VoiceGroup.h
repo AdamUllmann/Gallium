@@ -11,7 +11,7 @@ namespace gallium
 class MidiInNode;
 
 /**
-    EXPERIMENTAL. A set of nodes that plays once per note.
+    A set of nodes that plays once per note.
 
     Built by NodeGraph::compile() from whatever marks nodes as per-note
     (see NodeGraph::collectVoiceGroups()). For each voice it makes a copy

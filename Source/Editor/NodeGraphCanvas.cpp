@@ -16,7 +16,7 @@
 namespace gallium::editor
 {
 
-// EXPERIMENT: voice boxes -- the handle that takes the mouse (the rest is at the end of this file).
+// Voice boxes -- the handle that takes the mouse (the rest is at the end of this file).
 namespace
 {
     constexpr float boxHeaderHeight = 32.0f;
@@ -710,7 +710,7 @@ namespace
 
 void NodeGraphCanvas::timerCallback()
 {
-    // EXPERIMENT: a node dragged into or out of a voice box changes what
+    // A node dragged into or out of a voice box changes what
     // plays per note; and each box shows how many voices are sounding.
     if (const auto sig = computeVoiceBoxSignature(); sig != voiceBoxSignature)
     {
@@ -1406,7 +1406,7 @@ void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
 }
 
 // ---------------------------------------------------------------------------
-// EXPERIMENT: voice boxes
+// Voice boxes
 
 gallium::NodeGraph::VoiceBox* NodeGraphCanvas::findVoiceBox (const juce::String& id)
 {

@@ -110,7 +110,7 @@ private:
     gallium::EnvelopeNode& envelope;
 
     MacroLinkableSlider attackSlider, decaySlider, sustainSlider, releaseSlider;
-    juce::ToggleButton restartToggle { "Restart on each note" }; // EXPERIMENT
+    juce::ToggleButton restartToggle { "Restart on each note" };
     static constexpr int displayHeight = 120;
     EnvelopeDisplay display;
 };

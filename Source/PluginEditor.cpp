@@ -21,8 +21,24 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
     juce::Desktop::getInstance().addGlobalMouseListener (&clickWatcher);
     observeForUndo (false); // picks up anything changed while the window was closed
     startTimerHz (5);
+
+    addChildComponent (unopenedNotice);
+    showUnopenedNotice();
 }
 
+void GalliumAudioProcessorEditor::showUnopenedNotice()
+{
+    const auto reason = processor.getUnopenedStateReason();
+    if (reason.isEmpty())
+        return;
+
+    unopenedNotice.showMessage (
+        "This project's Gallium patch can't be opened here",
+        reason + "\n\nIt's kept unchanged in your project, and saving the project keeps it, so nothing is lost. "
+                 "Until you open the project in a Gallium that can read it, this instance stays silent. "
+                 "Starting or loading a patch of your own here replaces it.",
+        "OK", [] {});
+}
 GalliumAudioProcessorEditor::~GalliumAudioProcessorEditor()
 {
     stopTimer();
@@ -100,6 +116,7 @@ void GalliumAudioProcessorEditor::paint (juce::Graphics& g)
 void GalliumAudioProcessorEditor::resized()
 {
     graphEditorPanel.setBounds (getLocalBounds().reduced (16));
+    unopenedNotice.setBounds (getLocalBounds());
 }
 
 // -- Undo ---------------------------------------------------------------------------

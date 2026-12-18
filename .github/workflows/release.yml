@@ -11,7 +11,7 @@
 #   dry run.
 #
 # The macOS download is universal (Apple Silicon and Intel) but not signed
-# with an Apple developer ID; packaging/INSTALL-macOS.txt says how to allow
+# with an Apple developer ID; docs/manual/install/macOS.txt says how to allow
 # it. The Linux one is built on Ubuntu 22.04 (in a container), so it runs
 # on systems with glibc 2.35 or newer rather than only the newest.
 name: Release

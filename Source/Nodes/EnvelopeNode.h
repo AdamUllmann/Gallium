@@ -73,7 +73,7 @@ public:
     // follows the whole MIDI stream.
     std::atomic<bool> followMidi { false };
 
-    // EXPERIMENT (Volume socket): on (the default), every newly pressed key
+    // On (the default), every newly pressed key
     // restarts it; off, it starts with the first key and runs until every
     // key is up -- one sweep for a whole chord.
     std::atomic<bool> restartOnEachNote { true };

@@ -327,7 +327,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     subgraphs.addItem (fromFileItem, "From File...");
     addGroup ("Subgraphs", std::move (subgraphs), gallium::skin::get().categories.subgraph);
 
-    // EXPERIMENT: a voice box (around the selected nodes, if any).
+    // A voice box (around the selected nodes, if any).
     menu.addSeparator();
     menu.addItem (juce::PopupMenu::Item (canvas.hasSelection() ? "Voice Box Around Selection" : "Voice Box")
                       .setID (voiceBoxItem)

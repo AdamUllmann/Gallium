@@ -26,6 +26,11 @@ add_test(NAME state-roundtrip
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py
                  --renderer $<TARGET_FILE:GalliumRender> --roundtrip)
 
+# A DAW project holding a patch from a newer Gallium keeps it intact here
+# (docs/dev/COMPATIBILITY.md).
+add_test(NAME newer-state
+         COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Gallium Bloom.json" --newer-state-check)
+
 # The tail each case reports to hosts lasts until its sound has died away.
 add_test(NAME tail-length
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py

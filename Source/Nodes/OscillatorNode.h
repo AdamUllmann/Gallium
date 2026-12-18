@@ -316,7 +316,7 @@ public:
     // RandomNode instance.
     InputPort& phaseInput;
 
-    // EXPERIMENT (Volume socket): the output level, 1 by default. Wired
+    // The output level, 1 by default. Wired
     // straight from an Envelope while this plays MIDI notes, every note
     // runs its own copy of that Envelope's shape instead -- its own attack
     // when it starts, and it keeps sounding through its own release after

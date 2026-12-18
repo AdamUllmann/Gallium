@@ -9,6 +9,7 @@ through everything you can do with one.
 - [Setting inputs](#setting-inputs)
 - [Nodes](#nodes)
 - [Playing with MIDI](#playing-with-midi)
+- [Playing once per note](#playing-once-per-note)
 - [Getting audio in](#getting-audio-in)
 - [Macros and DAW automation](#macros-and-daw-automation)
 - [Tempo sync](#tempo-sync)
@@ -252,6 +253,64 @@ when opened, and sound the same. Inputs set to a MIDI value in the
 
 They read every note from every channel, so a MIDI In's value outputs are the
 better choice in new patches.
+
+## Playing once per note
+
+Most nodes run once and are shared by every note: a filter after an
+oscillator filters the whole chord at once, a Delay echoes everything into
+it. Three things make part of a patch play **once per note** instead, so each
+key gets its own copy:
+
+| Use | What plays per note | Good for |
+|---|---|---|
+| The Oscillator's **Volume** socket | Its volume: an Envelope wired straight into it runs one copy per note | Plucks and pads, the quickest way |
+| A **voice box** on the canvas | Every node inside the box | Per-note filters and anything else, visible on the canvas |
+| **Once per note** on a Subgraph node | Everything inside the subgraph | A reusable voice to drop into other patches |
+
+**New** starts with the first one: MIDI In → Oscillator (Poly on) → Audio Out,
+with an Envelope in the Oscillator's **Volume** socket. A strummed chord starts
+string by string, and each note fades out over the Envelope's Release after you
+let go.
+
+**Voice boxes**: right-click empty canvas → **Voice Box** (or **Voice Box
+Around Selection**). Drag nodes in or out by their top-left corner. Drag the
+header to move the box with its nodes, and the bottom-right corner to resize
+it. Click the voice count in its header ("16 voices ▾"), or right-click the
+header, to set how many notes it plays at once, or to delete it.
+
+**Per-note subgraphs**: tick **Once per note** on a Subgraph node and pick how
+many voices. Give it a MIDI Graph Input inside, and wire your MIDI In to it.
+
+Some patches to try:
+
+- A per-note filter pluck: in a voice box, Oscillator → Filter → Math
+  **Multiply** ← Envelope, and Envelope → Range (Min 200, Max 4000) → the
+  Filter's Cutoff. Drag the Filter out of the box and every note shares one
+  filter instead.
+- An Oscillator in a voice box whose Volume comes from an Envelope outside the
+  box: each note still gets its own envelope.
+
+**How it behaves**:
+
+- Volume: only an Envelope wired **straight** into it runs per note. Through a
+  Range or Math node first, it's one shared envelope again. Anything else in
+  Volume just sets the level.
+- Cables leaving a voice box or a per-note subgraph carry every note added
+  together; a value leaving one follows the newest note. Signals coming in are
+  shared by every note.
+- A note keeps sounding while anything in it is still releasing (an Envelope,
+  or an Oscillator's Volume envelope); otherwise it stops when you let go.
+- Some nodes always run once wherever they are: MIDI In, Audio In and Out,
+  Visualizer, Graph Input and Output, and Subgraph nodes (a per-note subgraph
+  inside a voice box still plays per note on its own).
+- A voice box inside a per-note subgraph adds nothing: all of it plays per
+  note already.
+- Inside a voice box or a per-note subgraph each voice plays one note, so the
+  Oscillator's and Sampler's **Poly** switches don't matter there.
+
+In the [text view](#text-view), voice boxes are listed under `voiceboxes`
+(each with its position, size and `voices`), and a per-note Subgraph node has
+`pernote` and `voices`.
 
 ## Getting audio in
 

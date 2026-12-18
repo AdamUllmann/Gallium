@@ -11,7 +11,7 @@
         gallium-render PATCH.json [-o OUT.wav] [--midi IN.mid] [--input IN.wav]
                        [--seconds S] [--tail S] [--bpm B] [--sample-rate R]
                        [--block N] [--float] [--seed N] [--fingerprint OUT.json] [--check]
-                       [--roundtrip] [--tail-check] [--rt-check]
+                       [--roundtrip] [--tail-check] [--rt-check] [--newer-state-check]
        gallium-render --build-info
 
     This is a developer tool: its options and the fingerprint format may
@@ -21,6 +21,7 @@
 #include "PluginProcessor.h"
 #include "Graph/Project.h"
 #include "Graph/NodeGraph.h"
+#include "Graph/NodeTypes.h"
 #include "Nodes/OscillatorNode.h"
 #include "Nodes/RandomNode.h"
 #include "Nodes/SamplerNode.h"
@@ -86,6 +87,12 @@ Options:
                            input again. The two renders must match exactly;
                            -o and --fingerprint get the reopened one. Use with
                            --seed if the patch has Random nodes.
+  --newer-state-check      Check what happens when a DAW project holds this
+                           patch as a newer Gallium saved it (a format version
+                           this one can't read): it must be reported, saved
+                           back byte for byte, stay silent, and be replaced
+                           once a patch is loaded or the patch is edited.
+                           See docs/dev/COMPATIBILITY.md.
   --build-info             Print the compiler and platform this was built with
                            (what tests/audio/run.py --cpu checks before
                            comparing instruction counts) and exit.
@@ -95,7 +102,8 @@ Options:
 Exit status: 0 success, 1 bad arguments, 2 the patch or a file couldn't be
 loaded, 3 the output contains NaN or infinity, 4 --roundtrip found a
 difference, 5 --rt-check found the audio thread allocating, freeing or
-locking, 6 --tail-check found the reported tail too short.
+locking, 6 --tail-check found the reported tail too short, 7
+--newer-state-check failed.
 )";
 }
 
@@ -105,7 +113,8 @@ struct Args
     double seconds = -1.0, tail = 2.0, bpm = -1.0;
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
-    bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false;
+    bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
+         newerStateCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -165,6 +174,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--check")                   args.checkOnly = true;
         else if (k == "--roundtrip")               args.roundtrip = true;
         else if (k == "--tail-check")              args.tailCheck = true;
+        else if (k == "--newer-state-check")       args.newerStateCheck = true;
         else if (k == "--rt-check")                args.rtCheck = true;
         else if (k == "-q" || k == "--quiet")      args.quiet = true;
         else if (k.startsWith ("-"))               { std::cerr << "Unknown option " << k << " (see --help)\n"; return false; }
@@ -173,7 +183,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
     }
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
-    if (! args.checkOnly && args.out == juce::File() && args.fingerprint == juce::File())
+    if (! args.checkOnly && ! args.newerStateCheck && args.out == juce::File() && args.fingerprint == juce::File())
     {
         std::cerr << "Nothing to write: give -o OUT.wav and/or --fingerprint OUT.json\n";
         return false;
@@ -390,10 +400,76 @@ int main (int argc, char* argv[])
         gallium::RandomNode::useFixedSeeds (args.seed);   // restart the order: reading the patch above made nodes too
     auto processorPtr = openSession (patchState);
     auto& processor = *processorPtr;
-    if (processor.graph.getNodes().empty())
+    if (const auto why = processor.getUnopenedStateReason(); why.isNotEmpty())
     {
-        std::cerr << "Couldn't load " << args.patch.getFullPathName() << " into the processor\n";
+        std::cerr << "Couldn't load " << args.patch.getFullPathName() << " into the processor: " << why << "\n";
         return 2;
+    }
+
+    if (args.newerStateCheck)
+    {
+        // The patch as a newer Gallium would save it: a format version this
+        // one can't read, and something it has never heard of.
+        auto future = juce::JSON::parse (bundle);
+        if (auto* o = future.getDynamicObject())
+        {
+            o->setProperty ("version", 999);
+            o->setProperty ("savedby", "Gallium 99.0.0");
+            o->setProperty ("somethingNew", true);
+        }
+        juce::MemoryBlock newerState;
+        juce::MemoryOutputStream (newerState, false).writeString (juce::JSON::toString (future, true));
+
+        bool ok = true;
+        auto fail = [&ok] (const juce::String& what) { std::cerr << "newer-state check: " << what << "\n"; ok = false; };
+        auto savedState = [] (GalliumAudioProcessor& p) { juce::MemoryBlock b; p.getStateInformation (b); return b; };
+
+        // Reported, kept byte for byte, and silent even with notes playing.
+        auto p = openSession (newerState);
+        const auto reason = p->getUnopenedStateReason();
+        if (! reason.contains ("newer version") || ! reason.contains ("Gallium 99.0.0"))
+            fail ("not reported as made with a newer Gallium (reason: \"" + reason + "\")");
+        if (savedState (*p) != newerState)
+            fail ("the patch wasn't saved back unchanged");
+        if (savedState (*p) != newerState)
+            fail ("the patch wasn't saved back unchanged the second time");
+        {
+            juce::AudioBuffer<float> buffer (2, args.block);
+            float peak = 0.0f;
+            for (int i = 0; i < 40; ++i)
+            {
+                juce::MidiBuffer notes;
+                if (i == 0)
+                    notes.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+                buffer.clear();
+                p->processBlock (buffer, notes);
+                peak = std::max (peak, buffer.getMagnitude (0, buffer.getNumSamples()));
+            }
+            if (peak > 0.0f)
+                fail ("it isn't silent (peak " + juce::String (peak) + ")");
+        }
+
+        // The host loading another patch into it replaces the kept one.
+        p->setStateInformation (patchState.getData(), (int) patchState.getSize());
+        if (p->getUnopenedStateReason().isNotEmpty())
+            fail ("loading a patch didn't replace the kept one");
+        if (savedState (*p) == newerState)
+            fail ("the kept patch is still saved after another was loaded");
+
+        // So does the user building a patch of their own in its place.
+        auto q = openSession (newerState);
+        q->graph.addNode (gallium::createNode (gallium::NodeType::oscillator, "added-by-the-user"));
+        q->notifyGraphChanged();
+        if (q->getUnopenedStateReason().isNotEmpty())
+            fail ("editing the patch didn't replace the kept one");
+        if (savedState (*q) == newerState)
+            fail ("the kept patch is still saved after the patch was edited");
+
+        if (! ok)
+            return 7;
+        say ("OK: " + args.patch.getFileName() + ": a newer Gallium's patch is kept, saved back unchanged and silent, "
+             "and replaced once a patch is loaded or edited");
+        return 0;
     }
 
     if (args.checkOnly)
