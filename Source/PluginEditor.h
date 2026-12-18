@@ -60,6 +60,13 @@ private:
     void observeForUndo (bool settleNow);
     void stepHistory (bool forward);
 
+    // Backups (Settings > Editing > "Back up your work"; Editor/Backups.h):
+    // every few minutes, and as the window closes, the project is written
+    // to the Autosave folder if it changed since the last backup.
+    void backUpIfDue (bool closing);
+    juce::String lastBackedUp;
+    juce::uint32 lastBackupCheck = 0;
+
     // Clicks anywhere in this window, watched through the desktop's global
     // mouse listener: they tell a macro knob turn (recorded) from host
     // automation (not) -- see UndoHistory::observe().

@@ -690,6 +690,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | Setting | Default | What it does |
 |---|---|---|
 | **New patches start with** | The starter synth | What **New** starts with, and Gallium when you add it to a track: the starter synth, **An empty patch** (just an Audio Out; in Gallium FX, an Audio In wired to it, so sound passes through), or **Choose a patch…** to start from one of your own. Starting from your patch doesn't change its file: **Save** makes a new one. If the patch has gone, Gallium starts with the starter synth and says so. Projects that already have a Gallium patch open with their own. |
+| **Back up your work** | Every 5 minutes | While Gallium's window is open, a changed patch is backed up this often, and once more when you close the window. See below. |
 | **Snap nodes to the grid when dragging** | Off | Dragged nodes land on a 16-pixel grid. A group keeps its spacing. |
 | **Ask before deleting nodes and macros** | On | Turn off to delete straight away. Ctrl+Z (Cmd+Z) brings a deleted node or macro back either way. |
 | **Show the graph explorer when Gallium opens** | On | Whether the explorer starts open. **Graphs** still shows or hides it. |
@@ -701,7 +702,15 @@ each:
 |---|---|
 | Your patches | `Documents/Gallium/Patches` |
 | Your skins | `Documents/Gallium/Skins` |
+| Backups | `Documents/Gallium/Autosave` |
 | Settings | `Gallium.settings`, in `%APPDATA%\Gallium` on Windows, `~/Library/Application Support/Gallium` on macOS, and `~/.config/Gallium` on Linux |
+
+**Backups.** If Gallium or your DAW crashes, or you lose work some other
+way, open **Load** and pick a backup from `Documents/Gallium/Autosave`
+(**Open folder** in the Files tab shows it). Each is named after the
+project, with the date and time. Backups are only written when the patch
+has changed, never touch your own files, and are deleted after two weeks
+(only the newest 200 are kept).
 
 **About** shows which version of Gallium you have and what it's running
 in (VST3 in your DAW, say, or the standalone app). **Copy version info**

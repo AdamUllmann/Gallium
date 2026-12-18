@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Editor/Backups.h"
 
 GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor& p)
     : AudioProcessorEditor (&p), processor (p),
@@ -25,6 +26,8 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
     setWantsKeyboardFocus (true);
     juce::Desktop::getInstance().addGlobalMouseListener (&clickWatcher);
     observeForUndo (false); // picks up anything changed while the window was closed
+    lastBackedUp = processor.project.toUndoSnapshotText(); // back up changes made from here on
+    lastBackupCheck = juce::Time::getMillisecondCounter();
     startTimerHz (5);
 
     scaled.addChildComponent (unopenedNotice);
@@ -47,6 +50,7 @@ void GalliumAudioProcessorEditor::showUnopenedNotice()
 GalliumAudioProcessorEditor::~GalliumAudioProcessorEditor()
 {
     stopTimer();
+    backUpIfDue (true); // what's changed since the last backup, as the window closes
     juce::Desktop::getInstance().removeGlobalMouseListener (&clickWatcher);
     settings->removeChangeListener (this);
     skins->removeChangeListener (this);
@@ -186,6 +190,32 @@ void GalliumAudioProcessorEditor::timerCallback()
         return;
 
     observeForUndo (false);
+    backUpIfDue (false);
+}
+
+// -- Backups --------------------------------------------------------------------
+
+void GalliumAudioProcessorEditor::backUpIfDue (bool closing)
+{
+    const int minutes = settings->get().backupMinutes;
+    if (minutes <= 0)
+        return;
+
+    const auto now = juce::Time::getMillisecondCounter();
+    if (! closing && now - lastBackupCheck < (juce::uint32) minutes * 60000u)
+        return;
+    lastBackupCheck = now;
+
+    // A project's patch this Gallium couldn't open isn't the user's work here.
+    if (processor.getUnopenedStateReason().isNotEmpty())
+        return;
+
+    const auto snapshot = processor.project.toUndoSnapshotText();
+    if (snapshot == lastBackedUp)
+        return; // nothing changed since the last backup (or since the window opened)
+
+    if (gallium::editor::backups::write (processor.project.getRootName(), snapshot) != juce::File())
+        lastBackedUp = snapshot;
 }
 
 bool GalliumAudioProcessorEditor::keyPressed (const juce::KeyPress& key)

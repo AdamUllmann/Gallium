@@ -45,6 +45,7 @@ struct Settings
     // -- Editing ---------------------------------------------------------------
     StartWith startWith = StartWith::starter; // what New, and Gallium newly added to a track, start with
     juce::String startPatchFile;              // the patch file, for StartWith::patchFile (a full path)
+    int backupMinutes = 5;                    // one of backups::intervals: how often to back up a changed patch; 0 is never (Backups.h)
     bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
     bool confirmDeletes = true;               // ask before deleting a node or a macro
     bool showExplorer = true;                 // the graph explorer starts open
@@ -56,6 +57,9 @@ inline constexpr double interfaceScales[] { 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75
 
 /** The closest of interfaceScales to `scale`. */
 double nearestInterfaceScale (double scale);
+
+/** The closest of backups::intervals (Backups.h) to `minutes`. */
+int nearestBackupInterval (int minutes);
 inline constexpr double minCableThickness = 0.5, maxCableThickness = 3.0;
 
 /** How long a zoom takes to settle at 100% smoothness. 50% is about how

@@ -1,4 +1,5 @@
 #include "Settings.h"
+#include "Backups.h"
 
 namespace gallium::settings
 {
@@ -27,6 +28,15 @@ double nearestInterfaceScale (double scale)
     for (auto s : interfaceScales)
         if (std::abs (s - scale) < std::abs (best - scale))
             best = s;
+    return best;
+}
+
+int nearestBackupInterval (int minutes)
+{
+    int best = Settings().backupMinutes;
+    for (auto m : editor::backups::intervals)
+        if (std::abs (m - minutes) < std::abs (best - minutes))
+            best = m;
     return best;
 }
 
@@ -80,6 +90,7 @@ void SettingsManager::load()
     current.snapToGrid     = f.getBoolValue ("snapToGrid", d.snapToGrid);
     current.startWith      = readChoice (f, "newPatch", startWithKeys, d.startWith);
     current.startPatchFile = f.getValue ("newPatchFile", d.startPatchFile);
+    current.backupMinutes  = nearestBackupInterval (f.getIntValue ("backupMinutes", d.backupMinutes));
     current.cableActivity  = readChoice (f, "cableActivity", cableActivityKeys, d.cableActivity);
     current.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, f.getDoubleValue ("cableThickness", d.cableThickness));
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
@@ -100,6 +111,7 @@ void SettingsManager::save()
     f.setValue ("snapToGrid", current.snapToGrid);
     f.setValue ("newPatch", startWithKeys[(int) current.startWith]);
     f.setValue ("newPatchFile", current.startPatchFile);
+    f.setValue ("backupMinutes", current.backupMinutes);
     f.setValue ("cableActivity", cableActivityKeys[(int) current.cableActivity]);
     f.setValue ("cableThickness", current.cableThickness);
     f.setValue ("confirmDeletes", current.confirmDeletes);
@@ -113,6 +125,7 @@ void SettingsManager::update (const std::function<void (Settings&)>& edit)
     auto next = current;
     edit (next);
     next.interfaceScale = nearestInterfaceScale (next.interfaceScale);
+    next.backupMinutes = nearestBackupInterval (next.backupMinutes);
     next.zoomSpeed = juce::jlimit (minZoomSpeed, maxZoomSpeed, next.zoomSpeed);
     next.zoomSmoothness = juce::jlimit (0.0, 1.0, next.zoomSmoothness);
     next.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, next.cableThickness);

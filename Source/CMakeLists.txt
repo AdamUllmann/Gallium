@@ -69,6 +69,8 @@ set(GALLIUM_SOURCES
         Editor/SettingsPanel.cpp
         Editor/SettingsPanel.h
         Editor/AppInfo.cpp
+        Editor/Backups.cpp
+        Editor/Backups.h
         Editor/AppInfo.h
         Editor/MenuPlacement.h
         Editor/StartingPatch.cpp

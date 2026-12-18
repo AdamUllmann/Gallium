@@ -1,6 +1,7 @@
 #include "SettingsPanel.h"
 #include "Skin.h"
 #include "AppInfo.h"
+#include "Backups.h"
 #include "../Graph/PatchLibrary.h"
 
 namespace gallium::editor
@@ -377,6 +378,15 @@ public:
         startBox.onChange = [this] { startChosen(); };
         addAndMakeVisible (startBox);
 
+        addLabel (backupLabel);
+        for (auto minutes : backups::intervals)
+            backupBox.addItem (minutes == 0 ? juce::String ("Never")
+                               : minutes == 1 ? juce::String ("Every minute")
+                               : "Every " + juce::String (minutes) + " minutes", minutes + 1);
+        backupBox.setTooltip ("How often a changed patch is backed up to Documents/Gallium/Autosave (Settings > Files)");
+        backupBox.onChange = [this] { set ([v = backupBox.getSelectedId() - 1] (auto& s) { s.backupMinutes = v; }); };
+        addAndMakeVisible (backupBox);
+
         snapToggle.onClick = [this] { set ([v = snapToggle.getToggleState()] (auto& s) { s.snapToGrid = v; }); };
         confirmToggle.onClick = [this] { set ([v = confirmToggle.getToggleState()] (auto& s) { s.confirmDeletes = v; }); };
         explorerToggle.onClick = [this] { set ([v = explorerToggle.getToggleState()] (auto& s) { s.showExplorer = v; }); };
@@ -407,6 +417,7 @@ public:
                                  ? file.getFullPathName()
                                  : juce::String ("What New starts with, and Gallium when you add it to a track"));
 
+        backupBox.setSelectedId (s.backupMinutes + 1, juce::dontSendNotification);
         snapToggle.setToggleState (s.snapToGrid, juce::dontSendNotification);
         confirmToggle.setToggleState (s.confirmDeletes, juce::dontSendNotification);
         explorerToggle.setToggleState (s.showExplorer, juce::dontSendNotification);
@@ -416,6 +427,7 @@ public:
     {
         Rows rows { *this, apply };
         rows.labelled (startLabel, startBox, 260);
+        rows.labelled (backupLabel, backupBox, 200);
         rows.gap (6);
         rows.toggle (snapToggle);
         rows.toggle (confirmToggle);
@@ -428,6 +440,7 @@ public:
     {
         s.startWith = d.startWith;
         s.startPatchFile = d.startPatchFile;
+        s.backupMinutes = d.backupMinutes;
         s.snapToGrid = d.snapToGrid;
         s.confirmDeletes = d.confirmDeletes;
         s.showExplorer = d.showExplorer;
@@ -470,8 +483,8 @@ private:
             });
     }
 
-    juce::Label startLabel { {}, "New patches start with" };
-    juce::ComboBox startBox;
+    juce::Label startLabel { {}, "New patches start with" }, backupLabel { {}, "Back up your work" };
+    juce::ComboBox startBox, backupBox;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::ToggleButton snapToggle { "Snap nodes to the grid when dragging" },
                        confirmToggle { "Ask before deleting nodes and macros" },
@@ -489,13 +502,15 @@ public:
              [] { return patches::userFolder(); }, false);
         add (skinsRow, "Your skins", "Open folder", "Open the folder your skins are kept in",
              [this] { return skinManager().getSkinsFolder(); }, false);
+        add (backupsRow, "Backups", "Open folder", "Open the folder your patches are backed up to (Editing > Back up your work)",
+             [] { return backups::folder(); }, false);
         add (settingsRow, "Settings", "Show file", "Show the file these settings are saved in",
              [this] { return settingsManager().getFile(); }, true);
     }
 
     void refresh() override
     {
-        for (auto* r : { &patchesRow, &skinsRow, &settingsRow })
+        for (auto* r : { &patchesRow, &skinsRow, &backupsRow, &settingsRow })
         {
             const auto file = r->location();
             r->path.setText (displayPath (file), juce::dontSendNotification);
@@ -506,7 +521,7 @@ public:
     int layout (bool apply) override
     {
         Rows rows { *this, apply };
-        for (auto* r : { &patchesRow, &skinsRow, &settingsRow })
+        for (auto* r : { &patchesRow, &skinsRow, &backupsRow, &settingsRow })
         {
             auto area = rows.row (40);
             if (apply)
@@ -554,7 +569,7 @@ private:
         addAndMakeVisible (r.button);
     }
 
-    Row patchesRow, skinsRow, settingsRow;
+    Row patchesRow, skinsRow, backupsRow, settingsRow;
 };
 
 //==============================================================================
