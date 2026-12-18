@@ -87,13 +87,15 @@ jobs:
         env:
           PLUGINVAL_VERSION: v1.0.4
         run: |
+          # Git Bash on the Windows runners has no unzip; CMake (there
+          # anyway) can unpack a zip.
           case "${{ runner.os }}" in
-            Linux)   asset=pluginval_Linux.zip;   exe=./pluginval ;;
-            macOS)   asset=pluginval_macOS.zip;   exe=./pluginval.app/Contents/MacOS/pluginval ;;
-            Windows) asset=pluginval_Windows.zip; exe=./pluginval.exe ;;
+            Linux)   asset=pluginval_Linux.zip;   exe=./pluginval;                              extract="unzip -q -o" ;;
+            macOS)   asset=pluginval_macOS.zip;   exe=./pluginval.app/Contents/MacOS/pluginval; extract="unzip -q -o" ;;
+            Windows) asset=pluginval_Windows.zip; exe=./pluginval.exe;                          extract="cmake -E tar xf" ;;
           esac
           curl -sSfL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/$asset"
-          unzip -q -o pluginval.zip
+          $extract pluginval.zip
           $exe --strictness-level 10 --skip-gui-tests --repeat 3 --randomise --timeout-ms 600000 \
                --validate build/Gallium_artefacts/Release/VST3/Gallium.vst3
 
