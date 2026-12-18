@@ -1,4 +1,5 @@
 #include "NodeComponent.h"
+#include "MenuPlacement.h"
 #include "Skin.h"
 
 namespace gallium::editor
@@ -393,7 +394,7 @@ void NodeComponent::showPortContextMenu (int inputPortIndex)
     // SafePointer guards against this NodeComponent being destroyed (node
     // deleted, graph refreshed) while the async menu is still open -- see
     // NodeGraphEditor::showAddNodeMenu for the same pattern.
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
         [safeThis = juce::Component::SafePointer<NodeComponent> (this), inputPortIndex] (int result)
         {
             if (safeThis == nullptr || result != 1)

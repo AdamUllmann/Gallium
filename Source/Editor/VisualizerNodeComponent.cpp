@@ -618,12 +618,14 @@ void VisualizerNodeComponent::ResizeGrip::paint (juce::Graphics& g)
             g.fillEllipse (b.getRight() - 4.6f - (float) j * 4.0f, b.getBottom() - 4.6f - (float) (i - j) * 4.0f, 2.2f, 2.2f);
 }
 
+// The drag is measured in the node's own coordinates, which stay put while
+// it resizes (this grip moves with its corner), so the corner follows the
+// mouse whatever the canvas zoom and interface size.
 void VisualizerNodeComponent::ResizeGrip::mouseDown (const juce::MouseEvent& e)
 {
-    dragStartScreenPos = e.getScreenPosition();
-
     if (auto* owner = getParentComponent())
     {
+        dragStart = owner->getLocalPoint (nullptr, e.getScreenPosition());
         startWidth = owner->getWidth();
         startHeight = owner->getHeight();
     }
@@ -631,7 +633,11 @@ void VisualizerNodeComponent::ResizeGrip::mouseDown (const juce::MouseEvent& e)
 
 void VisualizerNodeComponent::ResizeGrip::mouseDrag (const juce::MouseEvent& e)
 {
-    const auto delta = e.getScreenPosition() - dragStartScreenPos;
+    auto* owner = getParentComponent();
+    if (owner == nullptr)
+        return;
+
+    const auto delta = owner->getLocalPoint (nullptr, e.getScreenPosition()) - dragStart;
 
     if (onResize)
         onResize (startWidth + delta.x, startHeight + delta.y);

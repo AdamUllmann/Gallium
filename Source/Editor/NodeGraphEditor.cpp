@@ -1,4 +1,5 @@
 #include "NodeGraphEditor.h"
+#include "MenuPlacement.h"
 #include "Settings.h"
 #include "Skin.h"
 #include "../Graph/NodeTypes.h"
@@ -339,7 +340,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     // menu is still open -- the callback can fire well after this function
     // returns, so `this` (and therefore `canvas`) might not exist anymore.
     menu.showMenuAsync (
-        juce::PopupMenu::Options().withTargetScreenArea (juce::Rectangle<int> (globalPos.x, globalPos.y, 1, 1)),
+        gallium::editor::menuAt (*this, globalPos),
         [safeThis = juce::Component::SafePointer<NodeGraphEditor> (this), types, worldPos, savedIds] (int result)
         {
             if (safeThis == nullptr || result <= 0)

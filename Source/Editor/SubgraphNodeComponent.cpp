@@ -1,4 +1,5 @@
 #include "SubgraphNodeComponent.h"
+#include "MenuPlacement.h"
 #include "NodeGraphCanvas.h"
 #include "Skin.h"
 #include "../Graph/Project.h"
@@ -83,7 +84,7 @@ void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
 
         juce::PopupMenu menu;
         menu.addItem (1, "Unassign from Macro");
-        menu.showMenuAsync (juce::PopupMenu::Options(),
+        menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
             [safeThis = juce::Component::SafePointer<MacroPortKnob> (this)] (int result)
             {
                 if (safeThis == nullptr || result != 1)

@@ -1,4 +1,5 @@
 #include "NodeGraphCanvas.h"
+#include "MenuPlacement.h"
 #include "../Nodes/MidiInNode.h"
 #include "Skin.h"
 #include "Settings.h"
@@ -126,10 +127,9 @@ private:
         menu.addSeparator();
         menu.addItem (1000, "Delete Voice Box (keeps its nodes)");
 
-        // At the mouse: the canvas is zoomed by a transform, which throws
-        // off placing a menu against this component.
-        const auto mouse = juce::Desktop::getMousePosition();
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ mouse.x, mouse.y, 1, 1 }),
+        // At the mouse, at the interface size: the canvas is zoomed by a
+        // transform, which throws off placing a menu against this component.
+        menu.showMenuAsync (gallium::editor::menuAtMouse (canvas),
             [safe = juce::Component::SafePointer<NodeGraphCanvas> (&canvas), boxId = id] (int result)
             {
                 if (safe == nullptr || result <= 0)
@@ -301,7 +301,7 @@ void NodeGraphCanvas::midiSocketClicked (NodeComponent& source, int inputPortInd
     menu.addItem (1000, midiIns.empty() ? "Add a MIDI In and connect it" : "Add another MIDI In and connect it");
 
     const auto targetId = target->id;
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
         [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), targetId, inputPortIndex, midiIns] (int result)
         {
             if (safeThis == nullptr || result == 0)

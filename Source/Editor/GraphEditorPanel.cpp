@@ -1,4 +1,5 @@
 #include "GraphEditorPanel.h"
+#include "MenuPlacement.h"
 #include "Skin.h"
 #include "../Graph/GraphText.h"
 #include "../Graph/GraphState.h"
@@ -933,7 +934,7 @@ void GraphEditorPanel::showGraphMenu (const gallium::GraphPath& path, juce::Poin
     if (original.isNotEmpty())
         menu.addItem (6, "Use This Graph Everywhere \"" + project.getLibrary().find (original)->name + "\" Is Used...");
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ screenPos.x, screenPos.y, 1, 1 }),
+    menu.showMenuAsync (gallium::editor::menuAt (*this, screenPos),
         [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path, original] (int result)
         {
             if (safeThis == nullptr)
@@ -975,7 +976,7 @@ void GraphEditorPanel::showSavedGraphMenu (const juce::String& definitionId, juc
     }
     menu.addSubMenu ("Replace Every Use With", replaceWith, ! unused && ! others.empty());
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ screenPos.x, screenPos.y, 1, 1 }),
+    menu.showMenuAsync (gallium::editor::menuAt (*this, screenPos),
         [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), definitionId, others] (int result)
         {
             if (safeThis == nullptr)

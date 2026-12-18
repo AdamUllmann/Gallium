@@ -4,11 +4,16 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
     : AudioProcessorEditor (&p), processor (p),
       graphEditorPanel (p.project, [&p] { p.notifyGraphChanged(); }, p.macroParameterPool)
 {
-    addAndMakeVisible (graphEditorPanel);
+    scaled.getProperties().set ("interfaceScaleRoot", true);
+    addAndMakeVisible (scaled);
+    scaled.addAndMakeVisible (graphEditorPanel);
 
     setResizable (true, true);
-    setResizeLimits (640, 460, 2400, 1600);
-    setSize (1140, 720); // wider than before: room for the graph explorer on the left
+    interfaceScale = settings->get().interfaceScale;
+    setResizeLimits (juce::roundToInt (minWidth * interfaceScale), juce::roundToInt (minHeight * interfaceScale),
+                     juce::roundToInt (maxWidth * interfaceScale), juce::roundToInt (maxHeight * interfaceScale));
+    const auto size = windowSizeFor ({ 1140.0, 720.0 }); // room for the graph explorer on the left
+    setSize (size.x, size.y);
 
     skins->addChangeListener (this);
     settings->addChangeListener (this);
@@ -22,7 +27,7 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
     observeForUndo (false); // picks up anything changed while the window was closed
     startTimerHz (5);
 
-    addChildComponent (unopenedNotice);
+    scaled.addChildComponent (unopenedNotice);
     showUnopenedNotice();
 }
 
@@ -52,7 +57,7 @@ void GalliumAudioProcessorEditor::updateTooltipWindow()
     if (! settings->get().showTooltips)
         tooltipWindow.reset();
     else if (tooltipWindow == nullptr)
-        tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 700);
+        tooltipWindow = std::make_unique<juce::TooltipWindow> (&scaled, 700); // at the interface size
 }
 
 namespace
@@ -98,6 +103,7 @@ void GalliumAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaste
     if (source == &settings.get())
     {
         updateTooltipWindow();
+        applyInterfaceScale();
         return;
     }
 
@@ -115,8 +121,47 @@ void GalliumAudioProcessorEditor::paint (juce::Graphics& g)
 
 void GalliumAudioProcessorEditor::resized()
 {
-    graphEditorPanel.setBounds (getLocalBounds().reduced (16));
-    unopenedNotice.setBounds (getLocalBounds());
+    scaled.setTransform (juce::AffineTransform::scale ((float) interfaceScale));
+    scaled.setBounds (0, 0, (int) std::ceil (getWidth() / interfaceScale), (int) std::ceil (getHeight() / interfaceScale));
+    graphEditorPanel.setBounds (scaled.getLocalBounds().reduced (16));
+    unopenedNotice.setBounds (scaled.getLocalBounds());
+}
+
+// -- Interface size -----------------------------------------------------------
+
+juce::Point<int> GalliumAudioProcessorEditor::windowSizeFor (juce::Point<double> unscaledSize) const
+{
+    // As big as asked, but within the screen the window is on (or the main
+    // one, before it's shown): a big size on a small screen fits instead.
+    auto width = unscaledSize.x * interfaceScale, height = unscaledSize.y * interfaceScale;
+
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    const auto* display = isShowing() ? displays.getDisplayForRect (getScreenBounds()) : displays.getPrimaryDisplay();
+    if (display != nullptr)
+    {
+        const auto area = display->userArea.toDouble() * 0.95;
+        width = juce::jmin (width, area.getWidth());
+        height = juce::jmin (height, area.getHeight());
+    }
+
+    return { juce::jmax (juce::roundToInt (minWidth * interfaceScale), juce::roundToInt (width)),
+             juce::jmax (juce::roundToInt (minHeight * interfaceScale), juce::roundToInt (height)) };
+}
+
+void GalliumAudioProcessorEditor::applyInterfaceScale()
+{
+    const auto wanted = settings->get().interfaceScale;
+    if (wanted == interfaceScale)
+        return;
+
+    // The same layout, bigger or smaller: the window scales with it.
+    const juce::Point<double> unscaled (getWidth() / interfaceScale, getHeight() / interfaceScale);
+    interfaceScale = wanted;
+    setResizeLimits (juce::roundToInt (minWidth * interfaceScale), juce::roundToInt (minHeight * interfaceScale),
+                     juce::roundToInt (maxWidth * interfaceScale), juce::roundToInt (maxHeight * interfaceScale));
+    const auto size = windowSizeFor (unscaled);
+    setSize (size.x, size.y);
+    resized(); // even if the host kept the window's size
 }
 
 // -- Undo ---------------------------------------------------------------------------

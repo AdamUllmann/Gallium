@@ -134,8 +134,19 @@ public:
     AppearancePage (SettingsPanel& p, std::function<void()>& onNewSkin, std::function<void()>& onInstallSkin)
         : Page (p, "Appearance")
     {
-        for (auto* l : { &skinLabel, &cableLabel, &thicknessLabel })
+        for (auto* l : { &skinLabel, &sizeLabel, &cableLabel, &thicknessLabel })
             addLabel (*l);
+
+        for (auto scale : settings::interfaceScales)
+            sizeBox.addItem (percent (scale), sizeBox.getNumItems() + 1);
+        sizeBox.setTooltip ("How big Gallium's window and everything in it is drawn");
+        sizeBox.onChange = [this]
+        {
+            const int index = sizeBox.getSelectedId() - 1;
+            if (juce::isPositiveAndBelow (index, (int) std::size (settings::interfaceScales)))
+                set ([v = settings::interfaceScales[index]] (auto& s) { s.interfaceScale = v; });
+        };
+        addAndMakeVisible (sizeBox);
 
         skinBox.onChange = [this]
         {
@@ -215,6 +226,9 @@ public:
         skinBox.setSelectedId (skinIds.indexOf (skinManager().getActiveId()) + 1, juce::dontSendNotification);
         editButton.setEnabled (! skinManager().isActiveBuiltIn());
 
+        for (int i = 0; i < (int) std::size (settings::interfaceScales); ++i)
+            if (settings::interfaceScales[i] == s.interfaceScale)
+                sizeBox.setSelectedId (i + 1, juce::dontSendNotification);
         cableBox.setSelectedId ((int) s.cableActivity + 1, juce::dontSendNotification);
         thicknessSlider.setValue (s.cableThickness, juce::dontSendNotification);
         tooltipsToggle.setToggleState (s.showTooltips, juce::dontSendNotification);
@@ -238,6 +252,8 @@ public:
             }
         }
         rows.gap (6);
+        rows.labelled (sizeLabel, sizeBox, 120);
+        rows.gap (6);
         rows.labelled (cableLabel, cableBox, 260);
         rows.labelled (thicknessLabel, thicknessSlider, 0);
         rows.gap (6);
@@ -249,14 +265,15 @@ public:
     juce::String resetTooltip() const override { return "Put this tab's settings back to their defaults. Your skin stays as it is"; }
     void reset (settings::Settings& s, const settings::Settings& d) override
     {
+        s.interfaceScale = d.interfaceScale;
         s.cableActivity = d.cableActivity;
         s.cableThickness = d.cableThickness;
         s.showTooltips = d.showTooltips;
     }
 
 private:
-    juce::Label skinLabel { {}, "Skin" }, cableLabel { {}, "Cables with a signal" }, thicknessLabel { {}, "Cable thickness" };
-    juce::ComboBox skinBox, cableBox;
+    juce::Label skinLabel { {}, "Skin" }, sizeLabel { {}, "Interface size" }, cableLabel { {}, "Cables with a signal" }, thicknessLabel { {}, "Cable thickness" };
+    juce::ComboBox skinBox, sizeBox, cableBox;
     juce::StringArray skinIds; // skinBox item id - 1 -> skin id
     juce::TextButton duplicateButton { "Duplicate..." }, editButton { "Edit file" },
                      installButton { "Install..." }, folderButton { "Open folder" };

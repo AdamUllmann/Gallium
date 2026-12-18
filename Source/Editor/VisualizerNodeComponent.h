@@ -132,7 +132,7 @@ private:
         void mouseDrag (const juce::MouseEvent& e) override;
 
     private:
-        juce::Point<int> dragStartScreenPos;
+        juce::Point<int> dragStart;
         int startWidth = 0;
         int startHeight = 0;
     };

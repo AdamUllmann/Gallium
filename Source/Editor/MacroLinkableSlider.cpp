@@ -1,4 +1,5 @@
 #include "MacroLinkableSlider.h"
+#include "MenuPlacement.h"
 
 #include <cmath>
 
@@ -180,7 +181,7 @@ void MacroLinkableSlider::showUnassignMenu()
 
     // SafePointer guards against this slider (its node deleted, the graph
     // refreshed) being destroyed while the async menu is still open.
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
         [safeThis = juce::Component::SafePointer<MacroLinkableSlider> (this)] (int result)
         {
             if (safeThis == nullptr || result != 1)

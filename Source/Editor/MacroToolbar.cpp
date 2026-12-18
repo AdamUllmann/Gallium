@@ -1,4 +1,5 @@
 #include "MacroToolbar.h"
+#include "MenuPlacement.h"
 #include "Skin.h"
 
 namespace gallium::editor
@@ -239,7 +240,7 @@ void MacroToolbar::showColourPicker (gallium::Macro& macro, MacroWidget& widget)
     // this function returns, and neither the macro nor its widget is
     // guaranteed to still exist by then (the macro could be deleted, or
     // this whole toolbar rebuilt, while the menu is still open).
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
         [safeThis = juce::Component::SafePointer<MacroToolbar> (this), macroId = macro.id,
          safeWidget = juce::Component::SafePointer<MacroWidget> (&widget)] (int result)
         {

@@ -670,6 +670,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | Setting | Default | What it does |
 |---|---|---|
 | **Skin** | Dark | How Gallium looks; see [Skins](#skins). |
+| **Interface size** | 100% | How big Gallium's window and everything in it are drawn, from 75% to 200%. The window grows or shrinks with it, up to the size of your screen. |
 | **Cables with a signal** | Light up and show it moving | Cables light up and meter their level (see [Building a patch](#building-a-patch)). **Light up** keeps the glow and meter colours without the travelling dots; **Stay the same** draws every cable alike. |
 | **Cable thickness** | 100% | How thick cables are drawn, from 50% to 300% of the skin's own cable width. |
 | **Show tooltips** | On | Shows a short explanation when you hover over a control. |

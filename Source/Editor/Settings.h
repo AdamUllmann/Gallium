@@ -29,6 +29,7 @@ struct Settings
 
     // -- Appearance ----------------------------------------------------------
     juce::String skin { "builtin:Dark" };     // see SkinManager for the id format
+    double interfaceScale = 1.0;              // one of interfaceScales: how big the whole window and everything in it is drawn
     CableActivity cableActivity = CableActivity::flow; // cables carrying a signal light up (and show it moving)
     double cableThickness = 1.0;              // 0.5 - 3.0: cable width, relative to the skin's shape.cableWidth (1.0)
     bool showTooltips = true;
@@ -48,6 +49,10 @@ struct Settings
 
 /** Ranges for the numeric settings, shared by the settings panel and loading. */
 inline constexpr double minZoomSpeed = 0.25, maxZoomSpeed = 3.0;
+inline constexpr double interfaceScales[] { 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0 };
+
+/** The closest of interfaceScales to `scale`. */
+double nearestInterfaceScale (double scale);
 inline constexpr double minCableThickness = 0.5, maxCableThickness = 3.0;
 
 /** How long a zoom takes to settle at 100% smoothness. 50% is about how

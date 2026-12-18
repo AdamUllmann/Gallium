@@ -46,6 +46,13 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void updateTooltipWindow();
 
+    // The interface size (Settings > Appearance): everything is drawn in
+    // `scaled`, at that scale, and the window is that much bigger. Only
+    // the window's own size is in real pixels.
+    void applyInterfaceScale();
+    static constexpr int minWidth = 640, minHeight = 460, maxWidth = 2400, maxHeight = 1600; // at 100%
+    juce::Point<int> windowSizeFor (juce::Point<double> unscaledSize) const;
+
     // Undo recording: a few times a second, hand the project's current
     // state to the processor's UndoHistory -- except mid-gesture, so a
     // whole drag is one step.
@@ -71,6 +78,11 @@ private:
     // before any component is created, and outlive them all.
     juce::SharedResourcePointer<gallium::skin::SkinManager> skins;
     juce::SharedResourcePointer<gallium::settings::SettingsManager> settings;
+
+    // Holds everything else, drawn at the interface size. Menus are attached
+    // to it to be drawn at that size too (see Editor/MenuPlacement.h).
+    juce::Component scaled;
+    double interfaceScale = 1.0;
 
     gallium::editor::GraphEditorPanel graphEditorPanel;
 

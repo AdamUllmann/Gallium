@@ -20,6 +20,15 @@ namespace
     }
 }
 
+double nearestInterfaceScale (double scale)
+{
+    double best = 1.0;
+    for (auto s : interfaceScales)
+        if (std::abs (s - scale) < std::abs (best - scale))
+            best = s;
+    return best;
+}
+
 juce::StringArray zoomCurveNames()    { return { "Ease out", "Linear", "Ease in and out" }; }
 juce::StringArray scrollActionNames() { return { "Zooms", "Pans (Ctrl/Cmd + scroll zooms)" }; }
 juce::StringArray cableActivityNames() { return { "Light up and show it moving", "Light up", "Stay the same" }; }
@@ -60,6 +69,7 @@ void SettingsManager::load()
     auto& f = *file;
 
     current.skin           = f.getValue ("skin", d.skin);
+    current.interfaceScale = nearestInterfaceScale (f.getDoubleValue ("interfaceScale", d.interfaceScale));
     current.showTooltips   = f.getBoolValue ("showTooltips", d.showTooltips);
     current.scrollAction   = readChoice (f, "scrollAction", scrollActionKeys, d.scrollAction);
     current.zoomSpeed      = juce::jlimit (minZoomSpeed, maxZoomSpeed, f.getDoubleValue ("zoomSpeed", d.zoomSpeed));
@@ -77,6 +87,7 @@ void SettingsManager::save()
 {
     auto& f = *file;
     f.setValue ("skin", current.skin);
+    f.setValue ("interfaceScale", current.interfaceScale);
     f.setValue ("showTooltips", current.showTooltips);
     f.setValue ("scrollAction", scrollActionKeys[(int) current.scrollAction]);
     f.setValue ("zoomSpeed", current.zoomSpeed);
@@ -96,6 +107,7 @@ void SettingsManager::update (const std::function<void (Settings&)>& edit)
 {
     auto next = current;
     edit (next);
+    next.interfaceScale = nearestInterfaceScale (next.interfaceScale);
     next.zoomSpeed = juce::jlimit (minZoomSpeed, maxZoomSpeed, next.zoomSpeed);
     next.zoomSmoothness = juce::jlimit (0.0, 1.0, next.zoomSmoothness);
     next.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, next.cableThickness);

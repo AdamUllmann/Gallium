@@ -70,6 +70,7 @@ set(GALLIUM_SOURCES
         Editor/SettingsPanel.h
         Editor/AppInfo.cpp
         Editor/AppInfo.h
+        Editor/MenuPlacement.h
         Editor/Skin.cpp
         Editor/Skin.h
         Editor/SkinManager.cpp
