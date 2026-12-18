@@ -19,6 +19,9 @@ release workflow puts that version's section on the release page.
   backed up to Documents/Gallium/Autosave, where Load can open it.
 - Files: choose other folders for your patches, skins and backups, and
   move your files there.
+- Patches open with the whole graph in view, and the canvas has zoom
+  controls at the bottom right: zoom out and in, the zoom (click for
+  100%), and Fit (or press F).
 - Fixed: the Visualizer's resize corner didn't follow the mouse while the
   canvas was zoomed.
 

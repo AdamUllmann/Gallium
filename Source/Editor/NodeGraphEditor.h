@@ -87,6 +87,15 @@ public:
     ViewState getViewState() const noexcept { return { targetZoom, targetOrigin }; }
     void setViewState (const ViewState& state);
 
+    /** Zooms and pans so everything on the canvas is in view (never above
+        100%): the F key and the Fit button. */
+    void fitToContent();
+
+    /** Fits now and whenever this is resized, until the view is first
+        panned or zoomed: for a graph shown for the first time, which has no
+        view of its own to go back to. */
+    void fitWhenShown();
+
     /** Rebuilds node components from the graph's current node list -- call after a wholesale graph replacement (e.g. GraphEditorPanel after a text-mode save). Message-thread only. */
     void refreshFromGraph();
 
@@ -116,10 +125,24 @@ private:
     void applyTransform();
     void showAddNodeMenu (juce::Point<float> screenPos);
 
+    /** Jumps to `zoom`, keeping the world point at the view's centre where it is. */
+    void zoomAroundCentre (float zoom);
+
+    // Bottom right: zoom out, the zoom (click: 100%), zoom in, and Fit.
+    struct ZoomControls : juce::Component
+    {
+        ZoomControls();
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        juce::TextButton zoomOut { juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) }, percent, zoomIn { "+" }, fit { "Fit" };
+    };
+    ZoomControls zoomControls;
+    bool fitPending = false;
+
     /** This component's own local ("screen") coordinates -> world coordinates, using the *target* transform -- same convention showAddNodeMenu() already used inline before this was pulled out as its own helper. */
     juce::Point<float> screenToWorld (juce::Point<float> screenPos) const;
 
-    static constexpr float minZoom = 0.25f;
+    static constexpr float minZoom = 0.15f;
     static constexpr float maxZoom = 3.0f;
     static constexpr float zoomSensitivity = 2.5f; // zoom per wheel notch at 100% zoom speed: higher = more
     static constexpr float wheelPanDistance = 600.0f; // screen px panned per unit of wheel delta, when the wheel pans

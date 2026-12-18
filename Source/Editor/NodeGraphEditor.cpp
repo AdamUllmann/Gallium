@@ -38,6 +38,87 @@ NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::funct
     // grabbed explicitly in mouseDown() below, since JUCE doesn't hand a
     // component keyboard focus just for being clicked on unless it asks.
     setWantsKeyboardFocus (true);
+
+    zoomControls.zoomOut.onClick = [this] { zoomAroundCentre (targetZoom / 1.25f); };
+    zoomControls.zoomIn.onClick = [this] { zoomAroundCentre (targetZoom * 1.25f); };
+    zoomControls.percent.onClick = [this] { zoomAroundCentre (1.0f); };
+    zoomControls.fit.onClick = [this] { fitToContent(); };
+    addAndMakeVisible (zoomControls); // after the canvas: on top of it, and not zoomed with it
+}
+
+// -- Zoom controls ------------------------------------------------------------
+
+NodeGraphEditor::ZoomControls::ZoomControls()
+{
+    zoomOut.setTooltip ("Zoom out");
+    zoomIn.setTooltip ("Zoom in");
+    percent.setTooltip ("The zoom. Click for 100%");
+    fit.setTooltip ("Fit the whole graph in view (F)");
+    for (auto* b : { &zoomOut, &percent, &zoomIn, &fit })
+    {
+        b->getProperties().set ("skinRole", "toolbar");
+        b->setWantsKeyboardFocus (false);
+        addAndMakeVisible (*b);
+    }
+}
+
+void NodeGraphEditor::ZoomControls::paint (juce::Graphics& g)
+{
+    const auto& s = gallium::skin::get();
+    const auto r = getLocalBounds().toFloat().reduced (0.5f);
+    const float corner = juce::jmin (s.shape.controlCorner + 2.0f, r.getHeight() / 2.0f);
+    g.setColour (s.colours.dialog.withAlpha (0.92f));
+    g.fillRoundedRectangle (r, corner);
+    g.setColour (s.colours.menuBorder);
+    g.drawRoundedRectangle (r, corner, 1.0f);
+}
+
+void NodeGraphEditor::ZoomControls::resized()
+{
+    auto r = getLocalBounds().reduced (3);
+    zoomOut.setBounds (r.removeFromLeft (26));
+    percent.setBounds (r.removeFromLeft (52));
+    zoomIn.setBounds (r.removeFromLeft (26));
+    r.removeFromLeft (2);
+    fit.setBounds (r);
+}
+
+void NodeGraphEditor::zoomAroundCentre (float zoom)
+{
+    fitPending = false;
+    const auto centre = getLocalBounds().getCentre().toFloat();
+    const auto world = screenToWorld (centre);
+    freezeZoom();
+    currentZoom = targetZoom = juce::jlimit (minZoom, maxZoom, zoom);
+    currentOrigin = targetOrigin = world - centre / currentZoom;
+    applyTransform();
+}
+
+void NodeGraphEditor::fitWhenShown()
+{
+    fitPending = true;
+    if (! getLocalBounds().isEmpty())
+        resized();
+}
+
+void NodeGraphEditor::fitToContent()
+{
+    const auto content = canvas.getContentBounds();
+    const auto view = getLocalBounds().toFloat();
+    if (content.isEmpty() || view.isEmpty())
+        return;
+
+    // A margin all round, and room for the zoom controls at the bottom.
+    constexpr float margin = 48.0f;
+    const auto room = view.withTrimmedBottom (28.0f).reduced (margin);
+    const float zoom = juce::jlimit (minZoom, 1.0f,
+                                     juce::jmin (room.getWidth() / content.getWidth(),
+                                                 room.getHeight() / content.getHeight()));
+
+    freezeZoom();
+    currentZoom = targetZoom = zoom;
+    currentOrigin = targetOrigin = content.getCentre() - room.getCentre() / zoom;
+    applyTransform();
 }
 
 void NodeGraphEditor::refreshFromGraph()
@@ -47,6 +128,7 @@ void NodeGraphEditor::refreshFromGraph()
 
 void NodeGraphEditor::setViewState (const ViewState& state)
 {
+    fitPending = false;
     freezeZoom();
     currentZoom = targetZoom = juce::jlimit (minZoom, maxZoom, state.zoom);
     currentOrigin = targetOrigin = state.origin;
@@ -78,10 +160,18 @@ void NodeGraphEditor::resized()
     // canvas's bounds are fixed (see the constructor) and don't depend on
     // this viewport's size -- only the transform does.
     applyTransform();
+
+    zoomControls.setBounds (getLocalBounds().removeFromBottom (40).removeFromRight (180).reduced (10, 6));
+
+    // Until you first pan or zoom, the view keeps the graph framed as the
+    // window settles into its size (it's laid out more than once).
+    if (fitPending && ! getLocalBounds().isEmpty())
+        fitToContent();
 }
 
 void NodeGraphEditor::mouseDown (const juce::MouseEvent& e)
 {
+    fitPending = false;
     grabKeyboardFocus(); // so a subsequent Ctrl+C/Ctrl+V (see keyPressed()) actually reaches this component
 
     if (e.mods.isPopupMenu())
@@ -160,6 +250,7 @@ void NodeGraphEditor::mouseUp (const juce::MouseEvent&)
 
 void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
+    fitPending = false;
     const auto& prefs = gallium::settings::get();
 
     if (prefs.scrollAction == gallium::settings::ScrollAction::pan && ! e.mods.isCommandDown())
@@ -216,6 +307,12 @@ bool NodeGraphEditor::keyPressed (const juce::KeyPress& key)
 {
     // Linux reports Ctrl+C as 'c', other systems as 'C'.
     const int code = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode());
+
+    if (! key.getModifiers().isAnyModifierKeyDown() && code == 'F')
+    {
+        fitToContent();
+        return true;
+    }
 
     if (key.getModifiers().isCommandDown() && code == 'C')
     {
@@ -443,6 +540,7 @@ void NodeGraphEditor::applyTransform()
     canvas.setTransform (juce::AffineTransform::scale (currentZoom)
                               .translated (-currentOrigin.x * currentZoom, -currentOrigin.y * currentZoom));
     canvas.repaint();
+    zoomControls.percent.setButtonText (juce::String (juce::roundToInt (currentZoom * 100.0f)) + "%");
 }
 
 } // namespace gallium::editor

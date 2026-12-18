@@ -1159,6 +1159,19 @@ void NodeGraphCanvas::updateMarqueeSelect (juce::Rectangle<float> worldRect)
     syncSelectionVisuals();
 }
 
+juce::Rectangle<float> NodeGraphCanvas::getContentBounds() const
+{
+    // The canvas sits at the world origin, so its children's bounds are
+    // world coordinates.
+    juce::Rectangle<int> area;
+    auto include = [&area] (juce::Rectangle<int> r) { area = area.isEmpty() ? r : area.getUnion (r); };
+    for (auto& node : nodeComponents)
+        include (node->getBounds());
+    for (const auto& box : graph.voiceBoxes)
+        include (box.bounds.toNearestInt());
+    return area.toFloat();
+}
+
 void NodeGraphCanvas::copySelectedToClipboard() const
 {
     if (selectedNodes.empty())

@@ -130,6 +130,10 @@ public:
     /** No-op if nothing is currently selected. */
     void copySelectedToClipboard() const;
 
+    /** Everything on the canvas -- nodes and voice boxes -- in world
+        coordinates; empty when there's nothing. For framing the view. */
+    juce::Rectangle<float> getContentBounds() const;
+
     /**
         worldPos is where the pasted group's own centre lands, and it
         lands already selected, ready to drag into place. Doesn't

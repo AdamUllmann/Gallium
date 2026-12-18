@@ -308,8 +308,12 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     addAndMakeVisible (*macroToolbar);
     addAndMakeVisible (*nodeEditor);
 
+    // Back where you left this graph, or -- the first time it's shown --
+    // with all of it in view.
     if (auto it = viewStates.find (currentPath.joinIntoString ("/")); it != viewStates.end())
         nodeEditor->setViewState (it->second);
+    else
+        nodeEditor->fitWhenShown();
 
     breadcrumb->update();
     explorer.setCurrentPath (currentPath);

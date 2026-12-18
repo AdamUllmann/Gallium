@@ -54,7 +54,7 @@ Oscillator and an Envelope, wired into Audio Out (see
 | Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
 | Delete a node | Click the **x** on its title bar and confirm. |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS). |
-| Pan / zoom | Drag empty canvas / scroll the mouse wheel. |
+| Pan / zoom | Drag empty canvas / scroll the mouse wheel. The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. |
 
 Undo covers every change to the patch: nodes added, moved or deleted, cables,
 knobs and settings, macros, waveforms, voice boxes, edits inside subgraphs, and
