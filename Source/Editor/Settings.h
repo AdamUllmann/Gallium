@@ -25,21 +25,23 @@ enum class CableActivity { flow, light, off };
 
 struct Settings
 {
+    // Grouped as the Settings window's tabs are (SettingsPanel.cpp).
+
     // -- Appearance ----------------------------------------------------------
     juce::String skin { "builtin:Dark" };     // see SkinManager for the id format
+    CableActivity cableActivity = CableActivity::flow; // cables carrying a signal light up (and show it moving)
+    double cableThickness = 1.0;              // 0.5 - 3.0: cable width, relative to the skin's shape.cableWidth (1.0)
     bool showTooltips = true;
 
-    // -- Canvas ----------------------------------------------------------------
+    // -- Navigation ------------------------------------------------------------
     ScrollAction scrollAction = ScrollAction::zoom; // pan: the wheel pans, Ctrl/Cmd + wheel zooms
     double zoomSpeed = 1.0;                   // 0.25 - 3.0: how far one scroll step zooms, relative to the original speed (1.0)
     double zoomSmoothness = 0.75;             // 0 - 1: 0 jumps straight to the new zoom; 1 settles over 0.6 s
     ZoomCurve zoomCurve = ZoomCurve::easeInOut; // how the zoom moves toward where you've scrolled to
     bool invertZoom = false;
-    bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
-    CableActivity cableActivity = CableActivity::flow; // cables carrying a signal light up (and show it moving)
-    double cableThickness = 1.0;              // 0.5 - 3.0: cable width, relative to the skin's shape.cableWidth (1.0)
 
     // -- Editing ---------------------------------------------------------------
+    bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
     bool confirmDeletes = true;               // ask before deleting a node or a macro
     bool showExplorer = true;                 // the graph explorer starts open
 };
@@ -73,9 +75,6 @@ public:
 
     /** Changes settings: `edit` receives a copy to modify; it's then saved and announced. */
     void update (const std::function<void (Settings&)>& edit);
-
-    /** Back to the defaults, keeping the chosen skin. */
-    void resetToDefaults();
 
     juce::File getFile() const;
 

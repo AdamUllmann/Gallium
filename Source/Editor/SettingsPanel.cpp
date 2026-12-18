@@ -1,91 +1,159 @@
 #include "SettingsPanel.h"
 #include "Skin.h"
+#include "../Graph/PatchLibrary.h"
 
 namespace gallium::editor
 {
 
 namespace
 {
-    constexpr int labelWidth = 170;
+    constexpr int labelWidth = 160;
     constexpr int rowGap = 8;
-    constexpr int sectionHeight = 30;
+    constexpr int tabListWidth = 150;
+    constexpr int tabHeight = 30;
+
+    // The tab the panel opens on: the one last shown, in any Gallium window,
+    // for as long as the host keeps Gallium loaded.
+    int lastTab = 0;
 
     juce::String percent (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; }
     double fromPercent (const juce::String& text) { return text.retainCharacters ("0123456789.").getDoubleValue() / 100.0; }
+
+    void stylePercentSlider (juce::Slider& slider)
+    {
+        slider.setSliderStyle (juce::Slider::LinearHorizontal);
+        slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
+        slider.textFromValueFunction = [] (double v) { return percent (v); };
+        slider.valueFromTextFunction = [] (const juce::String& t) { return fromPercent (t); };
+    }
+
+    /** A path as people know it: ~/... on macOS and Linux. */
+    juce::String displayPath (const juce::File& file)
+    {
+        auto path = file.getFullPathName();
+       #if ! JUCE_WINDOWS
+        const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName();
+        if (path.startsWith (home + "/"))
+            path = "~" + path.substring (home.length());
+       #endif
+        return path;
+    }
 }
 
 //==============================================================================
-class SettingsPanel::Content : public juce::Component
+/**
+    One tab's contents. layout() places its controls top to bottom and says
+    how tall it is; the panel scrolls it when the window is too short.
+*/
+class SettingsPanel::Page : public juce::Component
 {
 public:
-    explicit Content (SettingsPanel& ownerPanel) : owner (ownerPanel)
+    Page (SettingsPanel& ownerPanel, juce::String tabName) : owner (ownerPanel), name (std::move (tabName)) {}
+
+    const juce::String name;
+
+    /** Re-reads every control from the current settings. */
+    virtual void refresh() = 0;
+
+    /** Places the controls (when `apply`) and returns the height they need. */
+    virtual int layout (bool apply) = 0;
+
+    /** Whether this tab has a Reset button, and what it puts back. */
+    virtual bool hasReset() const { return false; }
+    virtual juce::String resetTooltip() const { return "Put this tab's settings back to their defaults"; }
+    virtual void reset (settings::Settings&, const settings::Settings& /*defaults*/) {}
+
+    int getIdealHeight() { return layout (false); }
+    void resized() override { layout (true); }
+
+protected:
+    settings::SettingsManager& settingsManager() { return *owner.settings; }
+    skin::SkinManager& skinManager() { return *owner.skins; }
+    const settings::Settings& current() { return owner.settings->get(); }
+
+    /** Changes a setting, unless the change came from refresh() itself. */
+    void set (const std::function<void (settings::Settings&)>& edit)
     {
-        for (auto* l : { &skinLabel, &scrollLabel, &speedLabel, &smoothLabel, &curveLabel, &cableLabel, &thicknessLabel })
+        if (! refreshing)
+            owner.settings->update (edit);
+    }
+
+    /** Lays controls out in rows, top to bottom. */
+    struct Rows
+    {
+        Page& page;
+        bool apply;
+        int y = 0;
+
+        juce::Rectangle<int> row (int height)
         {
-            l->setFont (juce::Font (juce::FontOptions (13.5f)));
-            addAndMakeVisible (*l);
+            juce::Rectangle<int> r (0, y, page.getWidth(), height);
+            y += height + rowGap;
+            return r;
         }
 
-        // -- Appearance --------------------------------------------------------
+        void labelled (juce::Label& label, juce::Component& control, int controlWidth, int height = 24)
+        {
+            auto r = row (height);
+            if (apply)
+            {
+                label.setBounds (r.removeFromLeft (labelWidth));
+                control.setBounds (controlWidth > 0 ? r.removeFromLeft (juce::jmin (controlWidth, r.getWidth())) : r);
+            }
+        }
+
+        void toggle (juce::ToggleButton& t)
+        {
+            const auto r = row (22);
+            if (apply)
+                t.setBounds (r);
+        }
+
+        void gap (int height) { y += height; }
+    };
+
+    void addLabel (juce::Label& l)
+    {
+        l.setFont (juce::Font (juce::FontOptions (13.5f)));
+        addAndMakeVisible (l);
+    }
+
+    SettingsPanel& owner;
+    bool refreshing = false;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Page)
+};
+
+namespace
+{
+//==============================================================================
+class AppearancePage : public SettingsPanel::Page
+{
+public:
+    AppearancePage (SettingsPanel& p, std::function<void()>& onNewSkin, std::function<void()>& onInstallSkin)
+        : Page (p, "Appearance")
+    {
+        for (auto* l : { &skinLabel, &cableLabel, &thicknessLabel })
+            addLabel (*l);
+
         skinBox.onChange = [this]
         {
             const int index = skinBox.getSelectedId() - 1;
             if (! refreshing && juce::isPositiveAndBelow (index, skinIds.size()))
-                owner.skins->select (skinIds[index]);
+                skinManager().select (skinIds[index]);
         };
         addAndMakeVisible (skinBox);
 
         duplicateButton.setTooltip ("Save the current skin as a new skin file you can edit");
-        duplicateButton.onClick = [this] { if (owner.onNewSkin) owner.onNewSkin(); };
+        duplicateButton.onClick = [&onNewSkin] { if (onNewSkin) onNewSkin(); };
         editButton.setTooltip ("Open this skin's file in your text editor. Gallium updates whenever you save it");
-        editButton.onClick = [this] { owner.skins->getActiveFile().startAsProcess(); };
+        editButton.onClick = [this] { skinManager().getActiveFile().startAsProcess(); };
         installButton.setTooltip ("Add a skin file someone sent you");
-        installButton.onClick = [this] { if (owner.onInstallSkin) owner.onInstallSkin(); };
+        installButton.onClick = [&onInstallSkin] { if (onInstallSkin) onInstallSkin(); };
         folderButton.setTooltip ("Open the folder your skins are kept in");
-        folderButton.onClick = [this] { owner.skins->getSkinsFolder().startAsProcess(); };
+        folderButton.onClick = [this] { skinManager().getSkinsFolder().startAsProcess(); };
         for (auto* b : { &duplicateButton, &editButton, &installButton, &folderButton })
             addAndMakeVisible (*b);
-
-        tooltipsToggle.onClick = [this] { set ([v = tooltipsToggle.getToggleState()] (auto& s) { s.showTooltips = v; }); };
-
-        // -- Canvas ------------------------------------------------------------
-        scrollBox.addItemList (settings::scrollActionNames(), 1);
-        scrollBox.onChange = [this]
-        {
-            set ([v = scrollBox.getSelectedId() - 1] (auto& s) { s.scrollAction = (settings::ScrollAction) v; });
-        };
-        addAndMakeVisible (scrollBox);
-
-        speedSlider.setRange (settings::minZoomSpeed, settings::maxZoomSpeed, 0.05);
-        speedSlider.setSkewFactorFromMidPoint (1.0);
-        speedSlider.onValueChange = [this] { set ([v = speedSlider.getValue()] (auto& s) { s.zoomSpeed = v; }); };
-        speedSlider.setTooltip ("How far each scroll step zooms. 100% is the original speed");
-
-        smoothSlider.setRange (0.0, 1.0, 0.01);
-        smoothSlider.onValueChange = [this] { set ([v = smoothSlider.getValue()] (auto& s) { s.zoomSmoothness = v; }); };
-        smoothSlider.setTooltip ("0% jumps straight to the new zoom; 100% glides there over 0.6 seconds");
-
-        thicknessSlider.setRange (settings::minCableThickness, settings::maxCableThickness, 0.05);
-        thicknessSlider.setSkewFactorFromMidPoint (1.0);
-        thicknessSlider.onValueChange = [this] { set ([v = thicknessSlider.getValue()] (auto& s) { s.cableThickness = v; }); };
-        thicknessSlider.setTooltip ("How thick cables are drawn. 100% is the skin's own width");
-
-        for (auto* slider : { &speedSlider, &smoothSlider, &thicknessSlider })
-        {
-            slider->setSliderStyle (juce::Slider::LinearHorizontal);
-            slider->setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-            slider->textFromValueFunction = [] (double v) { return percent (v); };
-            slider->valueFromTextFunction = [] (const juce::String& t) { return fromPercent (t); };
-            addAndMakeVisible (*slider);
-        }
-
-        curveBox.addItemList (settings::zoomCurveNames(), 1);
-        curveBox.setTooltip ("How the zoom moves toward where you've scrolled (when smoothness is above 0%)");
-        curveBox.onChange = [this]
-        {
-            set ([v = curveBox.getSelectedId() - 1] (auto& s) { s.zoomCurve = (settings::ZoomCurve) v; });
-        };
-        addAndMakeVisible (curveBox);
 
         cableBox.addItemList (settings::cableActivityNames(), 1);
         cableBox.setTooltip ("What a cable does while a signal is flowing through it");
@@ -95,26 +163,26 @@ public:
         };
         addAndMakeVisible (cableBox);
 
-        invertToggle.onClick = [this] { set ([v = invertToggle.getToggleState()] (auto& s) { s.invertZoom = v; }); };
-        snapToggle.onClick = [this] { set ([v = snapToggle.getToggleState()] (auto& s) { s.snapToGrid = v; }); };
+        thicknessSlider.setRange (settings::minCableThickness, settings::maxCableThickness, 0.05);
+        thicknessSlider.setSkewFactorFromMidPoint (1.0);
+        thicknessSlider.onValueChange = [this] { set ([v = thicknessSlider.getValue()] (auto& s) { s.cableThickness = v; }); };
+        thicknessSlider.setTooltip ("How thick cables are drawn. 100% is the skin's own width");
+        stylePercentSlider (thicknessSlider);
+        addAndMakeVisible (thicknessSlider);
 
-        // -- Editing -----------------------------------------------------------
-        confirmToggle.onClick = [this] { set ([v = confirmToggle.getToggleState()] (auto& s) { s.confirmDeletes = v; }); };
-        explorerToggle.onClick = [this] { set ([v = explorerToggle.getToggleState()] (auto& s) { s.showExplorer = v; }); };
-
-        for (auto* t : { &tooltipsToggle, &invertToggle, &snapToggle, &confirmToggle, &explorerToggle })
-            addAndMakeVisible (*t);
+        tooltipsToggle.onClick = [this] { set ([v = tooltipsToggle.getToggleState()] (auto& s) { s.showTooltips = v; }); };
+        addAndMakeVisible (tooltipsToggle);
     }
 
-    void refresh()
+    void refresh() override
     {
         const juce::ScopedValueSetter<bool> guard (refreshing, true);
-        const auto& s = owner.settings->get();
+        const auto& s = current();
 
         skinBox.clear (juce::dontSendNotification);
         skinIds.clear();
         // Built-in skins, with all but the main ones in a "More skins" sub-menu, then the user's.
-        const auto entries = owner.skins->getSkins();
+        const auto entries = skinManager().getSkins();
         juce::PopupMenu more;
         skinBox.addSectionHeading ("Built-in skins");
         for (const auto& e : entries)
@@ -143,59 +211,20 @@ public:
             skinIds.add (e.id);
             skinBox.addItem (e.name, skinIds.size());
         }
-        skinBox.setSelectedId (skinIds.indexOf (owner.skins->getActiveId()) + 1, juce::dontSendNotification);
-        editButton.setEnabled (! owner.skins->isActiveBuiltIn());
+        skinBox.setSelectedId (skinIds.indexOf (skinManager().getActiveId()) + 1, juce::dontSendNotification);
+        editButton.setEnabled (! skinManager().isActiveBuiltIn());
 
-        tooltipsToggle.setToggleState (s.showTooltips, juce::dontSendNotification);
-        scrollBox.setSelectedId ((int) s.scrollAction + 1, juce::dontSendNotification);
-        speedSlider.setValue (s.zoomSpeed, juce::dontSendNotification);
-        smoothSlider.setValue (s.zoomSmoothness, juce::dontSendNotification);
-        curveBox.setSelectedId ((int) s.zoomCurve + 1, juce::dontSendNotification);
-        curveBox.setEnabled (s.zoomSmoothness > 0.0);
         cableBox.setSelectedId ((int) s.cableActivity + 1, juce::dontSendNotification);
         thicknessSlider.setValue (s.cableThickness, juce::dontSendNotification);
-        invertToggle.setToggleState (s.invertZoom, juce::dontSendNotification);
-        snapToggle.setToggleState (s.snapToGrid, juce::dontSendNotification);
-        confirmToggle.setToggleState (s.confirmDeletes, juce::dontSendNotification);
-        explorerToggle.setToggleState (s.showExplorer, juce::dontSendNotification);
+        tooltipsToggle.setToggleState (s.showTooltips, juce::dontSendNotification);
     }
 
-    int layout (bool apply)
+    int layout (bool apply) override
     {
-        int y = 0;
-        sections.clear();
-
-        auto section = [&] (const juce::String& name)
+        Rows rows { *this, apply };
+        rows.labelled (skinLabel, skinBox, 220);
         {
-            sections.push_back ({ name, y });
-            y += sectionHeight;
-        };
-        auto row = [&] (int height)
-        {
-            juce::Rectangle<int> r (0, y, getWidth(), height);
-            y += height + rowGap;
-            return r;
-        };
-        auto labelled = [&] (juce::Label& label, juce::Component& control, int controlWidth, int height = 24)
-        {
-            auto r = row (height);
-            if (apply)
-            {
-                label.setBounds (r.removeFromLeft (labelWidth));
-                control.setBounds (controlWidth > 0 ? r.removeFromLeft (juce::jmin (controlWidth, r.getWidth())) : r);
-            }
-        };
-        auto toggle = [&] (juce::ToggleButton& t)
-        {
-            const auto r = row (22);
-            if (apply)
-                t.setBounds (r);
-        };
-
-        section ("Appearance");
-        labelled (skinLabel, skinBox, 220);
-        {
-            auto r = row (24);
+            auto r = rows.row (24);
             if (apply)
             {
                 r.removeFromLeft (labelWidth);
@@ -207,72 +236,243 @@ public:
                 }
             }
         }
-        toggle (tooltipsToggle);
-
-        y += 6;
-        section ("Canvas");
-        labelled (scrollLabel, scrollBox, 260);
-        labelled (speedLabel, speedSlider, 0);
-        labelled (smoothLabel, smoothSlider, 0);
-        labelled (curveLabel, curveBox, 220);
-        labelled (cableLabel, cableBox, 260);
-        labelled (thicknessLabel, thicknessSlider, 0);
-        toggle (invertToggle);
-        toggle (snapToggle);
-
-        y += 6;
-        section ("Editing");
-        toggle (confirmToggle);
-        toggle (explorerToggle);
-
-        return y;
+        rows.gap (6);
+        rows.labelled (cableLabel, cableBox, 260);
+        rows.labelled (thicknessLabel, thicknessSlider, 0);
+        rows.gap (6);
+        rows.toggle (tooltipsToggle);
+        return rows.y;
     }
 
-    int getIdealHeight() { return layout (false); }
-    void resized() override { layout (true); }
-
-    void paint (juce::Graphics& g) override
+    bool hasReset() const override { return true; }
+    juce::String resetTooltip() const override { return "Put this tab's settings back to their defaults. Your skin stays as it is"; }
+    void reset (settings::Settings& s, const settings::Settings& d) override
     {
-        const auto& s = skin::get();
-        g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)).withExtraKerningFactor (0.08f));
-
-        for (const auto& sec : sections)
-        {
-            const auto r = juce::Rectangle<int> (0, sec.y + 6, getWidth(), sectionHeight - 12);
-            g.setColour (s.colours.textDim);
-            g.drawText (sec.name.toUpperCase(), r, juce::Justification::centredLeft);
-            g.setColour (s.colours.menuBorder);
-            g.fillRect (juce::Rectangle<int> (0, r.getBottom() + 2, getWidth(), 1));
-        }
+        s.cableActivity = d.cableActivity;
+        s.cableThickness = d.cableThickness;
+        s.showTooltips = d.showTooltips;
     }
 
 private:
-    void set (const std::function<void (settings::Settings&)>& edit)
-    {
-        if (! refreshing)
-            owner.settings->update (edit);
-    }
-
-    SettingsPanel& owner;
-    bool refreshing = false;
-
-    juce::Label skinLabel { {}, "Skin" }, scrollLabel { {}, "Scroll wheel" }, speedLabel { {}, "Zoom speed" },
-                smoothLabel { {}, "Zoom smoothness" }, curveLabel { {}, "Zoom curve" },
-                cableLabel { {}, "Cables with a signal" }, thicknessLabel { {}, "Cable thickness" };
-    juce::ComboBox skinBox, scrollBox, curveBox, cableBox;
+    juce::Label skinLabel { {}, "Skin" }, cableLabel { {}, "Cables with a signal" }, thicknessLabel { {}, "Cable thickness" };
+    juce::ComboBox skinBox, cableBox;
     juce::StringArray skinIds; // skinBox item id - 1 -> skin id
     juce::TextButton duplicateButton { "Duplicate..." }, editButton { "Edit file" },
                      installButton { "Install..." }, folderButton { "Open folder" };
-    juce::Slider speedSlider, smoothSlider, thicknessSlider;
-    juce::ToggleButton tooltipsToggle { "Show tooltips" },
-                       invertToggle { "Invert zoom direction" },
-                       snapToggle { "Snap nodes to the grid when dragging" },
+    juce::Slider thicknessSlider;
+    juce::ToggleButton tooltipsToggle { "Show tooltips" };
+};
+
+//==============================================================================
+class NavigationPage : public SettingsPanel::Page
+{
+public:
+    explicit NavigationPage (SettingsPanel& p) : Page (p, "Navigation")
+    {
+        for (auto* l : { &scrollLabel, &speedLabel, &smoothLabel, &curveLabel })
+            addLabel (*l);
+
+        scrollBox.addItemList (settings::scrollActionNames(), 1);
+        scrollBox.onChange = [this]
+        {
+            set ([v = scrollBox.getSelectedId() - 1] (auto& s) { s.scrollAction = (settings::ScrollAction) v; });
+        };
+        addAndMakeVisible (scrollBox);
+
+        speedSlider.setRange (settings::minZoomSpeed, settings::maxZoomSpeed, 0.05);
+        speedSlider.setSkewFactorFromMidPoint (1.0);
+        speedSlider.onValueChange = [this] { set ([v = speedSlider.getValue()] (auto& s) { s.zoomSpeed = v; }); };
+        speedSlider.setTooltip ("How far each scroll step zooms. 100% is the original speed");
+
+        smoothSlider.setRange (0.0, 1.0, 0.01);
+        smoothSlider.onValueChange = [this] { set ([v = smoothSlider.getValue()] (auto& s) { s.zoomSmoothness = v; }); };
+        smoothSlider.setTooltip ("0% jumps straight to the new zoom; 100% glides there over 0.6 seconds");
+
+        for (auto* slider : { &speedSlider, &smoothSlider })
+        {
+            stylePercentSlider (*slider);
+            addAndMakeVisible (*slider);
+        }
+
+        curveBox.addItemList (settings::zoomCurveNames(), 1);
+        curveBox.setTooltip ("How the zoom moves toward where you've scrolled (when smoothness is above 0%)");
+        curveBox.onChange = [this]
+        {
+            set ([v = curveBox.getSelectedId() - 1] (auto& s) { s.zoomCurve = (settings::ZoomCurve) v; });
+        };
+        addAndMakeVisible (curveBox);
+
+        invertToggle.onClick = [this] { set ([v = invertToggle.getToggleState()] (auto& s) { s.invertZoom = v; }); };
+        addAndMakeVisible (invertToggle);
+    }
+
+    void refresh() override
+    {
+        const juce::ScopedValueSetter<bool> guard (refreshing, true);
+        const auto& s = current();
+        scrollBox.setSelectedId ((int) s.scrollAction + 1, juce::dontSendNotification);
+        speedSlider.setValue (s.zoomSpeed, juce::dontSendNotification);
+        smoothSlider.setValue (s.zoomSmoothness, juce::dontSendNotification);
+        curveBox.setSelectedId ((int) s.zoomCurve + 1, juce::dontSendNotification);
+        curveBox.setEnabled (s.zoomSmoothness > 0.0);
+        invertToggle.setToggleState (s.invertZoom, juce::dontSendNotification);
+    }
+
+    int layout (bool apply) override
+    {
+        Rows rows { *this, apply };
+        rows.labelled (scrollLabel, scrollBox, 260);
+        rows.labelled (speedLabel, speedSlider, 0);
+        rows.labelled (smoothLabel, smoothSlider, 0);
+        rows.labelled (curveLabel, curveBox, 220);
+        rows.gap (6);
+        rows.toggle (invertToggle);
+        return rows.y;
+    }
+
+    bool hasReset() const override { return true; }
+    void reset (settings::Settings& s, const settings::Settings& d) override
+    {
+        s.scrollAction = d.scrollAction;
+        s.zoomSpeed = d.zoomSpeed;
+        s.zoomSmoothness = d.zoomSmoothness;
+        s.zoomCurve = d.zoomCurve;
+        s.invertZoom = d.invertZoom;
+    }
+
+private:
+    juce::Label scrollLabel { {}, "Scroll wheel" }, speedLabel { {}, "Zoom speed" },
+                smoothLabel { {}, "Zoom smoothness" }, curveLabel { {}, "Zoom curve" };
+    juce::ComboBox scrollBox, curveBox;
+    juce::Slider speedSlider, smoothSlider;
+    juce::ToggleButton invertToggle { "Invert zoom direction" };
+};
+
+//==============================================================================
+class EditingPage : public SettingsPanel::Page
+{
+public:
+    explicit EditingPage (SettingsPanel& p) : Page (p, "Editing")
+    {
+        snapToggle.onClick = [this] { set ([v = snapToggle.getToggleState()] (auto& s) { s.snapToGrid = v; }); };
+        confirmToggle.onClick = [this] { set ([v = confirmToggle.getToggleState()] (auto& s) { s.confirmDeletes = v; }); };
+        explorerToggle.onClick = [this] { set ([v = explorerToggle.getToggleState()] (auto& s) { s.showExplorer = v; }); };
+
+        for (auto* t : { &snapToggle, &confirmToggle, &explorerToggle })
+            addAndMakeVisible (*t);
+    }
+
+    void refresh() override
+    {
+        const juce::ScopedValueSetter<bool> guard (refreshing, true);
+        const auto& s = current();
+        snapToggle.setToggleState (s.snapToGrid, juce::dontSendNotification);
+        confirmToggle.setToggleState (s.confirmDeletes, juce::dontSendNotification);
+        explorerToggle.setToggleState (s.showExplorer, juce::dontSendNotification);
+    }
+
+    int layout (bool apply) override
+    {
+        Rows rows { *this, apply };
+        rows.toggle (snapToggle);
+        rows.toggle (confirmToggle);
+        rows.toggle (explorerToggle);
+        return rows.y;
+    }
+
+    bool hasReset() const override { return true; }
+    void reset (settings::Settings& s, const settings::Settings& d) override
+    {
+        s.snapToGrid = d.snapToGrid;
+        s.confirmDeletes = d.confirmDeletes;
+        s.showExplorer = d.showExplorer;
+    }
+
+private:
+    juce::ToggleButton snapToggle { "Snap nodes to the grid when dragging" },
                        confirmToggle { "Ask before deleting nodes and macros" },
                        explorerToggle { "Show the graph explorer when Gallium opens" };
-
-    struct Section { juce::String name; int y; };
-    std::vector<Section> sections;
 };
+
+//==============================================================================
+/** Where Gallium keeps your files, each with a button to open it. */
+class FilesPage : public SettingsPanel::Page
+{
+public:
+    explicit FilesPage (SettingsPanel& p) : Page (p, "Files")
+    {
+        add (patchesRow, "Your patches", "Open folder", "Open the folder Save and the patch browser use",
+             [] { return patches::userFolder(); }, false);
+        add (skinsRow, "Your skins", "Open folder", "Open the folder your skins are kept in",
+             [this] { return skinManager().getSkinsFolder(); }, false);
+        add (settingsRow, "Settings", "Show file", "Show the file these settings are saved in",
+             [this] { return settingsManager().getFile(); }, true);
+    }
+
+    void refresh() override
+    {
+        for (auto* r : { &patchesRow, &skinsRow, &settingsRow })
+        {
+            const auto file = r->location();
+            r->path.setText (displayPath (file), juce::dontSendNotification);
+            r->path.setTooltip (file.getFullPathName());
+        }
+    }
+
+    int layout (bool apply) override
+    {
+        Rows rows { *this, apply };
+        for (auto* r : { &patchesRow, &skinsRow, &settingsRow })
+        {
+            auto area = rows.row (40);
+            if (apply)
+            {
+                r->button.setBounds (area.removeFromRight (110).withSizeKeepingCentre (110, 24));
+                area.removeFromRight (12);
+                r->title.setBounds (area.removeFromTop (20));
+                r->path.setBounds (area);
+            }
+        }
+        return rows.y;
+    }
+
+private:
+    struct Row
+    {
+        juce::Label title, path;
+        juce::TextButton button;
+        std::function<juce::File()> location;
+    };
+
+    void add (Row& r, const juce::String& title, const juce::String& buttonText, const juce::String& tooltip,
+              std::function<juce::File()> location, bool isFile)
+    {
+        r.location = std::move (location);
+
+        r.title.setText (title, juce::dontSendNotification);
+        addLabel (r.title);
+
+        r.path.setFont (juce::Font (juce::FontOptions (12.0f)));
+        r.path.getProperties().set ("skinColour", "textDim");
+        r.path.setMinimumHorizontalScale (0.75f);
+        addAndMakeVisible (r.path);
+
+        r.button.setButtonText (buttonText);
+        r.button.setTooltip (tooltip);
+        r.button.onClick = [&r, isFile]
+        {
+            const auto f = r.location();
+            if (isFile)
+                f.revealToUser();
+            else
+                f.startAsProcess();
+        };
+        addAndMakeVisible (r.button);
+    }
+
+    Row patchesRow, skinsRow, settingsRow;
+};
+} // namespace
 
 //==============================================================================
 SettingsPanel::SettingsPanel()
@@ -283,24 +483,30 @@ SettingsPanel::SettingsPanel()
     titleLabel.setFont (juce::Font (juce::FontOptions (17.0f, juce::Font::bold)));
     addAndMakeVisible (titleLabel);
 
-    fileLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
-    fileLabel.getProperties().set ("skinColour", "textDim");
-    fileLabel.setText ("Saved for every project, in " + settings->getFile().getFullPathName(), juce::dontSendNotification);
-    fileLabel.setMinimumHorizontalScale (0.8f);
-    addAndMakeVisible (fileLabel);
+    savedLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
+    savedLabel.getProperties().set ("skinColour", "textDim");
+    savedLabel.setText ("Saved for every project", juce::dontSendNotification);
+    addAndMakeVisible (savedLabel);
 
-    resetButton.setTooltip ("Put every setting except the skin back to its default");
-    resetButton.onClick = [this] { settings->resetToDefaults(); };
+    resetButton.onClick = [this]
+    {
+        auto* page = pages[(size_t) currentTab].get();
+        settings->update ([page] (settings::Settings& s) { page->reset (s, settings::Settings()); });
+    };
     addAndMakeVisible (resetButton);
 
     doneButton.getProperties().set ("skinRole", "primary");
     doneButton.onClick = [this] { hide(); };
     addAndMakeVisible (doneButton);
 
-    content = std::make_unique<Content> (*this);
-    viewport.setViewedComponent (content.get(), false);
+    pages.push_back (std::make_unique<AppearancePage> (*this, onNewSkin, onInstallSkin));
+    pages.push_back (std::make_unique<NavigationPage> (*this));
+    pages.push_back (std::make_unique<EditingPage> (*this));
+    pages.push_back (std::make_unique<FilesPage> (*this));
+
     viewport.setScrollBarsShown (true, false);
     addAndMakeVisible (viewport);
+    showTab (juce::jlimit (0, (int) pages.size() - 1, lastTab));
 
     settings->addChangeListener (this);
     skins->addChangeListener (this);
@@ -308,12 +514,14 @@ SettingsPanel::SettingsPanel()
 
 SettingsPanel::~SettingsPanel()
 {
+    viewport.setViewedComponent (nullptr, false);
     skins->removeChangeListener (this);
     settings->removeChangeListener (this);
 }
 
 void SettingsPanel::show()
 {
+    showTab (juce::jlimit (0, (int) pages.size() - 1, lastTab));
     refresh();
     setVisible (true);
     toFront (true);
@@ -327,7 +535,24 @@ void SettingsPanel::hide()
 
 void SettingsPanel::refresh()
 {
-    content->refresh();
+    for (auto& page : pages)
+        page->refresh();
+}
+
+void SettingsPanel::showTab (int index)
+{
+    currentTab = lastTab = index;
+    auto* page = pages[(size_t) index].get();
+    page->refresh();
+    viewport.setViewedComponent (page, false);
+    viewport.setViewPosition (0, 0);
+
+    resetButton.setVisible (page->hasReset());
+    resetButton.setButtonText ("Reset " + page->name);
+    resetButton.setTooltip (page->resetTooltip());
+
+    layoutPage();
+    repaint();
 }
 
 void SettingsPanel::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -338,10 +563,42 @@ void SettingsPanel::changeListenerCallback (juce::ChangeBroadcaster*)
 
 juce::Rectangle<int> SettingsPanel::cardBounds() const
 {
-    const int width = juce::jmin (580, getWidth() - 48);
-    const int wanted = content->getIdealHeight() + 48 + 64; // content + title + footer
+    // The same size whichever tab is showing: as tall as the tallest one needs.
+    int tallest = 0;
+    for (auto& page : pages)
+        tallest = juce::jmax (tallest, page->getIdealHeight());
+    tallest = juce::jmax (tallest, (int) pages.size() * tabHeight);
+
+    const int width = juce::jmin (680, getWidth() - 48);
+    const int wanted = tallest + 48 + 64; // contents + title + footer
     const int height = juce::jmin (wanted, getHeight() - 48);
     return getLocalBounds().withSizeKeepingCentre (width, height);
+}
+
+juce::Rectangle<int> SettingsPanel::tabBounds (int index) const
+{
+    auto area = cardBounds().reduced (22, 16);
+    area.removeFromTop (36);
+    return { area.getX(), area.getY() + index * tabHeight, tabListWidth - 16, tabHeight - 2 };
+}
+
+int SettingsPanel::tabAt (juce::Point<int> position) const
+{
+    for (int i = 0; i < (int) pages.size(); ++i)
+        if (tabBounds (i).contains (position))
+            return i;
+    return -1;
+}
+
+void SettingsPanel::layoutPage()
+{
+    auto* page = pages[(size_t) currentTab].get();
+    const int width = viewport.getWidth() - viewport.getScrollBarThickness() - 4;
+    if (width > 0)
+    {
+        page->setSize (width, 1); // the width decides the layout; then the height it needs
+        page->setSize (width, page->getIdealHeight());
+    }
 }
 
 void SettingsPanel::resized()
@@ -354,13 +611,14 @@ void SettingsPanel::resized()
     auto footer = area.removeFromBottom (28);
     doneButton.setBounds (footer.removeFromRight (90));
     footer.removeFromRight (8);
-    resetButton.setBounds (footer.removeFromRight (140));
+    resetButton.setBounds (footer.removeFromRight (160));
     footer.removeFromRight (12);
-    fileLabel.setBounds (footer);
+    savedLabel.setBounds (footer);
     area.removeFromBottom (16);
 
+    area.removeFromLeft (tabListWidth);
     viewport.setBounds (area);
-    content->setSize (area.getWidth() - viewport.getScrollBarThickness() - 4, content->getIdealHeight());
+    layoutPage();
 }
 
 void SettingsPanel::paint (juce::Graphics& g)
@@ -375,6 +633,22 @@ void SettingsPanel::paint (juce::Graphics& g)
     g.fillRoundedRectangle (card, corner);
     g.setColour (s.colours.menuBorder);
     g.drawRoundedRectangle (card.reduced (0.5f), corner, 1.0f);
+
+    // The tabs, down the left -- drawn like the patch browser's lists.
+    const float rowCorner = juce::jmin (s.shape.controlCorner, 8.0f);
+    for (int i = 0; i < (int) pages.size(); ++i)
+    {
+        const auto r = tabBounds (i);
+        if (i == currentTab || i == hoveredTab)
+        {
+            g.setColour (i == currentTab ? s.colours.highlight : s.colours.menuHighlight.withMultipliedAlpha (0.6f));
+            g.fillRoundedRectangle (r.toFloat(), rowCorner);
+        }
+
+        g.setFont (juce::Font (juce::FontOptions (13.5f, i == currentTab ? juce::Font::bold : juce::Font::plain)));
+        g.setColour (i == currentTab ? s.colours.text : s.colours.textSecondary);
+        g.drawText (pages[(size_t) i]->name, r.reduced (10, 0), juce::Justification::centredLeft);
+    }
 }
 
 bool SettingsPanel::keyPressed (const juce::KeyPress& key)
@@ -389,9 +663,37 @@ bool SettingsPanel::keyPressed (const juce::KeyPress& key)
 
 void SettingsPanel::mouseDown (const juce::MouseEvent& e)
 {
+    if (const int tab = tabAt (e.getPosition()); tab >= 0)
+    {
+        if (tab != currentTab)
+            showTab (tab);
+        return;
+    }
+
     // A click on the dimmed area around the card closes it.
     if (! cardBounds().contains (e.getPosition()))
         hide();
+}
+
+void SettingsPanel::mouseMove (const juce::MouseEvent& e)
+{
+    const int over = tabAt (e.getPosition());
+    if (over != hoveredTab)
+    {
+        hoveredTab = over;
+        setMouseCursor (over >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+}
+
+void SettingsPanel::mouseExit (const juce::MouseEvent&)
+{
+    if (hoveredTab >= 0)
+    {
+        hoveredTab = -1;
+        setMouseCursor (juce::MouseCursor::NormalCursor);
+        repaint();
+    }
 }
 
 } // namespace gallium::editor

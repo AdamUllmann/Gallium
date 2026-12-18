@@ -104,16 +104,6 @@ void SettingsManager::update (const std::function<void (Settings&)>& edit)
     sendChangeMessage();
 }
 
-void SettingsManager::resetToDefaults()
-{
-    update ([] (Settings& s)
-    {
-        const auto skin = s.skin;
-        s = Settings();
-        s.skin = skin;
-    });
-}
-
 const Settings& get()
 {
     static const Settings defaults;
