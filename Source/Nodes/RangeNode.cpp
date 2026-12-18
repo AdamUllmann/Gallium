@@ -30,7 +30,7 @@ float RangeNode::map (float input, float lo, float hi, float mid, bool useLog) n
 
     // Log: a power curve bent so that input 0 (t = 0.5) lands on Mid. Mid
     // is kept just inside the range, so the curve never takes log(0).
-    static const float lnHalf = std::log (0.5f);
+    constexpr float lnHalf = -0.69314718f; // std::log (0.5f), without a function-local static's first-use guard
     const float midFraction = juce::jlimit (0.001f, 0.999f, (mid - lo) / span);
     const float skew = std::log (midFraction) / lnHalf;
     return lo + span * std::pow (t, skew);

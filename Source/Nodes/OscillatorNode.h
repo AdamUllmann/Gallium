@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Graph/Node.h"
+#include "../Graph/RealtimeShared.h"
 #include "EnvelopeNode.h"
 #include "CustomWave.h"
 
@@ -385,13 +386,12 @@ private:
 
     std::atomic<int> waveform { (int) Waveform::sine };
 
-    // The custom shape (message thread) and its tables (swapped under
-    // customLock, read by the audio thread once per block).
+    // The custom shape (message thread) and its tables (published to the
+    // audio thread without a lock -- see Graph/RealtimeShared.h).
     CustomWave::Shape customShape = CustomWave::basicShape (0);
     bool customSet = false;
     int customVersion = 0;
-    std::shared_ptr<const CustomWave::Tables> customTables;
-    juce::SpinLock customLock;
+    RealtimeShared<CustomWave::Tables> customTables;
 
     /** One sample of waveform w at phase01, `increment` cycles per sample -- every shape but sine needs it to stay band-limited. */
     static float sampleWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment, double sampleRate) noexcept

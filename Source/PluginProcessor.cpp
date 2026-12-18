@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "Graph/TailLength.h"
 #include "PluginEditor.h"
 #include "Graph/GraphState.h"
 #include "Graph/DefaultPatch.h"
@@ -55,6 +56,8 @@ GalliumAudioProcessor::GalliumAudioProcessor()
       macroParameterPool (createMacroParameters (*this))
 {
     buildDefaultPatch();
+    updateTailLength();
+    startTimerHz (2);
 }
 
 void GalliumAudioProcessor::buildDefaultPatch()
@@ -85,6 +88,7 @@ void GalliumAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
 {
     engine.prepare (sampleRate, samplesPerBlock);
     engine.rebuild (graph);
+    updateTailLength();
 
     // Pre-sized here so processBlock()'s setSize() call on inputCopy never
     // needs to reallocate on the audio thread in the steady state -- hosts
@@ -97,9 +101,15 @@ void GalliumAudioProcessor::reset()
     engine.reset();
 }
 
+void GalliumAudioProcessor::updateTailLength()
+{
+    tailSeconds.store (gallium::estimateTailSeconds (graph), std::memory_order_relaxed);
+}
+
 void GalliumAudioProcessor::notifyGraphChanged()
 {
     engine.rebuild (graph);
+    updateTailLength();
 }
 
 void GalliumAudioProcessor::updateTransport()

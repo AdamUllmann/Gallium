@@ -1,0 +1,22 @@
+{
+  "format": "gallium-cpu",
+  "build": "GCC 13.3.0, x86_64, Linux, glibc 2.39",
+  "seconds": 2.0,
+  "unit": "instructions in processBlock per second of audio",
+  "cases": {
+    "gallium-bloom": 902386946,
+    "hyper-supersaw": 591608836,
+    "aurora-pad": 337804794,
+    "tearing-growl": 93730252,
+    "nylon-pluck": 200368952,
+    "drum-kit": 431538412,
+    "circuit-drums": 352696666,
+    "robot-choir-vocoder": 459875058,
+    "glass-hall-reverb": 137545116,
+    "tape-ping-pong": 239065470,
+    "jet-flanger": 24531282,
+    "voice-stealing": 246719668,
+    "feedback-cross-loop": 96750638,
+    "bit-mangler": 58388226
+  }
+}

@@ -167,6 +167,14 @@ void VoiceGroup::forceSingleVoice (Node& clone) noexcept
         s->polyMode = false;
 }
 
+namespace
+{
+    // At file scope, so it's built at startup: a function-local static would
+    // be built -- allocating its note list -- the first time the audio
+    // thread got here.
+    const MidiState noNotes;
+}
+
 void VoiceGroup::beginBlock (const BlockContext& ctx)
 {
     if (ctx.blockIndex == lastBlock)
@@ -179,8 +187,6 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
     const MidiState* src = nullptr;
     if (midiSourceNode != nullptr && juce::isPositiveAndBelow (midiSourceOutput, (int) midiSourceNode->outputs.size()))
         src = midiSourceNode->outputs[(size_t) midiSourceOutput]->midiData;
-
-    static const MidiState noNotes;
 
     if (src == nullptr)
     {

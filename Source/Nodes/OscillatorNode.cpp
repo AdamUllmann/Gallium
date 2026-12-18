@@ -85,9 +85,7 @@ void OscillatorNode::setCustomWave (const CustomWave::Shape& shape)
     customShape = shape;
     customSet = true;
     ++customVersion;
-    auto tables = CustomWave::buildTables (shape);
-    const juce::SpinLock::ScopedLockType lock (customLock);
-    customTables = std::move (tables);
+    customTables.publish (CustomWave::buildTables (shape));
 }
 
 float OscillatorNode::centsToRatio (float cents) noexcept
@@ -138,13 +136,8 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
 
     const Waveform w = getWaveform();
     // A custom shape's tables, held for this block.
-    std::shared_ptr<const CustomWave::Tables> waveTables;
-    if (w == Waveform::custom)
-    {
-        const juce::SpinLock::ScopedLockType lock (customLock);
-        waveTables = customTables;
-    }
-    const CustomWave::Tables* wave = waveTables.get();
+    const RealtimeShared<CustomWave::Tables>::ScopedRead waveTables (customTables);
+    const CustomWave::Tables* wave = w == Waveform::custom ? waveTables.get() : nullptr;
     const FrequencyMode mode = getFrequencyMode();
 
     // Resolved here, before the Poly delegation below, so both paths share
@@ -425,13 +418,8 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
                                   const EnvelopeNode::Shape* voiceEnvelope, const float* volume) noexcept
 {
     // A custom shape's tables, held for this block.
-    std::shared_ptr<const CustomWave::Tables> waveTables;
-    if (w == Waveform::custom)
-    {
-        const juce::SpinLock::ScopedLockType lock (customLock);
-        waveTables = customTables;
-    }
-    const CustomWave::Tables* wave = waveTables.get();
+    const RealtimeShared<CustomWave::Tables>::ScopedRead waveTables (customTables);
+    const CustomWave::Tables* wave = w == Waveform::custom ? waveTables.get() : nullptr;
     jassert (ctx.midi != nullptr); // only ever called with a non-null ctx.midi -- see process()'s own guard
 
     // Resolved once here, not inside updatePolyVoices() itself -- see

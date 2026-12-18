@@ -6,6 +6,8 @@
 #include "TransportState.h"
 
 #include <array>
+#include <atomic>
+#include <vector>
 #include <memory>
 
 namespace gallium
@@ -15,14 +17,19 @@ namespace gallium
     Bridges the message-thread NodeGraph model to the audio thread.
 
     rebuild() compiles a fresh RenderSequence and publishes it; process()
-    runs one block through whatever sequence is currently published. The two
-    are synchronised with a juce::SpinLock held only long enough to swap a
-    shared_ptr -- rebuilds happen rarely (a structural graph edit, not a knob
-    move, since knob values are atomics read straight off the live nodes),
-    so a brief lock here is a perfectly reasonable trade against the
-    complexity of a fully lock-free structure. This is the same "publish an
-    immutable snapshot, swap it under a short lock" pattern JUCE's own
-    AudioProcessorGraph uses internally.
+    runs one block through whatever sequence is currently published.
+
+    Lock-free, and nothing is freed on the audio thread. The message thread
+    owns every sequence (`owned`, plus `retired` ones it has replaced) and
+    publishes the current one through an atomic pointer (`live`). The audio
+    thread marks the sequence it's running in `inUse` -- a hazard pointer:
+    it stores it, then checks `live` still holds it, retrying if not --
+    and clears it when the block is done. A replaced sequence is freed on
+    the message thread (rebuild() or the timer) once `inUse` isn't it. (This
+    used to be a SpinLock around a shared_ptr, which also meant the audio
+    thread could end up dropping the last reference to a replaced sequence,
+    freeing every node copy in it mid-block -- tools/render --rt-check
+    caught it.)
 */
 class GraphEngine : private juce::Timer
 {
@@ -57,10 +64,14 @@ public:
     juce::String getLastError() const;
 
 private:
-    // mutable: getLastError() is logically const but still needs to take the
-    // lock to safely read currentSequence.
-    mutable juce::SpinLock sequenceLock;
-    std::shared_ptr<RenderSequence> currentSequence;
+    std::shared_ptr<RenderSequence> owned;                 // message thread: the published sequence
+    std::vector<std::shared_ptr<RenderSequence>> retired;  // message thread: replaced, freed once not in use
+    std::atomic<RenderSequence*> live { nullptr };         // what the audio thread runs
+    std::atomic<RenderSequence*> inUse { nullptr };        // hazard pointer: what the audio thread is running now
+
+    RenderSequence* acquireForAudio() noexcept;            // audio thread: live sequence, marked in use
+    void releaseFromAudio() noexcept { inUse.store (nullptr); }
+    void freeRetired();                                    // message thread
 
     MidiState midiState;
     juce::uint64 blockCounter = 0;
@@ -75,7 +86,7 @@ private:
     std::array<float, 65> meterDecayForLength {};   // cable-meter decay over a piece of n samples (n <= controlInterval)
 
     /** Runs the graph over one piece of a block: `midiMessages` all at its start. */
-    void processPiece (const std::shared_ptr<RenderSequence>& seq,
+    void processPiece (RenderSequence* seq,
                        juce::AudioBuffer<float>& output,
                        juce::AudioBuffer<float>* input,
                        const juce::MidiBuffer& midiMessages,

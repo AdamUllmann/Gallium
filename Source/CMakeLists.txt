@@ -84,6 +84,7 @@ set(GALLIUM_SOURCES
         Graph/BlockContext.h
         Graph/CanvasGeometry.h
         Graph/GraphEngine.cpp
+        Graph/TailLength.cpp
         Graph/GraphLibrary.cpp
         Graph/GraphLibrary.h
         Graph/GraphEngine.h

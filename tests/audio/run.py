@@ -17,6 +17,9 @@ patches sounded different. Two more checks need no references:
 
     python3 tests/audio/run.py --block-sweep   # same sound at any host buffer size
     python3 tests/audio/run.py --roundtrip     # saving and reopening changes nothing
+    python3 tests/audio/run.py --tail          # the tail reported to hosts is long enough
+    python3 tests/audio/run.py --rt            # (Linux) the audio thread never allocates or locks
+    python3 tests/audio/run.py --cpu           # (valgrind) no case got more than 15% more expensive
 
 Standard library only: no packages to install.
 """
@@ -32,6 +35,14 @@ FORMAT_VERSION = 2
 # one larger. Each must match the 512 render (the engine makes them identical,
 # or within float rounding; see docs/NOTES_BY_CLAUDE.md, "Pieces").
 SWEEP_BLOCKS = (32, 100, 1024)
+# --cpu: instructions spent in processBlock per second of audio, counted by
+# valgrind's callgrind (deterministic, unlike timing on a shared machine),
+# against cpu-baseline.json. Only compared when the renderer was built by
+# the same compiler for the same platform as the baseline (--build-info).
+CPU_BASELINE = os.path.join(HERE, "cpu-baseline.json")
+CPU_SECONDS = 2.0
+CPU_TOLERANCE = 0.15
+
 SWEEP_TOLERANCE = {"loudnessDb": 0.05, "levelDb": 0.2, "bandDb": 0.2, "bandRangeDb": 40, "floorDb": -60, "framesAllowed": 0.0}
 
 
@@ -173,7 +184,7 @@ def merged(defaults, case):
     tol = dict(defaults.get("tolerance", {})); tol.update(case.get("tolerance", {})); c["tolerance"] = tol
     return c
 
-def run_case(renderer, case, stimuli, work, keep_audio, block=None, extra=(), tag=""):
+def run_case(renderer, case, stimuli, work, keep_audio, block=None, extra=(), tag="", wrap=()):
     d = os.path.join(work, case["name"] + tag); os.makedirs(d, exist_ok=True)
     cmd = [renderer, os.path.join(REPO, case["patch"]), "--quiet", "--seed", "1", "--seconds", str(case["seconds"]),
            "--bpm", str(case["bpm"]), "--sample-rate", str(case["sampleRate"])]
@@ -190,10 +201,11 @@ def run_case(renderer, case, stimuli, work, keep_audio, block=None, extra=(), ta
     fp = os.path.join(d, "fingerprint.json"); cmd += ["--fingerprint", fp]
     if keep_audio:
         os.makedirs(keep_audio, exist_ok=True); cmd += ["-o", os.path.join(keep_audio, case["name"] + tag + ".wav")]
+    cmd = list(wrap) + cmd
     t0 = time.time()
     p = subprocess.run(cmd, capture_output=True, text=True)
-    if p.returncode == 4:
-        return None, (p.stderr or p.stdout).strip()[:400], time.time() - t0
+    if p.returncode in (4, 5, 6):
+        return None, (p.stderr or p.stdout).strip()[:4000 if p.returncode == 5 else 400], time.time() - t0
     if p.returncode not in (0, 3) or not os.path.exists(fp):
         return None, "renderer failed (exit %d): %s" % (p.returncode, (p.stderr or p.stdout).strip()[:300]), time.time() - t0
     return json.load(open(fp)), None, time.time() - t0
@@ -246,6 +258,130 @@ def roundtrip(renderer, cases, stimuli, work, keep_audio):
         failures += 1 if err else 0
     return failures
 
+def cpu_check(renderer, cases, stimuli, work, update, out_path):
+    """Instructions per second of audio for each case, against the baseline."""
+    if shutil.which("valgrind") is None:
+        print("--cpu needs valgrind (apt install valgrind); skipped")
+        return 0
+    build = subprocess.run([renderer, "--build-info"], capture_output=True, text=True).stdout.strip()
+    base = json.load(open(CPU_BASELINE)) if os.path.exists(CPU_BASELINE) else None
+    comparable = base is not None and base.get("build") == build
+    print("CPU: instructions per second of audio (valgrind), %d case%s, built with %s" % (len(cases), "" if len(cases) == 1 else "s", build))
+    if base is None:
+        print("  no %s yet: run with --update to store one" % os.path.relpath(CPU_BASELINE, REPO))
+    elif not comparable:
+        print("  the baseline was measured on a different build (%s): reporting only.\n"
+              "  To compare, run --cpu --update on a matching machine, or take CI's measured counts (the cpu-counts artifact)." % base.get("build"))
+
+    measured, failures, rows = {}, 0, []
+    for c in cases:
+        c = dict(c); c["seconds"] = CPU_SECONDS
+        out = os.path.join(work, c["name"] + ".callgrind")
+        wrap = ["valgrind", "--tool=callgrind", "--callgrind-out-file=" + out, "--toggle-collect=GalliumAudioProcessor::processBlock*"]
+        _, err, secs = run_case(renderer, c, stimuli, work, None, wrap=wrap, tag="-cpu")
+        total = None
+        if not err and os.path.exists(out):
+            for line in open(out):
+                if line.startswith(("summary:", "totals:")):
+                    total = int(line.split()[1]); break
+        if total is None:
+            failures += 1; print("  FAIL     %-22s %s" % (c["name"], err or "no instruction count")); continue
+        per_second = total / CPU_SECONDS
+        measured[c["name"]] = round(per_second)
+        ref = (base or {}).get("cases", {}).get(c["name"]) if comparable else None
+        if ref:
+            change = per_second / ref - 1.0
+            verdict = "FAIL" if change > CPU_TOLERANCE else ("faster" if change < -CPU_TOLERANCE else "ok")
+            failures += verdict == "FAIL"
+            note = "%+.1f%%" % (change * 100)
+        else:
+            verdict, note = "measured", ""
+        rows.append((verdict, c["name"], per_second, note))
+        print("  %-8s %-22s %8.1f M/s  %s" % (verdict, c["name"], per_second / 1e6, note))
+
+    record = {"format": "gallium-cpu", "build": build, "seconds": CPU_SECONDS,
+              "unit": "instructions in processBlock per second of audio", "cases": measured}
+    if out_path:
+        json.dump(record, open(out_path, "w"), indent=2)
+    if update and measured:
+        json.dump(record, open(CPU_BASELINE, "w"), indent=2)
+        print("Stored %s" % os.path.relpath(CPU_BASELINE, REPO))
+    elif any(v == "faster" for v, *_ in rows):
+        print("Some cases got more than %d%% cheaper: run --cpu --update to make that the new baseline." % (CPU_TOLERANCE * 100))
+    if failures and comparable:
+        print("A case got more than %d%% more expensive. If that's the price of a change you want, run --cpu --update." % (CPU_TOLERANCE * 100))
+
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a") as f:
+            f.write("### CPU per second of audio (valgrind instruction counts)\n\n| Case | M instructions/s | vs baseline | |\n|---|---:|---:|---|\n")
+            for verdict, name, per_second, note in rows:
+                f.write("| %s | %.1f | %s | %s |\n" % (name, per_second / 1e6, note or "-", verdict))
+            f.write("\nBuilt with %s%s.\n" % (build, "" if comparable else "; baseline from a different build, so not compared"))
+    return failures if comparable else 0
+
+def realtime_patch(work, rate):
+    """A patch with what no demo has: a drawn (custom) wave and a sample,
+    both played by MIDI -- so --rt sees them handed over while playing."""
+    wav = os.path.join(work, "input-loop-%d.wav" % rate)
+    if not os.path.exists(wav):
+        write_wav(wav, *generate_input("loop", 2.0, rate), rate=rate)
+    wave = [round(max(-1.0, min(1.0, math.sin(2 * math.pi * i / 64) + 0.3 * math.sin(6 * math.pi * i / 64))), 4) for i in range(64)]
+    patch = {"format": "gallium-project", "version": 2, "name": "Realtime check", "graphs": {},
+             "root": {"id": "main", "name": "Realtime check",
+                      "nodes": [{"id": "midi", "type": "MidiIn", "x": 0, "y": 0},
+                                {"id": "osc", "type": "Oscillator", "x": 200, "y": 0, "properties": {"waveform": "custom", "wave": wave, "poly": True}},
+                                {"id": "smp", "type": "Sampler", "x": 200, "y": 200, "properties": {"file": wav, "midi": True, "poly": True}},
+                                {"id": "mix", "type": "Math", "x": 400, "y": 0, "properties": {"operation": "add"}},
+                                {"id": "out", "type": "AudioOutput", "x": 600, "y": 0}],
+                      "connections": [{"from": "midi.MIDI", "to": "osc.MIDI"}, {"from": "midi.MIDI", "to": "smp.MIDI"},
+                                      {"from": "osc.Out", "to": "mix.A"}, {"from": "smp.Left", "to": "mix.B"},
+                                      {"from": "mix.Result", "to": "out.Left"}, {"from": "mix.Result", "to": "out.Right"}]}}
+    path = os.path.join(work, "realtime-check.json")
+    json.dump(patch, open(path, "w"))
+    return path
+
+def realtime_check(renderer, cases, stimuli, work, keep_audio):
+    """No allocation, free or mutex lock on the audio thread, for each case
+    and for realtime_patch(), while another thread moves parameters, saves
+    state, rebuilds the graph, redraws waves and reloads samples."""
+    if not sys.platform.startswith("linux"):
+        print("--rt only runs on Linux (it replaces malloc & co. in gallium-render); skipped")
+        return 0
+    print("Real-time safety, %d cases plus a drawn wave and a sample" % len(cases))
+    extra = dict(cases[0]) if cases else {}
+    extra.update({"name": "drawn-wave-and-sample", "patch": realtime_patch(work, extra.get("sampleRate", 48000)),
+                  "notes": "chord-melody", "input": None})
+    failures = 0
+    for c in list(cases) + [extra]:
+        c = dict(c); c["seconds"] = min(c["seconds"], 6)
+        _, err, secs = run_case(renderer, c, stimuli, work, keep_audio, extra=["--rt-check"], tag="-rt")
+        print("  %-8s %-22s %s" % ("FAIL" if err else "ok", c["name"], err.splitlines()[0] if err else "no allocation, free or lock  (%.1f s)" % secs))
+        if err:
+            for line in err.splitlines()[1:40]: print("             " + line)
+        failures += 1 if err else 0
+    return failures
+
+def tail_check(renderer, cases, stimuli, work, keep_audio):
+    """The tail each case reports must last until its sound has died away."""
+    print("Tail length, %d case%s" % (len(cases), "" if len(cases) == 1 else "s"))
+    failures = 0
+    for c in cases:
+        d = os.path.join(work, c["name"] + "-tail"); os.makedirs(d, exist_ok=True)
+        run_case(renderer, c, stimuli, work, None, tag="-tail")   # writes the stimulus files
+        cmd = [renderer, os.path.join(REPO, c["patch"]), "--seed", "1", "--tail-check", "--fingerprint", os.path.join(d, "t.json"),
+               "--bpm", str(c["bpm"]), "--sample-rate", str(c["sampleRate"])]
+        if c.get("notes"): cmd += ["--midi", os.path.join(d, "notes.mid")]
+        if c.get("input"): cmd += ["--input", os.path.join(work, "input-%s-%d.wav" % (c["input"], c["sampleRate"]))]
+        if keep_audio:
+            os.makedirs(keep_audio, exist_ok=True); cmd += ["-o", os.path.join(keep_audio, c["name"] + "-tail.wav")]
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        lines = [l for l in p.stdout.splitlines() if "tail" in l]
+        msg = (p.stderr.strip() if p.returncode else (lines[-1] if lines else p.stdout.strip())).split(": ", 1)[-1]
+        print("  %-8s %-22s %s" % ("ok" if p.returncode == 0 else "FAIL", c["name"], msg[:150]))
+        failures += 1 if p.returncode else 0
+    return failures
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--renderer", help="path to gallium-render (default: $GALLIUM_RENDER, or found in the repo's build folders)")
@@ -256,6 +392,10 @@ def main():
     ap.add_argument("--block", type=int, metavar="N", help="render in blocks of N samples instead of 512 (a host may use any size; the sound should not change)")
     ap.add_argument("--block-sweep", action="store_true", help="check each case sounds the same at block sizes %s as at 512" % ", ".join(map(str, SWEEP_BLOCKS)))
     ap.add_argument("--roundtrip", action="store_true", help="check that saving each case's plugin state and reopening it changes nothing")
+    ap.add_argument("--tail", action="store_true", help="check the tail each case reports to hosts covers how long it actually rings")
+    ap.add_argument("--cpu", action="store_true", help="compare each case's instruction count (valgrind) with cpu-baseline.json; with --update, store it")
+    ap.add_argument("--cpu-out", metavar="FILE", help="with --cpu: also write the measured counts, in cpu-baseline.json's format, to FILE")
+    ap.add_argument("--rt", action="store_true", help="(Linux) check the audio thread never allocates, frees or locks, with the host and editor busy meanwhile")
     ap.add_argument("--list", action="store_true", help="list the cases and exit")
     ap.add_argument("--load-check-all", action="store_true", help="only check that every demo patch loads")
     a = ap.parse_args()
@@ -274,8 +414,13 @@ def main():
 
     work = a.work or tempfile.mkdtemp(prefix="gallium-audio-")
     os.makedirs(work, exist_ok=True); os.makedirs(REFS, exist_ok=True)
-    if a.block_sweep or a.roundtrip:
-        failures = block_sweep(renderer, cases, stimuli, work, a.keep_audio) if a.block_sweep else roundtrip(renderer, cases, stimuli, work, a.keep_audio)
+    if a.cpu:
+        failures = cpu_check(renderer, cases, stimuli, work, a.update, a.cpu_out)
+        if not a.work: shutil.rmtree(work, ignore_errors=True)
+        return 1 if failures else 0
+    if a.block_sweep or a.roundtrip or a.tail or a.rt:
+        check = block_sweep if a.block_sweep else roundtrip if a.roundtrip else tail_check if a.tail else realtime_check
+        failures = check(renderer, cases, stimuli, work, a.keep_audio)
         if not a.work: shutil.rmtree(work, ignore_errors=True)
         return 1 if failures else 0
     failures = 0

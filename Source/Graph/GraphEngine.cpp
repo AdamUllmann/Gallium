@@ -1,5 +1,7 @@
 #include "GraphEngine.h"
 
+#include <algorithm>
+
 namespace gallium
 {
 
@@ -33,8 +35,37 @@ void GraphEngine::rebuild (const NodeGraph& graph)
 
     auto seq = graph.compile();
 
-    const juce::SpinLock::ScopedLockType lock (sequenceLock);
-    currentSequence = seq;
+    if (owned != nullptr)
+        retired.push_back (owned);
+    owned = seq;
+    live.store (seq.get());
+    freeRetired();
+}
+
+RenderSequence* GraphEngine::acquireForAudio() noexcept
+{
+    // Hazard pointer: mark it, then make sure it's still the live one -- if
+    // the message thread published another in between, it may already have
+    // checked `inUse` and be about to free this one, so take the new one.
+    RenderSequence* seq = live.load();
+    for (;;)
+    {
+        inUse.store (seq);
+        RenderSequence* again = live.load();
+        if (again == seq)
+            return seq;
+        seq = again;
+    }
+}
+
+void GraphEngine::freeRetired()
+{
+    // Message thread. Anything replaced that the audio thread isn't running
+    // can go -- it can't pick it up again, since `live` no longer holds it.
+    RenderSequence* busy = inUse.load();
+    retired.erase (std::remove_if (retired.begin(), retired.end(),
+                                   [busy] (const std::shared_ptr<RenderSequence>& r) { return r.get() != busy; }),
+                   retired.end());
 }
 
 void GraphEngine::process (juce::AudioBuffer<float>& output,
@@ -51,11 +82,7 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
     // comment in the header). Events at the same position share a piece;
     // events past the end of the block (a host shouldn't send them) join the
     // last piece.
-    std::shared_ptr<RenderSequence> seq;
-    {
-        const juce::SpinLock::ScopedLockType lock (sequenceLock);
-        seq = currentSequence;
-    }
+    RenderSequence* seq = acquireForAudio();
 
     const auto meterTimeMs = juce::Time::getMillisecondCounter();
     const double ppqPerSample = transport.bpm / (60.0 * sampleRate);
@@ -95,9 +122,10 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
     }
 
     samplesProcessed += (juce::uint64) juce::jmax (0, total);
+    releaseFromAudio();
 }
 
-void GraphEngine::processPiece (const std::shared_ptr<RenderSequence>& seq,
+void GraphEngine::processPiece (RenderSequence* seq,
                                  juce::AudioBuffer<float>& output,
                                  juce::AudioBuffer<float>* input,
                                  const juce::MidiBuffer& midiMessages,
@@ -207,15 +235,18 @@ void GraphEngine::processPiece (const std::shared_ptr<RenderSequence>& seq,
 
 void GraphEngine::reset()
 {
-    std::shared_ptr<RenderSequence> seq;
-    {
-        const juce::SpinLock::ScopedLockType lock (sequenceLock);
-        seq = currentSequence;
-    }
+    // On the message thread the sequence it owns is safe to use as is; on
+    // any other (a host may call this from its audio thread, between blocks)
+    // it goes through the same hazard pointer as process().
+    const bool messageThread = juce::MessageManager::existsAndIsCurrentThread();
+    RenderSequence* seq = messageThread ? owned.get() : acquireForAudio();
 
     if (seq != nullptr)
         for (auto& n : seq->order)
             n->reset();
+
+    if (! messageThread)
+        releaseFromAudio();
 
     midiState.reset();
     samplesProcessed = 0;
@@ -223,21 +254,16 @@ void GraphEngine::reset()
 
 void GraphEngine::timerCallback()
 {
-    std::shared_ptr<RenderSequence> seq;
-    {
-        const juce::SpinLock::ScopedLockType lock (sequenceLock);
-        seq = currentSequence;
-    }
+    freeRetired();
 
-    if (seq != nullptr)
-        for (auto& g : seq->voiceGroups)
+    if (owned != nullptr)
+        for (auto& g : owned->voiceGroups)
             g->syncSettings();
 }
 
 juce::String GraphEngine::getLastError() const
 {
-    const juce::SpinLock::ScopedLockType lock (sequenceLock);
-    return currentSequence != nullptr ? currentSequence->error : juce::String();
+    return owned != nullptr ? owned->error : juce::String();
 }
 
 } // namespace gallium

@@ -3,8 +3,10 @@
 Gallium has two developer tools: `gallium-render`, which plays a patch offline
 into a WAV file, and the tests built on it, which notice when a change to the
 code changes how the demo patches sound, makes the sound depend on the DAW's
-buffer size, or breaks saving and reopening a project. CI also runs
-[pluginval](https://github.com/Tracktion/pluginval) on the built plugin.
+buffer size, breaks saving and reopening a project, reports too short a tail
+to the host, makes the audio thread allocate or lock, or makes a patch more
+expensive to run. CI also runs [pluginval](https://github.com/Tracktion/pluginval)
+on the built plugin.
 
 Both are developer tools, not part of the plugin. Their options, the
 fingerprint format and the test cases can change whenever that helps; nothing
@@ -28,11 +30,16 @@ alone), then:
 3. renders each case at block sizes 32, 100 and 1024 and checks it sounds
    the same as at 512 (`--block-sweep`, below);
 4. saves and reopens each case and checks nothing changed (`--roundtrip`,
-   below).
+   below);
+5. checks the tail each case reports to the host is long enough (`--tail`);
+6. on Linux, checks the audio thread never allocates, frees or locks
+   (`--rt`).
 
-The first run takes a few minutes; after that, a run takes under a minute
+The first run takes a few minutes; after that, a run takes about a minute
 plus whatever needs recompiling. Passing any arguments runs only 1 and 2,
-with those arguments.
+with those arguments -- e.g. `./scripts/test.sh --cpu` for the CPU check,
+which isn't in the default run (it takes a minute or two and needs
+valgrind).
 
 ```
 Rendering 12 cases with .../gallium-render
@@ -51,6 +58,9 @@ Arguments go to `tests/audio/run.py`:
 | `--block N` | render in blocks of N samples instead of 512 |
 | `--block-sweep` | only check each case sounds the same at several block sizes |
 | `--roundtrip` | only check saving and reopening each case changes nothing |
+| `--tail` | only check the tail reported to hosts covers each case's decay |
+| `--rt` | only check the audio thread never allocates, frees or locks (Linux) |
+| `--cpu` | only compare each case's instruction count with the baseline (valgrind); `--update` stores it |
 | `--list` | list the cases |
 
 The tests are also registered with CTest, for a build configured with
@@ -138,6 +148,53 @@ reopened instance must give back exactly the state it was loaded from. A
 failure means something that affects the sound isn't saved or isn't
 restored.
 
+## Tail length
+
+A host asks a plugin how long it can go on sounding after the input stops
+(its tail), and uses that to decide when to stop processing it -- a too
+short answer cuts off reverbs and echoes. Gallium works it out from the
+patch (see "Tail length" in `docs/NOTES_BY_CLAUDE.md`). `--tail` renders
+each case only as far as a host would -- until the input ends plus the
+reported tail -- and fails if the sound is still within 60 dB of its peak
+there (DC ignored). A patch that plays by itself (Circuit Drums) reports an
+unlimited tail, which passes. `gallium-render --tail-check` prints what
+each node adds to the estimate.
+
+## Real-time safety
+
+The audio thread must never wait: no allocating or freeing memory, no
+locking a mutex -- any of them can stall it for an unbounded time and cause
+a click or dropout under load. `--rt` (Linux) runs each case through
+`gallium-render --rt-check`, which replaces `malloc`, `free` and friends
+and `pthread_mutex_lock` with versions that count calls made on the audio
+thread, and plays on its own thread while another one does what a host and
+the editor do meanwhile: moves parameters, saves the state, rebuilds the
+graph, redraws custom waves and reloads samples. Besides the test cases it
+runs a generated patch with a drawn wave and a sample, which no demo has.
+A failure prints a stack trace of where each kind of call came from.
+
+Spin locks (`juce::SpinLock`) are inline atomics, invisible to this; none
+are left on the audio path -- data reaches the audio thread through
+`GraphEngine`'s handoff or `Graph/RealtimeShared.h`. Keep it that way.
+
+## CPU
+
+Timing on a shared CI machine varies by tens of percent from run to run, so
+`--cpu` counts instructions instead: each case plays 2 seconds of audio
+under valgrind's callgrind, counting only inside `processBlock`, and the
+count per second of audio is compared with `tests/audio/cpu-baseline.json`.
+It's identical run to run. A case more than 15% more expensive fails; more
+than 15% cheaper asks you to update the baseline.
+
+Counts depend on the compiler and C library, so they're only compared when
+the renderer reports the same `--build-info` as the baseline (it was made
+with GCC 13.3 and glibc 2.39, matching CI's `ubuntu-24.04`); otherwise
+`--cpu` just reports. When a change is meant to cost more, or CI's
+toolchain moves on, update the baseline: `./scripts/test.sh --cpu --update`
+on a matching machine, or download the `cpu-counts` artifact from a CI run
+and commit it as `tests/audio/cpu-baseline.json`. CI also writes the counts
+to the run's summary page.
+
 ## pluginval
 
 [pluginval](https://github.com/Tracktion/pluginval) loads the built VST3
@@ -199,8 +256,8 @@ faster than real time a patch ran.
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull
 request, on Linux, macOS and Windows: it builds the plugin and
-`gallium-render`, runs all four checks above, then runs pluginval on the
-built plugin. Each run's built plugins are attached
+`gallium-render`, runs the checks above (the real-time and CPU ones on
+Linux), then runs pluginval on the built plugin. Each run's built plugins are attached
 to it under **Artifacts**, and so is the rendered audio when the audio tests
 fail.
 

@@ -4,6 +4,9 @@
 # - Every demo patch must load on all three.
 # - Each case must sound the same at several block sizes, and survive
 #   saving and reopening unchanged, on all three.
+# - The tail each case reports to hosts must cover its decay, on all three.
+# - On Linux: the audio thread must never allocate, free or lock, and no
+#   case may cost more than 15% more instructions than its baseline.
 # - pluginval (strictness 10) must pass on the built VST3 on all three.
 # - The audio regression tests must pass on all three. The references were
 #   made on Linux; different compilers can round floats slightly differently,
@@ -48,7 +51,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build \
+          sudo apt-get install -y --no-install-recommends ninja-build valgrind \
             libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev \
             libxext-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
 
@@ -77,6 +80,29 @@ jobs:
 
       - name: Save and reopen
         run: ctest --test-dir build -C Release --output-on-failure -R state-roundtrip
+
+      - name: Tail length
+        run: ctest --test-dir build -C Release --output-on-failure -R tail-length
+
+      - name: Real-time safety
+        if: runner.os == 'Linux'
+        run: ctest --test-dir build -C Release --output-on-failure -R realtime-safety
+
+      # Instruction counts per case against tests/audio/cpu-baseline.json --
+      # see docs/TESTING.md, "CPU". The measured counts are attached to the
+      # run (cpu-counts), ready to become the new baseline if needed.
+      - name: CPU
+        if: runner.os == 'Linux'
+        run: ctest --test-dir build -C Release --output-on-failure -R '^cpu$'
+
+      - name: Upload CPU counts
+        if: ${{ runner.os == 'Linux' && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpu-counts
+          path: build/tests/cpu-counts.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       # The VST3 put through what hosts do to it (docs/TESTING.md, "pluginval").
       # Pinned, so a new pluginval release can't fail a run on its own;

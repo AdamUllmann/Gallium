@@ -5,6 +5,14 @@
 namespace gallium
 {
 
+namespace
+{
+    // Built at startup (see noHeldNotes()), not the first time the audio
+    // thread needs it: building one allocates.
+    const MidiState::NoteList emptyNoteList;
+    const MidiState::NoteList& noHeldNotes() noexcept { return emptyNoteList; }
+}
+
 SamplerNode::SamplerNode (juce::String nodeId)
     : Node (std::move (nodeId), "Sampler"),
       midiInput (addMidiInput()),
@@ -32,8 +40,7 @@ void SamplerNode::shareSampleFrom (const SamplerNode& other)
 {
     auto shared = other.getCurrentSample();
     sampleFile = other.sampleFile;
-    const juce::SpinLock::ScopedLockType lock (sampleLock);
-    currentSample = std::move (shared);
+    currentSample.publish (std::move (shared));
 }
 
 void SamplerNode::loadFile (const juce::File& file)
@@ -63,26 +70,19 @@ void SamplerNode::loadFile (const juce::File& file)
     loaded->buffer.setSize (numChannels, numFrames);
     reader->read (&loaded->buffer, 0, numFrames, 0, true, true);
 
-    {
-        // Held only long enough for the pointer assignment itself -- see
-        // this class's own header comment on the handoff.
-        juce::SpinLock::ScopedLockType sl (sampleLock);
-        currentSample = loaded;
-    }
+    currentSample.publish (loaded); // see this class's own header comment on the handoff
 
     lastLoadSucceeded = true;
 }
 
 bool SamplerNode::hasLoadedSample() const noexcept
 {
-    juce::SpinLock::ScopedLockType sl (sampleLock);
-    return currentSample != nullptr;
+    return currentSample.get() != nullptr;
 }
 
 std::shared_ptr<const SamplerNode::LoadedSample> SamplerNode::getCurrentSample() const
 {
-    juce::SpinLock::ScopedLockType sl (sampleLock);
-    return currentSample;
+    return currentSample.get();
 }
 
 void SamplerNode::reset()
@@ -201,8 +201,7 @@ void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double
 
 void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept
 {
-    static const MidiState::NoteList noHeldNotes; // stays empty
-    const auto& heldNotes = midi != nullptr ? midi->getHeldNotes() : noHeldNotes;
+    const auto& heldNotes = midi != nullptr ? midi->getHeldNotes() : noHeldNotes();
 
     // Whose key was down last block -- a key down now that wasn't (or one
     // pressed again within the block) is a new press, see below.
@@ -281,11 +280,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
 
 void SamplerNode::process (const BlockContext& ctx)
 {
-    std::shared_ptr<const LoadedSample> sample;
-    {
-        juce::SpinLock::ScopedLockType sl (sampleLock);
-        sample = currentSample;
-    }
+    const RealtimeShared<LoadedSample>::ScopedRead sample (currentSample);
 
     // Always consumed, even with nothing loaded -- otherwise a Play/Stop
     // click before any file is loaded would sit pending and fire
@@ -293,7 +288,7 @@ void SamplerNode::process (const BlockContext& ctx)
     const bool doManualPlay = manualPlayRequested.exchange (false);
     const bool doManualStop = manualStopRequested.exchange (false);
 
-    if (sample == nullptr || sample->numFrames <= 0)
+    if (! sample || sample->numFrames <= 0)
     {
         seekRequest.store (-1.0f);
         for (auto& p : playheads)

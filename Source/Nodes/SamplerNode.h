@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Graph/Node.h"
+#include "../Graph/RealtimeShared.h"
 #include "../Graph/MidiState.h"
 
 #include <array>
@@ -18,20 +19,15 @@ namespace gallium
     and manual Play/Stop buttons on the node itself.
 
     **File loading is message-thread only, playback data handed off to
-    the audio thread through a lock-free shared_ptr swap** -- the same
-    "publish an immutable snapshot, swap it under a brief lock" shape
-    GraphEngine itself already uses for a whole compiled RenderSequence
-    (see its own class comment), applied here to just this one node's
-    own decoded buffer. loadFile() (called from the editor's file
-    chooser) decodes on the message thread -- disk I/O and format
-    parsing have no business on the audio thread -- builds a fresh,
-    immutable LoadedSample, and swaps it in under sampleLock, held only
-    long enough for the pointer assignment itself. process() takes the
-    same brief lock once a block to copy out the *current* shared_ptr
-    (bumping its refcount), then does all its real work outside the
-    lock -- so a file load in progress can never block audio processing
-    for longer than a pointer copy, and the audio thread is never reading
-    a buffer that's simultaneously being decoded into.
+    the audio thread without a lock** -- through a RealtimeShared (see
+    Graph/RealtimeShared.h), the same hazard-pointer handoff GraphEngine
+    uses for a whole compiled RenderSequence. loadFile() (called from the
+    editor's file chooser) decodes on the message thread -- disk I/O and
+    format parsing have no business on the audio thread -- builds a fresh,
+    immutable LoadedSample and publishes it. process() reads whichever is
+    current, never locking, and a replaced sample is freed off the audio
+    thread once it's done with it -- so a load in progress can never hold
+    audio up, and the audio thread never reads a buffer being decoded into.
 
     **Speed is an ordinary InputPort** (constant slider, a connection, or
     a macro -- see Graph/Node.h), a plain multiplier on playback rate:
@@ -359,11 +355,9 @@ private:
     juce::File sampleFile;                  // message-thread bookkeeping -- see getFile()
     std::atomic<bool> lastLoadSucceeded { false };
 
-    // mutable: hasLoadedSample() is logically const but still needs to
-    // take the lock to safely read currentSample -- same reasoning as
-    // GraphEngine::sequenceLock's own mutable.
-    mutable juce::SpinLock sampleLock;
-    std::shared_ptr<const LoadedSample> currentSample;
+    // The decoded sample, handed to the audio thread without a lock -- see
+    // this class's own header comment.
+    RealtimeShared<LoadedSample> currentSample;
 
     Voice manualVoice;
     Voice midiVoice; // the single, non-Poly MIDI-tracked voice

@@ -11,7 +11,8 @@
         gallium-render PATCH.json [-o OUT.wav] [--midi IN.mid] [--input IN.wav]
                        [--seconds S] [--tail S] [--bpm B] [--sample-rate R]
                        [--block N] [--float] [--seed N] [--fingerprint OUT.json] [--check]
-                       [--roundtrip]
+                       [--roundtrip] [--tail-check] [--rt-check]
+       gallium-render --build-info
 
     This is a developer tool: its options and the fingerprint format may
     change as Gallium does (the fingerprint carries a version number).
@@ -20,7 +21,16 @@
 #include "PluginProcessor.h"
 #include "Graph/Project.h"
 #include "Graph/NodeGraph.h"
+#include "Nodes/OscillatorNode.h"
 #include "Nodes/RandomNode.h"
+#include "Nodes/SamplerNode.h"
+#include "RealtimeCheck.h"
+
+#include <thread>
+
+#if defined(__GLIBC__)
+ #include <gnu/libc-version.h>
+#endif
 
 #include <cmath>
 #include <iostream>
@@ -57,6 +67,18 @@ Options:
                            and spectrum every 50 ms): what tests/audio
                            compares. Doesn't need -o.
   --check                  Only load the patch and report; render nothing.
+  --tail-check             Check the tail the plugin reports to hosts is long
+                           enough: render until the input (MIDI or audio) ends
+                           plus the reported tail -- where a host would stop
+                           -- and require the sound to have fallen 60 dB below
+                           its peak by then. Ignores --seconds.
+  --rt-check               (Linux) Check the audio thread never allocates or
+                           frees memory or locks a mutex. Plays on its own
+                           thread while this one does what a host and the
+                           editor do meanwhile: moves parameters, saves the
+                           state, rebuilds the graph, redraws custom waves and
+                           reloads samples. Prints where any such
+                           call came from.
   --roundtrip              Check that saving and reopening changes nothing, the
                            way a DAW does it: load the patch, move every macro
                            (as automation would), play, save the plugin state,
@@ -64,12 +86,16 @@ Options:
                            input again. The two renders must match exactly;
                            -o and --fingerprint get the reopened one. Use with
                            --seed if the patch has Random nodes.
+  --build-info             Print the compiler and platform this was built with
+                           (what tests/audio/run.py --cpu checks before
+                           comparing instruction counts) and exit.
   -q, --quiet              Print nothing but errors.
   -h, --help               This text.
 
 Exit status: 0 success, 1 bad arguments, 2 the patch or a file couldn't be
 loaded, 3 the output contains NaN or infinity, 4 --roundtrip found a
-difference.
+difference, 5 --rt-check found the audio thread allocating, freeing or
+locking, 6 --tail-check found the reported tail too short.
 )";
 }
 
@@ -79,8 +105,37 @@ struct Args
     double seconds = -1.0, tail = 2.0, bpm = -1.0;
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
-    bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false;
+    bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false;
 };
+
+// The compiler, architecture and OS -- instruction counts (run.py --cpu) are
+// only comparable between binaries that share all three.
+std::string buildInfo()
+{
+    std::string compiler =
+   #if defined(__clang__)
+        "Clang " __clang_version__;
+   #elif defined(__GNUC__)
+        "GCC " __VERSION__;
+   #elif defined(_MSC_VER)
+        "MSVC " + std::to_string (_MSC_FULL_VER);
+   #else
+        "unknown compiler";
+   #endif
+    const char* arch =
+   #if defined(__x86_64__) || defined(_M_X64)
+        "x86_64";
+   #elif defined(__aarch64__) || defined(_M_ARM64)
+        "arm64";
+   #else
+        "unknown arch";
+   #endif
+    std::string info = compiler + ", " + arch + ", " + juce::SystemStats::getOperatingSystemName().toStdString();
+   #if defined(__GLIBC__)
+    info += ", glibc " + std::string (gnu_get_libc_version()); // its maths functions count too
+   #endif
+    return info;
+}
 
 bool parseArgs (const juce::StringArray& a, Args& args)
 {
@@ -95,6 +150,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
             return a[++i];
         };
         if (k == "-h" || k == "--help")            { printUsage(); std::exit (0); }
+        else if (k == "--build-info")              { std::cout << buildInfo() << std::endl; std::exit (0); }
         else if (k == "-o" || k == "--out")        args.out = file (value());
         else if (k == "--midi")                    args.midi = file (value());
         else if (k == "--input")                   args.input = file (value());
@@ -108,6 +164,8 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--seed")                    { args.seed = value().getLargeIntValue(); args.fixedSeed = true; }
         else if (k == "--check")                   args.checkOnly = true;
         else if (k == "--roundtrip")               args.roundtrip = true;
+        else if (k == "--tail-check")              args.tailCheck = true;
+        else if (k == "--rt-check")                args.rtCheck = true;
         else if (k == "-q" || k == "--quiet")      args.quiet = true;
         else if (k.startsWith ("-"))               { std::cerr << "Unknown option " << k << " (see --help)\n"; return false; }
         else if (args.patch == juce::File())       args.patch = file (k);
@@ -308,7 +366,7 @@ int main (int argc, char* argv[])
         }
     }
 
-    const double seconds = args.seconds > 0.0 ? args.seconds
+    double seconds = args.seconds > 0.0 ? args.seconds
                          : (midiEnd > 0.0 || input.getNumSamples() > 0)
                                ? std::max (midiEnd, input.getNumSamples() / (double) args.sampleRate) + args.tail
                                : 5.0;
@@ -340,11 +398,32 @@ int main (int argc, char* argv[])
 
     if (args.checkOnly)
     {
-        say ("OK: " + args.patch.getFileName() + " loads (" + juce::String (processor.graph.getNodes().size()) + " nodes)");
+        const double tail = processor.getEstimatedTailSeconds();
+        say ("OK: " + args.patch.getFileName() + " loads (" + juce::String (processor.graph.getNodes().size()) + " nodes), tail "
+             + (std::isinf (tail) ? juce::String ("unlimited (plays without input)") : juce::String (tail, 2) + " s"));
         return 0;
     }
 
-    const int total = (int) std::ceil (seconds * args.sampleRate);
+    // --tail-check: stop where a host would -- when the input ends plus the
+    // tail the plugin reports.
+    const double inputEnd = std::max (midiEnd, input.getNumSamples() / (double) args.sampleRate);
+    const double reportedTail = processor.getEstimatedTailSeconds();
+    if (args.tailCheck)
+    {
+        juce::StringArray why;
+        gallium::estimateTailSeconds (processor.graph, &why);
+        for (auto& line : why)
+            say ("  tail: " + line);
+
+        if (std::isinf (reportedTail))
+        {
+            say (args.patch.getFileName() + ": reports an unlimited tail (it plays without input), so a host never cuts it off");
+            return 0;
+        }
+        seconds = inputEnd + reportedTail;
+    }
+
+    const int total = juce::jmax (1, (int) std::ceil (seconds * args.sampleRate));
 
     // Plays the whole input through `p` into `out`, block by block like a host.
     auto play = [&] (GalliumAudioProcessor& p, juce::AudioBuffer<float>& out, int& nonFinite)
@@ -376,7 +455,15 @@ int main (int argc, char* argv[])
 
             transport.seconds = start / (double) args.sampleRate;
             transport.ppq = transport.seconds * transport.bpm / 60.0;
-            p.processBlock (block, events);
+            if (args.rtCheck)
+            {
+                const gallium::rtcheck::AudioThreadScope audioThread;
+                p.processBlock (block, events);
+            }
+            else
+            {
+                p.processBlock (block, events);
+            }
 
             for (int c = 0; c < 2; ++c)
             {
@@ -385,6 +472,9 @@ int main (int argc, char* argv[])
                     if (! std::isfinite (d[i])) { ++nonFinite; d[i] = 0.0f; }
                 out.copyFrom (c, start, block, c, 0, n);
             }
+
+            if (args.rtCheck)
+                std::this_thread::sleep_for (std::chrono::microseconds ((long long) (100000.0 * n / args.sampleRate))); // ~10x real time
         }
     };
 
@@ -405,7 +495,56 @@ int main (int argc, char* argv[])
     juce::AudioBuffer<float> out;
     int nonFinite = 0;
     const auto started = juce::Time::getMillisecondCounterHiRes();
-    play (processor, out, nonFinite);
+    if (args.rtCheck)
+    {
+        if (! gallium::rtcheck::available())
+        {
+            std::cerr << "--rt-check only works on Linux\n";
+            return 1;
+        }
+
+        // The audio thread plays (no faster than about 10x real time, so the
+        // two threads really overlap) while this one acts like the host and
+        // the editor: automation, state saves, graph rebuilds.
+        std::atomic<bool> done { false };
+        std::thread audio ([&]
+        {
+            play (processor, out, nonFinite);
+            done = true;
+        });
+        juce::Random rng (1);
+        auto params = processor.getParameters();
+        for (int i = 0; ! done; ++i)
+        {
+            if (params.size() > 0)
+                params[rng.nextInt (params.size())]->setValueNotifyingHost (rng.nextFloat());
+            if (i % 20 == 0)
+            {
+                juce::MemoryBlock state;
+                processor.getStateInformation (state);
+            }
+            if (i % 50 == 25)
+                processor.notifyGraphChanged();
+            if (i % 30 == 10)
+            {
+                // A new wave drawn, a sample (re)loaded -- each handed over
+                // while the audio thread may be using the old one.
+                for (auto& n : processor.graph.collectRunnableNodes())
+                {
+                    if (auto* osc = dynamic_cast<gallium::OscillatorNode*> (n.get()); osc != nullptr && osc->hasCustomWave())
+                        osc->setCustomWave (osc->getCustomWave());
+                    if (auto* sampler = dynamic_cast<gallium::SamplerNode*> (n.get()); sampler != nullptr && sampler->getFile() != juce::File())
+                        sampler->loadFile (sampler->getFile());
+                }
+            }
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        }
+        audio.join();
+    }
+    else
+    {
+        play (processor, out, nonFinite);
+    }
     const double renderSeconds = (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0;
 
     if (args.roundtrip)
@@ -455,6 +594,61 @@ int main (int argc, char* argv[])
     else
     {
         processor.releaseResources();
+    }
+
+    if (args.rtCheck)
+    {
+        const auto c = gallium::rtcheck::counts();
+        if (c.allocations + c.frees + c.locks > 0)
+        {
+            std::cerr << args.patch.getFileName() << ": the audio thread made " << c.allocations << " allocations, "
+                      << c.frees << " frees and " << c.locks << " mutex locks\n";
+            gallium::rtcheck::printReport();
+            return 5;
+        }
+        say (args.patch.getFileName() + ": no allocation, free or mutex lock on the audio thread");
+    }
+
+    if (args.tailCheck)
+    {
+        // The sound must be 60 dB below its peak by the time a host stops
+        // (the end of this render), or the host would cut it off. Measured
+        // without DC (a constant offset isn't something a cut-off can be
+        // heard in), through a 5 Hz high-pass.
+        juce::AudioBuffer<float> measured;
+        measured.makeCopyOf (out);
+        {
+            const double k = std::exp (-2.0 * juce::MathConstants<double>::pi * 5.0 / args.sampleRate);
+            for (int c = 0; c < 2; ++c)
+            {
+                auto* d = measured.getWritePointer (c);
+                double x1 = 0.0, y1 = 0.0;
+                for (int i = 0; i < total; ++i)
+                {
+                    const double y = k * (y1 + d[i] - x1);
+                    x1 = d[i]; y1 = y;
+                    d[i] = (float) y;
+                }
+            }
+        }
+        const float peak = measured.getMagnitude (0, total);
+        const float quiet = peak * 0.001f;
+        int lastLoud = -1;
+        for (int i = total - 1; i >= 0 && lastLoud < 0; --i)
+            if (std::abs (measured.getSample (0, i)) > quiet || std::abs (measured.getSample (1, i)) > quiet)
+                lastLoud = i;
+        const int window = juce::jmin (total, juce::jmax (1, (int) (0.001 * args.sampleRate))); // the level where it stops
+        const bool cutOff = measured.getMagnitude (total - window, window) > quiet;
+        const double soundedFor = juce::jmax (0.0, (lastLoud + 1) / (double) args.sampleRate - inputEnd);
+
+        if (cutOff)
+        {
+            std::cerr << args.patch.getFileName() << ": reported tail " << juce::String (reportedTail, 2)
+                      << " s is too short: still within 60 dB of its peak when a host would stop\n";
+            return 6;
+        }
+        say (args.patch.getFileName() + ": reported tail " + juce::String (reportedTail, 2) + " s, sound fell 60 dB below its peak "
+             + juce::String (soundedFor, 2) + " s after the input ended");
     }
 
     if (args.out != juce::File())

@@ -25,3 +25,23 @@ add_test(NAME block-sizes
 add_test(NAME state-roundtrip
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py
                  --renderer $<TARGET_FILE:GalliumRender> --roundtrip)
+
+# The tail each case reports to hosts lasts until its sound has died away.
+add_test(NAME tail-length
+         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py
+                 --renderer $<TARGET_FILE:GalliumRender> --tail)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # The audio thread never allocates, frees or locks (gallium-render --rt-check, Linux only).
+    add_test(NAME realtime-safety
+             COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py
+                     --renderer $<TARGET_FILE:GalliumRender> --rt)
+
+    # No case got more than 15% more expensive (instruction counts, needs valgrind).
+    find_program(GALLIUM_VALGRIND valgrind)
+    if(GALLIUM_VALGRIND)
+        add_test(NAME cpu
+                 COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py
+                         --renderer $<TARGET_FILE:GalliumRender> --cpu --cpu-out ${CMAKE_CURRENT_BINARY_DIR}/cpu-counts.json)
+    endif()
+endif()

@@ -4,6 +4,7 @@
 #include "Graph/UndoHistory.h"
 
 #include "Graph/GraphEngine.h"
+#include "Graph/TailLength.h"
 #include "Graph/NodeGraph.h"
 #include "Graph/Project.h"
 #include "Graph/TransportState.h"
@@ -30,11 +31,12 @@
     macros come and go at runtime as the user edits a patch, so this is
     the one part of a Gallium patch a DAW can actually automate/record.
 */
-class GalliumAudioProcessor : public juce::AudioProcessor
+class GalliumAudioProcessor : public juce::AudioProcessor,
+                              private juce::Timer
 {
 public:
     GalliumAudioProcessor();
-    ~GalliumAudioProcessor() override = default;
+    ~GalliumAudioProcessor() override { stopTimer(); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -49,7 +51,17 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    /** Worked out from the patch whenever it changes (see Graph/TailLength.h).
+        A patch that plays without input has an unlimited tail: VST3 has a
+        way to say so (JUCE turns infinity into kInfiniteTail); other formats
+        get the longest finite tail instead. */
+    double getTailLengthSeconds() const override
+    {
+        const double t = getEstimatedTailSeconds();
+        return std::isinf (t) && wrapperType != wrapperType_VST3 ? gallium::maxTailSeconds : t;
+    }
+    /** The estimate itself: infinity for a patch that plays without input. */
+    double getEstimatedTailSeconds() const noexcept { return tailSeconds.load (std::memory_order_relaxed); }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -107,6 +119,14 @@ public:
 
 private:
     void buildDefaultPatch();
+
+    // The tail reported to the host (getTailLengthSeconds()): worked out on
+    // the message thread when the graph changes, and twice a second for
+    // what changes without a rebuild (a sample finishing loading, a macro's
+    // range being edited).
+    std::atomic<double> tailSeconds { 0.0 };
+    void updateTailLength();
+    void timerCallback() override { updateTailLength(); }
 
     /** Replaces the whole project with one loaded from `json`. False (and nothing changed) if it can't be read. */
     bool loadProjectText (const juce::String& json);

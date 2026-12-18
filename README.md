@@ -11,7 +11,7 @@ play them with MIDI and automate them from your DAW.
 - **Modular** — a dozen node types, and any input can be set by a knob, a cable, MIDI, or a macro.
 - **Playable** — MIDI pitch, polyphonic chords, detune for unison stacks, and a MIDI-triggered sampler.
 - **DAW-friendly** — VST3, AU (macOS) and Standalone; up to 16 macros show up as automatable parameters; oscillators and delays sync to the host tempo.
-- **Sample-accurate** — notes start on the exact sample, feedback loops are exactly as long as their delay, and a patch sounds the same at any buffer size. Tested on every change, along with saving and reopening, and [pluginval](https://github.com/Tracktion/pluginval); see [Testing](docs/TESTING.md).
+- **Sample-accurate and real-time safe** — notes start on the exact sample, feedback loops are exactly as long as their delay, a patch sounds the same at any buffer size, and the audio thread never allocates or locks. Tested on every change, along with saving and reopening, tail length, CPU cost and [pluginval](https://github.com/Tracktion/pluginval); see [Testing](docs/TESTING.md).
 - **Subgraphs** — package part of a patch as a reusable node with its own inputs, outputs and knobs.
 - **Plain-text patches** — every patch is JSON you can read, edit, paste or share.
 - **Skins** — five built-in looks, or make and share your own; see [Skins](docs/SKINS.md).

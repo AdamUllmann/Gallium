@@ -314,13 +314,20 @@ never block each other or race unsafely. Gallium's answer:
 - Editing it (`connect`/`disconnect`/`addNode`/`removeNode`) followed by
   `GraphEngine::rebuild()` **compiles** it into an immutable,
   topologically-sorted `RenderSequence` and **publishes** it to the audio
-  thread under a `juce::SpinLock` held just long enough to swap a
-  `shared_ptr`. This is the same "immutable snapshot swapped under a short
-  lock" approach JUCE's own `AudioProcessorGraph` uses internally.
-- Removed nodes stay alive (via that `shared_ptr`) for as long as any
-  in-flight `RenderSequence` on the audio thread still references them, so a
-  structural edit can never free memory the audio thread is mid-block-read
-  from.
+  thread through an atomic pointer -- no lock. The audio thread marks the
+  sequence it's running in a *hazard pointer* (stores it, then checks it's
+  still the published one, retrying if not), and the message thread frees
+  a replaced sequence only once it isn't marked. So the audio thread never
+  waits on the message thread, and never frees anything: removed nodes stay
+  alive for as long as an in-flight sequence references them, and are
+  freed on the message thread. Custom wave tables and loaded samples reach
+  the audio thread the same way (`Graph/RealtimeShared.h`).
+- This used to be a `juce::SpinLock` around a `shared_ptr` (as JUCE's own
+  `AudioProcessorGraph` does). Besides being a lock, it let the audio thread
+  end up holding the last reference to a replaced sequence, and free every
+  node copy in it mid-block -- `gallium-render --rt-check`, which flags any
+  allocation, free or mutex lock on the audio thread, caught over 100,000
+  frees in one render of the Drum Kit while the graph was being rebuilt.
 - **Per-node live values** (a frequency, a waveform choice, a constant) are
   `std::atomic`s read straight off the *same* node instances the compiled
   sequence points at — no rebuild needed for a knob move, so dragging a
@@ -830,6 +837,25 @@ sites enumerated and covered -- clears that macro's slot in this array
 *before* destroying it, mirroring `NodeGraph::removeMacro()`'s own
 existing "clear every `macroSource` pointing here before this macro goes
 away" guarantee, just for this array instead of that field.
+
+## Tail length
+
+`getTailLengthSeconds()` tells a host how long Gallium can go on sounding
+after its input stops and its notes are let go, so it doesn't cut off a
+reverb or an echo when it stops, bounces or freezes the track, or suspends
+processing on a silent track. `Graph/TailLength.cpp` works it out from the
+patch whenever the graph changes (and twice a second, for samples loading
+and macro ranges): it follows the sound back from the Audio Output along
+the cables that carry it, adding each node's own tail -- an envelope's
+release, a delay's time (every repeat, for a delay closing a loop), a
+Feedback node's decay to -60 dB, a sample's length -- with a multiply
+lasting as long as the shorter of its inputs (a VCA is silent once its
+envelope is). A free-running oscillator or noise that reaches the output
+ungated means the patch plays without input: an unlimited tail, which VST3
+can express (`kInfiniteTail`); other formats get the 30 s cap. See the
+header comment for every rule. `tests/audio/run.py --tail` renders each
+test case only as far as a host would (input end + reported tail) and
+fails if the sound is still within 60 dB of its peak there.
 
 ## Feedback loops
 

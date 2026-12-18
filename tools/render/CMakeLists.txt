@@ -6,7 +6,14 @@ juce_add_console_app(GalliumRender PRODUCT_NAME "gallium-render")
 set_target_properties(GalliumRender PROPERTIES OUTPUT_NAME "gallium-render")
 juce_generate_juce_header(GalliumRender)
 
-target_sources(GalliumRender PRIVATE main.cpp ${GALLIUM_SOURCES})
+target_sources(GalliumRender PRIVATE main.cpp RealtimeCheck.cpp ${GALLIUM_SOURCES})
+
+# --rt-check (RealtimeCheck.cpp): replaces malloc & co. on Linux, and names
+# the functions in its stack traces.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(GalliumRender PRIVATE -rdynamic)
+    target_link_libraries(GalliumRender PRIVATE ${CMAKE_DL_LIBS})
+endif()
 target_include_directories(GalliumRender PRIVATE ${GALLIUM_SOURCE_DIR})
 
 target_compile_definitions(GalliumRender
