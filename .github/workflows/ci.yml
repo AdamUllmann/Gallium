@@ -2,11 +2,10 @@
 #
 # - The plugin must build on all three.
 # - Every demo patch must load on all three.
-# - The audio regression tests must pass on Linux, where the references were
-#   made. On macOS and Windows they run and report, but don't fail the build
-#   yet: different compilers round floats slightly differently, so give them a
-#   few runs, then remove `continue-on-error` (or loosen a case's tolerance in
-#   tests/audio/cases.json) once they're known to agree.
+# - The audio regression tests must pass on all three. The references were
+#   made on Linux; different compilers can round floats slightly differently,
+#   so if one platform ever drifts just past a tolerance, loosen that case's
+#   "tolerance" in tests/audio/cases.json rather than skip the platform.
 # - The built plugins (and, if the audio tests fail, the rendered audio) are
 #   attached to each run, under "Artifacts".
 name: CI
@@ -35,9 +34,9 @@ jobs:
       # --parallel` starts every compile at once and the runner runs out of memory.
       matrix:
         include:
-          - { name: Linux,   os: ubuntu-24.04, audio_gate: true,  generator: "-G Ninja" }
-          - { name: macOS,   os: macos-15,     audio_gate: false, generator: "-G Ninja" }
-          - { name: Windows, os: windows-2022, audio_gate: false, generator: "-A x64" }
+          - { name: Linux,   os: ubuntu-24.04, generator: "-G Ninja" }
+          - { name: macOS,   os: macos-15,     generator: "-G Ninja" }
+          - { name: Windows, os: windows-2022, generator: "-A x64" }
 
     steps:
       - uses: actions/checkout@v7
@@ -68,12 +67,10 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure -R demos-load
 
       - name: Audio regression tests
-        id: audio
-        continue-on-error: ${{ !matrix.audio_gate }}
         run: ctest --test-dir build -C Release --output-on-failure -R audio-regression
 
       - name: Upload rendered audio
-        if: failure() || steps.audio.outcome == 'failure'
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: audio-${{ matrix.name }}
@@ -82,6 +79,7 @@ jobs:
           retention-days: 14
 
       - name: Upload plugin
+        if: ${{ !cancelled() }}   # also when only a test failed: the build is still useful
         uses: actions/upload-artifact@v7
         with:
           name: Gallium-${{ matrix.name }}

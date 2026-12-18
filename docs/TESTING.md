@@ -142,8 +142,9 @@ request, on Linux, macOS and Windows: it builds the plugin and
 to it under **Artifacts**, and so is the rendered audio when the audio tests
 fail.
 
-The references were made on Linux, so for now the audio tests only fail the
-build there; on macOS and Windows they run and report. Different compilers
-round floating-point maths slightly differently, so once a few runs show
-they agree, remove `continue-on-error` in the workflow (or loosen the case
-that doesn't).
+A run fails if any test fails on any of the three. The references were made
+on Linux, and macOS and Windows match them. Different compilers can round
+floating-point maths slightly differently, so if a future change leaves one
+platform just past a tolerance while the others pass, listen to its rendered
+audio from the run's artifacts; if it sounds the same, loosen that case's
+`"tolerance"` in `tests/audio/cases.json`.
