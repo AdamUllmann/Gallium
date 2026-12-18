@@ -26,6 +26,10 @@ release workflow puts that version's section on the release page.
   explanations in tooltips, and messages that read as sentences. The text
   view's switch says Text, the Audio Input node is now called Audio In,
   and status messages are easier to see and fade after a few seconds.
+- Easier-to-read nodes: one text size for drop-downs and checkboxes,
+  larger names above knobs, and values with as many digits as matter
+  (440 Hz, 1.20 kHz, 12.5 ms, 1.50 s). Type values in either unit, such as
+  1.2k or 1.5 s.
 - Fixed: the Visualizer's resize corner didn't follow the mouse while the
   canvas was zoomed.
 

@@ -255,7 +255,7 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `toggleOutline` | 0 | 0 – 3 | Outline width around segmented selectors (0 = none) |
 | `toggleGloss` | 0 | 0 – 0.5 | Shading on the selected segment (0 = flat) |
 | `valueFontSize` | 13 | 8 – 18 | Largest font size for a knob or slider's value box; smaller boxes shrink it to fit |
-| `captionFontSize` | 9 | 6 – 10 | Font size of the small name above a knob or slider (see style.captions) |
+| `captionFontSize` | 10 | 6 – 11 | Font size of the small name above a knob or slider (see style.captions) |
 
 ### style
 

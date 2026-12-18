@@ -123,7 +123,7 @@ namespace gallium::skin
     X (toggleOutline,    0.0f, 0.0f,  3.0f, "Outline width around segmented selectors (0 = none)") \
     X (toggleGloss,      0.0f, 0.0f,  0.5f, "Shading on the selected segment (0 = flat)") \
     X (valueFontSize,   13.0f, 8.0f, 18.0f, "Largest font size for a knob or slider's value box; smaller boxes shrink it to fit") \
-    X (captionFontSize,  9.0f, 6.0f, 10.0f, "Font size of the small name above a knob or slider (see style.captions)")
+    X (captionFontSize, 10.0f, 6.0f, 11.0f, "Font size of the small name above a knob or slider (see style.captions)")
 
 enum class KnobStyle    { wheel, arc, flat, dial, dots, needle, pie };
 enum class ThumbStyle   { raised, flat, bar, ring, diamond, fader, line };

@@ -1,4 +1,5 @@
 #include "MacroLinkableSlider.h"
+#include "ValueFormat.h"
 #include "MenuPlacement.h"
 
 #include <cmath>
@@ -356,6 +357,20 @@ void MacroLinkableSlider::timerCallback()
     // disabling is UI polish so the slider doesn't look draggable while
     // silently doing nothing. constant: ordinary, freely usable slider.
     setEnabled (mode == gallium::InputSourceMode::constant);
+}
+
+juce::String MacroLinkableSlider::getTextFromValue (double value)
+{
+    if (textFromValueFunction != nullptr)
+        return juce::Slider::getTextFromValue (value);
+    return gallium::editor::valueformat::toText (value, getTextValueSuffix(), getInterval());
+}
+
+double MacroLinkableSlider::getValueFromText (const juce::String& text)
+{
+    if (valueFromTextFunction != nullptr)
+        return juce::Slider::getValueFromText (text);
+    return gallium::editor::valueformat::fromText (text, getTextValueSuffix());
 }
 
 } // namespace gallium::editor

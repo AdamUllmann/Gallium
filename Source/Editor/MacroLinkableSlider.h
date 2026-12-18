@@ -100,6 +100,10 @@ public:
     /** The attached macro and its range, or nullptr if none -- for drawing it elsewhere. */
     const gallium::Macro* getAttachedMacro (float& rangeMin, float& rangeMax) const noexcept;
 
+    /** Value-box text: the node's own textFromValueFunction if it set one, else valueformat (440 Hz, 1.20 kHz, 12.5 ms). */
+    juce::String getTextFromValue (double value) override;
+    double getValueFromText (const juce::String& text) override;
+
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;

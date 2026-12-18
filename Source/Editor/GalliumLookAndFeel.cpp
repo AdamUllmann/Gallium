@@ -1217,12 +1217,34 @@ void GalliumLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height,
     g.strokePath (chevron, roundStroke (1.6f));
 }
 
+// Text in drop-downs and beside checkboxes is body text (bodyFontSize),
+// whatever the control's height -- not, as LookAndFeel_V4 has it, bigger the
+// taller the control, which made a node's drop-down the largest text on it.
 juce::Font GalliumLookAndFeel::getComboBoxFont (juce::ComboBox& box)
 {
     if (const auto size = box.getProperties().getWithDefault ("fontSize", juce::var()); ! size.isVoid())
         return juce::Font (juce::FontOptions ((float) size));
 
-    return LookAndFeel_V4::getComboBoxFont (box);
+    return juce::Font (juce::FontOptions (juce::jmin (bodyFontSize, (float) box.getHeight() * 0.62f)));
+}
+
+void GalliumLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
+                                           bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
+{
+    const auto fontSize = juce::jmin (bodyFontSize, (float) button.getHeight() * 0.62f);
+    const auto tickWidth = fontSize * 1.15f;
+
+    drawTickBox (g, button, 4.0f, ((float) button.getHeight() - tickWidth) * 0.5f, tickWidth, tickWidth,
+                 button.getToggleState(), button.isEnabled(), shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
+
+    g.setColour (button.findColour (juce::ToggleButton::textColourId));
+    g.setFont (juce::Font (juce::FontOptions (fontSize)));
+    if (! button.isEnabled())
+        g.setOpacity (0.5f);
+
+    g.drawFittedText (button.getButtonText(),
+                      button.getLocalBounds().withTrimmedLeft (juce::roundToInt (tickWidth) + 10).withTrimmedRight (2),
+                      juce::Justification::centredLeft, 10);
 }
 
 void GalliumLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)

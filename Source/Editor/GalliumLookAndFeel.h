@@ -46,6 +46,9 @@ void setSliderCaption (juce::Slider& slider, const juce::String& caption);
 class GalliumLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
+    /** The size of body text: drop-downs, checkboxes, the settings' labels. Ports are 12.5, captions shape.captionFontSize. */
+    static constexpr float bodyFontSize = 13.5f;
+
     GalliumLookAndFeel();
 
     /** Takes the skin's colours and font. Font problems are added to `warnings`. */
@@ -75,6 +78,7 @@ public:
     void drawComboBox (juce::Graphics&, int width, int height, bool isButtonDown,
                        int buttonX, int buttonY, int buttonW, int buttonH, juce::ComboBox&) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override;
+    void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
 
     void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
     void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive,
