@@ -111,6 +111,8 @@ private:
     void regenerateTextFromGraph();
     void requestDeleteMacro (const juce::String& macroId, const juce::String& macroName);
     void requestDeleteNode (const juce::String& nodeId, const juce::String& nodeName);
+    /** The Delete key on a selection: one node asks as requestDeleteNode does, several ask once for all of them. */
+    void requestDeleteNodes (const juce::StringArray& nodeIds);
 
     // -- New / Load / Save --
 
@@ -199,7 +201,7 @@ private:
     juce::Label errorLabel;
 
     juce::String pendingMacroDeleteId;
-    juce::String pendingNodeDeleteId;
+    juce::StringArray pendingNodeDeleteIds;
 
     // juce::FileChooser has to stay alive for the duration of its own
     // async dialog -- see Editor/SamplerNodeComponent.h's own comment on

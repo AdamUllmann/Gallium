@@ -52,7 +52,7 @@ Oscillator and an Envelope, wired into Audio Out (see
 | Move nodes | Drag a node. Dragging any selected node moves the whole selection. |
 | Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. |
 | Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
-| Delete a node | Click the **x** on its title bar and confirm. |
+| Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS). |
 | Pan / zoom | Drag empty canvas / scroll the mouse wheel. The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. |
 
@@ -337,8 +337,9 @@ and you should hear the input passing through.
 A macro is one knob that can move any number of parameters at once, each over
 its own range.
 
-1. Click **+** in the macro toolbar to add one. Double-click its name to rename
-   it; click the colour swatch to change its colour.
+1. Click **Add macro** above the canvas (or **+** beside your macros) to add
+   one. Double-click its name to rename it; click the colour swatch to change
+   its colour. Its value shows beside its knob.
 2. Click the macro's **Link** button. It lights up.
 3. Drag any slider on a node a little. It's now attached: a bar in the macro's
    colour appears on the slider, showing the range the macro sweeps.
@@ -347,7 +348,8 @@ its own range.
 To adjust an attachment, drag either end of the coloured bar to change the
 range, or drag the slider itself to slide the whole range up or down.
 Right-click the slider and choose **Unassign from macro** to detach it. The
-macro's **x** deletes it and returns everything it controlled to a plain value.
+macro's **x** (point at the macro to see it) deletes it and returns everything
+it controlled to a plain value.
 
 **DAW automation:** each macro in the top-level graph appears in your DAW as
 **Macro 1** … **Macro 16**. Automate those, and the macro moves exactly as if you

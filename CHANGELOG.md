@@ -30,6 +30,10 @@ release workflow puts that version's section on the release page.
   larger names above knobs, and values with as many digits as matter
   (440 Hz, 1.20 kHz, 12.5 ms, 1.50 s). Type values in either unit, such as
   1.2k or 1.5 s.
+- Less clutter: the x on nodes and macros appears when you point at them
+  (or select the node), and Delete or Backspace deletes the selected nodes.
+  With no macros, the macro bar is a slim "Add macro" row; each macro shows
+  its value beside its knob. Dialogs fit what they say.
 - Fixed: the Visualizer's resize corner didn't follow the mouse while the
   canvas was zoomed.
 

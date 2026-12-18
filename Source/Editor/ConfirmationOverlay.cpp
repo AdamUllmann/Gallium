@@ -1,20 +1,15 @@
 #include "ConfirmationOverlay.h"
 #include "Skin.h"
-#include "Skin.h"
 
 namespace gallium::editor
 {
 
 ConfirmationOverlay::ConfirmationOverlay()
 {
-    titleLabel.setFont (juce::Font (16.0f, juce::Font::bold));
-    titleLabel.setJustificationType (juce::Justification::centred);
+    titleLabel.setFont (juce::Font (juce::FontOptions (16.0f, juce::Font::bold)));
+    titleLabel.setJustificationType (juce::Justification::centredLeft);
+    titleLabel.setBorderSize ({});
     addAndMakeVisible (titleLabel);
-
-    messageLabel.setFont (juce::Font (13.5f));
-    messageLabel.setJustificationType (juce::Justification::topLeft);
-    messageLabel.getProperties().set ("skinColour", "textSecondary");
-    addAndMakeVisible (messageLabel);
 
     confirmButton.getProperties().set ("skinRole", "primary");
     confirmButton.onClick = [this] { finish (true); };
@@ -33,12 +28,12 @@ ConfirmationOverlay::ConfirmationOverlay()
     setVisible (false);
 }
 
-void ConfirmationOverlay::show (const juce::String& title, const juce::String& message,
+void ConfirmationOverlay::show (const juce::String& title, const juce::String& messageText,
                                  const juce::String& confirmButtonText, std::function<void (bool)> onResult,
                                  const juce::String& cancelButtonText)
 {
     titleLabel.setText (title, juce::dontSendNotification);
-    messageLabel.setText (message, juce::dontSendNotification);
+    message = messageText;
     confirmButton.setButtonText (confirmButtonText);
     cancelButton.setButtonText (cancelButtonText);
     callback = std::move (onResult);
@@ -48,15 +43,14 @@ void ConfirmationOverlay::show (const juce::String& title, const juce::String& m
     cancelButton.setVisible (true);
     textField.setVisible (false);
 
-    setVisible (true);
-    toFront (true);
+    appear();
 }
 
-void ConfirmationOverlay::showMessage (const juce::String& title, const juce::String& message,
+void ConfirmationOverlay::showMessage (const juce::String& title, const juce::String& messageText,
                                         const juce::String& buttonText, std::function<void()> onDismissed)
 {
     titleLabel.setText (title, juce::dontSendNotification);
-    messageLabel.setText (message, juce::dontSendNotification);
+    message = messageText;
     confirmButton.setButtonText (buttonText);
 
     // Reuses confirmButton's own onClick (always calls cb(true)) --
@@ -68,15 +62,14 @@ void ConfirmationOverlay::showMessage (const juce::String& title, const juce::St
     cancelButton.setVisible (false);
     textField.setVisible (false);
 
-    setVisible (true);
-    toFront (true);
+    appear();
 }
 
-void ConfirmationOverlay::showTextPrompt (const juce::String& title, const juce::String& message, const juce::String& initialText,
+void ConfirmationOverlay::showTextPrompt (const juce::String& title, const juce::String& messageText, const juce::String& initialText,
                                            const juce::String& confirmButtonText, std::function<void (bool, const juce::String&)> onResult)
 {
     titleLabel.setText (title, juce::dontSendNotification);
-    messageLabel.setText (message, juce::dontSendNotification);
+    message = messageText;
     confirmButton.setButtonText (confirmButtonText);
     cancelButton.setButtonText ("Cancel");
     cancelButton.setVisible (true);
@@ -90,11 +83,49 @@ void ConfirmationOverlay::showTextPrompt (const juce::String& title, const juce:
             onResult (confirmed, textField.getText().trim());
     };
 
+    appear();
+    textField.grabKeyboardFocus();
+    textField.selectAll();
+}
+
+void ConfirmationOverlay::appear()
+{
+    // The card's size depends on what it says, so lay it out afresh each time.
+    for (auto* button : { &confirmButton, &cancelButton })
+        button->setSize (juce::jmax (96, button->getBestWidthForHeight (buttonHeight) + 24), buttonHeight);
+
     setVisible (true);
     toFront (true);
     resized();
-    textField.grabKeyboardFocus();
-    textField.selectAll();
+    repaint();
+}
+
+juce::TextLayout ConfirmationOverlay::messageLayout (int width) const
+{
+    juce::AttributedString text;
+    text.append (message, juce::Font (juce::FontOptions (13.5f)), gallium::skin::get().colours.textSecondary);
+    text.setWordWrap (juce::AttributedString::byWord);
+    text.setLineSpacing (2.0f);
+
+    juce::TextLayout layout;
+    layout.createLayout (text, (float) width);
+    return layout;
+}
+
+juce::Rectangle<int> ConfirmationOverlay::cardBounds() const
+{
+    const int width = juce::jmin (cardWidth, getWidth() - 48);
+    const int textWidth = width - 2 * padding;
+
+    int height = padding + 24;                                   // title
+    if (message.isNotEmpty())
+        height += 10 + (int) std::ceil (messageLayout (textWidth).getHeight());
+    if (textField.isVisible())
+        height += 14 + 30;
+    height += 22 + buttonHeight + padding;
+
+    height = juce::jmin (height, getHeight() - 48);
+    return getLocalBounds().withSizeKeepingCentre (width, height);
 }
 
 void ConfirmationOverlay::finish (bool confirmed)
@@ -131,36 +162,43 @@ void ConfirmationOverlay::paint (juce::Graphics& g)
     const auto& skin = gallium::skin::get();
     g.fillAll (skin.colours.overlay);
 
-    auto card = getLocalBounds().reduced (juce::jmax (24, getWidth() / 6), juce::jmax (24, getHeight() / 3)).toFloat();
+    const auto cardArea = cardBounds();
+    const auto card = cardArea.toFloat();
     const float corner = juce::jmax (skin.shape.controlCorner, skin.shape.nodeCorner);
     gallium::skin::drawShadow (g, card, corner, 28.0f, 1.5f);
     g.setColour (skin.colours.dialog);
     g.fillRoundedRectangle (card, corner);
     g.setColour (skin.colours.menuBorder);
     g.drawRoundedRectangle (card.reduced (0.5f), corner, 1.0f);
+
+    if (message.isNotEmpty())
+    {
+        auto text = cardArea.reduced (padding).withTrimmedTop (24 + 10).toFloat();
+        const auto layout = messageLayout ((int) text.getWidth());
+        g.saveState();
+        g.reduceClipRegion (text.toNearestInt());
+        layout.draw (g, text.withHeight (juce::jmax (text.getHeight(), layout.getHeight())));
+        g.restoreState();
+    }
 }
 
 void ConfirmationOverlay::resized()
 {
-    auto card = getLocalBounds().reduced (juce::jmax (24, getWidth() / 6), juce::jmax (24, getHeight() / 3)).reduced (20);
+    auto card = cardBounds().reduced (padding);
 
-    titleLabel.setBounds (card.removeFromTop (28));
-    card.removeFromTop (8);
+    titleLabel.setBounds (card.removeFromTop (24));
 
-    auto buttonRow = card.removeFromBottom (32);
-    card.removeFromBottom (12);
+    auto buttonRow = card.removeFromBottom (buttonHeight);
 
     if (textField.isVisible())
     {
+        card.removeFromBottom (22);
         textField.setBounds (card.removeFromBottom (30));
-        card.removeFromBottom (8);
     }
 
-    messageLabel.setBounds (card);
-
-    confirmButton.setBounds (buttonRow.removeFromRight (150));
+    confirmButton.setBounds (buttonRow.removeFromRight (confirmButton.getWidth()));
     buttonRow.removeFromRight (10);
-    cancelButton.setBounds (buttonRow.removeFromRight (100));
+    cancelButton.setBounds (buttonRow.removeFromRight (cancelButton.getWidth()));
 }
 
 } // namespace gallium::editor

@@ -107,6 +107,11 @@ public:
 
     /** Passthrough to the underlying canvas -- see NodeGraphCanvas::deleteNodeConfirmed(). */
     void deleteNodeConfirmed (const juce::String& nodeId) { canvas.deleteNodeConfirmed (nodeId); }
+    void deleteNodesConfirmed (const juce::StringArray& nodeIds) { canvas.deleteNodesConfirmed (nodeIds); }
+    juce::String getNodeName (const juce::String& nodeId) const { return canvas.getNodeName (nodeId); }
+
+    /** Delete or Backspace with nodes selected: the selected nodes' ids, for the owner to confirm and delete. */
+    std::function<void (const juce::StringArray& nodeIds)> onRequestDeleteSelection;
 
     void paint (juce::Graphics& g) override;
     void resized() override;

@@ -24,7 +24,7 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
         if (listener != nullptr)
             listener->deleteNodeRequested (*this);
     };
-    addAndMakeVisible (deleteButton);
+    addChildComponent (deleteButton);
 
     updateSize();
 }
@@ -89,6 +89,7 @@ void NodeComponent::setSelected (bool shouldBeSelected)
         return;
 
     selected = shouldBeSelected;
+    deleteReveal.update();
     repaint();
 }
 

@@ -314,6 +314,14 @@ bool NodeGraphEditor::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
+    if ((key.isKeyCode (juce::KeyPress::deleteKey) || key.isKeyCode (juce::KeyPress::backspaceKey))
+        && ! key.getModifiers().isAnyModifierKeyDown() && canvas.hasSelection())
+    {
+        if (onRequestDeleteSelection)
+            onRequestDeleteSelection (canvas.getSelectedNodeIds());
+        return true;
+    }
+
     if (key.getModifiers().isCommandDown() && code == 'C')
     {
         canvas.copySelectedToClipboard();

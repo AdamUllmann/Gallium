@@ -1,5 +1,6 @@
 #pragma once
 
+#include "HoverReveal.h"
 #include <JuceHeader.h>
 #include "MacroLinkController.h"
 #include "../Graph/NodeGraph.h"
@@ -50,6 +51,8 @@ public:
 
     void resized() override;
     void paint (juce::Graphics& g) override;
+    /** The macro's value (as a percentage) in the middle of its knob. */
+    void paintOverChildren (juce::Graphics& g) override;
 
     gallium::Macro& macro;
 
@@ -63,6 +66,8 @@ private:
     juce::Slider valueSlider;
     juce::TextButton linkButton { "Link" };
     juce::TextButton colourButton;
+    HoverReveal deleteReveal { *this, deleteButton }; // x only on hover
+    juce::Rectangle<int> valueArea;
 };
 
 /**
@@ -98,6 +103,12 @@ public:
 
     void paint (juce::Graphics& g) override;
     void resized() override;
+
+    /** How tall the strip wants to be: a full row of knobs, or a slim bar with just "Add macro" while there are none. */
+    int getPreferredHeight() const noexcept { return widgets.empty() ? emptyHeight : fullHeight; }
+
+    /** Fired when getPreferredHeight() changes (the first macro added, the last removed) -- the owner lays out again. */
+    std::function<void()> onPreferredHeightChanged;
 
     /** Fired after anything here changes a macro's colour, or after a macro is added/removed -- the canvas needs to repaint (port dot colours, and every MacroLinkableSlider's own overlay) whenever this fires. */
     std::function<void()> onMacrosChanged;
@@ -140,6 +151,8 @@ private:
     juce::TextButton addButton { "+" };
 
     static constexpr int widgetWidth = 88; // square: the bar's 100px height less its 6px margins
+    static constexpr int fullHeight = 100, emptyHeight = 40;
+    int laidOutHeight = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MacroToolbar)
 };

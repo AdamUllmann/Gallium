@@ -1,5 +1,6 @@
 #pragma once
 
+#include "HoverReveal.h"
 #include <JuceHeader.h>
 #include "../Graph/Node.h"
 #include "GalliumLookAndFeel.h"
@@ -192,6 +193,7 @@ private:
 
     juce::TextButton deleteButton { "x" };
     bool selected = false;
+    HoverReveal deleteReveal { *this, deleteButton, [this] { return selected; } }; // x only on hover or selection
 
     // Canvas ("world") coordinates at the moment a body-drag gesture
     // started -- see mouseDown()/mouseDrag(). Every drag, even of a lone

@@ -152,6 +152,15 @@ public:
     /** Actually removes the node (scrubbing it from the current selection first) -- called by GraphEditorPanel once the user has confirmed. */
     void deleteNodeConfirmed (const juce::String& nodeId);
 
+    /** Removes several nodes as one edit (one undo step) -- the Delete key on a selection. */
+    void deleteNodesConfirmed (const juce::StringArray& nodeIds);
+
+    /** The selected nodes' ids, in selection order. */
+    juce::StringArray getSelectedNodeIds() const;
+
+    /** Display name of a node on this canvas, or empty if there isn't one with that id. */
+    juce::String getNodeName (const juce::String& nodeId) const;
+
     void paint (juce::Graphics& g) override;
 
     // -- Voice boxes (see NodeGraph::VoiceBox) --

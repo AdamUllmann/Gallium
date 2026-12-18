@@ -41,7 +41,7 @@ MacroWidget::MacroWidget (gallium::Macro& macroToShow, MacroToolbar& ownerToolba
     deleteButton.getProperties().set ("skinRole", "delete");
     deleteButton.setTooltip ("Delete this macro");
     deleteButton.onClick = [this] { owner.requestDelete (macro); };
-    addAndMakeVisible (deleteButton);
+    addChildComponent (deleteButton);
 
     valueSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     valueSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -118,7 +118,9 @@ void MacroWidget::resized()
     auto bottomRow = area.removeFromBottom (20);
     area.removeFromBottom (2);
 
-    valueSlider.setBounds (area);
+    // The knob on the left, its value beside it.
+    valueSlider.setBounds (area.removeFromLeft (juce::jmin (area.getWidth() / 2 + 6, area.getHeight() + 6)));
+    valueArea = area;
 
     colourButton.setBounds (bottomRow.removeFromRight (22));
     bottomRow.removeFromRight (4);
@@ -137,6 +139,15 @@ void MacroWidget::timerCallback()
     // no-op restating the same value juce::Slider already has.
     if (! valueSlider.isMouseButtonDown())
         valueSlider.setValue ((double) macro.value.load(), juce::dontSendNotification);
+}
+
+void MacroWidget::paintOverChildren (juce::Graphics& g)
+{
+    const auto& skin = gallium::skin::get();
+    g.setColour (skin.colours.textSecondary);
+    g.setFont (juce::Font (juce::FontOptions (12.5f)));
+    g.drawText (juce::String (juce::roundToInt (valueSlider.getValue() * 100.0)) + "%",
+                valueArea, juce::Justification::centred, false);
 }
 
 // ------------------------------------------------------------------------
@@ -302,12 +313,23 @@ void MacroToolbar::rebuildWidgets()
 
     const bool full = isFull();
     addButton.setEnabled (! full);
+    // With no macros, a slim toolbar-style "Add macro"; beside macros, a "+" tile.
+    addButton.setButtonText (widgets.empty() ? "Add macro" : "+");
+    addButton.getProperties().set ("skinRole", widgets.empty() ? juce::var ("toolbar") : juce::var());
+    addButton.getProperties().set ("icon", widgets.empty() ? juce::var ("new") : juce::var());
     addButton.setTooltip (full
         ? "Every macro slot (" + juce::String (gallium::Macro::maxMacroSlots) + ") is already in use. Delete one to free a slot"
-        : juce::String ("Add a new macro"));
+        : juce::String ("Add a macro: one knob that turns many parameters, and that your DAW can automate"));
 
     resized();
     repaint();
+
+    if (getPreferredHeight() != laidOutHeight)
+    {
+        laidOutHeight = getPreferredHeight();
+        if (onPreferredHeightChanged)
+            onPreferredHeightChanged();
+    }
 }
 
 bool MacroToolbar::isFull() const
@@ -320,9 +342,19 @@ bool MacroToolbar::isFull() const
 
 void MacroToolbar::paint (juce::Graphics& g)
 {
-    g.fillAll (gallium::skin::get().colours.panel);
-    g.setColour (gallium::skin::get().colours.panelBorder);
+    const auto& skin = gallium::skin::get();
+    g.fillAll (skin.colours.panel);
+    g.setColour (skin.colours.panelBorder);
     g.drawHorizontalLine (getHeight() - 1, 0.0f, (float) getWidth());
+
+    if (widgets.empty())
+    {
+        g.setColour (skin.colours.textDim);
+        g.setFont (juce::Font (juce::FontOptions (12.5f)));
+        g.drawText ("Macros turn many parameters with one knob, and your DAW can automate them.",
+                    getLocalBounds().withTrimmedLeft (addButton.getRight() + 12).withTrimmedRight (8),
+                    juce::Justification::centredLeft, true);
+    }
 }
 
 void MacroToolbar::resized()
@@ -335,7 +367,10 @@ void MacroToolbar::resized()
         area.removeFromLeft (6);
     }
 
-    addButton.setBounds (area.removeFromLeft (36).reduced (0, 12));
+    if (widgets.empty())
+        addButton.setBounds (area.removeFromLeft (108).withTrimmedLeft (-2));
+    else
+        addButton.setBounds (area.removeFromLeft (36).reduced (0, 12));
 }
 
 } // namespace gallium::editor

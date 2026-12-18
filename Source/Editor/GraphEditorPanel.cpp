@@ -265,6 +265,7 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     {
         requestDeleteNode (nodeId, nodeName);
     };
+    nodeEditor->onRequestDeleteSelection = [this] (const juce::StringArray& nodeIds) { requestDeleteNodes (nodeIds); };
     nodeEditor->onRequestNewGraph = [this] (juce::Point<float> worldPos) { requestNewGraphAt (worldPos); };
     nodeEditor->onRequestImportGraph = [this] (juce::Point<float> worldPos) { requestImportGraphAt (worldPos); };
     nodeEditor->onError = [this] (const juce::String& title, const juce::String& message) { showError (title, message); };
@@ -282,6 +283,7 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
             nodeEditor->repaint();
         handleGraphEdited();
     };
+    macroToolbar->onPreferredHeightChanged = [this] { resized(); };
     macroToolbar->onRequestDeleteConfirmation = [this] (const juce::String& macroId, const juce::String& macroName)
     {
         requestDeleteMacro (macroId, macroName);
@@ -528,14 +530,11 @@ void GraphEditorPanel::resized()
         area.removeFromLeft (8);
     }
 
-    // 100px, not a smaller round number: MacroWidget's own internal layout
-    // (name row, gap, rotary, gap, bottom row, all inside this toolbar's
-    // own reduced(6) and the widget's own reduced(4)) has about 60px of
-    // fixed-height chrome before the rotary knob gets anything at all --
-    // verified this arithmetic numerically before picking this number,
-    // after an earlier, smaller height here left the knob just 4px tall.
+    // A full row of knobs (100px: MacroWidget has about 60px of fixed
+    // chrome before its knob gets any room), or a slim bar while there
+    // are no macros -- see MacroToolbar::getPreferredHeight().
     if (macroToolbar != nullptr)
-        macroToolbar->setBounds (area.removeFromTop (100));
+        macroToolbar->setBounds (area.removeFromTop (macroToolbar->getPreferredHeight()));
     area.removeFromTop (8);
 
     if (nodeEditor != nullptr)
@@ -582,7 +581,7 @@ void GraphEditorPanel::requestDeleteMacro (const juce::String& macroId, const ju
 
 void GraphEditorPanel::requestDeleteNode (const juce::String& nodeId, const juce::String& nodeName)
 {
-    pendingNodeDeleteId = nodeId;
+    pendingNodeDeleteIds = juce::StringArray { nodeId };
 
     juce::String title = nodeName;
     juce::String detail = "Every connection to or from this node is removed along with it. " + undoHint;
@@ -601,11 +600,11 @@ void GraphEditorPanel::requestDeleteNode (const juce::String& nodeId, const juce
     {
         if (confirmed && nodeEditor != nullptr)
         {
-            nodeEditor->deleteNodeConfirmed (pendingNodeDeleteId);
+            nodeEditor->deleteNodesConfirmed (pendingNodeDeleteIds);
             project.removeOrphanedDrafts();
             explorer.refresh();
         }
-        pendingNodeDeleteId.clear();
+        pendingNodeDeleteIds.clear();
     };
 
     if (! gallium::settings::get().confirmDeletes)
@@ -615,6 +614,41 @@ void GraphEditorPanel::requestDeleteNode (const juce::String& nodeId, const juce
     }
 
     confirmOverlay.show ("Delete \"" + title + "\"?", detail, "Delete", deleteIt);
+}
+
+void GraphEditorPanel::requestDeleteNodes (const juce::StringArray& nodeIds)
+{
+    if (nodeIds.isEmpty() || nodeEditor == nullptr)
+        return;
+
+    if (nodeIds.size() == 1)
+    {
+        requestDeleteNode (nodeIds[0], nodeEditor->getNodeName (nodeIds[0]));
+        return;
+    }
+
+    pendingNodeDeleteIds = nodeIds;
+
+    auto deleteThem = [this] (bool confirmed)
+    {
+        if (confirmed && nodeEditor != nullptr)
+        {
+            nodeEditor->deleteNodesConfirmed (pendingNodeDeleteIds);
+            project.removeOrphanedDrafts();
+            explorer.refresh();
+        }
+        pendingNodeDeleteIds.clear();
+    };
+
+    if (! gallium::settings::get().confirmDeletes)
+    {
+        deleteThem (true);
+        return;
+    }
+
+    confirmOverlay.show ("Delete " + juce::String (nodeIds.size()) + " nodes?",
+                         "Every connection to or from them is removed along with them. " + undoHint,
+                         "Delete", deleteThem);
 }
 
 // -- Text mode ----------------------------------------------------------------

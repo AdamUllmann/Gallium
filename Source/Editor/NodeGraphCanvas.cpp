@@ -1088,14 +1088,38 @@ void NodeGraphCanvas::deleteNodeRequested (NodeComponent& source)
 
 void NodeGraphCanvas::deleteNodeConfirmed (const juce::String& nodeId)
 {
-    // Scrubbed from the selection *before* the underlying Node is
-    // destroyed below -- selectedNodes holds raw, non-owning pointers
-    // specifically so a node's own removal is the only thing responsible
-    // for keeping them from dangling (see this class's own header comment).
-    if (auto* n = graph.findNode (nodeId))
-        removeFromSelection (n);
+    deleteNodesConfirmed (juce::StringArray { nodeId });
+}
 
-    graph.removeNode (nodeId);
+juce::StringArray NodeGraphCanvas::getSelectedNodeIds() const
+{
+    juce::StringArray ids;
+    for (const auto* n : selectedNodes)
+        ids.add (n->id);
+    return ids;
+}
+
+juce::String NodeGraphCanvas::getNodeName (const juce::String& nodeId) const
+{
+    if (const auto* n = graph.findNode (nodeId))
+        return n->displayName;
+    return {};
+}
+
+void NodeGraphCanvas::deleteNodesConfirmed (const juce::StringArray& nodeIds)
+{
+    for (const auto& nodeId : nodeIds)
+    {
+        // Scrubbed from the selection *before* the underlying Node is
+        // destroyed below -- selectedNodes holds raw, non-owning pointers
+        // specifically so a node's own removal is the only thing responsible
+        // for keeping them from dangling (see this class's own header comment).
+        if (auto* n = graph.findNode (nodeId))
+            removeFromSelection (n);
+
+        graph.removeNode (nodeId);
+    }
+
     refreshFromGraph();
 
     if (onGraphChanged)
