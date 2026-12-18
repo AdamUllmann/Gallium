@@ -104,8 +104,88 @@ void NodeComponent::resized()
     layoutExtraContent (area);
 }
 
+void NodeComponent::setOverview (bool shouldBeOverview, float zoom)
+{
+    if (shouldBeOverview == overview && (! overview || juce::approximatelyEqual (zoom, overviewZoom)))
+        return;
+
+    const bool changed = shouldBeOverview != overview;
+    overview = shouldBeOverview;
+    overviewZoom = juce::jmax (0.05f, zoom);
+
+    if (changed)
+    {
+        // Hidden by alpha rather than visibility, which nodes change
+        // themselves (a mode switch showing other controls): an invisible
+        // control stays invisible, and a visible one is just not drawn.
+        for (auto* child : getChildren())
+            child->setAlpha (overview ? 0.0f : 1.0f);
+        setInterceptsMouseClicks (true, ! overview);
+    }
+
+    repaint();
+}
+
+void NodeComponent::paintOverview (juce::Graphics& g)
+{
+    const auto& skin = gallium::skin::get();
+    const auto& c = skin.colours;
+    const auto bounds = getLocalBounds().toFloat();
+    const float corner = juce::jmin (skin.shape.nodeCorner, (float) titleHeight);
+    const float px = 1.0f / overviewZoom; // one pixel on screen, in this node's units
+    const auto category = skin.categoryColourFor (node.displayName);
+
+    juce::Path body;
+    body.addRoundedRectangle (bounds, corner);
+    gallium::skin::fillShaded (g, body, bounds, c.nodeBody.interpolatedWith (category, 0.22f), skin.shape.lighting * 0.5f);
+    g.setColour (selected ? c.selection : category.withMultipliedAlpha (0.8f));
+    g.drawRoundedRectangle (bounds.reduced (1.5f * px), corner, (selected ? 3.0f : 2.0f) * px);
+
+    // The name, 15 px tall on screen, or smaller so its longest word fits;
+    // left out when that would be too small to read anyway.
+    const auto text = bounds.reduced (6.0f * px);
+    const auto name = getTitleText();
+    juce::Font font (juce::FontOptions (15.0f * px, juce::Font::bold));
+    float widest = 0.0f;
+    for (const auto& word : juce::StringArray::fromTokens (name, " ", ""))
+        widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidth (font, word));
+    if (widest > text.getWidth())
+        font.setHeight (font.getHeight() * text.getWidth() / widest);
+
+    if (font.getHeight() >= 7.0f * px)
+    {
+        g.setColour (c.nodeTitleText);
+        g.setFont (font);
+        g.drawFittedText (name, text.toNearestInt(), juce::Justification::centred, 3, 0.85f);
+    }
+
+    // The ports, unlabelled, so cables still meet something.
+    for (int i = 0; i < getVisibleInputCount(); ++i)
+    {
+        const auto& in = *node.inputs[(size_t) i];
+        if (in.acceptsMidi)
+            gallium::skin::drawMidiSocket (g, portDotBounds (true, i), c.portMidi, in.mode.load() == gallium::InputSourceMode::connection);
+        else
+            gallium::skin::drawPortDot (g, portDotBounds (true, i), c.portIn, in.mode.load() != gallium::InputSourceMode::constant);
+    }
+    for (int i = 0; i < getVisibleOutputCount(); ++i)
+    {
+        const bool isMidi = node.outputs[(size_t) i]->kind.load() == gallium::SignalKind::midi;
+        if (isMidi)
+            gallium::skin::drawMidiSocket (g, portDotBounds (false, i), c.portMidi, true);
+        else
+            gallium::skin::drawPortDot (g, portDotBounds (false, i), c.portOut, true);
+    }
+}
+
 void NodeComponent::paint (juce::Graphics& g)
 {
+    if (overview)
+    {
+        paintOverview (g);
+        return;
+    }
+
     const auto& skin = gallium::skin::get();
     const auto& c = skin.colours;
     auto bounds = getLocalBounds().toFloat();

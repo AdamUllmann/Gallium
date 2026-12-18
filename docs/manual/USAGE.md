@@ -61,7 +61,7 @@ Oscillator and an Envelope, wired into Audio Out (see
 | Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
 | Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS), or the arrows beside Save. |
-| Pan / zoom | Drag empty canvas / scroll the mouse wheel. The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. |
+| Pan / zoom | Drag empty canvas / scroll the mouse wheel. The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names, so a big patch still reads as a map. |
 
 Undo covers every change to the patch: nodes added, moved or deleted, cables,
 knobs and settings, macros, waveforms, voice boxes, edits inside subgraphs, and
@@ -603,10 +603,13 @@ version of Gallium. **New** clears everything back to an empty patch.
   that plays itself), each with its own macros. See
   [the demos' guide](../../demos/README.md) for what each one shows.
 - **Your patches** are the patches saved in your patches folder. **Open
-  Folder** shows it, so you can add or tidy patches there.
+  folder** shows it, so you can add or tidy patches there.
 
 Click a patch to load it. The browser stays open, so you can play one, click
 the next and play that; the up and down arrow keys step through the list too.
+To find one, type into **Search patches** (or just start typing): it looks
+through all three lists, by name and description, and shows which list each
+match is from. Enter loads the first match; Escape clears the search.
 Loading is undoable like any edit, so Ctrl+Z brings back what you had.
 
 ## Subgraphs

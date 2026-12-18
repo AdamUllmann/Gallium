@@ -16,6 +16,9 @@ namespace gallium::editor
     Clicking a patch loads it straight away and the browser stays open, so
     you can play each one in turn; the arrow keys step through them too.
     Loading is an ordinary edit, so Ctrl+Z brings back what you had.
+
+    The search box (or just typing) filters all three lists at once by name
+    and description; the results show which list each patch is from.
 */
 class PatchBrowser : public juce::Component
 {
@@ -35,10 +38,12 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
+    void stepThroughList (bool down);
     void mouseDown (const juce::MouseEvent&) override;
 
 private:
     class List;
+    class SearchField;
 
     juce::Rectangle<int> cardBounds() const;
     juce::Rectangle<int> sectionBounds (int index) const;
@@ -53,6 +58,12 @@ private:
     int hoveredSection = -1;
 
     std::vector<gallium::patches::Patch> sectionPatches[numSections];
+
+    // While searching: the patches from every list that match, shown instead of the chosen list.
+    bool isSearching() const;
+    void updateSearch();
+    std::vector<gallium::patches::Patch> searchResults;
+    std::unique_ptr<SearchField> searchField;
     juce::String loadedKey;
 
     juce::Label titleLabel, hintLabel, emptyLabel;

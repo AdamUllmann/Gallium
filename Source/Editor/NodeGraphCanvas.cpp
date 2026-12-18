@@ -207,6 +207,7 @@ void NodeGraphCanvas::refreshFromGraph()
         auto comp = createNodeComponent (*n, linkController, componentContext);
         comp->setTopLeftPosition ((int) n->editorPosition.x, (int) n->editorPosition.y);
         comp->setListener (this);
+        comp->setOverview (viewZoom < overviewBelow, viewZoom);
         addAndMakeVisible (*comp);
         nodeComponents.push_back (std::move (comp));
     }
@@ -1084,6 +1085,13 @@ void NodeGraphCanvas::deleteNodeRequested (NodeComponent& source)
     auto& n = source.getNode();
     if (onRequestDeleteNodeConfirmation)
         onRequestDeleteNodeConfirmation (n.id, n.displayName);
+}
+
+void NodeGraphCanvas::setViewZoom (float zoom)
+{
+    viewZoom = zoom;
+    for (auto& comp : nodeComponents)
+        comp->setOverview (zoom < overviewBelow, zoom);
 }
 
 void NodeGraphCanvas::deleteNodeConfirmed (const juce::String& nodeId)

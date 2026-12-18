@@ -60,6 +60,15 @@ public:
                 g.setColour (s.colours.text);
                 g.setFont (juce::Font (juce::FontOptions (14.5f, juce::Font::bold)));
             }
+            if (browser.isSearching() && ! loaded)
+            {
+                // Which list a result is from.
+                g.setColour (s.colours.textDim);
+                g.setFont (juce::Font (juce::FontOptions (11.5f)));
+                g.drawText (p.category, nameRow.removeFromRight (100), juce::Justification::centredRight);
+                g.setColour (s.colours.text);
+                g.setFont (juce::Font (juce::FontOptions (14.5f, juce::Font::bold)));
+            }
             g.drawText (p.name, nameRow, juce::Justification::centredLeft, true);
 
             g.setColour (s.colours.textDim);
@@ -97,6 +106,43 @@ private:
     int hovered = -1;
 };
 
+// -- The search box ----------------------------------------------------------------
+
+// Up and Down still step through the list while typing here, and Escape
+// clears the search before it closes the browser.
+class PatchBrowser::SearchField : public juce::TextEditor
+{
+public:
+    explicit SearchField (PatchBrowser& b) : browser (b)
+    {
+        setTextToShowWhenEmpty ("Search patches", skin::get().colours.textDim);
+        setFont (juce::Font (juce::FontOptions (13.5f)));
+        setIndents (8, 5);
+        onTextChange = [this] { browser.updateSearch(); };
+        onReturnKey = [this] { if (! browser.visible().empty()) browser.load (0); };
+        onEscapeKey = [this]
+        {
+            if (getText().isNotEmpty())
+                clear(), browser.updateSearch();
+            else
+                browser.hide();
+        };
+    }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey)
+        {
+            browser.stepThroughList (key == juce::KeyPress::downKey);
+            return true;
+        }
+        return juce::TextEditor::keyPressed (key);
+    }
+
+private:
+    PatchBrowser& browser;
+};
+
 // -- The browser ------------------------------------------------------------------
 
 PatchBrowser::PatchBrowser()
@@ -107,7 +153,7 @@ PatchBrowser::PatchBrowser()
     titleLabel.setFont (juce::Font (juce::FontOptions (17.0f, juce::Font::bold)));
     addAndMakeVisible (titleLabel);
 
-    hintLabel.setText ("Click a patch to load it, or use the arrow keys. " + undoKey + " brings back what you had.",
+    hintLabel.setText ("Click a patch to load it, or use the arrow keys. Type to search. " + undoKey + " brings back what you had.",
                        juce::dontSendNotification);
     hintLabel.setFont (juce::Font (juce::FontOptions (12.0f)));
     hintLabel.getProperties().set ("skinColour", "textDim");
@@ -126,6 +172,9 @@ PatchBrowser::PatchBrowser()
     doneButton.getProperties().set ("skinRole", "primary");
     doneButton.onClick = [this] { hide(); };
     addAndMakeVisible (doneButton);
+
+    searchField = std::make_unique<SearchField> (*this);
+    addAndMakeVisible (*searchField);
 
     list = std::make_unique<List> (*this);
     viewport.setViewedComponent (list.get(), false);
@@ -167,12 +216,53 @@ void PatchBrowser::refreshPatches()
 
 const std::vector<gallium::patches::Patch>& PatchBrowser::visible() const
 {
-    return sectionPatches[section];
+    return isSearching() ? searchResults : sectionPatches[section];
+}
+
+bool PatchBrowser::isSearching() const
+{
+    return searchField != nullptr && searchField->getText().trim().isNotEmpty();
+}
+
+void PatchBrowser::updateSearch()
+{
+    // Every word typed has to appear in the patch's name, description or list.
+    const auto words = juce::StringArray::fromTokens (searchField->getText().toLowerCase(), " ", "");
+    searchResults.clear();
+
+    for (const auto& patches : sectionPatches)
+        for (const auto& p : patches)
+        {
+            const auto haystack = (p.name + " " + p.description + " " + p.category).toLowerCase();
+            bool matches = true;
+            for (const auto& w : words)
+                if (w.isNotEmpty() && ! haystack.contains (w))
+                    matches = false;
+            if (matches)
+                searchResults.push_back (p);
+        }
+
+    emptyLabel.setVisible (visible().empty());
+    if (isSearching())
+        emptyLabel.setText ("No patches match \"" + searchField->getText().trim() + "\".", juce::dontSendNotification);
+    else
+        selectSection (section); // puts back the list's own empty text
+
+    list->update();
+    viewport.setViewPosition (0, 0);
+    repaint();
 }
 
 void PatchBrowser::selectSection (int index)
 {
     section = juce::jlimit (0, numSections - 1, index);
+
+    // Picking a list ends a search.
+    if (isSearching())
+    {
+        searchField->clear();
+        searchResults.clear();
+    }
 
     const bool yours = section == 2;
     openFolderButton.setVisible (yours);
@@ -225,7 +315,9 @@ void PatchBrowser::resized()
 {
     auto area = cardBounds().reduced (22, 16);
 
-    titleLabel.setBounds (area.removeFromTop (32));
+    auto titleRow = area.removeFromTop (32);
+    searchField->setBounds (titleRow.removeFromRight (220).withSizeKeepingCentre (220, 28));
+    titleLabel.setBounds (titleRow);
     hintLabel.setBounds (area.removeFromTop (22));
     area.removeFromTop (14);
 
@@ -259,9 +351,10 @@ void PatchBrowser::paint (juce::Graphics& g)
     for (int i = 0; i < numSections; ++i)
     {
         const auto r = sectionBounds (i);
-        if (i == section || i == hoveredSection)
+        const bool chosen = i == section && ! isSearching();
+        if (chosen || i == hoveredSection)
         {
-            g.setColour (i == section ? s.colours.highlight : s.colours.menuHighlight.withMultipliedAlpha (0.6f));
+            g.setColour (chosen ? s.colours.highlight : s.colours.menuHighlight.withMultipliedAlpha (0.6f));
             g.fillRoundedRectangle (r.toFloat(), rowCorner);
         }
 
@@ -269,8 +362,8 @@ void PatchBrowser::paint (juce::Graphics& g)
         g.setFont (juce::Font (juce::FontOptions (12.0f)));
         g.setColour (s.colours.textDim);
         g.drawText (juce::String ((int) sectionPatches[i].size()), text.removeFromRight (28), juce::Justification::centredRight);
-        g.setFont (juce::Font (juce::FontOptions (13.5f, i == section ? juce::Font::bold : juce::Font::plain)));
-        g.setColour (i == section ? s.colours.text : s.colours.textSecondary);
+        g.setFont (juce::Font (juce::FontOptions (13.5f, chosen ? juce::Font::bold : juce::Font::plain)));
+        g.setColour (chosen ? s.colours.text : s.colours.textSecondary);
         g.drawText (sectionNames[i], text, juce::Justification::centredLeft);
     }
 
@@ -326,19 +419,7 @@ bool PatchBrowser::keyPressed (const juce::KeyPress& key)
     // Up and down step through the list, loading each patch.
     if (key == juce::KeyPress::downKey || key == juce::KeyPress::upKey)
     {
-        const auto& patches = visible();
-        if (patches.empty())
-            return true;
-
-        int current = -1;
-        for (int i = 0; i < (int) patches.size(); ++i)
-            if (patches[(size_t) i].key() == loadedKey)
-                current = i;
-
-        const int next = current < 0 ? 0
-                                     : juce::jlimit (0, (int) patches.size() - 1, current + (key == juce::KeyPress::downKey ? 1 : -1));
-        if (next != current)
-            load (next);
+        stepThroughList (key == juce::KeyPress::downKey);
         return true;
     }
 
@@ -349,7 +430,31 @@ bool PatchBrowser::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
+    // Typing anything else starts a search.
+    if (const auto c = key.getTextCharacter(); c > ' ' && ! key.getModifiers().isCommandDown() && ! key.getModifiers().isCtrlDown())
+    {
+        searchField->grabKeyboardFocus();
+        searchField->insertTextAtCaret (juce::String::charToString (c));
+        return true;
+    }
+
     return false;
+}
+
+void PatchBrowser::stepThroughList (bool down)
+{
+    const auto& patches = visible();
+    if (patches.empty())
+        return;
+
+    int current = -1;
+    for (int i = 0; i < (int) patches.size(); ++i)
+        if (patches[(size_t) i].key() == loadedKey)
+            current = i;
+
+    const int next = current < 0 ? 0 : juce::jlimit (0, (int) patches.size() - 1, current + (down ? 1 : -1));
+    if (next != current)
+        load (next);
 }
 
 } // namespace gallium::editor

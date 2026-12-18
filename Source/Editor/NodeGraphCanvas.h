@@ -152,6 +152,10 @@ public:
     /** Actually removes the node (scrubbing it from the current selection first) -- called by GraphEditorPanel once the user has confirmed. */
     void deleteNodeConfirmed (const juce::String& nodeId);
 
+    /** The view's zoom: below overviewBelow, nodes draw as named blocks (NodeComponent::setOverview). */
+    void setViewZoom (float zoom);
+    static constexpr float overviewBelow = 0.45f;
+
     /** Removes several nodes as one edit (one undo step) -- the Delete key on a selection. */
     void deleteNodesConfirmed (const juce::StringArray& nodeIds);
 
@@ -227,6 +231,7 @@ private:
     // Raw pointers, never owning -- see this class's own comment on why
     // that's safe (deletion always scrubs these first).
     std::vector<gallium::Node*> selectedNodes;
+    float viewZoom = 1.0f;
     std::vector<gallium::Node*> marqueeBaseSelection; // snapshot taken by beginMarqueeSelect()
     std::vector<juce::Point<float>> groupDragStartPositions; // parallel to selectedNodes, snapshot taken by groupDragStarted()
 

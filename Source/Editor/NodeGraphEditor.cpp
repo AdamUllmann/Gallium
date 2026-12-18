@@ -547,6 +547,7 @@ void NodeGraphEditor::applyTransform()
 {
     canvas.setTransform (juce::AffineTransform::scale (currentZoom)
                               .translated (-currentOrigin.x * currentZoom, -currentOrigin.y * currentZoom));
+    canvas.setViewZoom (currentZoom);
     canvas.repaint();
     zoomControls.percent.setButtonText (juce::String (juce::roundToInt (currentZoom * 100.0f)) + "%");
 }

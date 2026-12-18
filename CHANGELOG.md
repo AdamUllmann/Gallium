@@ -36,6 +36,9 @@ release workflow puts that version's section on the release page.
   its value beside its knob. Dialogs fit what they say.
 - Undo and redo buttons in the toolbar, and an output meter with a clip
   light and a CPU readout.
+- Search in the patch browser: type to find a patch in any list.
+- Zoomed far out, nodes show as blocks with their names, so a big patch
+  reads as a map.
 - Fixed: the Visualizer's resize corner didn't follow the mouse while the
   canvas was zoomed.
 

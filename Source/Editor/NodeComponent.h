@@ -77,6 +77,12 @@ public:
 
     /** Purely a visual flag -- NodeGraphCanvas is what actually decides who's selected and calls this on every affected component afterward. Draws a highlighted border when true. */
     void setSelected (bool shouldBeSelected);
+
+    /** Zoomed far out (NodeGraphCanvas::setViewZoom): the node draws as a
+        block in its category's colour with its name large enough to read at
+        `zoom`, and its controls are hidden and can't be clicked. Its ports
+        stay where they are, so cables still meet them. */
+    void setOverview (bool shouldBeOverview, float zoom);
     bool isSelected() const noexcept { return selected; }
 
     void paint (juce::Graphics& g) override;
@@ -193,6 +199,9 @@ private:
 
     juce::TextButton deleteButton { "x" };
     bool selected = false;
+    bool overview = false;
+    float overviewZoom = 1.0f;
+    void paintOverview (juce::Graphics& g);
     HoverReveal deleteReveal { *this, deleteButton, [this] { return selected; } }; // x only on hover or selection
 
     // Canvas ("world") coordinates at the moment a body-drag gesture
