@@ -1031,7 +1031,7 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
         if (icon.isNotEmpty())
         {
             const float textW = juce::GlyphArrangement::getStringWidth (font, button.getButtonText());
-            const float iconSize = 12.0f, gap = 6.0f;
+            const float iconSize = 12.0f, gap = button.getButtonText().isEmpty() ? 0.0f : 6.0f;
             const float total = iconSize + gap + textW;
             const float x0 = (float) area.getCentreX() - total * 0.5f;
             const auto box = juce::Rectangle<float> (x0, (float) area.getCentreY() - iconSize * 0.5f, iconSize, iconSize);
@@ -1130,6 +1130,19 @@ void GalliumLookAndFeel::drawToolbarIcon (juce::Graphics& g, const juce::String&
         p.lineTo (x + 0.5f, y + h - 0.5f);
         p.lineTo (x + w - 0.5f, y + h - 0.5f);
         p.lineTo (x + w - 0.5f, y + h * 0.7f);
+    }
+    else if (icon == "undo" || icon == "redo")
+    {
+        // A hooked arrow pointing back (undo) or, mirrored, forward (redo).
+        p.startNewSubPath (x + w * 0.36f, y + h * 0.12f);
+        p.lineTo (x + w * 0.08f, y + h * 0.38f);
+        p.lineTo (x + w * 0.36f, y + h * 0.64f);
+        p.startNewSubPath (x + w * 0.08f, y + h * 0.38f);
+        p.lineTo (x + w * 0.6f, y + h * 0.38f);
+        p.cubicTo (x + w * 1.0f, y + h * 0.38f, x + w * 1.0f, y + h * 0.92f, x + w * 0.6f, y + h * 0.92f);
+        p.lineTo (x + w * 0.3f, y + h * 0.92f);
+        if (icon == "redo")
+            p.applyTransform (juce::AffineTransform::scale (-1.0f, 1.0f, r.getCentreX(), 0.0f));
     }
     else if (icon == "gear")
     {

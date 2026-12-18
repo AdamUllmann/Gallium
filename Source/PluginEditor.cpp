@@ -28,6 +28,13 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
     observeForUndo (false); // picks up anything changed while the window was closed
     lastBackedUp = processor.project.toUndoSnapshotText(); // back up changes made from here on
     lastBackupCheck = juce::Time::getMillisecondCounter();
+    graphEditorPanel.onUndo = [this] { undo(); };
+    graphEditorPanel.onRedo = [this] { redo(); };
+    graphEditorPanel.getOutputMeter().source = [this]
+    {
+        return gallium::editor::OutputMeter::Reading { processor.takeOutputPeak (0), processor.takeOutputPeak (1), processor.getCpuLoad() };
+    };
+
     startTimerHz (5);
 
     scaled.addChildComponent (unopenedNotice);
@@ -191,6 +198,19 @@ void GalliumAudioProcessorEditor::timerCallback()
 
     observeForUndo (false);
     backUpIfDue (false);
+    updateUndoButtons();
+}
+
+void GalliumAudioProcessorEditor::updateUndoButtons()
+{
+    // Describing a step parses two snapshots, so only when the history moved.
+    const auto& history = processor.undoHistory;
+    const auto key = juce::String (history.getCurrent().hashCode64()) + "/" + juce::String ((int) history.canUndo()) + juce::String ((int) history.canRedo());
+    if (key == undoButtonsKey)
+        return;
+
+    undoButtonsKey = key;
+    graphEditorPanel.setUndoState (history.describeUndo(), history.canUndo(), history.describeRedo(), history.canRedo());
 }
 
 // -- Backups --------------------------------------------------------------------
@@ -260,5 +280,6 @@ void GalliumAudioProcessorEditor::stepHistory (bool forward)
     processor.restoreUndoSnapshot (from, target);
     history.restored (processor.project.toUndoSnapshotText());
     graphEditorPanel.refreshAfterUndo ((forward ? "Redo: " : "Undo: ") + what);
+    updateUndoButtons();
 }
 

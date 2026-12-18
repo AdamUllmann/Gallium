@@ -36,6 +36,13 @@ through everything you can do with one.
 7. **Canvas** — where the nodes live.
 8. **Settings** — skins, zooming and other preferences (see [Settings](#settings)).
 
+Also in the toolbar: **undo and redo** buttons beside Save (point at one to
+see what it would undo), and, left of Settings, the **output meter**. Its two
+bars show how loud Gallium's output is, left above right. The light beside
+them turns red if the output clips (goes over full scale) and stays red until
+you click it. **CPU** is how much of each audio block's time Gallium uses;
+it turns red at 80%, when your DAW may start to crackle.
+
 A new instance starts with a small synth that's ready to play: a MIDI In, an
 Oscillator and an Envelope, wired into Audio Out (see
 [Building a patch](#building-a-patch)). It's silent until you play a note.
@@ -53,7 +60,7 @@ Oscillator and an Envelope, wired into Audio Out (see
 | Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. |
 | Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
 | Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
-| Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS). |
+| Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS), or the arrows beside Save. |
 | Pan / zoom | Drag empty canvas / scroll the mouse wheel. The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. |
 
 Undo covers every change to the patch: nodes added, moved or deleted, cables,

@@ -103,6 +103,7 @@ void GalliumAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     // needs to reallocate on the audio thread in the steady state -- hosts
     // may call processBlock with anywhere up to this many samples.
     inputCopy.setSize (2, samplesPerBlock, false, false, true);
+    loadMeasurer.reset (sampleRate, samplesPerBlock);
 }
 
 void GalliumAudioProcessor::reset()
@@ -152,6 +153,7 @@ void GalliumAudioProcessor::updateTransport()
 void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
+    const juce::AudioProcessLoadMeasurer::ScopedTimer loadTimer (loadMeasurer, buffer.getNumSamples());
     updateTransport();
 
     // Refreshes every macro's own Macro::value from whichever host
@@ -192,6 +194,15 @@ void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
 
     engine.process (buffer, inputPtr, midiMessages, transport);
+
+    // The meter's peaks: kept at the loudest since the editor last took them.
+    for (int ch = 0; ch < juce::jmin (2, buffer.getNumChannels()); ++ch)
+    {
+        const float peak = buffer.getMagnitude (ch, 0, buffer.getNumSamples());
+        auto& slot = outputPeaks[(size_t) ch];
+        float previous = slot.load (std::memory_order_relaxed);
+        while (peak > previous && ! slot.compare_exchange_weak (previous, peak, std::memory_order_relaxed)) {}
+    }
 }
 
 juce::AudioProcessorEditor* GalliumAudioProcessor::createEditor()

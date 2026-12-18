@@ -59,6 +59,8 @@ private:
     void timerCallback() override;
     void observeForUndo (bool settleNow);
     void stepHistory (bool forward);
+    void updateUndoButtons(); // the toolbar's Undo/Redo: enabled, and what they'd do
+    juce::String undoButtonsKey;
 
     // Backups (Settings > Editing > "Back up your work"; Editor/Backups.h):
     // every few minutes, and as the window closes, the project is written

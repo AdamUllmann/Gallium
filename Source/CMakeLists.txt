@@ -38,14 +38,18 @@ set(GALLIUM_SOURCES
         Editor/MacroLinkController.h
         Editor/MacroLinkableSlider.cpp
         Editor/MacroLinkableSlider.h
+        Editor/ValueFormat.h
         Editor/MacroToolbar.cpp
         Editor/MacroToolbar.h
         Editor/MathNodeComponent.cpp
         Editor/MathNodeComponent.h
         Editor/ModeToggle.cpp
+        Editor/OutputMeter.cpp
         Editor/ModeToggle.h
+        Editor/OutputMeter.h
         Editor/NodeComponent.cpp
         Editor/NodeComponent.h
+        Editor/HoverReveal.h
         Editor/NodeComponentFactory.cpp
         Editor/NodeComponentFactory.h
         Editor/NodeGraphCanvas.cpp

@@ -128,6 +128,14 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     saveFileButton.onClick = [this] { showSaveMenu(); };
     addAndMakeVisible (saveFileButton);
 
+    undoButton.onClick = [this] { if (onUndo) onUndo(); };
+    redoButton.onClick = [this] { if (onRedo) onRedo(); };
+    addAndMakeVisible (undoButton);
+    addAndMakeVisible (redoButton);
+    setUndoState ({}, false, {}, false);
+
+    addAndMakeVisible (outputMeter);
+
     breadcrumb = std::make_unique<Breadcrumb> (*this);
     addAndMakeVisible (*breadcrumb);
 
@@ -143,7 +151,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     // Toolbar buttons: borderless, each with a small icon (GalliumLookAndFeel).
     const std::pair<juce::TextButton*, const char*> toolbarIcons[] = {
         { &explorerButton, "sidebar" }, { &patchesButton, "patches" }, { &newButton, "new" }, { &loadFileButton, "open" },
-        { &saveFileButton, "save" }, { &settingsButton, "gear" } };
+        { &saveFileButton, "save" }, { &settingsButton, "gear" }, { &undoButton, "undo" }, { &redoButton, "redo" } };
     for (const auto& [button, icon] : toolbarIcons)
     {
         button->getProperties().set ("skinRole", "toolbar");
@@ -497,7 +505,9 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     modeToggle.setBounds (row.removeFromRight (124));
     row.removeFromRight (10);
     settingsButton.setBounds (row.removeFromRight (92));
-    row.removeFromRight (8);
+    row.removeFromRight (14);
+    outputMeter.setBounds (row.removeFromRight (OutputMeter::preferredWidth));
+    row.removeFromRight (14);
 
     explorerButton.setBounds (row.removeFromLeft (84));
     row.removeFromLeft (2);
@@ -508,6 +518,9 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     loadFileButton.setBounds (row.removeFromLeft (66));
     row.removeFromLeft (2);
     saveFileButton.setBounds (row.removeFromLeft (64));
+    row.removeFromLeft (8);
+    undoButton.setBounds (row.removeFromLeft (30));
+    redoButton.setBounds (row.removeFromLeft (30));
     row.removeFromLeft (14);
 
     statusLabel.setBounds (row.removeFromRight (juce::jmin (260, row.getWidth() / 3)));
@@ -549,6 +562,22 @@ void GraphEditorPanel::resized()
     area.removeFromBottom (8);
 
     textEditor.setBounds (area);
+}
+
+// -- Undo / redo buttons ---------------------------------------------------------
+
+void GraphEditorPanel::setUndoState (const juce::String& undoWhat, bool canUndo, const juce::String& redoWhat, bool canRedo)
+{
+   #if JUCE_MAC
+    const juce::String undoKey = "Cmd+Z", redoKey = "Cmd+Shift+Z";
+   #else
+    const juce::String undoKey = "Ctrl+Z", redoKey = "Ctrl+Shift+Z";
+   #endif
+
+    undoButton.setEnabled (canUndo);
+    redoButton.setEnabled (canRedo);
+    undoButton.setTooltip (canUndo ? "Undo: " + undoWhat + " (" + undoKey + ")" : "Nothing to undo");
+    redoButton.setTooltip (canRedo ? "Redo: " + redoWhat + " (" + redoKey + ")" : "Nothing to redo");
 }
 
 // -- Deleting -----------------------------------------------------------------

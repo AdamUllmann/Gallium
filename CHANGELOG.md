@@ -34,6 +34,8 @@ release workflow puts that version's section on the release page.
   (or select the node), and Delete or Backspace deletes the selected nodes.
   With no macros, the macro bar is a slim "Add macro" row; each macro shows
   its value beside its knob. Dialogs fit what they say.
+- Undo and redo buttons in the toolbar, and an output meter with a clip
+  light and a CPU readout.
 - Fixed: the Visualizer's resize corner didn't follow the mouse while the
   canvas was zoomed.
 

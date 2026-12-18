@@ -1,6 +1,8 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <array>
+#include <atomic>
 #include "Graph/UndoHistory.h"
 
 #include "Graph/GraphEngine.h"
@@ -55,6 +57,15 @@ public:
         A patch that plays without input has an unlimited tail: VST3 has a
         way to say so (JUCE turns infinity into kInfiniteTail); other formats
         get the longest finite tail instead. */
+    /** For the editor's output meter: the loudest output sample on a side (0 left, 1 right) since the last call, which starts it again. Any thread. */
+    float takeOutputPeak (int channel) noexcept
+    {
+        return outputPeaks[(size_t) juce::jlimit (0, 1, channel)].exchange (0.0f, std::memory_order_relaxed);
+    }
+
+    /** For the editor: how much of each block's time processBlock() takes, 0..1 (smoothed). */
+    double getCpuLoad() const { return loadMeasurer.getLoadAsProportion(); }
+
     double getTailLengthSeconds() const override
     {
         const double t = getEstimatedTailSeconds();
@@ -158,6 +169,11 @@ private:
     // processBlock() then never reallocates in the steady state, so this
     // stays real-time safe.
     juce::AudioBuffer<float> inputCopy;
+
+    // Read by the editor's meter (takeOutputPeak(), getCpuLoad()); written
+    // with atomics and a try-lock only, so the audio thread never waits.
+    std::array<std::atomic<float>, 2> outputPeaks {};
+    juce::AudioProcessLoadMeasurer loadMeasurer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GalliumAudioProcessor)
 };

@@ -5,6 +5,7 @@
 #include "NodeGraphEditor.h"
 #include "MacroToolbar.h"
 #include "ConfirmationOverlay.h"
+#include "OutputMeter.h"
 #include "GraphExplorer.h"
 #include "SkinManager.h"
 #include "SettingsPanel.h"
@@ -76,6 +77,13 @@ public:
         same subgraph (or the nearest one that still exists), and shows
         `status` ("Undo: Moved Filter"). */
     void refreshAfterUndo (const juce::String& status);
+
+    /** The toolbar's Undo and Redo buttons: what they'd undo or redo ("Moved Filter"), or empty when there's nothing. */
+    void setUndoState (const juce::String& undoWhat, bool canUndo, const juce::String& redoWhat, bool canRedo);
+    std::function<void()> onUndo, onRedo;
+
+    /** The toolbar's output meter -- the editor gives it a source of readings. */
+    OutputMeter& getOutputMeter() noexcept { return outputMeter; }
 
     /** True while something on top takes the keyboard -- a confirmation,
         Settings, or the text view (which has its own undo) -- so Ctrl+Z
@@ -176,6 +184,8 @@ private:
     juce::TextButton newButton { "New" };
     juce::TextButton loadFileButton { "Load" };
     juce::TextButton saveFileButton { "Save" };
+    juce::TextButton undoButton, redoButton;
+    OutputMeter outputMeter;
     std::unique_ptr<Breadcrumb> breadcrumb;
     juce::Label statusLabel;
     juce::TextButton settingsButton { "Settings" };
