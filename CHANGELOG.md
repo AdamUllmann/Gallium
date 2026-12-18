@@ -6,6 +6,22 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- Settings are now grouped into tabs: Appearance, Navigation, Editing,
+  Files and About. Reset puts back just the open tab.
+- About shows which version of Gallium you have and what it's running in,
+  with a button to copy that for a bug report, and links to the manual,
+  what's new, the latest version and reporting a bug.
+- Interface size (Appearance): draw everything from 75% to 200%. The
+  window grows or shrinks with it.
+- New patches start with (Editing): the starter synth, an empty patch, or
+  a patch of your own, for New and for Gallium newly added to a track.
+- Back up your work (Editing): every few minutes, a changed patch is
+  backed up to Documents/Gallium/Autosave, where Load can open it.
+- Files: choose other folders for your patches, skins and backups, and
+  move your files there.
+- Fixed: the Visualizer's resize corner didn't follow the mouse while the
+  canvas was zoomed.
+
 ## 0.1.0
 
 The first release.
