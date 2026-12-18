@@ -3,7 +3,7 @@
 # case in tests/audio/cases.json must still sound like its reference, sound the
 # same at any block size, survive saving and reopening unchanged, report a
 # long enough tail, and (on Linux) never allocate or lock on the audio thread.
-# See docs/TESTING.md.
+# See docs/dev/TESTING.md.
 #
 # Builds into build-tests/, so your normal build/ folder isn't touched. The
 # first run takes a while (JUCE downloads again for this folder).

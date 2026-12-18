@@ -18,6 +18,9 @@ Needs a 64-bit (x86_64) system with glibc 2.35 or newer (Ubuntu 22.04,
 Debian 12, Fedora 36 or later), and ALSA, FreeType and Fontconfig, which
 desktop systems have installed already.
 
+How to use Gallium:
+https://github.com/AdamUllmann/Gallium/blob/main/docs/manual/USAGE.md
+
 Gallium is free to use for any music or sound work, including commercial
 work. It may not be redistributed: point people to
 https://github.com/AdamUllmann/Gallium/releases instead. Full terms are in

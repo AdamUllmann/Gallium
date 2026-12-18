@@ -23,7 +23,7 @@ namespace gallium
     lets each *macro* claim one -- "automate any parameter" then falls
     out of the mapping this app already had before this feature existed
     (a macro can already be attached to any modulatable InputPort, see
-    the "Macros" section of docs/NOTES_BY_CLAUDE.md) rather than needing a second,
+    the "Macros" section of docs/dev/NOTES_BY_CLAUDE.md) rather than needing a second,
     parallel automation-target mechanism of its own.
 
     **Audio-thread safety.** Every existing raw pointer the audio thread

@@ -2,7 +2,7 @@
 # Packs built plugins into one release download for this system, with its
 # install steps (packaging/INSTALL-<system>.txt), Gallium's LICENSE, and the
 # licences of the fonts and of the third-party code in the build.
-# Used by .github/workflows/release.yml; see docs/RELEASING.md.
+# Used by .github/workflows/release.yml; see docs/dev/RELEASING.md.
 #
 #   scripts/package-release.sh VERSION INSTRUMENT_BUILD FX_BUILD OUT_DIR
 #
@@ -85,7 +85,7 @@ fi
 
 case $os in
     macOS)
-        # Not signed with a developer ID (docs/RELEASING.md): an ad-hoc
+        # Not signed with a developer ID (docs/dev/RELEASING.md): an ad-hoc
         # signature keeps each bundle's signature consistent after copying.
         for bundle in "$stage"/*.vst3 "$stage"/*.component "$stage"/*.app; do
             codesign --force --deep --sign - "$bundle"

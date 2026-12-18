@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gallium's audio regression tests (see docs/TESTING.md).
+"""Gallium's audio regression tests (see docs/dev/TESTING.md).
 
 Plays each case in cases.json through gallium-render and compares the sound's
 fingerprint (loudness and spectrum every 50 ms) with the reference stored in
@@ -33,7 +33,7 @@ FORMAT_VERSION = 2
 # --block-sweep renders every case at these block sizes as well as 512: one
 # below the engine's 64-sample control grid, one that isn't a multiple of it,
 # one larger. Each must match the 512 render (the engine makes them identical,
-# or within float rounding; see docs/NOTES_BY_CLAUDE.md, "Pieces").
+# or within float rounding; see docs/dev/NOTES_BY_CLAUDE.md, "Pieces").
 SWEEP_BLOCKS = (32, 100, 1024)
 # --cpu: instructions spent in processBlock per second of audio, counted by
 # valgrind's callgrind (deterministic, unlike timing on a shared machine),

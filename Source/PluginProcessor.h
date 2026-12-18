@@ -19,7 +19,7 @@
     generator nodes can be MIDI-driven). Whether Gallium registers itself as
     an Instrument or a plain Effect with the host is a *build-time* choice
     -- see GALLIUM_BUILD_AS_INSTRUMENT in the top-level CMakeLists.txt and
-    the "Getting audio in" section of docs/NOTES_BY_CLAUDE.md -- not something decided here;
+    the "Getting audio in" section of docs/dev/NOTES_BY_CLAUDE.md -- not something decided here;
     this class's own bus declaration and behaviour is identical either way.
     isBusesLayoutSupported() below tolerates the input bus being disabled
     (falls back to silence on that input rather than refusing to load),

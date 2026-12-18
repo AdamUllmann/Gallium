@@ -6,19 +6,19 @@ Gallium is a node-based synthesizer and effect plugin. You build sounds by
 wiring nodes together — oscillators, filters, samplers, delays, math — then
 play them with MIDI and automate them from your DAW.
 
-![A Gallium patch: two detuned saws through a filter and echo, with macros and a live spectrum](docs/images/overview.png)
+![A Gallium patch: two detuned saws through a filter and echo, with macros and a live spectrum](docs/manual/images/overview.png)
 
 - **Modular** — a dozen node types, and any input can be set by a knob, a cable, MIDI, or a macro.
 - **Playable** — MIDI pitch, polyphonic chords, detune for unison stacks, and a MIDI-triggered sampler.
 - **DAW-friendly** — VST3, AU (macOS) and Standalone; up to 16 macros show up as automatable parameters; oscillators and delays sync to the host tempo.
-- **Sample-accurate and real-time safe** — notes start on the exact sample, feedback loops are exactly as long as their delay, a patch sounds the same at any buffer size, and the audio thread never allocates or locks. Tested on every change, along with saving and reopening, tail length, CPU cost and [pluginval](https://github.com/Tracktion/pluginval); see [Testing](docs/TESTING.md).
+- **Sample-accurate and real-time safe** — notes start on the exact sample, feedback loops are exactly as long as their delay, a patch sounds the same at any buffer size, and the audio thread never allocates or locks. Tested on every change, along with saving and reopening, tail length, CPU cost and [pluginval](https://github.com/Tracktion/pluginval); see [Testing](docs/dev/TESTING.md).
 - **Subgraphs** — package part of a patch as a reusable node with its own inputs, outputs and knobs.
 - **Plain-text patches** — every patch is JSON you can read, edit, paste or share.
-- **Skins** — five built-in looks, or make and share your own; see [Skins](docs/SKINS.md).
+- **Skins** — five built-in looks, or make and share your own; see [Skins](docs/manual/SKINS.md).
 
-![Inside a subgraph, with the graph explorer on the left](docs/images/subgraph-inside.png)
+![Inside a subgraph, with the graph explorer on the left](docs/manual/images/subgraph-inside.png)
 
-**[How to use Gallium →](docs/USAGE.md)**
+**[How to use Gallium →](docs/manual/USAGE.md)**
 
 ## Download
 
@@ -79,7 +79,7 @@ To try Gallium without a DAW, run the app in `Standalone/`.
 |---|---|
 | `-DGALLIUM_BUILD_AS_INSTRUMENT=OFF` | Builds **Gallium FX**, an audio effect, instead of the instrument. Use it to process a track's audio directly. Both can be installed side by side. |
 | `-DGALLIUM_COPY_PLUGIN_AFTER_BUILD=ON` | Copies the plugin into the system folder after each build. On Windows this needs an administrator terminal. |
-| `-DGALLIUM_BUILD_TOOLS=ON` | Also builds `gallium-render` (plays a patch offline into a WAV file) and the audio tests. See [Testing](docs/TESTING.md). |
+| `-DGALLIUM_BUILD_TOOLS=ON` | Also builds `gallium-render` (plays a patch offline into a WAV file) and the audio tests. See [Testing](docs/dev/TESTING.md). |
 
 ## License
 
@@ -88,10 +88,15 @@ commercial work, but it isn't open source: the code is published to be read,
 and all rights are reserved. See [LICENSE](LICENSE). For that reason, pull
 requests can't be accepted; bug reports and ideas are welcome as issues.
 
-## More
+## Documentation
 
-- [How to use Gallium](docs/USAGE.md) — every feature, step by step.
-- [Skins](docs/SKINS.md) — making, sharing and installing skins, and every setting a skin can change.
-- [Testing](docs/TESTING.md) — `scripts/test.sh` / `scripts\test.bat`, offline rendering, and the audio regression tests that run in CI.
-- [Releasing](docs/RELEASING.md) — making a release, and what's in the downloads.
-- [Development notes](docs/NOTES_BY_CLAUDE.md) — how the code works internally.
+**Using Gallium** ([docs/manual](docs/manual))
+
+- [How to use Gallium](docs/manual/USAGE.md) — every feature, step by step.
+- [Skins](docs/manual/SKINS.md) — making, sharing and installing skins, and every setting a skin can change.
+
+**Working on Gallium** ([docs/dev](docs/dev))
+
+- [Testing](docs/dev/TESTING.md) — `scripts/test.sh` / `scripts\test.bat`, offline rendering, and the tests that run in CI.
+- [Releasing](docs/dev/RELEASING.md) — making a release, and what's in the downloads.
+- [Development notes](docs/dev/NOTES_BY_CLAUDE.md) — how the code works internally.

@@ -3,7 +3,7 @@ REM Builds gallium-render and runs the tests: every demo patch must load, each
 REM case in tests\audio\cases.json must still sound like its reference, sound
 REM the same at any block size, survive saving and reopening unchanged, and
 REM report a long enough tail. (The real-time and CPU checks need Linux.)
-REM See docs\TESTING.md. Needs Python 3 (python.org, or "py" from the installer).
+REM See docs\dev\TESTING.md. Needs Python 3 (python.org, or "py" from the installer).
 REM
 REM Builds into build-tests\, so your normal build\ folder isn't touched. The
 REM first run takes a while (JUCE downloads again for this folder).

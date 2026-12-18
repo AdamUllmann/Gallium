@@ -121,7 +121,7 @@ run (the plugin itself is unaffected). Every test renders at 48 kHz in
 A DAW calls the plugin with blocks of whatever size the user's buffer
 setting gives, and some vary it from call to call. The engine splits every
 block at each MIDI event and at every 64 samples of a fixed grid (see
-"Pieces" in `docs/NOTES_BY_CLAUDE.md`), so notes start on the exact sample
+"Pieces" in `docs/dev/NOTES_BY_CLAUDE.md`), so notes start on the exact sample
 they were sent on and the output doesn't depend on where blocks begin.
 `--block-sweep` checks it: each case at block sizes 32, 100 and 1024 must
 match its render at 512. (Block sizes that are a multiple of 64 match
@@ -153,7 +153,7 @@ restored.
 A host asks a plugin how long it can go on sounding after the input stops
 (its tail), and uses that to decide when to stop processing it -- a too
 short answer cuts off reverbs and echoes. Gallium works it out from the
-patch (see "Tail length" in `docs/NOTES_BY_CLAUDE.md`). `--tail` renders
+patch (see "Tail length" in `docs/dev/NOTES_BY_CLAUDE.md`). `--tail` renders
 each case only as far as a host would -- until the input ends plus the
 reported tail -- and fails if the sound is still within 60 dB of its peak
 there (DC ignored). A patch that plays by itself (Circuit Drums) reports an

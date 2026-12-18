@@ -258,7 +258,7 @@ public:
     // own: it would mean rethinking what maxPolyVoices' fixed pool of 8
     // actually budgets once each held note wants several voices at once,
     // not just adding a parameter -- left for later, see the Roadmap in
-    // docs/NOTES_BY_CLAUDE.md.
+    // docs/dev/NOTES_BY_CLAUDE.md.
     //
     // Wide range (+-2 octaves) rather than a narrow "unison" span
     // specifically, so the same mechanism also covers deliberate
@@ -294,7 +294,7 @@ public:
     // outside Poly mode, since the plain mono path has no equivalent
     // "a voice just started" moment to hook into in the first place (it
     // never has -- see the "Chords / polyphony" section of
-    // docs/NOTES_BY_CLAUDE.md).
+    // docs/dev/NOTES_BY_CLAUDE.md).
     //
     // Left as an ordinary, unopinionated InputPort rather than baking
     // any particular behavior into this node directly -- deliberately

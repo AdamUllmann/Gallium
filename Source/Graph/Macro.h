@@ -43,7 +43,7 @@ namespace gallium
     **hostSlot: which of a fixed pool of host-automatable parameters this
     macro currently owns**, -1 meaning none (see MacroParameterPool.h for
     the pool itself, and the "Host automation" section of
-    docs/NOTES_BY_CLAUDE.md for the full design). Assigned once, kept stable for this macro's lifetime
+    docs/dev/NOTES_BY_CLAUDE.md for the full design). Assigned once, kept stable for this macro's lifetime
     (not derived from its position in NodeGraph::getMacros(), which can
     shift as other macros are added/removed), and reconciled --
     MacroParameterPool::reconcileSlots() -- at every point a macro can

@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in each release of Gallium. Add to "Unreleased" as you go;
-when you release, rename it to the new version (docs/RELEASING.md). The
+when you release, rename it to the new version (docs/dev/RELEASING.md). The
 release workflow puts that version's section on the release page.
 
 ## Unreleased

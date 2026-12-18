@@ -1,4 +1,4 @@
-# Tests, run with ctest (or scripts/test.sh / scripts/test.bat). See docs/TESTING.md.
+# Tests, run with ctest (or scripts/test.sh / scripts/test.bat). See docs/dev/TESTING.md.
 find_package(Python3 COMPONENTS Interpreter)
 if(NOT Python3_Interpreter_FOUND)
     message(WARNING "Python 3 not found: the audio tests won't be registered with ctest (gallium-render still builds).")

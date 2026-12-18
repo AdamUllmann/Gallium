@@ -6,7 +6,7 @@ and pick one. (They're also here as files, to open with **Load**.) Every patch h
 them to shape the sound; they're also your DAW's automation parameters.
 
 The **effects** process whatever comes into Gallium (see
-[Getting audio in](../docs/USAGE.md#getting-audio-in)). The **instruments**
+[Getting audio in](../docs/manual/USAGE.md#getting-audio-in)). The **instruments**
 play from MIDI.
 
 Whole songs made entirely from Gallium in FL Studio are in `Songs`, each with

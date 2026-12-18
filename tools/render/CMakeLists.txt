@@ -1,5 +1,5 @@
 # gallium-render: plays a patch offline into a WAV file (see main.cpp, and
-# docs/TESTING.md). Built from the same sources as the plugin, so it sounds
+# docs/dev/TESTING.md). Built from the same sources as the plugin, so it sounds
 # exactly like it. Only built with -DGALLIUM_BUILD_TOOLS=ON, so the everyday
 # plugin build stays as fast as before.
 juce_add_console_app(GalliumRender PRODUCT_NAME "gallium-render")

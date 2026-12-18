@@ -1,7 +1,7 @@
 # Releasing
 
 A release is a version tag pushed to GitHub. The [Release
-workflow](../.github/workflows/release.yml) then builds the downloads for
+workflow](../../.github/workflows/release.yml) then builds the downloads for
 Windows, macOS and Linux and makes a draft release on the
 [Releases page](https://github.com/AdamUllmann/Gallium/releases), for you to
 check and publish.

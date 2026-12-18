@@ -128,7 +128,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     // multiply against MidiState's velocity (already 0 once nothing's
     // held) is the more flexible general answer once a proper envelope/
     // gate node exists; see the Roadmap in
-    // docs/NOTES_BY_CLAUDE.md.
+    // docs/dev/NOTES_BY_CLAUDE.md.
     const bool trackingMidiNote = notesFromSocket
         || (frequencyInput.mode.load (std::memory_order_relaxed) == InputSourceMode::midi
             && frequencyInput.midiType.load (std::memory_order_relaxed) == MidiSourceType::noteFrequencyHz);

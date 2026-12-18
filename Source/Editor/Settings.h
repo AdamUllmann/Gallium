@@ -12,7 +12,7 @@
         Linux    ~/.config/Gallium/Gallium.settings
 
     THE DEFAULTS ARE THE INITIAL VALUES IN `Settings` BELOW -- that struct
-    is the one place they're defined. docs/USAGE.md lists them too; keep
+    is the one place they're defined. docs/manual/USAGE.md lists them too; keep
     the two in step.
 */
 

@@ -1,5 +1,5 @@
 # Builds the downloads for a release and makes a draft GitHub Release with
-# them (docs/RELEASING.md).
+# them (docs/dev/RELEASING.md).
 #
 # - Pushing a tag v<version> (matching project(... VERSION) in
 #   CMakeLists.txt) builds Windows, macOS and Linux downloads, each with the
@@ -69,7 +69,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Version $version"
           if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match the version in CMakeLists.txt ($version). Tag v$version, or change the version first (docs/RELEASING.md)."
+            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match the version in CMakeLists.txt ($version). Tag v$version, or change the version first (docs/dev/RELEASING.md)."
             exit 1
           fi
 
@@ -127,7 +127,7 @@ jobs:
                   section.append(line)
           notes = "".join(section).strip()
           if not notes:
-              sys.exit(f"CHANGELOG.md has no '## {version}' section; add one (docs/RELEASING.md)")
+              sys.exit(f"CHANGELOG.md has no '## {version}' section; add one (docs/dev/RELEASING.md)")
           print(notes)
           print()
           print("**Installing:** download the file for your system and follow INSTALL.txt inside. "

@@ -13,7 +13,7 @@ namespace
     // ever replaces a non-finite value (which should never legitimately
     // occur, but could from e.g. an unstable hand-wired feedback loop --
     // see the "Feedback loops" section of
-    // docs/NOTES_BY_CLAUDE.md) with silence, rather than let it reach the host.
+    // docs/dev/NOTES_BY_CLAUDE.md) with silence, rather than let it reach the host.
     float sanitize (float x) noexcept
     {
         return std::isfinite (x) ? x : 0.0f;

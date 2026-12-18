@@ -14,7 +14,7 @@
 
     Every key is optional. A skin starts from the built-in default ("Dark"),
     or from the skin named by its "base" key, and changes only the keys it
-    gives. docs/SKINS.md lists every key.
+    gives. docs/manual/SKINS.md lists every key.
 
     Each key is declared once, in the tables below; reading, writing, the
     "new skin from current" file and the docs all come from these tables.
@@ -205,7 +205,7 @@ juce::var toJson (const Skin& skin);
 std::optional<juce::Colour> parseColour (const juce::String& text);
 juce::String colourToString (juce::Colour colour);
 
-/** Markdown tables of every key with its default and description (for docs/SKINS.md). */
+/** Markdown tables of every key with its default and description (for docs/manual/SKINS.md). */
 juce::String describeKeysAsMarkdown();
 
 //==============================================================================

@@ -40,7 +40,7 @@ struct ParsedGraphResult
 
 /**
     Parses `text` (JSON -- see the "Text format" section of
-    docs/NOTES_BY_CLAUDE.md for the schema and examples) into a brand-new, self-contained NodeGraph.
+    docs/dev/NOTES_BY_CLAUDE.md for the schema and examples) into a brand-new, self-contained NodeGraph.
 
     Never touches any existing graph -- everything is built into a fresh,
     private NodeGraph instance, and any failure partway through simply
@@ -98,7 +98,7 @@ juce::var serializeGraphToVar (const NodeGraph& graph);
     it feeds lands one layer to the right of it, and so on, so a patch
     reads left-to-right in roughly the same order the signal actually
     flows through it. A feedback loop closed through a Delay node (see the
-    "Feedback loops" section of docs/NOTES_BY_CLAUDE.md) is handled the same way graphviz
+    "Feedback loops" section of docs/dev/NOTES_BY_CLAUDE.md) is handled the same way graphviz
     itself handles any cycle -- one edge in the loop is found and ignored
     for ranking purposes only, so the loop can't prevent every other node
     from being ranked at all; every original connection is still drawn

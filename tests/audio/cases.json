@@ -1,6 +1,6 @@
 {
   "format": "gallium-audio-tests",
-  "about": "Cases for tests/audio/run.py (see docs/TESTING.md). Each plays a patch with a stimulus (notes: a named list below or inline [seconds, note, velocity, length]; input: generated test audio, 'loop' or 'voice') and compares the result with reference/<name>.json. Per-case 'tolerance' overrides the defaults.",
+  "about": "Cases for tests/audio/run.py (see docs/dev/TESTING.md). Each plays a patch with a stimulus (notes: a named list below or inline [seconds, note, velocity, length]; input: generated test audio, 'loop' or 'voice') and compares the result with reference/<name>.json. Per-case 'tolerance' overrides the defaults.",
   "defaults": {
     "seconds": 6,
     "bpm": 120,

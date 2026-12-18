@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 # it, so using something newer than this fails there first.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest macOS version Gallium runs on")
 
-# The version hosts are shown; a release is tagged v<this> (docs/RELEASING.md).
+# The version hosts are shown; a release is tagged v<this> (docs/dev/RELEASING.md).
 project(Gallium VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -54,8 +54,8 @@ endif()
 # -----------------------------------------------------------------------------
 # Instrument vs Effect: this decides where your DAW will even let you put
 # Gallium, which in turn decides how MIDI and real-time audio input actually
-# reach it. See "Getting audio in" in docs/USAGE.md for host-specific
-# instructions, and in docs/NOTES_BY_CLAUDE.md for the full reasoning;
+# reach it. See "Getting audio in" in docs/manual/USAGE.md for host-specific
+# instructions, and in docs/dev/NOTES_BY_CLAUDE.md for the full reasoning;
 # short version:
 #
 #   ON (default) -- builds Gallium as an Instrument (VST3 "Instrument"/AU
@@ -66,7 +66,7 @@ endif()
 #   audio into a secondary/sidechain input bus on an instrument device,
 #   which is exactly the bus Gallium already declares. It just needs to be
 #   set up in your DAW's own routing UI, which varies by host -- see
-#   docs/USAGE.md for where to look in each.
+#   docs/manual/USAGE.md for where to look in each.
 #
 #   OFF -- builds Gallium as a plain audio Effect (VST3 "Fx"/AU
 #   kAudioUnitType_MusicEffect). Insert it directly on any audio track and
@@ -193,12 +193,12 @@ set_target_properties(GalliumDemos PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 add_subdirectory(Source)
 
 # -----------------------------------------------------------------------------
-# Developer tools and tests (docs/TESTING.md): gallium-render, which plays a
+# Developer tools and tests (docs/dev/TESTING.md): gallium-render, which plays a
 # patch offline into a WAV file, and the audio regression tests built on it
 # (run with ctest, or scripts/test.sh / scripts/test.bat). Off by default so
 # the everyday plugin build compiles nothing extra.
 # -----------------------------------------------------------------------------
-option(GALLIUM_BUILD_TOOLS "Build gallium-render and the audio tests. See docs/TESTING.md." OFF)
+option(GALLIUM_BUILD_TOOLS "Build gallium-render and the audio tests. See docs/dev/TESTING.md." OFF)
 if(GALLIUM_BUILD_TOOLS)
     add_subdirectory(tools/render)
     enable_testing()

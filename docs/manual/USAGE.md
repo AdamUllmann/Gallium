@@ -507,7 +507,7 @@ A MIDI socket is only ever connected, like `"midi-1.MIDI"` to `"osc-1.MIDI"`
 above; connecting a MIDI output anywhere else (or anything else to a MIDI
 socket) is reported as a mistake.
 The full list of node properties is in the
-[development notes](NOTES_BY_CLAUDE.md#node-types-and-their-properties).
+[development notes](../dev/NOTES_BY_CLAUDE.md#node-types-and-their-properties).
 
 ## Saving and loading
 
@@ -531,7 +531,7 @@ version of Gallium. **New** clears everything back to an empty patch.
   bit mangler) and seven instruments (Gallium Bloom, a supersaw, a pad, a growl
   bass, a plucked string, a drum kit to play from MIDI, and a drum machine
   that plays itself), each with its own macros. See
-  [the demos' guide](../demos/README.md) for what each one shows.
+  [the demos' guide](../../demos/README.md) for what each one shows.
 - **Your patches** are the patches saved in your patches folder. **Open
   Folder** shows it, so you can add or tidy patches there.
 

@@ -68,7 +68,7 @@ public:
         goes silent) rather than crashing or guessing at an order.
         Message-thread only; the result is what gets handed to the audio
         thread. See the "Feedback loops" section of
-        docs/NOTES_BY_CLAUDE.md for the full
+        docs/dev/NOTES_BY_CLAUDE.md for the full
         reasoning. A loop closed through a Delay's audio input is exactly
         as long as the delay's own time (Node::processBeforeInput()), as
         long as that's at least one control piece (GraphEngine::

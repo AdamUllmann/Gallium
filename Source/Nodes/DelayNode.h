@@ -57,7 +57,7 @@ namespace gallium
     Fully implemented. This is also the one node type that can legitimately
     sit inside a feedback loop -- see Node::breaksCyclesAsDelay() and
     NodeGraph::compile() for how, and the "Feedback loops" section of
-    docs/NOTES_BY_CLAUDE.md. A delay that closes a loop runs in two phases
+    docs/dev/NOTES_BY_CLAUDE.md. A delay that closes a loop runs in two phases
     (processBeforeInput(), then finishDeferredInput()), so the loop is
     exactly as long as its Time -- provided that's at least one control
     piece, GraphEngine::controlInterval samples (about 1.3 ms at 48 kHz);

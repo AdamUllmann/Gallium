@@ -1,4 +1,4 @@
-# Builds Gallium on Linux, macOS and Windows and runs the tests (docs/TESTING.md).
+# Builds Gallium on Linux, macOS and Windows and runs the tests (docs/dev/TESTING.md).
 #
 # - The plugin must build on all three.
 # - Every demo patch must load on all three.
@@ -89,7 +89,7 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure -R realtime-safety
 
       # Instruction counts per case against tests/audio/cpu-baseline.json --
-      # see docs/TESTING.md, "CPU". The measured counts are attached to the
+      # see docs/dev/TESTING.md, "CPU". The measured counts are attached to the
       # run (cpu-counts), ready to become the new baseline if needed.
       - name: CPU
         if: runner.os == 'Linux'
@@ -104,7 +104,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # The VST3 put through what hosts do to it (docs/TESTING.md, "pluginval").
+      # The VST3 put through what hosts do to it (docs/dev/TESTING.md, "pluginval").
       # Pinned, so a new pluginval release can't fail a run on its own;
       # raise the version on purpose.
       - name: pluginval
