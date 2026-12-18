@@ -28,6 +28,9 @@ follow `INSTALL.txt` inside (also [here](docs/manual/install)). Each download ha
 effect (Gallium FX) and a standalone app. See the [changelog](CHANGELOG.md)
 for what's new.
 
+Gallium is free. If it's useful to you, you can support it on
+**[Ko-fi](https://ko-fi.com/adamullmann)**.
+
 ## Building from source
 
 ### Dependencies

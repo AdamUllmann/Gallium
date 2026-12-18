@@ -133,6 +133,9 @@ jobs:
           print("**Installing:** download the file for your system and follow INSTALL.txt inside. "
                 "The Mac download isn't signed by an Apple developer, so step 1 of INSTALL.txt "
                 "unblocks it.")
+          print()
+          print("Gallium is free. If it's useful to you, you can support it on "
+                "[Ko-fi](https://ko-fi.com/adamullmann).")
           EOF
           cat notes.md
 
