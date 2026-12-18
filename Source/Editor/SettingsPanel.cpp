@@ -372,6 +372,11 @@ class EditingPage : public SettingsPanel::Page
 public:
     explicit EditingPage (SettingsPanel& p) : Page (p, "Editing")
     {
+        addLabel (startLabel);
+        startBox.setTooltip ("What New starts with, and Gallium when you add it to a track");
+        startBox.onChange = [this] { startChosen(); };
+        addAndMakeVisible (startBox);
+
         snapToggle.onClick = [this] { set ([v = snapToggle.getToggleState()] (auto& s) { s.snapToGrid = v; }); };
         confirmToggle.onClick = [this] { set ([v = confirmToggle.getToggleState()] (auto& s) { s.confirmDeletes = v; }); };
         explorerToggle.onClick = [this] { set ([v = explorerToggle.getToggleState()] (auto& s) { s.showExplorer = v; }); };
@@ -384,6 +389,24 @@ public:
     {
         const juce::ScopedValueSetter<bool> guard (refreshing, true);
         const auto& s = current();
+
+        // The starter synth, an empty patch, the patch file chosen (if
+        // any), and one to choose another.
+        startBox.clear (juce::dontSendNotification);
+        startBox.addItem ("The starter synth", starterId);
+        startBox.addItem ("An empty patch", emptyId);
+        const juce::File file (juce::File::isAbsolutePath (s.startPatchFile) ? s.startPatchFile : juce::String());
+        if (file != juce::File())
+            startBox.addItem (file.getFileNameWithoutExtension() + (file.existsAsFile() ? "" : " (missing)"), fileId);
+        startBox.addSeparator();
+        startBox.addItem ("Choose a patch...", chooseId);
+        startBox.setSelectedId (s.startWith == settings::StartWith::empty ? emptyId
+                                : s.startWith == settings::StartWith::patchFile && file != juce::File() ? fileId
+                                : starterId, juce::dontSendNotification);
+        startBox.setTooltip (file != juce::File() && s.startWith == settings::StartWith::patchFile
+                                 ? file.getFullPathName()
+                                 : juce::String ("What New starts with, and Gallium when you add it to a track"));
+
         snapToggle.setToggleState (s.snapToGrid, juce::dontSendNotification);
         confirmToggle.setToggleState (s.confirmDeletes, juce::dontSendNotification);
         explorerToggle.setToggleState (s.showExplorer, juce::dontSendNotification);
@@ -392,6 +415,8 @@ public:
     int layout (bool apply) override
     {
         Rows rows { *this, apply };
+        rows.labelled (startLabel, startBox, 260);
+        rows.gap (6);
         rows.toggle (snapToggle);
         rows.toggle (confirmToggle);
         rows.toggle (explorerToggle);
@@ -401,12 +426,53 @@ public:
     bool hasReset() const override { return true; }
     void reset (settings::Settings& s, const settings::Settings& d) override
     {
+        s.startWith = d.startWith;
+        s.startPatchFile = d.startPatchFile;
         s.snapToGrid = d.snapToGrid;
         s.confirmDeletes = d.confirmDeletes;
         s.showExplorer = d.showExplorer;
     }
 
 private:
+    enum { starterId = 1, emptyId, fileId, chooseId };
+
+    void startChosen()
+    {
+        if (refreshing)
+            return;
+
+        switch (startBox.getSelectedId())
+        {
+            case starterId: set ([] (auto& s) { s.startWith = settings::StartWith::starter; }); break;
+            case emptyId:   set ([] (auto& s) { s.startWith = settings::StartWith::empty; }); break;
+            case fileId:    set ([] (auto& s) { s.startWith = settings::StartWith::patchFile; }); break;
+            case chooseId:  choosePatchFile(); break;
+            default: break;
+        }
+    }
+
+    void choosePatchFile()
+    {
+        refresh(); // "Choose a patch..." isn't a choice in itself: show what's set until one is picked
+
+        chooser = std::make_unique<juce::FileChooser> ("Start new patches with...", patches::userFolder(), "*.json");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [safe = juce::Component::SafePointer<EditingPage> (this)] (const juce::FileChooser& fc)
+            {
+                if (safe == nullptr || ! fc.getResult().existsAsFile())
+                    return;
+
+                safe->set ([path = fc.getResult().getFullPathName()] (auto& s)
+                {
+                    s.startWith = settings::StartWith::patchFile;
+                    s.startPatchFile = path;
+                });
+            });
+    }
+
+    juce::Label startLabel { {}, "New patches start with" };
+    juce::ComboBox startBox;
+    std::unique_ptr<juce::FileChooser> chooser;
     juce::ToggleButton snapToggle { "Snap nodes to the grid when dragging" },
                        confirmToggle { "Ask before deleting nodes and macros" },
                        explorerToggle { "Show the graph explorer when Gallium opens" };

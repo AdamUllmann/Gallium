@@ -71,6 +71,8 @@ set(GALLIUM_SOURCES
         Editor/AppInfo.cpp
         Editor/AppInfo.h
         Editor/MenuPlacement.h
+        Editor/StartingPatch.cpp
+        Editor/StartingPatch.h
         Editor/Skin.cpp
         Editor/Skin.h
         Editor/SkinManager.cpp

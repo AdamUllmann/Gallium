@@ -11,6 +11,7 @@ namespace
     const juce::StringArray zoomCurveKeys    { "easeOut", "linear", "easeInOut" }; // an unknown name (like the old "exponential") loads as the default
     const juce::StringArray scrollActionKeys { "zoom", "pan" };
     const juce::StringArray cableActivityKeys { "flow", "light", "off" };
+    const juce::StringArray startWithKeys    { "starter", "empty", "file" };
 
     template <typename Enum>
     Enum readChoice (juce::PropertiesFile& f, const char* key, const juce::StringArray& names, Enum fallback)
@@ -77,6 +78,8 @@ void SettingsManager::load()
     current.zoomCurve      = readChoice (f, "zoomCurve", zoomCurveKeys, d.zoomCurve);
     current.invertZoom     = f.getBoolValue ("invertZoom", d.invertZoom);
     current.snapToGrid     = f.getBoolValue ("snapToGrid", d.snapToGrid);
+    current.startWith      = readChoice (f, "newPatch", startWithKeys, d.startWith);
+    current.startPatchFile = f.getValue ("newPatchFile", d.startPatchFile);
     current.cableActivity  = readChoice (f, "cableActivity", cableActivityKeys, d.cableActivity);
     current.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, f.getDoubleValue ("cableThickness", d.cableThickness));
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
@@ -95,6 +98,8 @@ void SettingsManager::save()
     f.setValue ("zoomCurve", zoomCurveKeys[(int) current.zoomCurve]);
     f.setValue ("invertZoom", current.invertZoom);
     f.setValue ("snapToGrid", current.snapToGrid);
+    f.setValue ("newPatch", startWithKeys[(int) current.startWith]);
+    f.setValue ("newPatchFile", current.startPatchFile);
     f.setValue ("cableActivity", cableActivityKeys[(int) current.cableActivity]);
     f.setValue ("cableThickness", current.cableThickness);
     f.setValue ("confirmDeletes", current.confirmDeletes);

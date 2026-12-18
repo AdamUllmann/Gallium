@@ -22,6 +22,7 @@ namespace gallium::settings
 enum class ZoomCurve    { easeOut, linear, easeInOut };
 enum class ScrollAction { zoom, pan };
 enum class CableActivity { flow, light, off };
+enum class StartWith    { starter, empty, patchFile };
 
 struct Settings
 {
@@ -42,6 +43,8 @@ struct Settings
     bool invertZoom = false;
 
     // -- Editing ---------------------------------------------------------------
+    StartWith startWith = StartWith::starter; // what New, and Gallium newly added to a track, start with
+    juce::String startPatchFile;              // the patch file, for StartWith::patchFile (a full path)
     bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
     bool confirmDeletes = true;               // ask before deleting a node or a macro
     bool showExplorer = true;                 // the graph explorer starts open

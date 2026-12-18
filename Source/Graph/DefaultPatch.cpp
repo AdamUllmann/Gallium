@@ -53,4 +53,26 @@ AudioOutputNode* resetGraphToDefaultPatch (NodeGraph& graph)
     return outPtr;
 }
 
+AudioOutputNode* resetGraphToEmptyPatch (NodeGraph& graph, bool withAudioInput)
+{
+    graph.clear();
+
+    const float c = canvasWorldCenter;
+    // In the middle of where the starter synth would be, so it's in view.
+    auto out = std::make_shared<AudioOutputNode> ("out-1");
+    out->editorPosition = { withAudioInput ? c + 560.0f : c + 420.0f, c + 160.0f };
+    auto* outPtr = out.get();
+    graph.addNode (out);
+
+    if (withAudioInput)
+    {
+        auto in = createNode (NodeType::audioInput, "audio-in");
+        in->editorPosition = { c + 220.0f, c + 160.0f };
+        graph.addNode (in);
+        graph.connect (in->id, 0, outPtr->id, 0);  // Left -> Left
+        graph.connect (in->id, 1, outPtr->id, 1);  // Right -> Right
+    }
+    return outPtr;
+}
+
 } // namespace gallium

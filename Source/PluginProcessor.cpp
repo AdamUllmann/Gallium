@@ -4,6 +4,7 @@
 #include "Graph/GraphState.h"
 #include "Graph/DefaultPatch.h"
 #include "Graph/GraphText.h"
+#include "Editor/StartingPatch.h"
 #include "Graph/CanvasGeometry.h"
 #include "Nodes/AudioOutputNode.h"
 
@@ -64,12 +65,18 @@ GalliumAudioProcessor::GalliumAudioProcessor()
 
 void GalliumAudioProcessor::buildDefaultPatch()
 {
-    // See Graph/DefaultPatch.h's own comment for why this is a shared
-    // function rather than logic living here directly -- the editor's
-    // own "New" button (GraphEditorPanel) needs to build exactly this
-    // same starting point, and this guarantees the two can never drift
-    // apart from each other.
-    defaultAudioOutput = gallium::resetGraphToDefaultPatch (graph);
+    // Whatever Settings > Editing says new patches start with -- the same
+    // function the editor's New uses (Editor/StartingPatch.h), so the two
+    // never differ. A project's own patch replaces this as soon as the
+    // host restores it (setStateInformation()).
+    juce::String problem;
+    if (auto loaded = gallium::editor::buildStartingPatch (graph, problem))
+        adoptLoadedProject (*loaded);
+
+    defaultAudioOutput = nullptr;
+    for (auto& node : graph.getNodes())
+        if (auto* out = dynamic_cast<gallium::AudioOutputNode*> (node.get()))
+            defaultAudioOutput = out;
 }
 
 bool GalliumAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -332,6 +339,12 @@ bool GalliumAudioProcessor::loadProjectText (const juce::String& json, juce::Str
         return false; // corrupt, foreign or newer state -- leave the current graph untouched rather than half-apply it
     }
 
+    adoptLoadedProject (parsed);
+    return true;
+}
+
+void GalliumAudioProcessor::adoptLoadedProject (gallium::Project::LoadResult& parsed)
+{
     {
         const juce::ScopedLock sl (unopenedLock);
         unopenedState.clear();
@@ -374,7 +387,6 @@ bool GalliumAudioProcessor::loadProjectText (const juce::String& json, juce::Str
     // instance, where this is the only thing that makes the audio engine
     // pick up the change at all.
     notifyGraphChanged();
-    return true;
 }
 
 bool GalliumAudioProcessor::restoreUndoSnapshot (const juce::String& currentSnapshot, const juce::String& snapshot)

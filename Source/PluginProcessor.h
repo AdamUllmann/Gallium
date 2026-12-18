@@ -137,6 +137,7 @@ private:
     /** Replaces the whole project with one loaded from `json`. False (and nothing changed) if it can't be read; `error` says why. */
     bool loadProjectText (const juce::String& json, juce::String* error = nullptr);
     void keepUnopenedState (const juce::String& json, const juce::String& error);
+    void adoptLoadedProject (gallium::Project::LoadResult& loaded);
 
     // A patch from the host that couldn't be opened, kept exactly as it came
     // (see setStateInformation()), with the reason, and the project as it

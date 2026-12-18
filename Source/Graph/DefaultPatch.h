@@ -37,4 +37,12 @@ class AudioOutputNode;
 */
 AudioOutputNode* resetGraphToDefaultPatch (NodeGraph& graph);
 
+/**
+    Replaces `graph`'s contents with an empty patch: just an Audio Out, or,
+    `withAudioInput`, an Audio In wired straight to it (for the effect,
+    which then passes its input through until you build something). For
+    "New patches start with: An empty patch" (Settings > Editing).
+*/
+AudioOutputNode* resetGraphToEmptyPatch (NodeGraph& graph, bool withAudioInput);
+
 } // namespace gallium

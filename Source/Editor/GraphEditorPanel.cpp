@@ -1,4 +1,5 @@
 #include "GraphEditorPanel.h"
+#include "StartingPatch.h"
 #include "MenuPlacement.h"
 #include "Skin.h"
 #include "../Graph/GraphText.h"
@@ -741,8 +742,9 @@ void GraphEditorPanel::replaceGraphContents (gallium::NodeGraph& target, const g
 void GraphEditorPanel::requestNew()
 {
     confirmOverlay.show (
-        "Start a new, empty project?",
-        "This replaces the entire project -- every graph in it -- with the starter synth. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
+        "Start a new project?",
+        "This replaces the entire project -- every graph in it -- with " + describeStartingPatch()
+            + " (Settings > Editing). " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
         "New",
         [this] (bool confirmed)
         {
@@ -758,9 +760,21 @@ void GraphEditorPanel::performNew()
     macroToolbar.reset();
     nodeEditor.reset();
 
+    // What new patches start with (Settings > Editing): built straight
+    // into the root graph, or a patch file's, loaded as Load would -- but
+    // not remembered as the file Save writes to, so the patch you start
+    // from stays as it is.
     macroParameterPool.clearAllSlots();
-    gallium::resetGraphToDefaultPatch (project.getRoot());
-    project.clearForNew();
+    juce::String problem;
+    if (auto loaded = buildStartingPatch (project.getRoot(), problem))
+    {
+        replaceGraphContents (project.getRoot(), *loaded->root, true);
+        project.adopt (*loaded);
+    }
+    else
+    {
+        project.clearForNew();
+    }
     lastProjectFile = juce::File();
 
     if (notifyEngine)
@@ -770,6 +784,9 @@ void GraphEditorPanel::performNew()
     currentPath.clear();
     showGraph ({});
     markLoaded ({});
+
+    if (problem.isNotEmpty())
+        showError ("Started with the starter synth", problem);
 }
 
 void GraphEditorPanel::requestLoad()

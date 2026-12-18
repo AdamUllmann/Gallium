@@ -689,6 +689,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 
 | Setting | Default | What it does |
 |---|---|---|
+| **New patches start with** | The starter synth | What **New** starts with, and Gallium when you add it to a track: the starter synth, **An empty patch** (just an Audio Out; in Gallium FX, an Audio In wired to it, so sound passes through), or **Choose a patch…** to start from one of your own. Starting from your patch doesn't change its file: **Save** makes a new one. If the patch has gone, Gallium starts with the starter synth and says so. Projects that already have a Gallium patch open with their own. |
 | **Snap nodes to the grid when dragging** | Off | Dragged nodes land on a 16-pixel grid. A group keeps its spacing. |
 | **Ask before deleting nodes and macros** | On | Turn off to delete straight away. Ctrl+Z (Cmd+Z) brings a deleted node or macro back either way. |
 | **Show the graph explorer when Gallium opens** | On | Whether the explorer starts open. **Graphs** still shows or hides it. |
