@@ -162,7 +162,7 @@ Out node now (see [Status](#status)), not a demo patch. Build a small
 test patch yourself instead: add an Oscillator, toggle **Freq follows
 MIDI** on it, and wire its output to both sides of Audio Out. Play a note
 and you should hear it regardless of audio-input routing (MIDI
-confirmed). To check audio input too, add an Audio Input node and a Math
+confirmed). To check audio input too, add an Audio In node and a Math
 (add) node per channel between the oscillator and Audio Out, summing the
 oscillator with that same channel of Gallium's own input bus before it
 reaches Audio Out — if you then hear whatever you routed into the input
@@ -204,7 +204,7 @@ only ever getting in its own way.
 | **Oscillator** | ✅ Fully implemented — sine/saw/square/triangle, frequency from a constant, a connection, or live MIDI. Frequency also has a Hz/BPM mode toggle — see [Tempo sync](#tempo-sync). `Detune`, a plain cents offset (+-2400 = +-2 octaves) applied on top of Frequency whenever it's in Hz mode, is an ordinary macro-linkable InputPort like every other parameter here — see `OscillatorNode::detuneInput`'s own header comment for why it's a node-level offset (build unison/ensemble textures by patching several independently-`Poly`'d oscillators, each with its own `Detune`) rather than a single node spawning several sub-voices per note itself, which is a larger feature — see [Roadmap](#roadmap). `Phase` sets a freshly-assigned Poly voice's starting phase (0..1, defaults to 0 — the original, only-ever behavior unless something's actually patched in) — see [Chords / polyphony](#chords--polyphony) and `phaseInput`'s own header comment for its exact, deliberately narrow scope and how a `Random` node pairs with it to decorrelate a unison stack's starting phase per note. While following MIDI note pitch (in Hz mode), `Poly` turns this one node genuinely polyphonic — hold a chord, hear a chord, entirely self-contained (its own per-note voices, up to 8, summed to its one output) rather than needing polyphony anywhere else in the graph — see [Chords / polyphony](#chords--polyphony). Output is scaled by a fixed `-13dB` (`OscillatorNode::outputGain`), the same for every waveform, so a held sine matches a widely-used reference synth's own measured level rather than this node's raw waveform math's natural full-scale (0dBFS peak) level. MIDI-follow's own mute/unmute (and, in Poly mode, every voice's own note-on/note-off) ramps through a 1ms click-guard envelope rather than switching instantly — see `OscillatorNode::gateRampSeconds`'s own comment for why an instant switch clicks essentially every time, not just occasionally. |
 | **Constant** | ✅ Fully implemented — outputs a fixed value every block. Its one point of difference from an InputPort's own constant mode: an output can fan out to any number of destinations, so one Constant node can drive several inputs at once and stay in sync. Its value is backed by a real `InputPort` (purely so it can be macro-linked, see [Macros](#macros)) but that port is never shown or wireable on the canvas — this node still has no *visible* inputs, just an internal implementation detail behind its one on-node slider. |
 | **Audio Out** | ✅ Fully implemented — mandatory terminal node, stereo in, writes to the host. Does *not* clamp sample amplitude to `[-1, 1]` — a genuinely hot signal is passed through as-is rather than hard-limited, which would otherwise squash it rather than just let it be loud; only a non-finite (NaN/Inf) sample is ever replaced (with silence), never a merely-large finite one. See `Nodes/AudioOutputNode.h`'s own comment. |
-| **Audio Input** | ✅ Fully implemented — reads the host's input bus directly, exposed as two plain outputs, Left and Right (no channel-select or mixing choice on the node itself, the same way any ordinary audio effect just gets both channels of whatever's on its track). Which DAW channel actually *feeds* that bus, and how reliably, depends on which plugin build you're using — see [Getting audio in](#getting-audio-in). |
+| **Audio In** | ✅ Fully implemented — reads the host's input bus directly, exposed as two plain outputs, Left and Right (no channel-select or mixing choice on the node itself, the same way any ordinary audio effect just gets both channels of whatever's on its track). Which DAW channel actually *feeds* that bus, and how reliably, depends on which plugin build you're using — see [Getting audio in](#getting-audio-in). |
 | **Delay** | ✅ Fully implemented — interpolated (zipper-free) delay line, up to 2 seconds, `Time` modulatable like any input, with ms/BPM/Samples modes (see [Tempo sync](#tempo-sync)). The one node type that can legitimately close a feedback loop — see [Feedback loops](#feedback-loops). |
 | **Feedback** | ✅ Fully implemented — a delay line with its own feedback loop closed internally (no cycle in the graph, no block-latency caveat), `Feedback` clamped to `[-0.98, 0.98]` unconditionally so it can never sustain or grow without bound. See [Feedback loops](#feedback-loops) for the full reasoning, including why this exists alongside composing the same effect by hand from `Delay`. |
 | **Math** | ✅ Fully implemented — add/subtract/multiply/divide/modulo/power, sample-by-sample. Division, modulo, and power all guard against the audio-rate cases (a zero-crossing divisor, a negative base) that would otherwise produce ±infinity or NaN — see `Nodes/MathNode.h` for the reasoning. |
@@ -226,7 +226,7 @@ controls live directly on the node itself; other node types fall back to
 a plain title-and-ports box until they grow their own inline controls
 (see [The node canvas](#the-node-canvas) for how that extends).
 
-The **{;} | Graph** toggle at the top switches to a plain-text (JSON)
+The **Text | Graph** toggle at the top switches to a plain-text (JSON)
 view of the same graph — paste a patch someone shared, hand-edit one, or
 have an LLM generate one from a description, then hit Save to apply it. See
 [Text format](#text-format) for the full schema and worked examples.
@@ -242,8 +242,8 @@ Source/
   PluginProcessor.*     JUCE AudioProcessor: host I/O <-> GraphEngine
   PluginEditor.*         Thin shell: embeds Editor/GraphEditorPanel
   Editor/
-    GraphEditorPanel.*           Owns the toolbar (New/Load/Save-to-file, the "{;} | Graph" toggle); switches between canvas and text view; save/warning flow
-    ModeToggle.*                  The "{;} | Graph" switch itself
+    GraphEditorPanel.*           Owns the toolbar (New/Load/Save-to-file, the "Text | Graph" toggle); switches between canvas and text view; save/warning flow
+    ModeToggle.*                  The "Text | Graph" switch itself
     ConfirmationOverlay.*         Reusable in-app confirm/cancel prompt (used for both warnings and macro deletion)
     MacroLinkController.h          Tiny shared state: which macro (if any) is "armed", waiting for a slider drag -- see Macros
     MacroLinkableSlider.*           A juce::Slider that can be dragged onto an armed macro, Serum-style range bar and all -- see Macros
@@ -667,7 +667,7 @@ quietly stopped meaning anything the moment the macro took over.
 **Adjusting the range happens on the slider too**, Serum-style: drag
 either end of that coloured bar directly to widen or narrow it, at any
 time, not just when first attaching. Right-click an attached slider for
-**Unassign from Macro** to free it without touching anything else the
+**Unassign from macro** to free it without touching anything else the
 macro drives (an attached slider's own port dot also still offers this,
 and its dot still recolours to match, exactly as before). Deleting the
 macro (the small **x** in the toolbar) reverts every parameter it was
@@ -1435,12 +1435,12 @@ like.
 
 Right-click the canvas → **Subgraphs**:
 
-- **New Graph…** — name it, and a Subgraph node appears using a brand-new
+- **New graph…** — name it, and a Subgraph node appears using a brand-new
   graph that starts as a Graph Input wired to a Graph Output (so it passes
   audio straight through until you build something). Click **Open** on the
   node to go inside.
-- **Existing Graph ▸** — every graph you've saved in this project.
-- **From File…** — any exported graph or project file; its top-level graph
+- **Existing graph ▸** — every graph you've saved in this project.
+- **From file…** — any exported graph or project file; its top-level graph
   (and every graph it uses) is added to this project's saved graphs.
 
 ### Sockets: Graph Input, Graph Output, and macros
@@ -1476,7 +1476,7 @@ What a Subgraph node exposes is decided *inside* the graph:
 
 ### Linked, modified, saved
 
-- A graph you've **saved** (Save ▸ **Save Graph…**) never changes. Every node
+- A graph you've **saved** (Save ▸ **Save graph…**) never changes. Every node
   placed from it is **linked** to it: same graph, independent audio (each
   node runs its own copy — own oscillator phases, delay lines, sampler
   playheads).
@@ -1484,9 +1484,9 @@ What a Subgraph node exposes is decided *inside* the graph:
   position — turns *that one node* into a **modified** copy. Every other node
   stays linked to the saved original. (Turning a Subgraph node's macro knobs
   from the outside isn't editing the graph, so it doesn't count.)
-- To keep a modified copy, **Save Changes as a New Graph…** under a new name
+- To keep a modified copy, **Save Changes as a New graph…** under a new name
   (a saved graph's name stays with its unchanged content). The node is then
-  linked to the new graph. **Revert to Saved Graph** throws the changes away.
+  linked to the new graph. **Revert to saved graph** throws the changes away.
 - A **New Graph** starts **unsaved** until you save it under any name.
 - A saved graph can only contain saved graphs — save (or revert) anything
   modified inside it first; the Save dialog tells you which.
@@ -1496,7 +1496,7 @@ What a Subgraph node exposes is decided *inside* the graph:
 - **Graphs panel** (left, toggle with **Graphs**): a tree of which graphs
   are inside which — one row per Subgraph node, nested as they're nested,
   with *modified* / *unsaved* tags; two nodes using the same graph side by
-  side are numbered #1, #2. Click a row to open it. **Saved Graphs** below
+  side are numbered #1, #2. Click a row to open it. **Saved graphs** below
   lists the library with how many nodes use each. Right-click either for
   rename / save / revert / export / delete.
 - **Breadcrumb** (top bar): `Main › Filter Bank › Band` — click any part to
@@ -1506,7 +1506,7 @@ What a Subgraph node exposes is decided *inside* the graph:
 
 ### Saving
 
-**Save ▸ Save Project…** writes the project **both ways**, side by side:
+**Save ▸ Save project…** writes the project **both ways**, side by side:
 
 ```
 My Patch.json            <- bundle: one self-contained, valid file
@@ -1523,9 +1523,9 @@ next to it), an exported graph, or any patch from before subgraphs existed.
 The DAW session itself stores the bundle, so a session never depends on a
 file outside it.
 
-**Save ▸ Export This Graph to a File…** writes just the graph you're in plus
+**Save ▸ Export this graph to a File…** writes just the graph you're in plus
 the graphs it uses — the way to share or reuse one graph between projects
-(bring it back in with **Subgraphs ▸ From File…**). **Rename This Graph…**
+(bring it back in with **Subgraphs ▸ From file…**). **Rename this graph…**
 renames it everywhere (a name isn't part of the graph, so renaming never
 makes a modified copy).
 
@@ -1588,8 +1588,8 @@ A project bundle:
 - A graph that contains itself, directly or through other graphs, is rejected
   with an error naming the chain.
 
-The text view (`{;}`) shows whichever graph you're in, in the plain graph
-schema; Subgraph nodes in it refer to graphs by id, and Save & Apply inside a
+The text view (**Text**) shows whichever graph you're in, in the plain graph
+schema; Subgraph nodes in it refer to graphs by id, and Save and apply inside a
 subgraph rebuilds just that graph.
 
 ### How it runs
@@ -1627,15 +1627,15 @@ macros drive the matching knob on all ten. It renders the same audio as the
 flat `vocoder.json` (checked to within 0.12%).
 
 To change all ten bands at once: open any band and edit it (that band becomes a
-modified copy), **Save ▸ Save Changes as a New Graph…** (say "Vocoder Band 2"),
-then **Save ▸ Use This Graph Everywhere "Vocoder Band" Is Used**. Every band
+modified copy), **Save ▸ Save Changes as a New graph…** (say "Vocoder Band 2"),
+then **Save ▸ Use this graph everywhere "Vocoder Band" Is Used**. Every band
 switches to the new graph, keeping its own Center knob, the top-level macros
 driving it, and its cables. (The same switch is in the Graphs panel: right-click
-a saved graph ▸ **Replace Every Use With ▸**.)
+a saved graph ▸ **Replace every use with ▸**.)
 
 ## Text format
 
-The **{;} | Graph** toggle (top-left of the graph editor) switches between
+The **Text | Graph** toggle (top-left of the graph editor) switches between
 the canvas and a plain-text JSON view of the same graph. The intent: a
 patch is just text, so it can be pasted, shared, hand-written, or generated
 by an LLM from a plain description, not just built by clicking.
@@ -1892,9 +1892,9 @@ editor) and change nothing.
 
 ## Saving and loading
 
-> **Since subgraphs:** the host session and **Save ▸ Save Project…** now store
+> **Since subgraphs:** the host session and **Save ▸ Save project…** now store
 > a *project* — the top-level graph plus every graph its Subgraph nodes use —
-> and Save Project writes it both as one bundle file and as a folder with one
+> and Save project writes it both as one bundle file and as a folder with one
 > file per graph. Load still reads every older single-graph patch. See
 > [Subgraphs › Saving](#saving) for the layouts and the format; everything
 > below still describes how each individual graph is stored inside them.

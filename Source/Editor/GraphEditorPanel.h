@@ -100,7 +100,8 @@ private:
     void handleGraphEdited();
     void afterEditCheck (const gallium::Project::EditCheck& check);
     void showGraphAsync (const gallium::GraphPath& path);
-    void setStatus (const juce::String& text);
+    void setStatus (const juce::String& text, bool lasting = false);
+    int statusNumber = 0; // which setStatus() is showing, so an old one's timer doesn't clear a newer one
 
     void requestSwitchToTextMode();
     void switchToTextModeConfirmed();
@@ -194,7 +195,7 @@ private:
     std::unique_ptr<MacroToolbar> macroToolbar;
 
     juce::TextEditor textEditor;
-    juce::TextButton saveButton { "Save & Apply" };
+    juce::TextButton saveButton { "Save and apply" };
     juce::Label errorLabel;
 
     juce::String pendingMacroDeleteId;

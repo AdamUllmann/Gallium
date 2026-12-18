@@ -879,7 +879,7 @@ std::shared_ptr<SubgraphNode> instantiateSubgraph (const juce::String& nodeId, c
 {
     if (context.library == nullptr)
     {
-        error = "Node \"" + nodeId + "\" is a Subgraph, which needs the project its graph lives in -- load the whole project file instead.";
+        error = "Node \"" + nodeId + "\" is a Subgraph, which needs the project its graph lives in. Load the whole project file instead.";
         return nullptr;
     }
 

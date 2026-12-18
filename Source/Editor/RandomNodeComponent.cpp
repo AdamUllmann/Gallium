@@ -196,7 +196,7 @@ RandomNodeComponent::RandomNodeComponent (RandomNode& randomNode, MacroLinkContr
     addAndMakeVisible (smoothSlider);
 
     // Item ids are the GlideShape values plus one.
-    glideBox.addItemList ({ "Linear", "Ease In", "Ease Out", "Ease In/Out" }, 1);
+    glideBox.addItemList ({ "Linear", "Ease in", "Ease out", "Ease in and out" }, 1);
     glideBox.setSelectedId ((int) random.getGlideShape() + 1, juce::dontSendNotification);
     glideBox.setTooltip ("Glide shape: the curve Smooth glides along");
     glideBox.getProperties().set ("fontSize", 12.5f);

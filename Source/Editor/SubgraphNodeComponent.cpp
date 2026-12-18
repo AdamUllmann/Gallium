@@ -83,7 +83,7 @@ void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
             return;
 
         juce::PopupMenu menu;
-        menu.addItem (1, "Unassign from Macro");
+        menu.addItem (1, "Unassign from macro");
         menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
             [safeThis = juce::Component::SafePointer<MacroPortKnob> (this)] (int result)
             {

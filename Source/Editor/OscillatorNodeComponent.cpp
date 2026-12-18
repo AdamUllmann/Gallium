@@ -77,7 +77,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     wiringWatch.startTimerHz (8);
 
     polyToggle.setButtonText ("Poly");
-    polyToggle.setTooltip ("Hold more than one MIDI note at once and hear all of them -- see OscillatorNode.h for exactly what this does.");
+    polyToggle.setTooltip ("Play chords: each key gets its own voice (up to 8). Off, it plays one note at a time.");
     polyToggle.setToggleState (osc.getPolyMode(), juce::dontSendNotification);
     polyToggle.onClick = [this]
     {
@@ -90,7 +90,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     phaseSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
     setSliderCaption (phaseSlider, "Phase");
     phaseSlider.setRange (0.0, 1.0, 0.001);
-    phaseSlider.setTooltip ("Starting phase for a freshly-triggered Poly voice, 0..1 around one cycle -- see OscillatorNode.h's own comment on Phase for what this is actually for.");
+    phaseSlider.setTooltip ("Where in its cycle each new note starts, from 0 to 1 (one whole cycle)");
     phaseSlider.setValue (osc.phaseInput.constantValue.load(), juce::dontSendNotification);
     phaseSlider.onValueChange = [this] { osc.phaseInput.constantValue = (float) phaseSlider.getValue(); };
     addChildComponent (phaseSlider); // added, but hidden until Poly is actually on -- see layoutExtraContent()

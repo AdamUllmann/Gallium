@@ -341,7 +341,7 @@ void GraphExplorer::rebuild()
     root->addSubItem (new GraphItem (*this, {}));
 
     const auto saved = project.getLibrary().getSavedSortedByName();
-    auto* savedHeader = new HeaderItem ("Saved Graphs");
+    auto* savedHeader = new HeaderItem ("Saved graphs");
     for (auto* def : saved)
         savedHeader->addSubItem (new SavedGraphItem (*this, def->id));
     root->addSubItem (savedHeader);

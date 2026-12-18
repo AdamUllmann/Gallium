@@ -28,7 +28,7 @@ juce::String nodeTypeToString (NodeType type)
         case NodeType::oscillator:  return "Oscillator";
         case NodeType::constant:    return "Constant";
         case NodeType::audioOutput: return "Audio Out";
-        case NodeType::audioInput:  return "Audio Input";
+        case NodeType::audioInput:  return "Audio In";
         case NodeType::math:        return "Math";
         case NodeType::filter:      return "Filter";
         case NodeType::range:       return "Range";
@@ -82,7 +82,7 @@ std::optional<NodeType> nodeTypeFromIdentifier (const juce::String& identifier)
     if (id.equalsIgnoreCase ("Oscillator"))                                       return NodeType::oscillator;
     if (id.equalsIgnoreCase ("Constant"))                                         return NodeType::constant;
     if (id.equalsIgnoreCase ("AudioOutput") || id.equalsIgnoreCase ("Audio Out"))  return NodeType::audioOutput;
-    if (id.equalsIgnoreCase ("AudioInput") || id.equalsIgnoreCase ("Audio Input")) return NodeType::audioInput;
+    if (id.equalsIgnoreCase ("AudioInput") || id.equalsIgnoreCase ("Audio Input") || id.equalsIgnoreCase ("Audio In")) return NodeType::audioInput;
     if (id.equalsIgnoreCase ("Math"))                                             return NodeType::math;
     if (id.equalsIgnoreCase ("Filter"))                                           return NodeType::filter;
     if (id.equalsIgnoreCase ("Range"))                                            return NodeType::range;

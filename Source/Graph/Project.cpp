@@ -369,7 +369,7 @@ bool Project::saveAsNewGraph (const GraphPath& path, const juce::String& newName
     auto* node = resolveNode (path);
     if (node == nullptr)
     {
-        error = "The top-level graph is saved with Save Project -- Save Graph is for subgraphs.";
+        error = "The top-level graph is saved with Save project. Save graph is for subgraphs.";
         return false;
     }
 
@@ -382,7 +382,7 @@ bool Project::saveAsNewGraph (const GraphPath& path, const juce::String& newName
 
     if (library.isSavedNameTaken (name))
     {
-        error = "There's already a saved graph called \"" + name + "\". A saved graph never changes, so edits are saved under a new name -- pick a different one.";
+        error = "There's already a saved graph called \"" + name + "\". A saved graph never changes, so edits are saved under a new name. Pick a different one.";
         return false;
     }
 
@@ -397,7 +397,7 @@ bool Project::saveAsNewGraph (const GraphPath& path, const juce::String& newName
     if (! unsavedInside.isEmpty())
     {
         error = "It contains subgraphs that aren't saved yet: " + unsavedInside.joinIntoString (", ")
-              + ". Save (or revert) those first -- a saved graph can only contain saved graphs.";
+              + ". Save (or revert) those first: a saved graph can only contain saved graphs.";
         return false;
     }
 
@@ -535,7 +535,7 @@ bool Project::deleteUnusedDefinition (const juce::String& definitionId, juce::St
 {
     if (countInstances (definitionId) > 0)
     {
-        error = "It's still used in this project -- delete those nodes first.";
+        error = "It's still used in this project. Delete those nodes first.";
         return false;
     }
 
@@ -690,7 +690,7 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
 
     if (! bundleFile.replaceWithText (juce::JSON::toString (bundle)))
     {
-        error = "Couldn't write \"" + bundleFile.getFullPathName() + "\" -- check the location is writable.";
+        error = "Couldn't write \"" + bundleFile.getFullPathName() + "\". Check that you can save to that folder.";
         return false;
     }
 
@@ -789,7 +789,7 @@ bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::
 
     if (! file.replaceWithText (juce::JSON::toString (juce::var (bundle.get()))))
     {
-        error = "Couldn't write \"" + file.getFullPathName() + "\" -- check the location is writable.";
+        error = "Couldn't write \"" + file.getFullPathName() + "\". Check that you can save to that folder.";
         return false;
     }
     return true;

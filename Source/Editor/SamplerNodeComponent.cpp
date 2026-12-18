@@ -85,7 +85,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     startSlider.valueFromTextFunction = textToPercent;
     startSlider.setValue ((double) sampler.startInput.constantValue.load(), juce::dontSendNotification);
     startSlider.onValueChange = [this] { sampler.startInput.constantValue = (float) startSlider.getValue(); };
-    startSlider.setTooltip ("Crop start -- where this node treats the file as beginning, for every voice regardless of Loop/MIDI/Poly/manual Play.");
+    startSlider.setTooltip ("Where the sample starts, however it plays: looped, from MIDI, or with Play");
     addAndMakeVisible (startSlider);
 
     endSlider.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -96,7 +96,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     endSlider.valueFromTextFunction = textToPercent;
     endSlider.setValue ((double) sampler.endInput.constantValue.load(), juce::dontSendNotification);
     endSlider.onValueChange = [this] { sampler.endInput.constantValue = (float) endSlider.getValue(); };
-    endSlider.setTooltip ("Crop end -- where this node treats the file as ending, for every voice regardless of Loop/MIDI/Poly/manual Play.");
+    endSlider.setTooltip ("Where the sample ends, however it plays: looped, from MIDI, or with Play");
     addAndMakeVisible (endSlider);
 
     speedSlider.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -123,7 +123,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     wiringWatch.startTimerHz (8);
 
     polyToggle.setButtonText ("Poly");
-    polyToggle.setTooltip ("Hold more than one MIDI note at once and hear all of them -- see SamplerNode.h for exactly what this does.");
+    polyToggle.setTooltip ("Play chords: each key gets its own copy of the sample. Off, it plays one note at a time.");
     polyToggle.setToggleState (sampler.polyMode.load(), juce::dontSendNotification);
     polyToggle.onClick = [this] { sampler.polyMode = polyToggle.getToggleState(); };
     addChildComponent (polyToggle); // added, but hidden until Follow MIDI is on -- see layoutExtraContent()
@@ -140,7 +140,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     retriggerToggle.onClick = [this] { sampler.retriggerOnMidi = retriggerToggle.getToggleState(); };
     addChildComponent (retriggerToggle);
 
-    playButton.setTooltip ("Play the file once from the beginning, as is -- independent of MIDI.");
+    playButton.setTooltip ("Play the sample once from its start, without MIDI");
     playButton.onClick = [this] { sampler.triggerManualPlay(); };
     addAndMakeVisible (playButton);
 

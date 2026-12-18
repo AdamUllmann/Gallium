@@ -4,7 +4,7 @@ namespace gallium
 {
 
 AudioInputNode::AudioInputNode (juce::String nodeId)
-    : Node (std::move (nodeId), "Audio Input"),
+    : Node (std::move (nodeId), "Audio In"),
       leftOutput (addOutput ("Left", SignalKind::audio)),
       rightOutput (addOutput ("Right", SignalKind::audio))
 {

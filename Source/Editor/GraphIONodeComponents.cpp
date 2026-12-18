@@ -28,7 +28,7 @@ namespace
         slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 40, 20);
         slider.setRange (0.0, 99.0, 1.0);
         slider.setValue ((double) order, juce::dontSendNotification);
-        slider.setTooltip ("Where this socket sits on the Subgraph node -- lower numbers first");
+        slider.setTooltip ("Where this socket sits on the Subgraph node: lower numbers first");
         parent.addAndMakeVisible (slider);
     }
 

@@ -22,6 +22,10 @@ release workflow puts that version's section on the release page.
 - Patches open with the whole graph in view, and the canvas has zoom
   controls at the bottom right: zoom out and in, the zoom (click for
   100%), and Fit (or press F).
+- Clearer wording throughout: menus and buttons in sentence case, plain
+  explanations in tooltips, and messages that read as sentences. The text
+  view's switch says Text, the Audio Input node is now called Audio In,
+  and status messages are easier to see and fade after a few seconds.
 - Fixed: the Visualizer's resize corner didn't follow the mouse while the
   canvas was zoomed.
 

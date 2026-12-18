@@ -31,7 +31,7 @@ through everything you can do with one.
 2. **Graph explorer** — every graph in your patch, nested the way they're nested (see [Subgraphs](#subgraphs)).
 3. **New / Load / Save** — start over, open a patch file, or save one.
 4. **Breadcrumb** — which graph you're looking at. Click a part to go back up.
-5. **{;} / Graph** — switch between the canvas and the patch as JSON text.
+5. **Text / Graph** — switch between the canvas and the patch as JSON text.
 6. **Macro toolbar** — knobs that can each control many parameters at once.
 7. **Canvas** — where the nodes live.
 8. **Settings** — skins, zooming and other preferences (see [Settings](#settings)).
@@ -143,7 +143,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Envelope** | An ADSR envelope: a 0–1 signal that rises when a note starts and falls away when it ends. See [Envelope](#envelope). |
 | **MIDI In** | Brings notes from your keyboard or DAW into the patch, for any node with a MIDI socket. See [Playing with MIDI](#playing-with-midi). |
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
-| **Audio Input** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
+| **Audio In** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
 | **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
 | **Audio Out** | Where the patch reaches your speakers. One per patch. |
 | **Graph Input / Graph Output** | The sockets of a subgraph. See [Subgraphs](#subgraphs). |
@@ -314,7 +314,7 @@ In the [text view](#text-view), voice boxes are listed under `voiceboxes`
 
 ## Getting audio in
 
-The **Audio Input** node outputs whatever your DAW routes into Gallium. Which
+The **Audio In** node outputs whatever your DAW routes into Gallium. Which
 build you use decides how easy that is:
 
 - **Gallium** (the instrument, default) always receives MIDI. To feed it audio
@@ -325,7 +325,7 @@ build you use decides how easy that is:
   goes on an audio track's insert slot and receives that track's audio with no
   setup. Not every host sends MIDI to an effect.
 
-To check it's working: wire Audio Input **Left/Right** straight to Audio Out,
+To check it's working: wire Audio In **Left/Right** straight to Audio Out,
 and you should hear the input passing through.
 
 ## Macros and DAW automation
@@ -344,7 +344,7 @@ its own range.
 
 To adjust an attachment, drag either end of the coloured bar to change the
 range, or drag the slider itself to slide the whole range up or down.
-Right-click the slider and choose **Unassign from Macro** to detach it. The
+Right-click the slider and choose **Unassign from macro** to detach it. The
 macro's **x** deletes it and returns everything it controlled to a plain value.
 
 **DAW automation:** each macro in the top-level graph appears in your DAW as
@@ -389,8 +389,8 @@ often a new value comes and how the output gets there:
 - **Smooth** is how much of each step glides to the new value instead of
   jumping there. At 0% it jumps instantly. At 50% it glides for the first half
   of each step and then holds. At 100% it never stops moving.
-- **Glide** is the shape of that glide: **Linear**, **Ease In** (starts slow),
-  **Ease Out** (arrives slowly) or **Ease In/Out**.
+- **Glide** is the shape of that glide: **Linear**, **Ease in** (starts slow),
+  **Ease out** (arrives slowly) or **Ease in and out**.
 
 The picture at the bottom shows the shape these make. Faster Time draws the
 steps closer together, from two across at 0.1 Hz to a dense row at audio
@@ -531,8 +531,8 @@ flanger use the **Feedback** node, which has its feedback built in.
 
 ![The text view](images/text-view.png)
 
-Click the **{;}** side of the toggle to see the graph you're in as JSON. Edit it,
-or paste in a patch someone shared, then click **Save & Apply**. If the text has a mistake, the error is shown and nothing changes.
+Click the **Text** side of the toggle to see the graph you're in as JSON. Edit it,
+or paste in a patch someone shared, then click **Save and apply**. If the text has a mistake, the error is shown and nothing changes.
 
 Applying text lays the nodes out fresh, so it replaces your arrangement on the
 canvas.
@@ -573,7 +573,7 @@ The full list of node properties is in the
 Your DAW saves the whole patch with your project automatically, including where
 every node sits.
 
-To save to a file, use **Save ▸ Save Project…**. It starts in your patches
+To save to a file, use **Save ▸ Save project…**. It starts in your patches
 folder, `Documents/Gallium/Patches`, and writes the patch twice, side by side:
 as one `.json` file, and as a folder with a separate file for each subgraph.
 **Load** opens either one, a single subgraph file, or a patch from an older
@@ -605,7 +605,7 @@ a vocoder band — and drop it into any patch as often as you like.
 
 ![Two Tone Shaper subgraph nodes: one linked to the saved graph, one modified](images/subgraph-nodes.png)
 
-**Make one:** right-click the canvas and choose **Subgraphs ▸ New Graph…**, then
+**Make one:** right-click the canvas and choose **Subgraphs ▸ New graph…**, then
 give it a name. It starts with a Graph Input wired to a Graph Output, so it
 passes sound straight through. Click **Open** on the node to go inside and
 build it.
@@ -626,8 +626,8 @@ Only the top-level graph can have an Audio Out.
 
 ![Inside a subgraph](images/subgraph-inside.png)
 
-**Reuse:** **Save ▸ Save Graph…** saves the subgraph by name. It then appears
-under **Subgraphs ▸ Existing Graph** for placing again. Every node placed from
+**Reuse:** **Save ▸ Save graph…** saves the subgraph by name. It then appears
+under **Subgraphs ▸ Existing graph** for placing again. Every node placed from
 a saved graph is *linked*: they share the same design, while each keeps its own
 knob settings and makes its own sound.
 
@@ -637,11 +637,11 @@ and the others stay as they were. Then, from the **Save** menu:
 ![The Save menu inside a modified subgraph](images/save-menu.png)
 
 
-- **Save Changes as a New Graph…** keeps your edit under a new name (a saved
+- **Save Changes as a New graph…** keeps your edit under a new name (a saved
   graph never changes, so the original keeps its name);
-- **Use This Graph Everywhere "…" Is Used** switches every node using the
+- **Use this graph everywhere "…" Is Used** switches every node using the
   original over to your new version, keeping their knob settings and cables;
-- **Revert to Saved Graph** throws the edit away.
+- **Revert to saved graph** throws the edit away.
 
 **Getting around:**
 
@@ -649,10 +649,10 @@ and the others stay as they were. Then, from the **Save** menu:
 
 - The **graph explorer** on the left shows which graphs are inside which.
   Click one to open it; right-click to rename, save, revert, export or delete.
-  **Saved Graphs** at the bottom lists your library and how often each is used.
+  **Saved graphs** at the bottom lists your library and how often each is used.
 - The **breadcrumb** at the top takes you back up.
-- **Save ▸ Export This Graph to a File…** saves one subgraph on its own, and
-  **Subgraphs ▸ From File…** brings it into another patch.
+- **Save ▸ Export this graph to a File…** saves one subgraph on its own, and
+  **Subgraphs ▸ From file…** brings it into another patch.
 
 ## Settings
 

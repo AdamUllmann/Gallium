@@ -432,8 +432,8 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     }
 
     seq->valid = false;
-    seq->error = "Cycle detected in the node graph -- audio is muted until it's resolved. "
-                 "(A Delay node can legitimately close a feedback loop; anything else in a cycle can't.)";
+    seq->error = "There's a loop in the graph, so the sound is muted until it's broken. "
+                 "(Only a Delay or Feedback node can close a loop.)";
     return seq;
 }
 

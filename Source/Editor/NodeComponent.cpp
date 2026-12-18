@@ -389,7 +389,7 @@ void NodeComponent::showPortContextMenu (int inputPortIndex)
         return; // nothing to offer for a plain/connected/MIDI input right now
 
     juce::PopupMenu menu;
-    menu.addItem (1, "Unassign from Macro");
+    menu.addItem (1, "Unassign from macro");
 
     // SafePointer guards against this NodeComponent being destroyed (node
     // deleted, graph refreshed) while the async menu is still open -- see

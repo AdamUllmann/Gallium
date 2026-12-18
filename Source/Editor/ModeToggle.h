@@ -7,7 +7,7 @@ namespace gallium::editor
 {
 
 /**
-    The "{;} | Graph" switch atop the graph editor panel -- the {;} glyph
+    The "Text | Graph" switch atop the graph editor panel -- the Text side
     (text/code view) on the left, "Graph" on the right, with a sliding
     highlight pill that eases between the two (same Timer-based lerp
     pattern as NodeGraphEditor's zoom animation).

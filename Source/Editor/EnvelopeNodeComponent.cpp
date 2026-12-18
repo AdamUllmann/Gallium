@@ -528,7 +528,7 @@ EnvelopeNodeComponent::EnvelopeNodeComponent (gallium::EnvelopeNode& envelopeNod
     sustainSlider.onValueChange = [this] { envelope.sustainInput.constantValue = (float) sustainSlider.getValue(); };
     addAndMakeVisible (sustainSlider);
 
-    restartToggle.setTooltip ("On: every new key restarts it. Off: it starts with the first key and runs until every key is up -- one sweep for a whole chord.");
+    restartToggle.setTooltip ("On: every new key restarts it. Off: it starts with the first key and runs until every key is up: one sweep for a whole chord.");
     restartToggle.setToggleState (envelope.restartOnEachNote.load(), juce::dontSendNotification);
     restartToggle.onClick = [this] { envelope.restartOnEachNote = restartToggle.getToggleState(); };
     addAndMakeVisible (restartToggle);

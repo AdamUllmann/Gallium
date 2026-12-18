@@ -125,7 +125,7 @@ private:
         menu.addSectionHeader ("Nodes in this box play once per note");
         menu.addSubMenu ("Voices", voices);
         menu.addSeparator();
-        menu.addItem (1000, "Delete Voice Box (keeps its nodes)");
+        menu.addItem (1000, "Delete voice box (keeps its nodes)");
 
         // At the mouse, at the interface size: the canvas is zoomed by a
         // transform, which throws off placing a menu against this component.

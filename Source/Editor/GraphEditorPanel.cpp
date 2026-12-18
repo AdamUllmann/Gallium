@@ -131,8 +131,8 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     breadcrumb = std::make_unique<Breadcrumb> (*this);
     addAndMakeVisible (*breadcrumb);
 
-    statusLabel.setFont (juce::Font (12.0f));
-    statusLabel.getProperties().set ("skinColour", "textDim");
+    statusLabel.setFont (juce::Font (juce::FontOptions (12.5f)));
+    statusLabel.getProperties().set ("skinColour", "textSecondary");
     statusLabel.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (statusLabel);
 
@@ -393,9 +393,18 @@ void GraphEditorPanel::timerCallback()
     afterEditCheck (check);
 }
 
-void GraphEditorPanel::setStatus (const juce::String& text)
+void GraphEditorPanel::setStatus (const juce::String& text, bool lasting)
 {
+    // What just happened ("Loaded Nylon Pluck", "Undo: Moved Filter") shows
+    // for a few seconds; a problem that's still there (a skin's) stays.
     statusLabel.setText (text, juce::dontSendNotification);
+    const auto shown = ++statusNumber;
+    if (! lasting && text.isNotEmpty())
+        juce::Timer::callAfterDelay (5000, [safe = juce::Component::SafePointer<GraphEditorPanel> (this), shown]
+        {
+            if (safe != nullptr && safe->statusNumber == shown)
+                safe->statusLabel.setText ({}, juce::dontSendNotification);
+        });
 }
 
 // -- Skins ----------------------------------------------------------------------
@@ -410,7 +419,7 @@ void GraphEditorPanel::skinChanged()
     const auto& warnings = skins->getWarnings();
     if (! warnings.isEmpty())
     {
-        setStatus ("Skin: " + warnings[0] + (warnings.size() > 1 ? " (+" + juce::String (warnings.size() - 1) + " more)" : juce::String()));
+        setStatus ("Skin: " + warnings[0] + (warnings.size() > 1 ? " (+" + juce::String (warnings.size() - 1) + " more)" : juce::String()), true);
         statusLabel.setTooltip (warnings.joinIntoString ("\n"));
         showingSkinWarning = true;
     }
@@ -616,8 +625,8 @@ void GraphEditorPanel::requestSwitchToTextMode()
         "Switch to text view?",
         "Text view shows the graph's structure only, not how you've arranged "
         "nodes on the canvas. Saving from text view rebuilds the graph and "
-        "lays every node out fresh -- any manual arrangement will be lost.",
-        "Switch to Text",
+        "lays every node out fresh, so any arrangement you've made is lost.",
+        "Switch to text",
         [this] (bool confirmed)
         {
             if (confirmed)
@@ -663,7 +672,7 @@ void GraphEditorPanel::requestSave()
         "see why below instead. If it does parse, node layout is regenerated "
         "-- any manual arrangement from before switching to text view is "
         "replaced.",
-        "Save & Apply",
+        "Save and apply",
         [this] (bool confirmed)
         {
             if (confirmed)
@@ -693,7 +702,7 @@ void GraphEditorPanel::performSave()
         {
             if (dynamic_cast<gallium::AudioOutputNode*> (n.get()) != nullptr)
             {
-                errorLabel.setText ("An Audio Out can't go inside a subgraph -- only the top-level graph's reaches the host. Use Graph Output nodes instead.",
+                errorLabel.setText ("An Audio Out can't go inside a subgraph: only the top-level graph's reaches your DAW. Use Graph Output nodes instead.",
                                     juce::dontSendNotification);
                 errorLabel.setVisible (true);
                 return;
@@ -747,7 +756,7 @@ void GraphEditorPanel::requestNew()
 {
     confirmOverlay.show (
         "Start a new project?",
-        "This replaces the entire project -- every graph in it -- with " + describeStartingPatch()
+        "This replaces the entire project (every graph in it) with " + describeStartingPatch()
             + " (Settings > Editing). " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
         "New",
         [this] (bool confirmed)
@@ -797,7 +806,7 @@ void GraphEditorPanel::requestLoad()
 {
     confirmOverlay.show (
         "Load a different project?",
-        "This replaces the entire project with whatever's in the file you pick -- a project file, a project folder's project.json, a single graph, or an older patch. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
+        "This replaces the entire project with whatever's in the file you pick: a project file, a project folder's project.json, a single graph, or an older patch. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
         "Load",
         [this] (bool confirmed)
         {
@@ -896,18 +905,18 @@ void GraphEditorPanel::showSaveMenu()
     const auto status = project.getStatus (currentPath);
 
     juce::PopupMenu menu;
-    menu.addItem (1, "Save Project...");
+    menu.addItem (1, "Save project...");
     menu.addSeparator();
     menu.addSectionHeader ("This graph: " + project.getDisplayName (currentPath));
 
-    juce::String saveGraphLabel = "Save Graph...";
-    if (status == gallium::Project::Status::modified)      saveGraphLabel = "Save Changes as a New Graph...";
-    else if (status == gallium::Project::Status::saved)    saveGraphLabel = "Save a Copy as a New Graph...";
+    juce::String saveGraphLabel = "Save graph...";
+    if (status == gallium::Project::Status::modified)      saveGraphLabel = "Save changes as a new graph...";
+    else if (status == gallium::Project::Status::saved)    saveGraphLabel = "Save a copy as a new graph...";
 
     menu.addItem (2, saveGraphLabel, isInSubgraph());
-    menu.addItem (3, "Revert to Saved Graph", status == gallium::Project::Status::modified);
-    menu.addItem (4, "Export This Graph to a File...");
-    menu.addItem (5, "Rename This Graph...");
+    menu.addItem (3, "Revert to saved graph", status == gallium::Project::Status::modified);
+    menu.addItem (4, "Export this graph to a file...");
+    menu.addItem (5, "Rename this graph...");
 
     const auto original = originalStillInUse (currentPath);
     if (original.isNotEmpty())
@@ -944,12 +953,12 @@ void GraphEditorPanel::showGraphMenu (const gallium::GraphPath& path, juce::Poin
     menu.addItem (5, "Rename...");
     if (! path.isEmpty())
     {
-        menu.addItem (2, status == gallium::Project::Status::modified ? "Save Changes as a New Graph..."
-                       : status == gallium::Project::Status::saved   ? "Save a Copy as a New Graph..."
-                                                                     : "Save Graph...");
-        menu.addItem (3, "Revert to Saved Graph", status == gallium::Project::Status::modified);
+        menu.addItem (2, status == gallium::Project::Status::modified ? "Save changes as a new graph..."
+                       : status == gallium::Project::Status::saved   ? "Save a copy as a new graph..."
+                                                                     : "Save graph...");
+        menu.addItem (3, "Revert to saved graph", status == gallium::Project::Status::modified);
     }
-    menu.addItem (4, "Export to a File...");
+    menu.addItem (4, "Export to a file...");
 
     const auto original = originalStillInUse (path);
     if (original.isNotEmpty())
@@ -995,7 +1004,7 @@ void GraphEditorPanel::showSavedGraphMenu (const juce::String& definitionId, juc
         replaceWith.addItem (100 + (int) others.size(), def->name);
         others.push_back (def->id);
     }
-    menu.addSubMenu ("Replace Every Use With", replaceWith, ! unused && ! others.empty());
+    menu.addSubMenu ("Replace every use with", replaceWith, ! unused && ! others.empty());
 
     menu.showMenuAsync (gallium::editor::menuAt (*this, screenPos),
         [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), definitionId, others] (int result)
@@ -1171,7 +1180,7 @@ void GraphEditorPanel::requestRenameSavedGraph (const juce::String& definitionId
 
     const int uses = project.countInstances (definitionId);
     const juce::String message = (! def->draft && uses > 1)
-        ? "Renames it everywhere -- all " + juce::String (uses) + " nodes linked to it show the new name. (Renaming doesn't change the graph itself.)"
+        ? "Renames it everywhere: all " + juce::String (uses) + " nodes linked to it show the new name. (Renaming doesn't change the graph itself.)"
         : juce::String ("Renaming doesn't change the graph itself.");
 
     confirmOverlay.showTextPrompt ("Rename graph", message, def->name, "Rename",
@@ -1272,7 +1281,7 @@ void GraphEditorPanel::requestReplaceEverywhere (const juce::String& fromId, con
 void GraphEditorPanel::requestNewGraphAt (juce::Point<float> worldPos)
 {
     confirmOverlay.showTextPrompt ("New graph",
-        "A new, empty graph -- just a Graph Input wired to a Graph Output -- placed here as a Subgraph node. Open it to build it; Save it to reuse it.",
+        "A new, empty graph (just a Graph Input wired to a Graph Output), placed here as a Subgraph node. Open it to build it, and save it to reuse it.",
         "New Graph", "Create",
         [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), worldPos] (bool confirmed, const juce::String& name)
         {

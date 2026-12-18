@@ -408,7 +408,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     nodeItem (subgraphs, gallium::NodeType::graphInput);
     nodeItem (subgraphs, gallium::NodeType::graphOutput);
     subgraphs.addSeparator();
-    subgraphs.addItem (newGraphItem, "New Graph...");
+    subgraphs.addItem (newGraphItem, "New graph...");
 
     juce::PopupMenu existing;
     if (auto* project = canvas.getProject())
@@ -421,13 +421,13 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
             savedIds.push_back (def->id);
         }
     }
-    subgraphs.addSubMenu ("Existing Graph", existing, ! savedIds.empty());
-    subgraphs.addItem (fromFileItem, "From File...");
+    subgraphs.addSubMenu ("Existing graph", existing, ! savedIds.empty());
+    subgraphs.addItem (fromFileItem, "From file...");
     addGroup ("Subgraphs", std::move (subgraphs), gallium::skin::get().categories.subgraph);
 
     // A voice box (around the selected nodes, if any).
     menu.addSeparator();
-    menu.addItem (juce::PopupMenu::Item (canvas.hasSelection() ? "Voice Box Around Selection" : "Voice Box")
+    menu.addItem (juce::PopupMenu::Item (canvas.hasSelection() ? "Voice Box around the selection" : "Voice Box")
                       .setID (voiceBoxItem)
                       .setImage (dot (NodeGraphCanvas::voiceBoxColour())));
 

@@ -66,7 +66,7 @@ void ModeToggle::paint (juce::Graphics& g)
 
     auto textHalf = bounds.removeFromLeft (bounds.getWidth() * 0.5f);
     g.setColour (textModeActive ? gallium::skin::toggleSelectedTextColour() : colours.toggleText);
-    g.drawText ("{;}", textHalf, juce::Justification::centred);
+    g.drawText ("Text", textHalf, juce::Justification::centred);
 
     g.setColour (! textModeActive ? gallium::skin::toggleSelectedTextColour() : colours.toggleText);
     g.drawText ("Graph", bounds, juce::Justification::centred);

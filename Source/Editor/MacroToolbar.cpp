@@ -303,7 +303,7 @@ void MacroToolbar::rebuildWidgets()
     const bool full = isFull();
     addButton.setEnabled (! full);
     addButton.setTooltip (full
-        ? "Every macro slot (" + juce::String (gallium::Macro::maxMacroSlots) + ") is already in use -- delete one to free a slot"
+        ? "Every macro slot (" + juce::String (gallium::Macro::maxMacroSlots) + ") is already in use. Delete one to free a slot"
         : juce::String ("Add a new macro"));
 
     resized();

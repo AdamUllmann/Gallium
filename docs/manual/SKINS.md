@@ -171,7 +171,7 @@ These fonts come with Gallium, so a skin can use them on any computer:
 | `buttonBorder` | `#5a5a66` | Button outline |
 | `buttonText` | `#e6e6ec` | Button text |
 | `buttonOn` | `#3b77a8` | Toggle buttons that are on (Graphs, sync buttons, Link) |
-| `buttonPrimary` | `#2f6798` | The main action in a view (Save & Apply, dialog confirm) |
+| `buttonPrimary` | `#2f6798` | The main action in a view (Save and apply, dialog confirm) |
 | `subgraphButton` | `#63384a` | A subgraph node's Open button |
 | `field` | `#18181d` | Text boxes, value boxes and drop-downs |
 | `fieldBorder` | `#45454f` | Text box outline |

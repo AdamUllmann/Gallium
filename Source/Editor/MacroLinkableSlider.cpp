@@ -177,7 +177,7 @@ void MacroLinkableSlider::moveRangeToValue (double targetValue)
 void MacroLinkableSlider::showUnassignMenu()
 {
     juce::PopupMenu menu;
-    menu.addItem (1, "Unassign from Macro");
+    menu.addItem (1, "Unassign from macro");
 
     // SafePointer guards against this slider (its node deleted, the graph
     // refreshed) being destroyed while the async menu is still open.

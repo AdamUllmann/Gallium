@@ -56,7 +56,7 @@ private:
     juce::String loadedKey;
 
     juce::Label titleLabel, hintLabel, emptyLabel;
-    juce::TextButton openFolderButton { "Open Folder" }, doneButton { "Done" };
+    juce::TextButton openFolderButton { "Open folder" }, doneButton { "Done" };
     juce::Viewport viewport;
     std::unique_ptr<List> list;
 
