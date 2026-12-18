@@ -242,12 +242,10 @@ public:
     // unconditionally whenever FrequencyMode is hz (constant, connection,
     // midi, or macro -- doesn't matter which), never in bpm mode, since
     // cents is a pitch concept a tempo-synced rate doesn't have one of.
-    // Resolved once a block, not per-sample -- same reasoning
-    // SamplerNode's Start/End give for why a "shape the sound" parameter
-    // like this doesn't need audio-rate resolution, and it avoids a
-    // std::pow() call every sample for something that's realistically
-    // either a fixed constant or a slow macro move, never a fast
-    // modulation target.
+    // A plain value or a macro is turned into a ratio once per call; a
+    // cable (a vibrato LFO, say) is followed sample by sample, at the cost
+    // of a std::pow() per sample, so the pitch moves smoothly and the same
+    // way whatever block size the host uses.
     //
     // This is deliberately node-level, not per-Poly-voice: two or three
     // separate Oscillator nodes, each independently Poly'd and each with
@@ -285,7 +283,7 @@ public:
     // waveform's own renderSample() assumes phase01 is already in
     // [0, 1), and saw/triangle specifically produce genuinely
     // out-of-range output otherwise, not just a harmlessly-wrapped one).
-    // Resolved once a block, like detuneInput, and consulted at exactly
+    // Resolved once per call, and consulted at exactly
     // one moment: when updatePolyVoices() freshly assigns a voice to a
     // newly-held note, this input's current resolved value becomes that
     // voice's starting phase instead of the fixed 0 it would otherwise
@@ -354,11 +352,11 @@ private:
     // branches through it, since the two have almost nothing in common:
     // Poly never touches frequencyInput.resolve() (which only ever has
     // one value to give, not a chord's worth) or the single, shared
-    // `phase` member below, only its own per-voice state. detuneRatio is
-    // resolved once by process() itself (see detuneInput's own comment)
-    // and simply passed through -- Poly doesn't need its own copy of
-    // that resolve.
-    void processPoly (const BlockContext& ctx, Waveform w, float detuneRatio,
+    // `phase` member below, only its own per-voice state. Detune is
+    // resolved by process() itself (see detuneInput's own comment) and
+    // passed through: detuneRatio for a plain value, or detunePerSample
+    // (cents per sample) when a cable drives it.
+    void processPoly (const BlockContext& ctx, Waveform w, float detuneRatio, const float* detunePerSample,
                       const EnvelopeNode::Shape* voiceEnvelope, const float* volume) noexcept;
 
     /** process(), with ctx.midi being the wired MIDI In's notes when notesFromSocket. */

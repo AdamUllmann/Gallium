@@ -13,7 +13,12 @@ When you change a sound on purpose, update the references and commit them:
     python3 tests/audio/run.py --update --case nylon-pluck
 
 The changed reference files show up in the diff, so a reviewer can see which
-patches sounded different. Standard library only: no packages to install.
+patches sounded different. Two more checks need no references:
+
+    python3 tests/audio/run.py --block-sweep   # same sound at any host buffer size
+    python3 tests/audio/run.py --roundtrip     # saving and reopening changes nothing
+
+Standard library only: no packages to install.
 """
 import argparse, fnmatch, json, math, os, shutil, struct, subprocess, sys, tempfile, time, wave
 
@@ -21,6 +26,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 REFS = os.path.join(HERE, "reference")
 FORMAT_VERSION = 2
+
+# --block-sweep renders every case at these block sizes as well as 512: one
+# below the engine's 64-sample control grid, one that isn't a multiple of it,
+# one larger. Each must match the 512 render (the engine makes them identical,
+# or within float rounding; see docs/NOTES_BY_CLAUDE.md, "Pieces").
+SWEEP_BLOCKS = (32, 100, 1024)
+SWEEP_TOLERANCE = {"loudnessDb": 0.05, "levelDb": 0.2, "bandDb": 0.2, "bandRangeDb": 40, "floorDb": -60, "framesAllowed": 0.0}
 
 
 # --------------------------------------------------------------------------- stimuli
@@ -83,6 +95,13 @@ def generate_input(kind, seconds, rate):
                 else: z = src - a1 * z1 - a2 * z2; z2, z1 = z1, z; out += z * 0.015
             gate = 1.0 if (t % 1.0) < 0.8 else 0.0
             L[i] = R[i] = out * gate
+        # At a level a real vocal track has: about -20 dBFS RMS while sounding,
+        # peaks no higher than -6 dBFS.
+        sounding = [x for x in L if x != 0.0]
+        rms = math.sqrt(sum(x * x for x in sounding) / max(1, len(sounding)))
+        peak = max(abs(x) for x in L) or 1.0
+        gain = min(0.1 / rms if rms > 0 else 1.0, 0.5 / peak)
+        L = [x * gain for x in L]; R = list(L)
     else:
         raise ValueError("unknown input kind " + kind)
     return L, R
@@ -154,11 +173,12 @@ def merged(defaults, case):
     tol = dict(defaults.get("tolerance", {})); tol.update(case.get("tolerance", {})); c["tolerance"] = tol
     return c
 
-def run_case(renderer, case, stimuli, work, keep_audio, block=None):
-    d = os.path.join(work, case["name"]); os.makedirs(d, exist_ok=True)
+def run_case(renderer, case, stimuli, work, keep_audio, block=None, extra=(), tag=""):
+    d = os.path.join(work, case["name"] + tag); os.makedirs(d, exist_ok=True)
     cmd = [renderer, os.path.join(REPO, case["patch"]), "--quiet", "--seed", "1", "--seconds", str(case["seconds"]),
            "--bpm", str(case["bpm"]), "--sample-rate", str(case["sampleRate"])]
     if block: cmd += ["--block", str(block)]
+    cmd += list(extra)
     if case.get("notes"):
         notes = stimuli[case["notes"]] if isinstance(case["notes"], str) else case["notes"]
         mid = os.path.join(d, "notes.mid"); write_midi(mid, notes, case["bpm"]); cmd += ["--midi", mid]
@@ -169,9 +189,11 @@ def run_case(renderer, case, stimuli, work, keep_audio, block=None):
         cmd += ["--input", wav]
     fp = os.path.join(d, "fingerprint.json"); cmd += ["--fingerprint", fp]
     if keep_audio:
-        os.makedirs(keep_audio, exist_ok=True); cmd += ["-o", os.path.join(keep_audio, case["name"] + ".wav")]
+        os.makedirs(keep_audio, exist_ok=True); cmd += ["-o", os.path.join(keep_audio, case["name"] + tag + ".wav")]
     t0 = time.time()
     p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode == 4:
+        return None, (p.stderr or p.stdout).strip()[:400], time.time() - t0
     if p.returncode not in (0, 3) or not os.path.exists(fp):
         return None, "renderer failed (exit %d): %s" % (p.returncode, (p.stderr or p.stdout).strip()[:300]), time.time() - t0
     return json.load(open(fp)), None, time.time() - t0
@@ -194,6 +216,36 @@ def load_check_all(renderer):
     print("%d demo patches loaded, %d failed" % (count - failed, failed))
     return failed == 0
 
+def block_sweep(renderer, cases, stimuli, work, keep_audio):
+    """Each case at several block sizes must sound like it does at 512."""
+    print("Block sizes %s against 512, %d case%s" % (", ".join(map(str, SWEEP_BLOCKS)), len(cases), "" if len(cases) == 1 else "s"))
+    failures = 0
+    for c in cases:
+        base, err, _ = run_case(renderer, c, stimuli, work, None, 512, tag="-512")
+        if err:
+            failures += 1; print("  FAIL     %-22s %s" % (c["name"], err)); continue
+        bad = []
+        for b in SWEEP_BLOCKS:
+            got, err, _ = run_case(renderer, c, stimuli, work, keep_audio, b, tag="-%d" % b)
+            if err:
+                bad.append("block %d: %s" % (b, err)); continue
+            ok, summary, problems = compare(base, got, SWEEP_TOLERANCE)
+            if not ok: bad.append("block %d: %s" % (b, "; ".join(problems)))
+        print("  %-8s %-22s %s" % ("FAIL" if bad else "ok", c["name"], "" if bad else "same at every size"))
+        for line in bad: print("             - " + line)
+        failures += 1 if bad else 0
+    return failures
+
+def roundtrip(renderer, cases, stimuli, work, keep_audio):
+    """Saving each case's state (with its macros moved) and reopening it must change nothing."""
+    print("Save and reopen, %d case%s" % (len(cases), "" if len(cases) == 1 else "s"))
+    failures = 0
+    for c in cases:
+        _, err, secs = run_case(renderer, c, stimuli, work, keep_audio, extra=["--roundtrip"], tag="-roundtrip")
+        print("  %-8s %-22s %s" % ("FAIL" if err else "ok", c["name"], err or "identical after reopening  (%.1f s)" % secs))
+        failures += 1 if err else 0
+    return failures
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--renderer", help="path to gallium-render (default: $GALLIUM_RENDER, or found in the repo's build folders)")
@@ -202,6 +254,8 @@ def main():
     ap.add_argument("--keep-audio", metavar="DIR", help="also write each case's audio to DIR, to listen to")
     ap.add_argument("--work", metavar="DIR", help="scratch folder (default: a temporary one)")
     ap.add_argument("--block", type=int, metavar="N", help="render in blocks of N samples instead of 512 (a host may use any size; the sound should not change)")
+    ap.add_argument("--block-sweep", action="store_true", help="check each case sounds the same at block sizes %s as at 512" % ", ".join(map(str, SWEEP_BLOCKS)))
+    ap.add_argument("--roundtrip", action="store_true", help="check that saving each case's plugin state and reopening it changes nothing")
     ap.add_argument("--list", action="store_true", help="list the cases and exit")
     ap.add_argument("--load-check-all", action="store_true", help="only check that every demo patch loads")
     a = ap.parse_args()
@@ -220,6 +274,10 @@ def main():
 
     work = a.work or tempfile.mkdtemp(prefix="gallium-audio-")
     os.makedirs(work, exist_ok=True); os.makedirs(REFS, exist_ok=True)
+    if a.block_sweep or a.roundtrip:
+        failures = block_sweep(renderer, cases, stimuli, work, a.keep_audio) if a.block_sweep else roundtrip(renderer, cases, stimuli, work, a.keep_audio)
+        if not a.work: shutil.rmtree(work, ignore_errors=True)
+        return 1 if failures else 0
     failures = 0
     print("Rendering %d case%s with %s" % (len(cases), "" if len(cases) == 1 else "s", renderer))
     for c in cases:

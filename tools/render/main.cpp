@@ -11,6 +11,7 @@
         gallium-render PATCH.json [-o OUT.wav] [--midi IN.mid] [--input IN.wav]
                        [--seconds S] [--tail S] [--bpm B] [--sample-rate R]
                        [--block N] [--float] [--seed N] [--fingerprint OUT.json] [--check]
+                       [--roundtrip]
 
     This is a developer tool: its options and the fingerprint format may
     change as Gallium does (the fingerprint carries a version number).
@@ -56,11 +57,19 @@ Options:
                            and spectrum every 50 ms): what tests/audio
                            compares. Doesn't need -o.
   --check                  Only load the patch and report; render nothing.
+  --roundtrip              Check that saving and reopening changes nothing, the
+                           way a DAW does it: load the patch, move every macro
+                           (as automation would), play, save the plugin state,
+                           load it into a fresh instance and play the same
+                           input again. The two renders must match exactly;
+                           -o and --fingerprint get the reopened one. Use with
+                           --seed if the patch has Random nodes.
   -q, --quiet              Print nothing but errors.
   -h, --help               This text.
 
 Exit status: 0 success, 1 bad arguments, 2 the patch or a file couldn't be
-loaded, 3 the output contains NaN or infinity.
+loaded, 3 the output contains NaN or infinity, 4 --roundtrip found a
+difference.
 )";
 }
 
@@ -70,7 +79,7 @@ struct Args
     double seconds = -1.0, tail = 2.0, bpm = -1.0;
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
-    bool asFloat = false, checkOnly = false, quiet = false;
+    bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false;
 };
 
 bool parseArgs (const juce::StringArray& a, Args& args)
@@ -98,13 +107,14 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--float")                   args.asFloat = true;
         else if (k == "--seed")                    { args.seed = value().getLargeIntValue(); args.fixedSeed = true; }
         else if (k == "--check")                   args.checkOnly = true;
+        else if (k == "--roundtrip")               args.roundtrip = true;
         else if (k == "-q" || k == "--quiet")      args.quiet = true;
         else if (k.startsWith ("-"))               { std::cerr << "Unknown option " << k << " (see --help)\n"; return false; }
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
-    if (args.sampleRate < 8000 || args.block < 16) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
+    if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && args.out == juce::File() && args.fingerprint == juce::File())
     {
         std::cerr << "Nothing to write: give -o OUT.wav and/or --fingerprint OUT.json\n";
@@ -305,21 +315,28 @@ int main (int argc, char* argv[])
     Transport transport;
     transport.bpm = args.bpm > 0.0 ? args.bpm : (fileBpm > 0.0 ? fileBpm : 120.0);
 
-    GalliumAudioProcessor processor;
-    processor.setRateAndBufferSizeDetails (args.sampleRate, args.block);
-    processor.prepareToPlay (args.sampleRate, args.block);
+    // A processor with a saved state handed over exactly as a DAW restores a session.
+    auto openSession = [&] (const juce::MemoryBlock& state)
     {
-        // Handed over exactly as a DAW restores a saved session.
-        juce::MemoryBlock state;
-        juce::MemoryOutputStream (state, false).writeString (bundle);
-        processor.setStateInformation (state.getData(), (int) state.getSize());
-    }
+        auto p = std::make_unique<GalliumAudioProcessor>();
+        p->setRateAndBufferSizeDetails (args.sampleRate, args.block);
+        p->prepareToPlay (args.sampleRate, args.block);
+        p->setStateInformation (state.getData(), (int) state.getSize());
+        p->setPlayHead (&transport);
+        return p;
+    };
+
+    juce::MemoryBlock patchState;
+    juce::MemoryOutputStream (patchState, false).writeString (bundle);
+    if (args.fixedSeed)
+        gallium::RandomNode::useFixedSeeds (args.seed);   // restart the order: reading the patch above made nodes too
+    auto processorPtr = openSession (patchState);
+    auto& processor = *processorPtr;
     if (processor.graph.getNodes().empty())
     {
         std::cerr << "Couldn't load " << args.patch.getFullPathName() << " into the processor\n";
         return 2;
     }
-    processor.setPlayHead (&transport);
 
     if (args.checkOnly)
     {
@@ -328,44 +345,117 @@ int main (int argc, char* argv[])
     }
 
     const int total = (int) std::ceil (seconds * args.sampleRate);
-    juce::AudioBuffer<float> out (2, total), block (2, args.block);
-    out.clear();
-    int nextEvent = 0, nonFinite = 0;
-    const auto started = juce::Time::getMillisecondCounterHiRes();
-    for (int start = 0; start < total; start += args.block)
+
+    // Plays the whole input through `p` into `out`, block by block like a host.
+    auto play = [&] (GalliumAudioProcessor& p, juce::AudioBuffer<float>& out, int& nonFinite)
     {
-        const int n = juce::jmin (args.block, total - start);
-        block.setSize (2, n, false, false, true);
-        block.clear();
-        if (start < input.getNumSamples())
+        out.setSize (2, total);
+        out.clear();
+        nonFinite = 0;
+        juce::AudioBuffer<float> block (2, args.block);
+        int nextEvent = 0;
+        for (int start = 0; start < total; start += args.block)
+        {
+            const int n = juce::jmin (args.block, total - start);
+            block.setSize (2, n, false, false, true);
+            block.clear();
+            if (start < input.getNumSamples())
+                for (int c = 0; c < 2; ++c)
+                    block.copyFrom (c, 0, input, c, start, juce::jmin (n, input.getNumSamples() - start));
+
+            juce::MidiBuffer events;
+            const double blockEnd = (start + n) / (double) args.sampleRate;
+            while (nextEvent < midi.getNumEvents())
+            {
+                const auto& m = midi.getEventPointer (nextEvent)->message;
+                if (m.getTimeStamp() >= blockEnd) break;
+                if (! m.isMetaEvent())
+                    events.addEvent (m, juce::jlimit (0, n - 1, (int) std::floor (m.getTimeStamp() * args.sampleRate) - start));
+                ++nextEvent;
+            }
+
+            transport.seconds = start / (double) args.sampleRate;
+            transport.ppq = transport.seconds * transport.bpm / 60.0;
+            p.processBlock (block, events);
+
             for (int c = 0; c < 2; ++c)
-                block.copyFrom (c, 0, input, c, start, juce::jmin (n, input.getNumSamples() - start));
-
-        juce::MidiBuffer events;
-        const double blockEnd = (start + n) / (double) args.sampleRate;
-        while (nextEvent < midi.getNumEvents())
-        {
-            const auto& m = midi.getEventPointer (nextEvent)->message;
-            if (m.getTimeStamp() >= blockEnd) break;
-            if (! m.isMetaEvent())
-                events.addEvent (m, juce::jlimit (0, n - 1, (int) std::floor (m.getTimeStamp() * args.sampleRate) - start));
-            ++nextEvent;
+            {
+                auto* d = block.getWritePointer (c);
+                for (int i = 0; i < n; ++i)
+                    if (! std::isfinite (d[i])) { ++nonFinite; d[i] = 0.0f; }
+                out.copyFrom (c, start, block, c, 0, n);
+            }
         }
+    };
 
-        transport.seconds = start / (double) args.sampleRate;
-        transport.ppq = transport.seconds * transport.bpm / 60.0;
-        processor.processBlock (block, events);
-
-        for (int c = 0; c < 2; ++c)
+    if (args.roundtrip)
+    {
+        // Every macro moved off its saved value, the way automation (or the
+        // user turning a knob in the DAW) would, so the saved state has
+        // something to remember beyond what the patch file says.
+        int moved = 0;
+        for (auto* param : processor.getParameters())
         {
-            auto* p = block.getWritePointer (c);
-            for (int i = 0; i < n; ++i)
-                if (! std::isfinite (p[i])) { ++nonFinite; p[i] = 0.0f; }
-            out.copyFrom (c, start, block, c, 0, n);
+            const float v = 0.15f + 0.7f * std::fmod (0.37f * (float) (moved + 1), 1.0f);
+            param->setValueNotifyingHost (v);
+            ++moved;
         }
     }
+
+    juce::AudioBuffer<float> out;
+    int nonFinite = 0;
+    const auto started = juce::Time::getMillisecondCounterHiRes();
+    play (processor, out, nonFinite);
     const double renderSeconds = (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0;
-    processor.releaseResources();
+
+    if (args.roundtrip)
+    {
+        juce::MemoryBlock saved;
+        processor.getStateInformation (saved);
+        processor.releaseResources();
+
+        if (args.fixedSeed)
+            gallium::RandomNode::useFixedSeeds (args.seed);   // the reopened instance's Random nodes get the same seeds
+
+        auto reopened = openSession (saved);
+        juce::AudioBuffer<float> again;
+        int nonFiniteAgain = 0;
+        play (*reopened, again, nonFiniteAgain);
+
+        juce::MemoryBlock savedAgain;
+        reopened->getStateInformation (savedAgain);
+        reopened->releaseResources();
+
+        int differing = 0, firstAt = -1;
+        float worst = 0.0f;
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < total; ++i)
+            {
+                const float d = std::abs (out.getSample (c, i) - again.getSample (c, i));
+                if (d > 0.0f) { ++differing; worst = juce::jmax (worst, d); if (firstAt < 0 || i < firstAt) firstAt = i; }
+            }
+
+        out.makeCopyOf (again);
+        nonFinite = nonFiniteAgain;
+
+        if (differing > 0)
+        {
+            std::cerr << args.patch.getFileName() << ": reopening the saved state changed the sound: " << differing
+                      << " samples differ, by up to " << juce::Decibels::gainToDecibels (worst, -200.0f)
+                      << " dBFS, from " << juce::String (firstAt / (double) args.sampleRate, 3) << " s\n";
+            return 4;
+        }
+        if (saved != savedAgain)
+        {
+            std::cerr << args.patch.getFileName() << ": saving the reopened instance gave a different state than was loaded\n";
+            return 4;
+        }
+        say (args.patch.getFileName() + ": reopened from saved state, identical (" + juce::String (saved.getSize()) + " bytes of state)");
+    }
+    else
+    {
+        processor.releaseResources();
+    }
 
     if (args.out != juce::File())
     {

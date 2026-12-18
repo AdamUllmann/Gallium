@@ -5,6 +5,7 @@
 #include "RenderSequence.h"
 #include "TransportState.h"
 
+#include <array>
 #include <memory>
 
 namespace gallium
@@ -34,7 +35,16 @@ public:
     /** Message thread: compiles `graph` and publishes it for the audio thread. */
     void rebuild (const NodeGraph& graph);
 
-    /** Audio thread: runs one block through the currently published graph. */
+    /** Audio thread: runs one block through the currently published graph.
+
+        The graph runs in pieces: at each MIDI event, so a note sounds on
+        the sample the host put it on, and at every multiple of
+        controlInterval samples counted from prepare(), so values a node
+        reads once per piece (a detune, a macro fed into a subgraph) are read
+        at the same moments whatever block size the host uses. Together they
+        make the output identical for any host block size that's a multiple
+        of controlInterval. The transport is moved on to where each piece
+        starts. */
     void process (juce::AudioBuffer<float>& output,
                    juce::AudioBuffer<float>* input,
                    const juce::MidiBuffer& midiMessages,
@@ -54,6 +64,26 @@ private:
 
     MidiState midiState;
     juce::uint64 blockCounter = 0;
+    juce::MidiBuffer pieceMidi;   // the events that start one piece of a split block (pre-sized in prepare())
+    juce::uint64 samplesProcessed = 0;   // since prepare()/reset(): where the control grid falls
+
+public:
+    /** The longest piece the graph runs in, in samples. See process(). */
+    static constexpr int controlInterval = 64;
+private:
+
+    std::array<float, 65> meterDecayForLength {};   // cable-meter decay over a piece of n samples (n <= controlInterval)
+
+    /** Runs the graph over one piece of a block: `midiMessages` all at its start. */
+    void processPiece (const std::shared_ptr<RenderSequence>& seq,
+                       juce::AudioBuffer<float>& output,
+                       juce::AudioBuffer<float>* input,
+                       const juce::MidiBuffer& midiMessages,
+                       const TransportState& transport,
+                       juce::uint32 meterTimeMs,
+                       bool firstPieceOfBlock,
+                       bool lastPieceOfBlock,
+                       bool startsOnGrid);
 
     /** Copies node settings (a waveform, a filter type) to per-note copies -- see VoiceGroup. */
     void timerCallback() override;

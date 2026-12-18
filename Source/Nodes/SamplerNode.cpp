@@ -201,7 +201,7 @@ void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double
 
 void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept
 {
-    static const juce::Array<int> noHeldNotes; // stays empty
+    static const MidiState::NoteList noHeldNotes; // stays empty
     const auto& heldNotes = midi != nullptr ? midi->getHeldNotes() : noHeldNotes;
 
     // Whose key was down last block -- a key down now that wasn't (or one

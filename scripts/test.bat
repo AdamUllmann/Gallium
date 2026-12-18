@@ -1,6 +1,7 @@
 @echo off
-REM Builds gallium-render and runs the tests: every demo patch must load, and
-REM each case in tests\audio\cases.json must still sound like its reference.
+REM Builds gallium-render and runs the tests: every demo patch must load, each
+REM case in tests\audio\cases.json must still sound like its reference, sound
+REM the same at any block size, and survive saving and reopening unchanged.
 REM See docs\TESTING.md. Needs Python 3 (python.org, or "py" from the installer).
 REM
 REM Builds into build-tests\, so your normal build\ folder isn't touched. The
@@ -27,4 +28,13 @@ where py >nul 2>nul || set PYTHON=python
 %PYTHON% tests\audio\run.py --renderer "%RENDER%" --load-check-all
 if errorlevel 1 exit /b 1
 %PYTHON% tests\audio\run.py --renderer "%RENDER%" %*
-exit /b %errorlevel%
+if errorlevel 1 exit /b 1
+
+REM With no arguments, also the checks that need no references.
+if "%~1"=="" (
+    %PYTHON% tests\audio\run.py --renderer "%RENDER%" --block-sweep
+    if errorlevel 1 exit /b 1
+    %PYTHON% tests\audio\run.py --renderer "%RENDER%" --roundtrip
+    if errorlevel 1 exit /b 1
+)
+exit /b 0

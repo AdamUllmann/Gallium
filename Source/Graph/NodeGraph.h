@@ -69,10 +69,10 @@ public:
         Message-thread only; the result is what gets handed to the audio
         thread. See the "Feedback loops" section of
         docs/NOTES_BY_CLAUDE.md for the full
-        reasoning and the honest caveat on what a Delay-closed loop
-        actually buys you (a legitimate feedback loop, but with some
-        added, host-block-granularity latency beyond the delay's own
-        configured time).
+        reasoning. A loop closed through a Delay's audio input is exactly
+        as long as the delay's own time (Node::processBeforeInput()), as
+        long as that's at least one control piece (GraphEngine::
+        controlInterval samples); a shorter loop runs that much longer.
 
         Subgraphs are flattened into the same sort rather than run as
         black boxes (see Nodes/SubgraphNode.h): a Subgraph node's input

@@ -31,10 +31,9 @@ namespace gallium
         GraphEngine::process(), which only ever runs on the audio thread, and
         it is read by nodes later in that same call stack. There is no
         cross-thread access here, so nothing needs to be atomic.
-      - Values are resolved once per block (not sample-accurately). A note
-        that starts mid-block is heard from the start of the *next* block.
-        Sample-accurate MIDI is a worthwhile follow-up once the graph engine
-        needs it (see the Roadmap in docs/NOTES_BY_CLAUDE.md).
+      - Updated once per piece of a block. GraphEngine::process() splits each
+        host block at every MIDI event, so a piece's events all fall on its
+        first sample: MIDI is sample-accurate.
 */
 class MidiState
 {
@@ -88,7 +87,13 @@ public:
         above; this doesn't change what those report, it's an additional,
         independent view onto the same underlying stack.
     */
-    const juce::Array<int>& getHeldNotes() const noexcept { return heldNotes; }
+    /** Room for every MIDI note, allocated up front and never shrunk, so
+        pressing and releasing keys never allocates on the audio thread.
+        (Reserving 128 allocates 200; a minimum size above that is what
+        stops juce::Array shrinking it after a removal.) */
+    using NoteList = juce::Array<int, juce::DummyCriticalSection, 256>;
+
+    const NoteList& getHeldNotes() const noexcept { return heldNotes; }
 
     /**
         The same note-number-plus-pitch-bend -> Hz conversion
@@ -102,7 +107,8 @@ public:
     static float noteNumberToFrequencyHz (int noteNumber, float pitchBendSemitones) noexcept;
 
 private:
-    juce::Array<int> heldNotes; // stack; back() would be most recent if juce::Array supported that idiom directly
+    NoteList heldNotes = makeNoteList(); // stack; back() would be most recent if juce::Array supported that idiom directly
+    static NoteList makeNoteList() { NoteList l; l.ensureStorageAllocated (128); return l; }
     int   currentNote = -1;
     int   voiceNote = -1; // a voice's note, kept through its release (setVoice())
     float currentVelocity = 0.0f;

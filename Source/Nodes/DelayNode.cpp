@@ -51,13 +51,31 @@ void DelayNode::reset()
 
 void DelayNode::process (const BlockContext& ctx)
 {
+    render (ctx, false);
+}
+
+void DelayNode::finishDeferredInput (const BlockContext& ctx)
+{
+    // This piece's input, now that the loop feeding it has run, written
+    // where render (ctx, true) left off.
+    const float* in = audioInput.resolve (ctx);
+    float* ring = ringBuffer.getWritePointer (0);
+    for (int i = 0; i < ctx.numSamples; ++i)
+    {
+        ring[writePos] = in[i];
+        writePos = (writePos + 1) % ringSize;
+    }
+}
+
+void DelayNode::render (const BlockContext& ctx, bool deferred)
+{
     // Published unconditionally (regardless of mode) so the UI's live
     // BPM-mode readout has an accurate tempo the moment it's needed,
     // rather than a stale default from before BPM mode was selected.
     const double bpm = ctx.transport != nullptr ? ctx.transport->bpm : 120.0;
     lastKnownBpm.store (bpm, std::memory_order_relaxed);
 
-    const float* in = audioInput.resolve (ctx);
+    const float* in = deferred ? nullptr : audioInput.resolve (ctx);
     const float* timeRaw = timeInput.resolve (ctx);
     float* out = audioOutput.buffer.getWritePointer (0);
     float* ring = ringBuffer.getWritePointer (0);
@@ -130,7 +148,8 @@ void DelayNode::process (const BlockContext& ctx)
         // writePos immediately after writing it returns exactly what was
         // just written) rather than stale content from a full lap around
         // the ring buffer ago, which is what read-then-write would give.
-        ring[writePos] = in[i];
+        if (! deferred)
+            ring[writePos] = in[i];
 
         float delaySamples;
 
@@ -166,6 +185,14 @@ void DelayNode::process (const BlockContext& ctx)
             }
         }
 
+        // Deferred, this piece's input isn't written yet and writePos stays
+        // put: sample i will be written at writePos + i, so read d before
+        // that -- and never newer than the last sample already stored (only
+        // a loop shorter than a piece, about 1.3 ms, ever needs that).
+        const float shownDelaySamples = delaySamples;
+        if (deferred)
+            delaySamples = juce::jmax (delaySamples, (float) i + 1.0f) - (float) i;
+
         float readPosF = (float) writePos - delaySamples;
         while (readPosF < 0.0f)
             readPosF += (float) ringSize;
@@ -182,10 +209,11 @@ void DelayNode::process (const BlockContext& ctx)
 
         out[i] = ring[readPos0] + frac * (ring[readPos1] - ring[readPos0]);
 
-        writePos = (writePos + 1) % ringSize;
+        if (! deferred)
+            writePos = (writePos + 1) % ringSize;
 
         if (i == ctx.numSamples - 1)
-            lastEffectiveDelayMs.store (delaySamples / (float) ctx.sampleRate * 1000.0f, std::memory_order_relaxed);
+            lastEffectiveDelayMs.store (shownDelaySamples / (float) ctx.sampleRate * 1000.0f, std::memory_order_relaxed);
     }
 }
 

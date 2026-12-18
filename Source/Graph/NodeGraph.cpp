@@ -265,8 +265,12 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     // still can't be resolved even with that relaxation -- anything not
     // routed through a node like that -- is a real error, not a delay loop,
     // and is reported as such.
-    for (const bool allowDelayBreak : { false, true })
+    // relax 0: every connection orders. 1: a delay-breaking node's
+    // cycleBreakingInput() doesn't (its other inputs still do). 2: none of a
+    // delay-breaking node's inputs do (a loop through a Delay's Time, say).
+    for (const int relax : { 0, 1, 2 })
     {
+        const bool allowDelayBreak = relax > 0;
         std::vector<int> inDegree (flat.size(), 0);
         std::vector<std::vector<size_t>> dependents (flat.size());
 
@@ -306,8 +310,10 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
                 continue;
             }
 
-            if (allowDelayBreak && e.node->breaksCyclesAsDelay())
+            const bool delayBreaker = allowDelayBreak && e.node->breaksCyclesAsDelay();
+            if (delayBreaker && relax == 2)
                 continue; // this node's own inputs don't create ordering dependencies this attempt
+            const InputPort* relaxedInput = delayBreaker ? e.node->cycleBreakingInput() : nullptr;
 
             Node* enclosingStage = nullptr;
             if (e.enclosing != nullptr)
@@ -328,6 +334,8 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
 
                 if (mode == InputSourceMode::connection)
                 {
+                    if (in.get() == relaxedInput)
+                        continue; // the loop may arrive through here: no ordering dependency this attempt
                     if (auto* src = in->sourceNode.load (std::memory_order_relaxed))
                         addEdge (src, i);
                 }
@@ -381,6 +389,38 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
                     seq->order.push_back (std::make_shared<VoiceMemberNode> (it->second.first, it->second.second));
                 else
                     seq->order.push_back (flat[i].node);
+            }
+
+            // A delay-breaking node that now runs before the node feeding its
+            // loop input reads its history first and takes that input after
+            // the rest of the graph (see Node::processBeforeInput()), so the
+            // loop is exactly as long as its delay. Inside a voice box the
+            // entry is the member's VoiceMemberNode, which runs every voice's
+            // copy that way.
+            seq->deferInput.assign (order.size(), false);
+            if (allowDelayBreak)
+            {
+                std::unordered_map<const Node*, size_t> positionOf;
+                for (size_t k = 0; k < order.size(); ++k)
+                    positionOf[flat[order[k]].node.get()] = k;
+
+                for (size_t k = 0; k < order.size(); ++k)
+                {
+                    auto& node = flat[order[k]].node;
+                    if (! node->breaksCyclesAsDelay())
+                        continue;
+
+                    auto* loopInput = node->cycleBreakingInput();
+                    if (loopInput == nullptr || loopInput->mode.load (std::memory_order_relaxed) != InputSourceMode::connection)
+                        continue;
+
+                    const auto it = positionOf.find (loopInput->sourceNode.load (std::memory_order_relaxed));
+                    if (it != positionOf.end() && it->second > k)
+                    {
+                        seq->deferInput[k] = true;
+                        seq->deferredIndices.push_back (k);
+                    }
+                }
             }
             return seq;
         }

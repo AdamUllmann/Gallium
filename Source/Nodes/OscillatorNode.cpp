@@ -147,14 +147,15 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     const CustomWave::Tables* wave = waveTables.get();
     const FrequencyMode mode = getFrequencyMode();
 
-    // Resolved once a block, unconditionally -- see detuneInput's own
-    // comment on why this doesn't need per-sample resolution, and why
-    // it's computed here, before either the Poly delegation or the
-    // mono early-exits below, so both downstream paths share the exact
-    // same value for this block rather than two separate resolves that
-    // could theoretically disagree.
-    const float detuneCents = juce::jlimit (minDetuneCents, maxDetuneCents, detuneInput.resolve (ctx)[0]);
+    // Resolved here, before the Poly delegation below, so both paths share
+    // the same values. Per sample when something drives Detune (a vibrato LFO, say), so it
+    // moves smoothly and the same way at any host block size; worked out
+    // once when it's a plain value.
+    const float* detuneValues = detuneInput.resolve (ctx);
+    const bool detuneVaries = detuneInput.mode.load (std::memory_order_relaxed) == InputSourceMode::connection;
+    const float detuneCents = juce::jlimit (minDetuneCents, maxDetuneCents, detuneValues[0]);
     const float detuneRatio = centsToRatio (detuneCents);
+    const float* detunePerSample = detuneVaries ? detuneValues : nullptr;
 
     // Poly: a completely separate rendering path -- see this class's own
     // header comment for exactly which combination of settings activates
@@ -179,7 +180,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
 
     if (trackingMidiNote && mode == FrequencyMode::hz && getPolyMode() && ctx.midi != nullptr)
     {
-        processPoly (ctx, w, detuneRatio, perNoteEnvelope ? &envShape : nullptr, volume);
+        processPoly (ctx, w, detuneRatio, detunePerSample, perNoteEnvelope ? &envShape : nullptr, volume);
         return;
     }
 
@@ -201,17 +202,16 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
 
     const bool gateShouldBeOpen = (! trackingMidiNote) || noteCurrentlyHeld;
 
-    // Fast exit: fully silent already, and staying that way -- the common
-    // case for a MIDI-tracked oscillator with nothing held. Anything
-    // still fading out (gateEnvelope > 0) falls through to the loop below
-    // instead, so a release actually gets to finish its ramp rather than
-    // being cut off exactly where the old hard mute used to be, which is
-    // the discontinuity this whole mechanism exists to remove.
-    if (trackingMidiNote && ! noteCurrentlyHeld && gateEnvelope <= 0.0)
-    {
-        audioOutput.buffer.clear (0, ctx.numSamples);
-        return;
-    }
+    // Fully silent already, and staying that way -- the common case for a
+    // MIDI-tracked oscillator with nothing held: the loop below skips the
+    // waveform but still runs the phase on. (Stopping the phase instead
+    // made the phase the next note starts from depend on where a piece
+    // happened to begin, i.e. on the host's block size.) Anything still
+    // fading out (gateEnvelope > 0) is not silent, so a release actually
+    // gets to finish its ramp rather than being cut off exactly where the
+    // old hard mute used to be, which is the discontinuity this whole
+    // mechanism exists to remove.
+    const bool silent = trackingMidiNote && ! noteCurrentlyHeld && gateEnvelope <= 0.0;
 
     const float* freqHz = frequencyInput.resolve (ctx);
     if (notesFromSocket && ctx.midi != nullptr && midiFrequency.getNumSamples() >= ctx.numSamples)
@@ -277,7 +277,13 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
             // the song was started or looped.
             if (ctx.transport != nullptr && ctx.transport->isPlaying && anchoredLength > 0.0 && ! trackingMidiNote)
             {
-                const double cycles = ctx.transport->ppqPosition / anchoredLength;
+                // A position a hair either side of a whole cycle (from how
+                // the host's position was added up) counts as exactly on
+                // it, so the phase doesn't come out as 0.999999... once and
+                // 0 another time.
+                double cycles = ctx.transport->ppqPosition / anchoredLength;
+                if (std::abs (cycles - std::round (cycles)) < 1.0e-9)
+                    cycles = std::round (cycles);
                 phase = cycles - std::floor (cycles);
             }
         }
@@ -298,7 +304,9 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         float effectiveFreq;
 
         if (mode == FrequencyMode::hz)
-            effectiveFreq = juce::jlimit (minHz, maxHz, freqHz[i] * detuneRatio);
+            effectiveFreq = juce::jlimit (minHz, maxHz, freqHz[i] * (detunePerSample != nullptr
+                                                                         ? centsToRatio (juce::jlimit (minDetuneCents, maxDetuneCents, detunePerSample[i]))
+                                                                         : detuneRatio));
         else if (useAnchoredDirect)
             effectiveFreq = anchoredFreq; // fixed for the whole block -- liveBpm and the anchor don't change mid-block
         else
@@ -312,7 +320,8 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         const float level = perNoteEnvelope
             ? EnvelopeNode::advance (monoEnv, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
             : volume[i];
-        out[i] = sampleWave (w, wave, phase, (double) effectiveFreq / ctx.sampleRate, ctx.sampleRate) * (float) gateEnvelope * level;
+        out[i] = silent ? 0.0f
+                        : sampleWave (w, wave, phase, (double) effectiveFreq / ctx.sampleRate, ctx.sampleRate) * (float) gateEnvelope * level;
 
         phase += (double) effectiveFreq / ctx.sampleRate;
         phase -= std::floor (phase); // wrap back into [0, 1)
@@ -365,6 +374,14 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
             continue;
         }
 
+        // A key gets a voice only as it goes down. One held without a voice
+        // (more keys than voices) doesn't take one later: otherwise keys
+        // without a voice would steal from each other on every call,
+        // restarting notes over and over -- and how often would depend on
+        // the host's block size.
+        if (! midi.wasPressed (note))
+            continue;
+
         Voice* target = nullptr;
         for (auto& v : voices)
         {
@@ -404,7 +421,7 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
     }
 }
 
-void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float detuneRatio,
+void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float detuneRatio, const float* detunePerSample,
                                   const EnvelopeNode::Shape* voiceEnvelope, const float* volume) noexcept
 {
     // A custom shape's tables, held for this block.
@@ -470,13 +487,14 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
     for (int v = 0; v < maxPolyVoices; ++v)
     {
         const int note = voices[(size_t) v].noteNumber;
-        voiceFreqHz[(size_t) v] = note >= 0
-            ? juce::jlimit (minHz, maxHz, MidiState::noteNumberToFrequencyHz (note, pitchBendSemitones) * detuneRatio)
-            : 0.0f;
+        voiceFreqHz[(size_t) v] = note >= 0 ? MidiState::noteNumberToFrequencyHz (note, pitchBendSemitones) : 0.0f;
     }
 
     for (int i = 0; i < ctx.numSamples; ++i)
     {
+        const float ratio = detunePerSample != nullptr
+                              ? centsToRatio (juce::jlimit (minDetuneCents, maxDetuneCents, detunePerSample[i]))
+                              : detuneRatio;
         float sum = 0.0f;
 
         for (int v = 0; v < maxPolyVoices; ++v)
@@ -500,9 +518,10 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
                 voice.envRetrigger = false;
             }
 
-            sum += sampleWave (w, wave, voice.phase, (double) voiceFreqHz[(size_t) v] / ctx.sampleRate, ctx.sampleRate) * (float) voice.gateEnvelope * env;
+            const double increment = (double) juce::jlimit (minHz, maxHz, voiceFreqHz[(size_t) v] * ratio) / ctx.sampleRate;
+            sum += sampleWave (w, wave, voice.phase, increment, ctx.sampleRate) * (float) voice.gateEnvelope * env;
 
-            voice.phase += (double) voiceFreqHz[(size_t) v] / ctx.sampleRate;
+            voice.phase += increment;
             voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)
         }
 

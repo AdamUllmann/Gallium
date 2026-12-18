@@ -23,6 +23,11 @@ namespace gallium
 struct RenderSequence
 {
     std::vector<std::shared_ptr<Node>> order;
+    // Parallel to `order`: true for a node that closes a feedback loop and
+    // runs before what feeds it -- GraphEngine runs it as
+    // processBeforeInput(), then finishDeferredInput() after everything else.
+    std::vector<bool> deferInput;
+    std::vector<size_t> deferredIndices;
 
     // EXPERIMENTAL: per-note groups in this sequence (see VoiceGroup.h).
     // Their members' places in `order` are taken by VoiceMemberNodes.

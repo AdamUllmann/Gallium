@@ -57,10 +57,12 @@ namespace gallium
     Fully implemented. This is also the one node type that can legitimately
     sit inside a feedback loop -- see Node::breaksCyclesAsDelay() and
     NodeGraph::compile() for how, and the "Feedback loops" section of
-    docs/NOTES_BY_CLAUDE.md for the honest caveat on what that actually buys you (a delay used to
-    close a loop picks up up to one extra host-block-period of latency
-    beyond its configured time; a delay used in a plain, non-looping chain
-    is fully sample-accurate with no caveat at all).
+    docs/NOTES_BY_CLAUDE.md. A delay that closes a loop runs in two phases
+    (processBeforeInput(), then finishDeferredInput()), so the loop is
+    exactly as long as its Time -- provided that's at least one control
+    piece, GraphEngine::controlInterval samples (about 1.3 ms at 48 kHz);
+    a shorter loop is stretched to that. A delay in a plain, non-looping
+    chain is sample-accurate at any time, 0 included.
 
     Deliberately has no built-in feedback amount -- that's a design choice,
     not a missing feature. Wire this node's own output back into an
@@ -93,6 +95,9 @@ public:
     void reset() override;
 
     bool breaksCyclesAsDelay() const override { return true; }
+    InputPort* cycleBreakingInput() noexcept override { return &audioInput; }
+    void processBeforeInput (const BlockContext& ctx) override { render (ctx, true); }
+    void finishDeferredInput (const BlockContext& ctx) override;
 
     // Changing mode invalidates any previously anchored length -- see
     // hasAnchoredLength below -- so BPM mode always starts from a fresh
@@ -146,6 +151,10 @@ public:
     static constexpr float maxDelayMs = 2000.0f;
 
 private:
+    /** deferred: closing a feedback loop -- read history only; the input is
+        written afterwards by finishDeferredInput(). */
+    void render (const BlockContext& ctx, bool deferred);
+
     juce::AudioBuffer<float> ringBuffer;
     int ringSize = 0;
     int writePos = 0;

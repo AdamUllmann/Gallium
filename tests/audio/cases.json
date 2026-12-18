@@ -34,6 +34,13 @@
       [0, 64, 96, 5.0],
       [0, 67, 90, 5.0]
     ],
+    "long-swell": [
+      [0, 48, 100, 14.0],
+      [0, 55, 96, 14.0],
+      [0, 60, 100, 14.0],
+      [0, 64, 96, 14.0],
+      [0, 67, 90, 14.0]
+    ],
     "bass": [
       [0, 36, 110, 0.4],
       [0.5, 36, 90, 0.2],
@@ -132,8 +139,8 @@
     {
       "name": "gallium-bloom",
       "patch": "demos/Instruments/Gallium Bloom.json",
-      "notes": "pad",
-      "seconds": 9
+      "notes": "long-swell",
+      "seconds": 36
     },
     {
       "name": "hyper-supersaw",
@@ -184,6 +191,18 @@
     {
       "name": "jet-flanger",
       "patch": "demos/Effects/Jet Flanger.json",
+      "input": "loop"
+    },
+    {
+      "name": "voice-stealing",
+      "comment": "6-note chord into a 4-voice voice box, then fast repeated notes: steals voices, reuses silent ones",
+      "patch": "demos/Songs/Kintsugi/Patches/Kintsugi Bass.json",
+      "notes": "chord-melody"
+    },
+    {
+      "name": "feedback-cross-loop",
+      "comment": "left and right feed each other through Feedback nodes: a loop closed through a Feedback node",
+      "patch": "demos/Songs/Tessellate/Patches/Tessellate Hall of Mirrors.json",
       "input": "loop"
     },
     {

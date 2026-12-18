@@ -22,18 +22,19 @@ namespace
 {
     std::atomic<bool> fixedSeeds { false };
     std::atomic<juce::int64> fixedSeedBase { 0 };
+    std::atomic<juce::uint64> randomNodesMade { 0 };
 }
 
 void RandomNode::useFixedSeeds (juce::int64 base) noexcept
 {
     fixedSeedBase.store (base);
     fixedSeeds.store (true);
+    randomNodesMade.store (0);   // so a second processor made after this gets the same seeds as the first
 }
 
 juce::int64 RandomNode::makeSeed (const juce::String& nodeId)
 {
-    static std::atomic<juce::uint64> made { 0 };
-    const auto n = made.fetch_add (1, std::memory_order_relaxed) + 1;
+    const auto n = randomNodesMade.fetch_add (1, std::memory_order_relaxed) + 1;
     const auto when = fixedSeeds.load() ? (juce::uint64) fixedSeedBase.load()
                                         : (juce::uint64) juce::Time::getMillisecondCounterHiRes();
     return (juce::int64) ((juce::uint64) nodeId.hashCode()

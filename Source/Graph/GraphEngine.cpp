@@ -8,6 +8,11 @@ void GraphEngine::prepare (double newSampleRate, int newMaxBlockSize)
     sampleRate = newSampleRate;
     maxBlockSize = newMaxBlockSize;
     midiState.reset();
+    pieceMidi.ensureSize (2048);   // so splitting a block never allocates on the audio thread
+    samplesProcessed = 0;
+
+    for (size_t n = 0; n < meterDecayForLength.size(); ++n)
+        meterDecayForLength[n] = (float) std::exp (-(double) n / (sampleRate * 0.15));
 }
 
 void GraphEngine::rebuild (const NodeGraph& graph)
@@ -37,12 +42,71 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
                             const juce::MidiBuffer& midiMessages,
                             const TransportState& transport)
 {
+    const int total = output.getNumSamples();
+
+    // Split the block at each MIDI event, so a note starts on the sample the
+    // host put it on rather than at the start of the block (up to a whole
+    // block late, and a different amount at every buffer size), and at every
+    // controlInterval boundary of the running sample count (see process()'s
+    // comment in the header). Events at the same position share a piece;
+    // events past the end of the block (a host shouldn't send them) join the
+    // last piece.
     std::shared_ptr<RenderSequence> seq;
     {
         const juce::SpinLock::ScopedLockType lock (sequenceLock);
         seq = currentSequence;
     }
 
+    const auto meterTimeMs = juce::Time::getMillisecondCounter();
+    const double ppqPerSample = transport.bpm / (60.0 * sampleRate);
+    auto next = midiMessages.cbegin();
+    const auto end = midiMessages.cend();
+    int start = 0;
+
+    while (start < total)
+    {
+        pieceMidi.clear();
+        while (next != end && ((*next).samplePosition <= start || (*next).samplePosition >= total))
+        {
+            pieceMidi.addEvent ((*next).getMessage(), 0);
+            ++next;
+        }
+
+        const int toGrid = controlInterval - (int) ((samplesProcessed + (juce::uint64) start) % (juce::uint64) controlInterval);
+        int stop = juce::jmin (total, start + toGrid);
+        if (next != end)
+            stop = juce::jlimit (start + 1, stop, (*next).samplePosition);
+        const int length = stop - start;
+
+        juce::AudioBuffer<float> outPiece (output.getArrayOfWritePointers(), output.getNumChannels(), start, length);
+
+        juce::AudioBuffer<float> inPiece;
+        const bool inputCovers = input != nullptr && input->getNumSamples() >= stop;
+        if (inputCovers)
+            inPiece.setDataToReferTo (input->getArrayOfWritePointers(), input->getNumChannels(), start, length);
+
+        TransportState pieceTransport = transport;
+        if (transport.isPlaying)
+            pieceTransport.ppqPosition += start * ppqPerSample;
+
+        processPiece (seq, outPiece, inputCovers ? &inPiece : input, pieceMidi, pieceTransport, meterTimeMs, start == 0, stop == total,
+                      (samplesProcessed + (juce::uint64) start) % (juce::uint64) controlInterval == 0);
+        start = stop;
+    }
+
+    samplesProcessed += (juce::uint64) juce::jmax (0, total);
+}
+
+void GraphEngine::processPiece (const std::shared_ptr<RenderSequence>& seq,
+                                 juce::AudioBuffer<float>& output,
+                                 juce::AudioBuffer<float>* input,
+                                 const juce::MidiBuffer& midiMessages,
+                                 const TransportState& transport,
+                                 juce::uint32 meterTimeMs,
+                                 bool firstPieceOfBlock,
+                                 bool lastPieceOfBlock,
+                                 bool startsOnGrid)
+{
     midiState.processBlock (midiMessages);
 
     if (seq == nullptr || ! seq->valid)
@@ -94,12 +158,24 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
     // Signal levels for the editor's cables (OutputPort::level): a peak
     // per output per block, held and decaying over ~150 ms so a cable
     // doesn't flicker between blocks.
-    const auto nowMs = juce::Time::getMillisecondCounter();
-    const auto decay = (float) std::exp (-(double) ctx.numSamples / (sampleRate * 0.15));
+    const auto nowMs = meterTimeMs;
+    const auto decay = ctx.numSamples < (int) meterDecayForLength.size()
+                         ? meterDecayForLength[(size_t) ctx.numSamples]
+                         : (float) std::exp (-(double) ctx.numSamples / (sampleRate * 0.15));
+    ctx.meterTimeMs = nowMs;
+    ctx.meterDecay = decay;
+    ctx.firstPieceOfBlock = firstPieceOfBlock;
+    ctx.startsOnGrid = startsOnGrid;
+    ctx.lastPieceOfBlock = lastPieceOfBlock;
 
-    for (auto& node : seq->order)
+    const bool anyDeferred = ! seq->deferredIndices.empty();
+    for (size_t k = 0; k < seq->order.size(); ++k)
     {
-        node->process (ctx);
+        auto& node = seq->order[k];
+        if (anyDeferred && seq->deferInput[k])
+            node->processBeforeInput (ctx);   // closes a feedback loop: history now, input below
+        else
+            node->process (ctx);
 
         for (auto& out : node->outputs)
         {
@@ -114,7 +190,7 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
             // An `either` output is a value if it holds steady (a constant,
             // or a macro) or is far louder than sound gets. Silence says
             // nothing either way, so it keeps what it was.
-            if (out->kind == SignalKind::either && peak > 1.0e-6f && std::isfinite (peak))
+            if (lastPieceOfBlock && out->kind == SignalKind::either && peak > 1.0e-6f && std::isfinite (peak))
             {
                 const auto range = juce::FloatVectorOperations::findMinAndMax (out->buffer.getReadPointer (0), ctx.numSamples);
                 const bool steady = range.getLength() <= 1.0e-5f * juce::jmax (1.0f, peak);
@@ -122,6 +198,11 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
             }
         }
     }
+
+    // Feedback loops closed through a Delay: now that everything feeding
+    // them has run, each takes in this piece's input.
+    for (const auto k : seq->deferredIndices)
+        seq->order[k]->finishDeferredInput (ctx);
 }
 
 void GraphEngine::reset()
@@ -137,6 +218,7 @@ void GraphEngine::reset()
             n->reset();
 
     midiState.reset();
+    samplesProcessed = 0;
 }
 
 void GraphEngine::timerCallback()

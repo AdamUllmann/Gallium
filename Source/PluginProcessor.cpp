@@ -182,10 +182,32 @@ juce::AudioProcessorEditor* GalliumAudioProcessor::createEditor()
 
 void GalliumAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    // Macros normally pick up their host parameter's value at the start of
+    // each audio block. A host can move a parameter and save straight away
+    // (with the transport stopped, or pluginval's state test) -- take the
+    // parameters' current values first, so what's saved is what the host
+    // shows. Only atomics are touched, so any thread may call this.
+    macroParameterPool.syncFromHost();
+
     // The whole project -- root graph plus every graph its subgraphs use --
     // as one self-contained bundle (see Graph/Project.h), so a DAW session
     // never depends on any file outside itself.
-    const juce::String json = project.toHostStateText();
+    juce::String json = project.toHostStateText();
+
+    // Plus every host parameter's value, macro or not: a host expects all of
+    // a plugin's parameters back after restoring its state, including the
+    // slots no macro owns yet (see setStateInformation()).
+    auto state = juce::JSON::parse (json);
+    if (auto* object = state.getDynamicObject())
+    {
+        juce::Array<juce::var> values;
+        for (int slot = 0; slot < gallium::Macro::maxMacroSlots; ++slot)
+            if (auto* p = macroParameterPool.getParameter (slot))
+                values.add (p->get());
+        object->setProperty ("hostParameters", values);
+        json = juce::JSON::toString (state, true);
+    }
+
     juce::MemoryOutputStream stream (destData, true);
     stream.writeString (json);
 }
@@ -197,6 +219,17 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
 
     if (! loadProjectText (json))
         return;
+
+    // Every host parameter gets back the value it was saved with
+    // (getStateInformation()), whether or not a macro owns it -- including a
+    // slot only assigned to a macro since. A macro's own value was taken from
+    // its parameter when saving, so for an owned slot these agree, and the
+    // macro follows its parameter from the next block either way.
+    const auto saved = juce::JSON::parse (json).getProperty ("hostParameters", {});   // kept alive: `values` points into it
+    if (auto* values = saved.getArray())
+        for (int slot = 0; slot < juce::jmin (values->size(), gallium::Macro::maxMacroSlots); ++slot)
+            if (auto* p = macroParameterPool.getParameter (slot))
+                p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (float) (*values)[slot]));
 
     // A different patch: nothing from the old one to undo back to.
     undoHistory.reset (project.toUndoSnapshotText());

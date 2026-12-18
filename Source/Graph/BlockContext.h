@@ -19,7 +19,7 @@ struct TransportState;
 struct BlockContext
 {
     int numSamples = 0;
-    juce::uint64 blockIndex = 0; // counts up once per block -- lets a VoiceGroup do its per-block work once
+    juce::uint64 blockIndex = 0; // counts up once per piece -- lets a VoiceGroup do its per-piece work once
     double sampleRate = 44100.0;
 
     const MidiState* midi = nullptr;
@@ -37,6 +37,22 @@ struct BlockContext
     // enabled for this track).
     juce::AudioBuffer<float>* hostInput = nullptr;
     juce::AudioBuffer<float>* hostOutput = nullptr;
+
+    // For the editor's cable meters (OutputPort::level), worked out once per
+    // piece by GraphEngine rather than by every node that meters: the time
+    // stamp, how much a held peak decays over this piece, and whether this
+    // is the last piece of the host's block (display-only checks run then).
+    juce::uint32 meterTimeMs = 0;
+    float meterDecay = 1.0f;
+    bool firstPieceOfBlock = true;   // settings copied from the editor only need picking up once a block
+    // True when this piece starts on GraphEngine's control grid (a multiple
+    // of controlInterval samples since prepare()), not just where the host's
+    // block happened to start: anything decided once per piece that would
+    // change the sound (freeing a finished voice) waits for one of these, so
+    // it happens at the same moment whatever block size the host uses.
+    bool startsOnGrid = true;
+    bool lastPieceOfBlock = true;
 };
+
 
 } // namespace gallium

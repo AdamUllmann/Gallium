@@ -123,7 +123,9 @@ public:
         made after this call seeds from `base` instead of the clock, so the same
         patch renders the same noise on every run. Each node still gets its own
         seed (from its id and the order nodes are made), so copies don't share
-        noise. Never called by the plugin, whose noise differs every session. */
+        noise. Calling it again restarts that order, so a second processor
+        made afterwards gets the same seeds as the first. Never called by the
+        plugin, whose noise differs every session. */
     static void useFixedSeeds (juce::int64 base) noexcept;
 
 private:

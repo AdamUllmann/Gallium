@@ -2,6 +2,9 @@
 #
 # - The plugin must build on all three.
 # - Every demo patch must load on all three.
+# - Each case must sound the same at several block sizes, and survive
+#   saving and reopening unchanged, on all three.
+# - pluginval (strictness 10) must pass on the built VST3 on all three.
 # - The audio regression tests must pass on all three. The references were
 #   made on Linux; different compilers can round floats slightly differently,
 #   so if one platform ever drifts just past a tolerance, loosen that case's
@@ -68,6 +71,31 @@ jobs:
 
       - name: Audio regression tests
         run: ctest --test-dir build -C Release --output-on-failure -R audio-regression
+
+      - name: Same sound at any block size
+        run: ctest --test-dir build -C Release --output-on-failure -R block-sizes
+
+      - name: Save and reopen
+        run: ctest --test-dir build -C Release --output-on-failure -R state-roundtrip
+
+      # The VST3 put through what hosts do to it (docs/TESTING.md, "pluginval").
+      # Pinned, so a new pluginval release can't fail a run on its own;
+      # raise the version on purpose.
+      - name: pluginval
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          PLUGINVAL_VERSION: v1.0.4
+        run: |
+          case "${{ runner.os }}" in
+            Linux)   asset=pluginval_Linux.zip;   exe=./pluginval ;;
+            macOS)   asset=pluginval_macOS.zip;   exe=./pluginval.app/Contents/MacOS/pluginval ;;
+            Windows) asset=pluginval_Windows.zip; exe=./pluginval.exe ;;
+          esac
+          curl -sSfL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/$asset"
+          unzip -q -o pluginval.zip
+          $exe --strictness-level 10 --skip-gui-tests --repeat 3 --randomise --timeout-ms 600000 \
+               --validate build/Gallium_artefacts/Release/VST3/Gallium.vst3
 
       - name: Upload rendered audio
         if: failure()

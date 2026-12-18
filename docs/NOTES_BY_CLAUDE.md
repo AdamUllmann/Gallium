@@ -334,6 +334,58 @@ never block each other or race unsafely. Gallium's answer:
   pointer currently holds before dereferencing, so the worst case is one
   block of silence — never an invalid read.
 
+### Pieces: the same sound at any buffer size
+
+A host can call `processBlock()` with any number of samples, and the
+number changes with the user's buffer setting (some hosts vary it from
+call to call). `GraphEngine::process()` doesn't run the graph over the
+host's block as given; it splits it into pieces:
+
+- **At every MIDI event.** A piece's events all sit on its first sample, so
+  a note starts on the sample the host put it on. (Before, notes were read
+  once per block and started at the block's first sample: up to a block
+  early, by a different amount at every buffer size.)
+- **At every multiple of `GraphEngine::controlInterval` (64) samples**,
+  counted from `prepare()`/`reset()`, not from where the host's block
+  starts. A few nodes still read a value once per `process()` call (an
+  Oscillator's Phase at note start, a Sampler's Start/End, pitch bend);
+  on a fixed grid those reads land on the same samples whatever the host
+  does.
+
+The transport's `ppqPosition` is moved on to each piece's start. Anything
+decided per piece that changes the sound -- a voice box freeing a finished
+voice -- waits for a piece that starts on the grid (`BlockContext::
+startsOnGrid`). Editor-only work (cable meters' value/audio check, the
+MIDI In keyboard display) runs on the last piece of the host's block, and
+copying edited settings to voice copies on the first.
+
+A host block that isn't a multiple of 64 still adds piece boundaries off
+the grid, so the rest had to stop depending on where a call starts:
+
+- feedback loops are exact (Delay and Feedback nodes closing a loop run in
+  two phases -- see [Feedback loops](#feedback-loops)), inside voice boxes
+  too;
+- an Oscillator follows a cable into Detune sample by sample (a vibrato),
+  keeps its phase running while a MIDI note is silent, and treats a song
+  position within a billionth of a cycle of a whole one as exactly on it;
+- a voice box (and an Oscillator's Poly mode) steals a voice only as a key
+  goes down. Before, with more keys held than voices, the keys without one
+  stole from each other every block, restarting notes over and over.
+
+The result: the output is bit-identical at any host block size that's a
+multiple of 64. At other sizes, down to 1 sample, 52 of the 54 demo patches
+are bit-identical too and the other two differ by about 10^-16
+(-320 dBFS). `tests/audio/run.py --block-sweep` checks the test cases.
+
+The cost is some CPU for the extra `process()` calls: rendering offline,
+the heaviest demo (Drum Kit, ~300 nodes) runs about 18% slower than when
+each node ran a whole block per call (18x real time instead of 22x), the
+other demos between 0 and 16% slower. Most of what remains is per-call
+setup in voice boxes and subgraph input stages. A larger
+`controlInterval` costs less (32 was noticeably slower than 64); it also
+makes the per-call reads above update less often, and stretches feedback
+loops shorter than one piece.
+
 ### Why ports are `vector<unique_ptr<Port>>`, not `vector<Port>`
 
 `InputPort` contains atomics, which are neither copyable nor movable, so it
@@ -799,9 +851,10 @@ node: `Node::breaksCyclesAsDelay()` (`Graph/Node.h`) is `false` by default,
 and `NodeGraph::compile()` tries a normal, strict topological sort first —
 every connection counts as an ordering dependency, full stop. Only if
 *that* finds an unresolvable cycle does it retry once more, this time not
-counting a connection as an ordering dependency when it feeds a node whose
-`breaksCyclesAsDelay()` returns `true`. `DelayNode` is the only node that
-currently overrides it.
+counting a Delay's audio input (`cycleBreakingInput()`) as an ordering
+dependency -- its Time input still is, so a modulator driving it is never
+late -- and, failing that, none of a Delay's inputs. `DelayNode` is the
+only node that currently overrides `breaksCyclesAsDelay()`.
 
 This two-pass design is deliberate, not incidental: it's what keeps a
 Delay used in an ordinary, non-looping chain (`Oscillator → Delay → Audio
@@ -814,21 +867,20 @@ whether Delay happened to run before or after its input source would come
 down to id-based tie-breaking in the sort, not anything about the patch
 itself.
 
-**The honest caveat**, for when a Delay *does* close a loop: because
-Gallium processes a whole block at a time and a cycle-breaking Delay is
-free to run before its own input source has produced this block's data,
-the value it captures for its own history can end up being last block's
-value from that source rather than this block's — so the effective
-feedback delay is your configured `Time` **plus up to one host block
-period** (commonly well under a millisecond up to a few tens of
-milliseconds, depending on the host's buffer size). For delay times that
-are long relative to that — echoes, slap delays, anything from tens of ms
-up — this is negligible. For delay times shorter than or comparable to the
-block size, it becomes a more noticeable, somewhat block-size-dependent
-offset. True sample-accurate feedback within a single block would need
-nodes in a cycle to be interleaved sample-by-sample rather than each
-processing its whole block in one call, which is a real architectural
-change Gallium doesn't make today.
+**When a Delay closes a loop**, it runs before the node feeding its input
+has produced this piece's samples. So it runs in two phases: during the
+graph pass it produces its output from history only
+(`processBeforeInput()`), and after every other node has run it writes
+this piece's input into its history (`finishDeferredInput()`). The loop is
+then exactly as long as the configured `Time`, at any host buffer size --
+provided `Time` is at least one control piece (`GraphEngine::
+controlInterval`, 64 samples, about 1.3 ms at 48 kHz), since the engine
+never runs the graph over more than that at once. A loop shorter than a
+piece reads the newest sample it has, so it runs a little long. (Before
+this, the loop picked up up to a whole host block of extra delay, and so
+sounded different at every buffer size. A Delay inside a voice box still
+behaves that way, one piece late, since voice boxes run their members
+through `VoiceMemberNode`.)
 
 `DelayNode` itself (`Nodes/DelayNode.cpp`) has no built-in feedback amount
 — that's a deliberate design choice, not a missing feature. Wire its
@@ -1794,8 +1846,9 @@ above collapsed into two, with no cycle in the graph at all:
 }
 ```
 
-Same `0.4` feedback amount, same decaying repeats, sample-accurate rather
-than picking up the plain-`Delay` version's up-to-one-block latency — but
+Same `0.4` feedback amount, same decaying repeats, and no cycle in the
+graph at all (the plain-`Delay` loop is exact only down to one control
+piece, about 1.3 ms) — but
 also no way to reach `fb`'s `1.0` footgun above: `feedback` is clamped to
 `[-0.98, 0.98]` no matter what's written here.
 
@@ -1826,6 +1879,18 @@ its connections, every macro and what it's attached to, *and* where
 everything sits on the canvas), and reloading that project — or loading
 a saved preset back onto a patch that's since been rearranged — puts it
 all back exactly as it was, positions included.
+
+**Host parameters.** Before saving, `getStateInformation` takes every
+macro's current host-parameter value (`MacroParameterPool::syncFromHost()`
+-- normally that only happens at the start of an audio block, so a host
+that moves a parameter and saves straight away would otherwise get the old
+value). It also adds a `hostParameters` array with all 16 parameter values
+to the bundle, and `setStateInformation` gives every parameter its saved
+value back, including slots no macro owns: a host expects every one of a
+plugin's parameters back after a restore, and pluginval's state test
+checks exactly that.
+`gallium-render --roundtrip` (`docs/TESTING.md`) checks the whole cycle
+against the sound.
 
 **This is a genuinely separate format from the hand-editable text view's
 own** (`Graph/GraphState.h`, not `Graph/GraphText.h`), built as a thin
@@ -1996,9 +2061,6 @@ Roughly in the order they'd unblock the most:
 - **Constant expressions** for input ports (e.g. typing `2 * 440` instead of
   a bare number) — `InputPort`'s constant mode is a single float today; a
   small expression parser slots in without changing anything else.
-- **Sample-accurate MIDI** — `MidiState` currently resolves once per block;
-  a note starting mid-block is heard from the start of the next block.
-  Worth revisiting once the graph is doing anything where that's audible.
 - **Whole-graph polyphony** — every other node is still deliberately
   monophonic (last-note-priority); only `Oscillator`'s own `Poly` mode is
   polyphonic today, entirely self-contained (see

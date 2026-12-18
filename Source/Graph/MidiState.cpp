@@ -7,7 +7,7 @@ namespace gallium
 
 void MidiState::reset()
 {
-    heldNotes.clear();
+    heldNotes.clearQuick();   // keeps the storage (clear() would free it)
     currentNote = -1;
     voiceNote = -1;
     currentVelocity = 0.0f;
@@ -35,9 +35,9 @@ void MidiState::release (int note)
 
 void MidiState::processBlock (const juce::MidiBuffer& buffer)
 {
-    // Notes are read once per block, so a key pressed and let go within one
-    // block would never be seen. Its note-off waits until now instead: the
-    // note is held for one block, long enough to start an envelope.
+    // Notes are read once per piece, so a key pressed and let go on the same
+    // sample would never be seen. Its note-off waits until the next piece
+    // instead: the note is held for one piece, long enough to start an envelope.
     pressed.reset();
     if (releaseNext.any())
     {

@@ -74,7 +74,11 @@ public:
     bool contains (const Node* n) const noexcept;
 
     // -- Audio thread --
-    void processMember (size_t memberIndex, const BlockContext& ctx);
+    /** beforeInput: the member closes a feedback loop (see
+        Node::processBeforeInput()) -- each voice's copy runs that way, and
+        finishMemberInput() later gives each its input. */
+    void processMember (size_t memberIndex, const BlockContext& ctx, bool beforeInput = false);
+    void finishMemberInput (size_t memberIndex, const BlockContext& ctx);
     void resetMember (size_t memberIndex);
 
     /** How many voices are sounding right now (for the editor). */
@@ -92,9 +96,10 @@ private:
         bool held = false;
         bool active = false;
         bool needsReset = false;
+        bool needsSettings = true;   // copy the master's settings before this voice next runs
         float velocity = 0.0f;
         juce::uint64 startedAt = 0;
-        int releasedBlocks = 0;
+        int releasedSamples = 0;   // how long since the key was let go
     };
 
     void beginBlock (const BlockContext& ctx);
@@ -118,6 +123,8 @@ class VoiceMemberNode : public Node
 public:
     VoiceMemberNode (std::shared_ptr<VoiceGroup> group, size_t memberIndex);
     void process (const BlockContext& ctx) override { group->processMember (index, ctx); }
+    void processBeforeInput (const BlockContext& ctx) override { group->processMember (index, ctx, true); }
+    void finishDeferredInput (const BlockContext& ctx) override { group->finishMemberInput (index, ctx); }
     void reset() override { group->resetMember (index); }
 
 private:

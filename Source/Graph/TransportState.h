@@ -4,10 +4,11 @@ namespace gallium
 {
 
 /**
-    A plain snapshot of the host's transport for the current block. Filled in
-    by GalliumAudioProcessor from juce::AudioPlayHead once per processBlock()
-    call, on the audio thread, and handed to nodes read-only via
-    BlockContext::transport.
+    A plain snapshot of the host's transport. Filled in by
+    GalliumAudioProcessor from juce::AudioPlayHead once per processBlock()
+    call, on the audio thread; GraphEngine moves ppqPosition on to the start
+    of each piece it splits the block into, and hands it to nodes read-only
+    via BlockContext::transport.
 
     Nothing here is required by the Oscillator or Audio Out nodes yet, but
     it's threaded through the whole graph now so tempo-synced nodes (LFOs,

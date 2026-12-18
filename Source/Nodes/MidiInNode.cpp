@@ -118,7 +118,8 @@ void MidiInNode::process (const BlockContext& ctx)
 
     state.processBlock (filtered);
 
-    // Keys down on any channel, for the editor's keyboard.
+    // Keys down on any channel, for the editor's keyboard (once a block is plenty).
+    if (ctx.lastPieceOfBlock)
     {
         std::bitset<128> any;
         for (auto& p : pressed)

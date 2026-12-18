@@ -20,6 +20,9 @@ void FeedbackNode::prepare (double newSampleRate, int newMaxBlockSize)
 {
     Node::prepare (newSampleRate, newMaxBlockSize);
 
+    deferredDelayed.setSize (1, juce::jmax (1, newMaxBlockSize), false, false, true);
+    deferredFeedback.setSize (1, juce::jmax (1, newMaxBlockSize), false, false, true);
+
     // Same sizing as DelayNode::prepare() -- +4 samples of margin so the
     // interpolated read (which looks one sample past the truncated read
     // position) never walks past what maxDelayMs actually needs.
@@ -45,6 +48,55 @@ void FeedbackNode::reset()
 {
     ringBuffer.clear();
     writePos = 0;
+}
+
+void FeedbackNode::processBeforeInput (const BlockContext& ctx)
+{
+    // Closing an outer feedback loop: this piece's input isn't ready yet. Read
+    // the delayed signal relative to where each sample will be written (never
+    // newer than what's already stored -- only a delay shorter than a piece,
+    // about 1.3 ms, needs that), output it, and keep it for
+    // finishDeferredInput() to write input + feedback * delayed.
+    const float* timeRaw = timeInput.resolve (ctx);
+    const float* fbRaw = feedbackInput.resolve (ctx);
+    float* out = audioOutput.buffer.getWritePointer (0);
+    float* delayed = deferredDelayed.getWritePointer (0);
+    float* fbOut = deferredFeedback.getWritePointer (0);
+    const float* ring = ringBuffer.getReadPointer (0);
+    const float maxSamplesInRing = (float) (ringSize - 4);
+
+    for (int i = 0; i < ctx.numSamples; ++i)
+    {
+        const float ms = juce::jlimit (0.0f, maxDelayMs, timeRaw[i]);
+        const float delaySamples = juce::jlimit (1.0f, maxSamplesInRing, ms * 0.001f * (float) ctx.sampleRate);
+        const float relative = juce::jmax (delaySamples, (float) i + 1.0f) - (float) i;
+
+        float readPosF = (float) writePos - relative;
+        while (readPosF < 0.0f)
+            readPosF += (float) ringSize;
+        const int truncated = (int) readPosF;
+        const float frac = readPosF - (float) truncated;
+        const int readPos0 = truncated % ringSize;
+        const int readPos1 = (readPos0 + 1) % ringSize;
+
+        delayed[i] = ring[readPos0] + frac * (ring[readPos1] - ring[readPos0]);
+        out[i] = delayed[i];
+        fbOut[i] = juce::jlimit (-maxFeedback, maxFeedback, fbRaw[i]);
+    }
+}
+
+void FeedbackNode::finishDeferredInput (const BlockContext& ctx)
+{
+    const float* in = audioInput.resolve (ctx);
+    const float* delayed = deferredDelayed.getReadPointer (0);
+    const float* fb = deferredFeedback.getReadPointer (0);
+    float* ring = ringBuffer.getWritePointer (0);
+    for (int i = 0; i < ctx.numSamples; ++i)
+    {
+        const float toWrite = in[i] + fb[i] * delayed[i];
+        ring[writePos] = std::isfinite (toWrite) ? toWrite : 0.0f;
+        writePos = (writePos + 1) % ringSize;
+    }
 }
 
 void FeedbackNode::process (const BlockContext& ctx)

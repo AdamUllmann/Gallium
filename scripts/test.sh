@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds gallium-render and runs the tests: every demo patch must load, and
-# each case in tests/audio/cases.json must still sound like its reference.
+# Builds gallium-render and runs the tests: every demo patch must load, each
+# case in tests/audio/cases.json must still sound like its reference, sound the
+# same at any block size, and survive saving and reopening unchanged.
 # See docs/TESTING.md.
 #
 # Builds into build-tests/, so your normal build/ folder isn't touched. The
@@ -30,3 +31,9 @@ PYTHON="$(command -v python3 || command -v python)"
 
 "$PYTHON" tests/audio/run.py --renderer "$RENDER" --load-check-all
 "$PYTHON" tests/audio/run.py --renderer "$RENDER" "$@"
+
+# With no arguments, also the checks that need no references.
+if [ $# -eq 0 ]; then
+    "$PYTHON" tests/audio/run.py --renderer "$RENDER" --block-sweep
+    "$PYTHON" tests/audio/run.py --renderer "$RENDER" --roundtrip
+fi

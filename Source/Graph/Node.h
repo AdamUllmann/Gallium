@@ -198,7 +198,10 @@ public:
     double getSampleRate() const noexcept { return sampleRate; }
     int getMaxBlockSize() const noexcept { return maxBlockSize; }
 
-    /** Called on the audio thread once per block, in topological order. */
+    /** Called on the audio thread once per piece of a block (see
+        GraphEngine::process(): a block is split at MIDI events and every
+        controlInterval samples), in topological order. A piece can be any
+        length from 1 sample up to controlInterval. */
     virtual void process (const BlockContext& ctx) = 0;
 
     /** Called when playback state resets (e.g. host transport relocate/loop). Optional to override. */
@@ -224,6 +227,22 @@ public:
         NodeGraph::compile() for exactly how this gets used.
     */
     virtual bool breaksCyclesAsDelay() const { return false; }
+
+    /** For a node that breaksCyclesAsDelay(): the one input a feedback loop
+        should be allowed to arrive through (a Delay's audio In). Its other
+        inputs -- a Delay's Time -- stay ordinary dependencies, so a value
+        modulating them is never a piece late. nullptr: any input may. */
+    virtual InputPort* cycleBreakingInput() noexcept { return nullptr; }
+
+    /** Used instead of process() when this node closes a feedback loop and so
+        runs before the node feeding its cycleBreakingInput() has: produce
+        this piece's output from what's already stored, without reading that
+        input. GraphEngine then calls finishDeferredInput() once the rest of
+        the graph has run and the input holds this piece's samples. Together
+        they make the loop exactly as long as the node's own delay (as long
+        as that's at least a piece long), at any host block size. */
+    virtual void processBeforeInput (const BlockContext& ctx) { process (ctx); }
+    virtual void finishDeferredInput (const BlockContext& ctx) { juce::ignoreUnused (ctx); }
 
     const juce::String id;
     const juce::String displayName;

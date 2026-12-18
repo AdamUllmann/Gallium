@@ -173,6 +173,9 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
         return;
     lastBlock = ctx.blockIndex;
 
+    for (auto& voice : voices)
+        voice.needsSettings = false;   // set again below for a voice that starts in this piece
+
     const MidiState* src = nullptr;
     if (midiSourceNode != nullptr && juce::isPositiveAndBelow (midiSourceOutput, (int) midiSourceNode->outputs.size()))
         src = midiSourceNode->outputs[(size_t) midiSourceOutput]->midiData;
@@ -183,7 +186,7 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
     {
         // No notes to follow: one voice, always on.
         if (! voices[0].active)
-            voices[0].needsReset = true;
+            voices[0].needsReset = voices[0].needsSettings = true;
         voices[0].active = true;
         voices[0].held = true;
         for (size_t v = 1; v < voices.size(); ++v)
@@ -204,15 +207,20 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
             voice.held = held.contains (voice.note);
             if (voice.held)
             {
-                voice.releasedBlocks = 0;
+                voice.releasedSamples = 0;
                 continue;
             }
 
             // Finished once no node in it is still sounding (an Envelope, or
-            // an Oscillator's own Volume envelope, releasing) -- and a
-            // couple of blocks on, so the click guard has faded it.
-            ++voice.releasedBlocks;
-            bool finished = voice.releasedBlocks > 2;
+            // an Oscillator's own Volume envelope, releasing) -- and at least
+            // 20 ms on, so the click guard has faded it. Counted in time,
+            // not blocks: blocks can be any length (MIDI splits them).
+            // Only on the control grid, so a voice with a tail still ringing
+            // (an echo inside the voice box) is cut at the same moment at any
+            // host block size.
+            const bool longEnough = voice.releasedSamples >= (int) (0.02 * ctx.sampleRate);
+            voice.releasedSamples += ctx.numSamples;
+            bool finished = longEnough && ctx.startsOnGrid;
             for (auto& m : members)
                 finished = finished && ! m.clones[v]->isStillSounding();
 
@@ -224,6 +232,11 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
         }
 
         // New keys get a voice: a free one, or the oldest (released ones first).
+        // Stealing happens only as the key goes down. A held key that lost
+        // its voice to a newer one doesn't steal it back (it takes a voice
+        // again only if one comes free): otherwise, with more keys held than
+        // voices, they'd take turns stealing from each other every piece,
+        // restarting notes over and over.
         for (const int note : held)
         {
             bool has = false;
@@ -236,6 +249,9 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
             for (auto& voice : voices)
                 if (! voice.active) { target = &voice; break; }
 
+            if (target == nullptr && ! src->wasPressed (note))
+                continue;
+
             if (target == nullptr)
                 for (auto& voice : voices)
                     if (! voice.held && (target == nullptr || voice.startedAt < target->startedAt))
@@ -247,11 +263,12 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
                         target = &voice;
 
             target->needsReset = ! target->active;
+            target->needsSettings = true;
             target->active = true;
             target->held = true;
             target->note = note;
             target->velocity = src->getVelocity();
-            target->releasedBlocks = 0;
+            target->releasedSamples = 0;
             target->startedAt = ++noteCounter;
             newestVoice = (int) (target - voices.data());
         }
@@ -286,7 +303,20 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
         playing->store (count, std::memory_order_relaxed);
 }
 
-void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx)
+void VoiceGroup::finishMemberInput (size_t memberIndex, const BlockContext& ctx)
+{
+    auto& m = members[memberIndex];
+    for (size_t v = 0; v < voices.size(); ++v)
+    {
+        if (! voices[v].active)
+            continue;
+        BlockContext voiceCtx = ctx;
+        voiceCtx.midi = &voiceMidi[v]->state;
+        m.clones[v]->finishDeferredInput (voiceCtx);
+    }
+}
+
+void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, bool beforeInput)
 {
     beginBlock (ctx);
 
@@ -304,13 +334,19 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx)
             continue;
 
         auto& clone = *m.clones[v];
-        for (size_t i = 0; i < master.inputs.size() && i < clone.inputs.size(); ++i)
-            if (! master.inputs[i]->acceptsMidi)
-                copyPortState (*master.inputs[i], *clone.inputs[i]);
+        if (ctx.firstPieceOfBlock || voices[v].needsSettings)   // edits arrive between blocks
+        {
+            for (size_t i = 0; i < master.inputs.size() && i < clone.inputs.size(); ++i)
+                if (! master.inputs[i]->acceptsMidi)
+                    copyPortState (*master.inputs[i], *clone.inputs[i]);
+        }
 
         BlockContext voiceCtx = ctx;
         voiceCtx.midi = &voiceMidi[v]->state; // "midi:..." values read this voice's note
-        clone.process (voiceCtx);
+        if (beforeInput)
+            clone.processBeforeInput (voiceCtx);
+        else
+            clone.process (voiceCtx);
 
         for (size_t k = 0; k < master.outputs.size() && k < clone.outputs.size(); ++k)
         {
@@ -336,8 +372,8 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx)
 
     // The cable meters (GraphEngine meters the nodes it runs, and this
     // member's own outputs aren't on one of those).
-    const auto nowMs = juce::Time::getMillisecondCounter();
-    const auto decay = (float) std::exp (-(double) n / (ctx.sampleRate * 0.15));
+    const auto nowMs = ctx.meterTimeMs;
+    const auto decay = ctx.meterDecay;
     for (auto& out : master.outputs)
     {
         if (out->buffer.getNumSamples() < n)

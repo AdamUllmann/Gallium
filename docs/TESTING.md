@@ -1,8 +1,10 @@
 # Testing
 
 Gallium has two developer tools: `gallium-render`, which plays a patch offline
-into a WAV file, and audio regression tests built on it, which notice when a
-change to the code changes how the demo patches sound.
+into a WAV file, and the tests built on it, which notice when a change to the
+code changes how the demo patches sound, makes the sound depend on the DAW's
+buffer size, or breaks saving and reopening a project. CI also runs
+[pluginval](https://github.com/Tracktion/pluginval) on the built plugin.
 
 Both are developer tools, not part of the plugin. Their options, the
 fingerprint format and the test cases can change whenever that helps; nothing
@@ -19,9 +21,18 @@ scripts\test.bat
 ```
 
 This builds `gallium-render` into `build-tests/` (your `build/` folder is left
-alone), checks that every patch in `demos/` loads, then renders each test case
-and compares it with its reference. The first run takes a few minutes; after
-that, a run takes a few seconds plus whatever needs recompiling.
+alone), then:
+
+1. checks that every patch in `demos/` loads;
+2. renders each test case and compares it with its reference;
+3. renders each case at block sizes 32, 100 and 1024 and checks it sounds
+   the same as at 512 (`--block-sweep`, below);
+4. saves and reopens each case and checks nothing changed (`--roundtrip`,
+   below).
+
+The first run takes a few minutes; after that, a run takes under a minute
+plus whatever needs recompiling. Passing any arguments runs only 1 and 2,
+with those arguments.
 
 ```
 Rendering 12 cases with .../gallium-render
@@ -38,6 +49,8 @@ Arguments go to `tests/audio/run.py`:
 | `--keep-audio DIR` | also write each case's WAV to DIR, to listen to |
 | `--update` | store this render as the new reference |
 | `--block N` | render in blocks of N samples instead of 512 |
+| `--block-sweep` | only check each case sounds the same at several block sizes |
+| `--roundtrip` | only check saving and reopening each case changes nothing |
 | `--list` | list the cases |
 
 The tests are also registered with CTest, for a build configured with
@@ -93,6 +106,53 @@ clock, but the tests pass `--seed 1`, which makes its noise the same on every
 run (the plugin itself is unaffected). Every test renders at 48 kHz in
 512-sample blocks.
 
+## The same sound at any buffer size
+
+A DAW calls the plugin with blocks of whatever size the user's buffer
+setting gives, and some vary it from call to call. The engine splits every
+block at each MIDI event and at every 64 samples of a fixed grid (see
+"Pieces" in `docs/NOTES_BY_CLAUDE.md`), so notes start on the exact sample
+they were sent on and the output doesn't depend on where blocks begin.
+`--block-sweep` checks it: each case at block sizes 32, 100 and 1024 must
+match its render at 512. (Block sizes that are a multiple of 64 match
+bit for bit; others match to within float rounding, about -100 dB.)
+
+If this fails after a change, the change made something happen once per
+`process()` call that changes the sound -- reading an input's first sample
+for the whole call, say, or advancing a counter by calls rather than
+samples. Read per sample, or only act when `BlockContext::startsOnGrid` is
+true.
+
+## Saving and reopening
+
+`--roundtrip` checks the plugin state the way a DAW uses it. For each case
+`gallium-render --roundtrip`:
+
+1. loads the patch and moves every macro's host parameter to a new value,
+   as automation would;
+2. plays the input and saves the plugin state;
+3. loads that state into a fresh instance and plays the same input again.
+
+The two renders must be identical, sample for sample, and saving the
+reopened instance must give back exactly the state it was loaded from. A
+failure means something that affects the sound isn't saved or isn't
+restored.
+
+## pluginval
+
+[pluginval](https://github.com/Tracktion/pluginval) loads the built VST3
+the way a host does and puts it through what hosts
+do: many sample rates and block sizes, parameter changes from several
+threads, saving and restoring state, bypass, and so on. CI runs it at the
+strictest level (10) on all three platforms, three times in a random order
+(some problems only show up after another test has run), without the editor
+tests. To run it yourself, download it from its releases page and:
+
+```sh
+pluginval --strictness-level 10 --skip-gui-tests --repeat 3 --randomise \
+          --validate build/Gallium_artefacts/Release/VST3/Gallium.vst3
+```
+
 ## Adding a case
 
 Add an entry to `cases` in `tests/audio/cases.json`:
@@ -106,6 +166,7 @@ Add an entry to `cases` in `tests/audio/cases.json`:
 - `input`: `"loop"` (saw-chord bursts, noise hits and a kick) or `"voice"`
   (a buzz whose vowel moves), fed to the patch's audio input, for effects.
 - `seconds`, `bpm`, `sampleRate`, `tolerance`: override the defaults.
+- `comment`: what the case is for (not read by the tests).
 
 Then run `./scripts/test.sh --case my-patch --update`, listen with
 `--keep-audio`, and commit the new reference. Good cases are short and aim at
@@ -138,7 +199,8 @@ faster than real time a patch ran.
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull
 request, on Linux, macOS and Windows: it builds the plugin and
-`gallium-render`, then runs the tests. Each run's built plugins are attached
+`gallium-render`, runs all four checks above, then runs pluginval on the
+built plugin. Each run's built plugins are attached
 to it under **Artifacts**, and so is the rendered audio when the audio tests
 fail.
 

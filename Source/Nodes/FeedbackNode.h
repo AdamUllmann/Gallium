@@ -18,8 +18,7 @@ namespace gallium
     wiring the raw delayed output straight back in unattenuated, produces
     a unity-or-greater-gain feedback loop with nothing to make it decay --
     it just accumulates, without bound, for as long as anything keeps
-    playing through it, one full step *per host block* rather than per
-    delay repeat (Node::breaksCyclesAsDelay() lets a hand-wired loop
+    playing through it, one step per delay repeat (Node::breaksCyclesAsDelay() lets a hand-wired loop
     compile, but says nothing about whether the loop it compiles is
     actually stable). Feedback here is clamped to [-maxFeedback,
     maxFeedback] in process() regardless of what drives it -- a constant,
@@ -72,6 +71,9 @@ public:
     // relaxation NodeGraph::compile() already gives DelayNode for exactly
     // that case.
     bool breaksCyclesAsDelay() const override { return true; }
+    InputPort* cycleBreakingInput() noexcept override { return &audioInput; }
+    void processBeforeInput (const BlockContext& ctx) override;
+    void finishDeferredInput (const BlockContext& ctx) override;
 
     InputPort& audioInput;
     InputPort& timeInput;
@@ -86,6 +88,10 @@ public:
     static constexpr float maxFeedback = 0.98f;
 
 private:
+    // processBeforeInput(): each sample's delayed value and feedback amount,
+    // kept for finishDeferredInput() to write input + feedback * delayed.
+    juce::AudioBuffer<float> deferredDelayed, deferredFeedback;
+
     juce::AudioBuffer<float> ringBuffer;
     int ringSize = 0;
     int writePos = 0;
