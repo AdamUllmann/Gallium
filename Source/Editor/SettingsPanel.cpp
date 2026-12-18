@@ -1,5 +1,6 @@
 #include "SettingsPanel.h"
 #include "Skin.h"
+#include "AppInfo.h"
 #include "../Graph/PatchLibrary.h"
 
 namespace gallium::editor
@@ -472,6 +473,109 @@ private:
 
     Row patchesRow, skinsRow, settingsRow;
 };
+
+//==============================================================================
+/** Which Gallium this is, where to find out more, and how to report a bug. */
+class AboutPage : public SettingsPanel::Page
+{
+public:
+    explicit AboutPage (SettingsPanel& p) : Page (p, "About")
+    {
+        nameLabel.setText ("Gallium " + app::version(), juce::dontSendNotification);
+        nameLabel.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
+        addAndMakeVisible (nameLabel);
+
+        for (auto* l : { &runningLabel, &byLabel, &noticesLabel })
+        {
+            l->setFont (juce::Font (juce::FontOptions (12.5f)));
+            l->getProperties().set ("skinColour", "textDim");
+            addAndMakeVisible (*l);
+        }
+        byLabel.setText ("Made by Adam Ullmann", juce::dontSendNotification);
+        noticesLabel.setText ("Built with JUCE. The licenses of the software Gallium includes are in the "
+                              "Licenses folder that came with it.", juce::dontSendNotification);
+        noticesLabel.setJustificationType (juce::Justification::topLeft);
+
+        copyButton.setTooltip ("Copy which Gallium this is and what it's running in, for a bug report");
+        copyButton.onClick = [this]
+        {
+            juce::SystemClipboard::copyTextToClipboard (app::versionInfo());
+            copyButton.setButtonText ("Copied");
+            juce::Timer::callAfterDelay (1500, [safe = juce::Component::SafePointer<AboutPage> (this)]
+            {
+                if (safe != nullptr)
+                    safe->copyButton.setButtonText (copyText);
+            });
+        };
+        addAndMakeVisible (copyButton);
+
+        link (manualLink, "Manual", app::manual());
+        link (changesLink, "What's new", app::changelog());
+        link (updateLink, "Check for a newer version", app::latestRelease());
+        link (bugLink, "Report a bug", app::newIssue());
+        link (koFiLink, "Support Gallium on Ko-fi", juce::URL (app::koFi));
+        link (licenceLink, "License", app::licence());
+    }
+
+    void refresh() override
+    {
+        runningLabel.setText (app::runningAs() + juce::String (juce::CharPointer_UTF8 ("  \xc2\xb7  ")) + app::system(),
+                              juce::dontSendNotification);
+
+        const auto colour = skin::get().colours.accent;
+        for (auto* l : links())
+            l->setColour (juce::HyperlinkButton::textColourId, colour);
+    }
+
+    int layout (bool apply) override
+    {
+        Rows rows { *this, apply };
+        auto place = [&] (juce::Component& c, int height, int width = 0)
+        {
+            const auto r = rows.row (height);
+            if (apply)
+                c.setBounds (width > 0 ? r.withWidth (width) : r);
+        };
+
+        place (nameLabel, 26);
+        rows.y -= rowGap - 2;
+        place (runningLabel, 18);
+        rows.y -= rowGap - 2;
+        place (byLabel, 18);
+        rows.gap (4);
+        place (copyButton, 26, 160);
+        rows.gap (8);
+        for (auto* l : links())
+            if (l != &licenceLink)
+                place (*l, 20, 260);
+        rows.gap (8);
+        place (licenceLink, 20, 260);
+        rows.y -= rowGap - 2;
+        place (noticesLabel, 34);
+        return rows.y;
+    }
+
+private:
+    static inline const juce::String copyText { "Copy version info" };
+
+    void link (juce::HyperlinkButton& l, const juce::String& text, const juce::URL& url)
+    {
+        l.setButtonText (text);
+        l.setURL (url);
+        l.setTooltip (url.toString (false));
+        l.setFont (juce::Font (juce::FontOptions (13.5f)), false, juce::Justification::centredLeft);
+        addAndMakeVisible (l);
+    }
+
+    std::array<juce::HyperlinkButton*, 6> links()
+    {
+        return { &manualLink, &changesLink, &updateLink, &bugLink, &koFiLink, &licenceLink };
+    }
+
+    juce::Label nameLabel, runningLabel, byLabel, noticesLabel;
+    juce::TextButton copyButton { copyText };
+    juce::HyperlinkButton manualLink, changesLink, updateLink, bugLink, koFiLink, licenceLink;
+};
 } // namespace
 
 //==============================================================================
@@ -503,6 +607,7 @@ SettingsPanel::SettingsPanel()
     pages.push_back (std::make_unique<NavigationPage> (*this));
     pages.push_back (std::make_unique<EditingPage> (*this));
     pages.push_back (std::make_unique<FilesPage> (*this));
+    pages.push_back (std::make_unique<AboutPage> (*this));
 
     viewport.setScrollBarsShown (true, false);
     addAndMakeVisible (viewport);

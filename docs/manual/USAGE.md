@@ -657,7 +657,8 @@ and the others stay as they were. Then, from the **Save** menu:
 ## Settings
 
 Click **Settings** at the top right. The settings are grouped into tabs
-down the left: **Appearance**, **Navigation**, **Editing** and **Files**.
+down the left: **Appearance**, **Navigation**, **Editing**, **Files** and
+**About**.
 Changes apply as you make them and are kept for every project and every
 instance of Gallium on your computer. **Reset** at the bottom puts the
 open tab's settings back to their defaults (Appearance keeps your skin).
@@ -699,6 +700,12 @@ each:
 | Your patches | `Documents/Gallium/Patches` |
 | Your skins | `Documents/Gallium/Skins` |
 | Settings | `Gallium.settings`, in `%APPDATA%\Gallium` on Windows, `~/Library/Application Support/Gallium` on macOS, and `~/.config/Gallium` on Linux |
+
+**About** shows which version of Gallium you have and what it's running
+in (VST3 in your DAW, say, or the standalone app). **Copy version info**
+copies that, for a bug report. Below are links to this manual, what's new,
+the latest version, reporting a bug (with your version filled in), Gallium's
+Ko-fi page, and the license.
 
 ## Skins
 
