@@ -1,0 +1,26 @@
+Installing Gallium on Windows
+=============================
+
+Gallium is the instrument (play it with MIDI). Gallium FX is the same thing
+as an audio effect (put it on a track to process its sound). Install either
+or both.
+
+1. Right-click the downloaded zip and choose "Extract All".
+
+2. Open File Explorer, paste  C:\Program Files\Common Files\VST3  into the
+   address bar and press Enter. Copy Gallium.vst3 and Gallium FX.vst3 into
+   it. Windows asks for administrator permission: click Continue.
+
+3. Restart your DAW. If Gallium doesn't show up, rescan plugins in its
+   settings.
+
+To use Gallium without a DAW, run Gallium.exe. If Windows says "Windows
+protected your PC", click "More info", then "Run anyway" (it says this
+about any app that isn't signed).
+
+Runs on 64-bit Windows 10 or newer.
+
+Gallium is free to use for any music or sound work, including commercial
+work. It may not be redistributed: point people to
+https://github.com/AdamUllmann/Gallium/releases instead. Full terms are in
+LICENSE.txt.

@@ -1,0 +1,145 @@
+# Builds the downloads for a release and makes a draft GitHub Release with
+# them (docs/RELEASING.md).
+#
+# - Pushing a tag v<version> (matching project(... VERSION) in
+#   CMakeLists.txt) builds Windows, macOS and Linux downloads, each with the
+#   instrument, the effect (Gallium FX), the standalone app and install
+#   steps, and makes a draft release with them and that version's section
+#   of CHANGELOG.md. Check it on the Releases page and press Publish.
+# - Running it by hand (Actions -> Release -> Run workflow) builds the same
+#   downloads and attaches them to the run, without making a release: a
+#   dry run.
+#
+# The macOS download is universal (Apple Silicon and Intel) but not signed
+# with an Apple developer ID; packaging/INSTALL-macOS.txt says how to allow
+# it. The Linux one is built on Ubuntu 22.04 (in a container), so it runs
+# on systems with glibc 2.35 or newer rather than only the newest.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # Runner images are retired every year or two; when a job says its
+      # configuration "is not supported", move it to a current label from
+      # https://github.com/actions/runner-images (and see ci.yml).
+      matrix:
+        include:
+          - { name: Windows, os: windows-2022, generator: "-A x64" }
+          - { name: macOS,   os: macos-15,     generator: "-G Ninja", extra: '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"' }
+          - { name: Linux,   os: ubuntu-24.04, generator: "-G Ninja", container: "ubuntu:22.04" }
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build git ca-certificates \
+            libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxext-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
+
+      - name: Install Ninja
+        if: runner.os == 'macOS'
+        run: command -v ninja || brew install ninja
+
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^project(Gallium VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version $version"
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match the version in CMakeLists.txt ($version). Tag v$version, or change the version first (docs/RELEASING.md)."
+            exit 1
+          fi
+
+      - name: Build the instrument
+        run: |
+          cmake -B build ${{ matrix.generator }} ${{ matrix.extra }} -DCMAKE_BUILD_TYPE=Release \
+            -DGALLIUM_BUILD_AS_INSTRUMENT=ON -DFETCHCONTENT_BASE_DIR="$GITHUB_WORKSPACE/.deps"
+          cmake --build build --config Release --parallel
+
+      - name: Build the effect
+        run: |
+          cmake -B build-fx ${{ matrix.generator }} ${{ matrix.extra }} -DCMAKE_BUILD_TYPE=Release \
+            -DGALLIUM_BUILD_AS_INSTRUMENT=OFF -DFETCHCONTENT_BASE_DIR="$GITHUB_WORKSPACE/.deps"
+          cmake --build build-fx --config Release --parallel
+
+      - name: Package
+        run: bash scripts/package-release.sh "${{ steps.version.outputs.version }}" build build-fx dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Release notes
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          python3 - "$version" > notes.md <<'EOF'
+          import sys
+          version = sys.argv[1]
+          section, inside = [], False
+          for line in open("CHANGELOG.md", encoding="utf-8"):
+              if line.startswith("## "):
+                  if inside:
+                      break
+                  inside = line[3:].split()[0].lstrip("v") == version
+                  continue
+              if inside:
+                  section.append(line)
+          notes = "".join(section).strip()
+          if not notes:
+              sys.exit(f"CHANGELOG.md has no '## {version}' section; add one (docs/RELEASING.md)")
+          print(notes)
+          print()
+          print("**Installing:** download the file for your system and follow INSTALL.txt inside. "
+                "The Mac download isn't signed by an Apple developer, so step 1 of INSTALL.txt "
+                "unblocks it.")
+          EOF
+          cat notes.md
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Gallium ${GITHUB_REF_NAME#v}" --notes-file notes.md

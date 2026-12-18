@@ -1,0 +1,48 @@
+Gallium
+Copyright (c) 2026 Adam Ullmann. All rights reserved.
+
+Gallium is not open-source software. These terms cover its source code and
+the builds Adam Ullmann publishes.
+
+1. Using Gallium
+
+   The official builds of Gallium, downloaded from its Releases page
+   (https://github.com/AdamUllmann/Gallium/releases), may be installed and
+   used free of charge, on any number of computers, for any purpose,
+   including commercial music, sound design and media production.
+
+   You may not sell, rent, sublicense or redistribute the builds (link to
+   the Releases page instead), or modify them.
+
+2. What you make
+
+   Sounds, music, recordings and patches you make with Gallium, including
+   ones started from the patches that come with it, are yours, to use and
+   share however you like.
+
+3. The source code
+
+   The source code is published so it can be read. No licence is granted to
+   copy, modify, build, distribute or make derivative works of it, beyond
+   what GitHub's Terms of Service allow for viewing and forking public
+   repositories on GitHub.
+
+4. Third-party software
+
+   Gallium is built with JUCE, used under the JUCE 8 licence, and includes
+   other software under its own licences. Their notices come with each
+   download, in Licenses/THIRD-PARTY-NOTICES.txt.
+
+5. No warranty
+
+   Gallium is provided "as is", without warranty of any kind, express or
+   implied, including the warranties of merchantability, fitness for a
+   particular purpose and non-infringement. In no event shall the author be
+   liable for any claim, damages or other liability, whether in an action
+   of contract, tort or otherwise, arising from, out of or in connection
+   with Gallium or its use.
+
+6. Future versions
+
+   Later versions may come with different terms. A version you have already
+   downloaded stays under the terms that came with it.

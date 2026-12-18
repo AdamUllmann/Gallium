@@ -1,0 +1,24 @@
+Installing Gallium on Linux
+===========================
+
+Gallium is the instrument (play it with MIDI). Gallium FX is the same thing
+as an audio effect (put it on a track to process its sound). Install either
+or both.
+
+1. In a terminal, in the unpacked folder:
+
+   mkdir -p ~/.vst3 && cp -r Gallium.vst3 "Gallium FX.vst3" ~/.vst3/
+
+2. Restart your DAW. If Gallium doesn't show up, rescan plugins in its
+   settings.
+
+To use Gallium without a DAW, run ./Gallium
+
+Needs a 64-bit (x86_64) system with glibc 2.35 or newer (Ubuntu 22.04,
+Debian 12, Fedora 36 or later), and ALSA, FreeType and Fontconfig, which
+desktop systems have installed already.
+
+Gallium is free to use for any music or sound work, including commercial
+work. It may not be redistributed: point people to
+https://github.com/AdamUllmann/Gallium/releases instead. Full terms are in
+LICENSE.txt.

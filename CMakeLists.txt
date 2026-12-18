@@ -1,10 +1,20 @@
 cmake_minimum_required(VERSION 3.22)
 
+# macOS: the oldest version the built plugin runs on (has to be set before
+# project()). Raise it if Gallium ever needs something newer; CI builds with
+# it, so using something newer than this fails there first.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest macOS version Gallium runs on")
+
+# The version hosts are shown; a release is tagged v<this> (docs/RELEASING.md).
 project(Gallium VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Windows: build the C++ runtime into the plugin, so it runs without
+# Microsoft's Visual C++ Redistributable being installed.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # -----------------------------------------------------------------------------
 # JUCE is fetched automatically at configure time -- nobody has to install an

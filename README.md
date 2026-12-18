@@ -20,7 +20,17 @@ play them with MIDI and automate them from your DAW.
 
 **[How to use Gallium →](docs/USAGE.md)**
 
-## Dependencies
+## Download
+
+Get the latest version for Windows, macOS or Linux from the
+**[Releases page](https://github.com/AdamUllmann/Gallium/releases)**, and
+follow `INSTALL.txt` inside. Each download has the instrument (Gallium), the
+effect (Gallium FX) and a standalone app. See the [changelog](CHANGELOG.md)
+for what's new.
+
+## Building from source
+
+### Dependencies
 
 | Platform | You need |
 |---|---|
@@ -32,7 +42,7 @@ play them with MIDI and automate them from your DAW.
 [JUCE](https://juce.com/) 8.0.15 is downloaded automatically the first time you build.
 The default skin uses the [Inter](https://rsms.me/inter/) typeface (SIL Open Font License), included in `Resources/Fonts`.
 
-## Installation
+### Building
 
 **1. Build**
 
@@ -71,9 +81,17 @@ To try Gallium without a DAW, run the app in `Standalone/`.
 | `-DGALLIUM_COPY_PLUGIN_AFTER_BUILD=ON` | Copies the plugin into the system folder after each build. On Windows this needs an administrator terminal. |
 | `-DGALLIUM_BUILD_TOOLS=ON` | Also builds `gallium-render` (plays a patch offline into a WAV file) and the audio tests. See [Testing](docs/TESTING.md). |
 
+## License
+
+Gallium is free to download and use for any music or sound work, including
+commercial work, but it isn't open source: the code is published to be read,
+and all rights are reserved. See [LICENSE](LICENSE). For that reason, pull
+requests can't be accepted; bug reports and ideas are welcome as issues.
+
 ## More
 
 - [How to use Gallium](docs/USAGE.md) — every feature, step by step.
 - [Skins](docs/SKINS.md) — making, sharing and installing skins, and every setting a skin can change.
 - [Testing](docs/TESTING.md) — `scripts/test.sh` / `scripts\test.bat`, offline rendering, and the audio regression tests that run in CI.
+- [Releasing](docs/RELEASING.md) — making a release, and what's in the downloads.
 - [Development notes](docs/NOTES_BY_CLAUDE.md) — how the code works internally.
