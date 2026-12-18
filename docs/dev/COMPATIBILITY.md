@@ -39,12 +39,16 @@ remove a bus or a layout that's supported now. Adding buses is possible, but
 try it in several hosts first; some remember a plugin's bus layout in their
 projects.
 
-**Where user files live.** Changing these would leave people's files behind:
+**Where user files live.** People can choose other folders for their
+patches, skins and backups (Settings > Files, saved as `patchesFolder`,
+`skinsFolder` and `backupsFolder`), but these defaults are where
+everyone else's files are; changing them would leave those behind:
 
 | What | Where |
 |---|---|
 | Patches | `Documents/Gallium/Patches` |
 | Skins | `Documents/Gallium/Skins` |
+| Backups | `Documents/Gallium/Autosave` |
 | Settings | `%APPDATA%\Gallium` (Windows), `~/Library/Application Support/Gallium` (macOS), `~/.config/Gallium` (Linux) |
 
 ## Saved files

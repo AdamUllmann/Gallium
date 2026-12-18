@@ -27,7 +27,8 @@ public:
     ConfirmationOverlay();
 
     void show (const juce::String& title, const juce::String& message,
-               const juce::String& confirmButtonText, std::function<void (bool confirmed)> onResult);
+               const juce::String& confirmButtonText, std::function<void (bool confirmed)> onResult,
+               const juce::String& cancelButtonText = "Cancel");
 
     /** Same internals as show(), but with only one button (no Cancel) --
         for a pure informational message (a load/save failure, say)

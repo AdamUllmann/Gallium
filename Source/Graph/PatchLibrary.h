@@ -40,6 +40,13 @@ std::vector<Patch> demos();
 /** Documents/Gallium/Patches, made if it isn't there. */
 juce::File userFolder();
 
+/** Documents/Gallium/Patches: userFolder() unless another was chosen (Settings > Files). */
+juce::File defaultUserFolder();
+
+/** Makes userFolder() `folder` (created if missing); a default File goes back to defaultUserFolder().
+    Set by the settings (Editor/Settings.cpp), which this code doesn't otherwise know about. */
+void setUserFolder (const juce::File& folder);
+
 /** The patches in userFolder(), alphabetically. */
 std::vector<Patch> userPatches();
 

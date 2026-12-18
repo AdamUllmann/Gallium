@@ -696,9 +696,13 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | **Show the graph explorer when Gallium opens** | On | Whether the explorer starts open. **Graphs** still shows or hides it. |
 
 **Files** shows where Gallium keeps your files, with a button to open
-each:
+each. **Change…** keeps your patches, skins or backups in another folder
+instead (one that's synced or backed up, say) or goes back to the
+default. Gallium then offers to move what's in the old folder across;
+if you leave them, they stay where they are, and Gallium won't list
+them.
 
-| What | Where |
+| What | Where, unless you change it |
 |---|---|
 | Your patches | `Documents/Gallium/Patches` |
 | Your skins | `Documents/Gallium/Skins` |

@@ -47,10 +47,29 @@ std::vector<Patch> demos()
     return list;
 }
 
+namespace
+{
+    juce::File& chosenFolder()
+    {
+        static juce::File folder;
+        return folder;
+    }
+}
+
+juce::File defaultUserFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+               .getChildFile ("Gallium").getChildFile ("Patches");
+}
+
+void setUserFolder (const juce::File& folder)
+{
+    chosenFolder() = folder;
+}
+
 juce::File userFolder()
 {
-    auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                      .getChildFile ("Gallium").getChildFile ("Patches");
+    auto folder = chosenFolder() != juce::File() ? chosenFolder() : defaultUserFolder();
     folder.createDirectory();
     return folder;
 }

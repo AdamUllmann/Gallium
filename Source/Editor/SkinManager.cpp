@@ -84,10 +84,7 @@ SkinManager::~SkinManager()
 
 juce::File SkinManager::getSkinsFolder() const
 {
-    auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                      .getChildFile ("Gallium").getChildFile ("Skins");
-    folder.createDirectory();
-    return folder;
+    return settings::folder (settings->get(), settings::Folder::skins);
 }
 
 juce::File SkinManager::getActiveFile() const

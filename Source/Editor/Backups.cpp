@@ -1,4 +1,5 @@
 #include "Backups.h"
+#include "Settings.h"
 
 namespace gallium::editor::backups
 {
@@ -25,10 +26,8 @@ namespace
 
 juce::File folder()
 {
-    auto f = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                 .getChildFile ("Gallium").getChildFile ("Autosave");
-    f.createDirectory();
-    return f;
+    const juce::SharedResourcePointer<settings::SettingsManager> manager;
+    return settings::folder (manager->get(), settings::Folder::backups);
 }
 
 juce::File write (const juce::String& projectName, const juce::String& projectText)

@@ -34,11 +34,13 @@ ConfirmationOverlay::ConfirmationOverlay()
 }
 
 void ConfirmationOverlay::show (const juce::String& title, const juce::String& message,
-                                 const juce::String& confirmButtonText, std::function<void (bool)> onResult)
+                                 const juce::String& confirmButtonText, std::function<void (bool)> onResult,
+                                 const juce::String& cancelButtonText)
 {
     titleLabel.setText (title, juce::dontSendNotification);
     messageLabel.setText (message, juce::dontSendNotification);
     confirmButton.setButtonText (confirmButtonText);
+    cancelButton.setButtonText (cancelButtonText);
     callback = std::move (onResult);
 
     // Explicit, not assumed -- this same overlay instance might have
@@ -76,6 +78,7 @@ void ConfirmationOverlay::showTextPrompt (const juce::String& title, const juce:
     titleLabel.setText (title, juce::dontSendNotification);
     messageLabel.setText (message, juce::dontSendNotification);
     confirmButton.setButtonText (confirmButtonText);
+    cancelButton.setButtonText ("Cancel");
     cancelButton.setVisible (true);
 
     textField.setText (initialText, juce::dontSendNotification);

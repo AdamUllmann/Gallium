@@ -17,7 +17,7 @@ namespace gallium::editor::backups
     newest 200.
 */
 
-/** Documents/Gallium/Autosave. */
+/** Documents/Gallium/Autosave, or the folder chosen instead (Settings > Files). */
 juce::File folder();
 
 /** Writes `projectText` as a new backup named after the project, and

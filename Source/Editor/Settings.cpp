@@ -1,5 +1,6 @@
 #include "Settings.h"
 #include "Backups.h"
+#include "../Graph/PatchLibrary.h"
 
 namespace gallium::settings
 {
@@ -38,6 +39,45 @@ int nearestBackupInterval (int minutes)
         if (std::abs (m - minutes) < std::abs (best - minutes))
             best = m;
     return best;
+}
+
+juce::File defaultFolder (Folder which)
+{
+    if (which == Folder::patches)
+        return patches::defaultUserFolder();
+
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+               .getChildFile ("Gallium").getChildFile (which == Folder::skins ? "Skins" : "Autosave");
+}
+
+juce::String& chosenFolder (Settings& s, Folder which)
+{
+    switch (which)
+    {
+        case Folder::skins:   return s.skinsFolder;
+        case Folder::backups: return s.backupsFolder;
+        case Folder::patches: break;
+    }
+    return s.patchesFolder;
+}
+
+const juce::String& chosenFolder (const Settings& s, Folder which)
+{
+    switch (which)
+    {
+        case Folder::skins:   return s.skinsFolder;
+        case Folder::backups: return s.backupsFolder;
+        case Folder::patches: break;
+    }
+    return s.patchesFolder;
+}
+
+juce::File folder (const Settings& s, Folder which)
+{
+    const auto& chosen = chosenFolder (s, which);
+    auto f = juce::File::isAbsolutePath (chosen) ? juce::File (chosen) : defaultFolder (which);
+    f.createDirectory();
+    return f;
 }
 
 juce::StringArray zoomCurveNames()    { return { "Ease out", "Linear", "Ease in and out" }; }
@@ -95,6 +135,17 @@ void SettingsManager::load()
     current.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, f.getDoubleValue ("cableThickness", d.cableThickness));
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
     current.showExplorer   = f.getBoolValue ("showExplorer", d.showExplorer);
+    current.patchesFolder  = f.getValue ("patchesFolder", d.patchesFolder);
+    current.skinsFolder    = f.getValue ("skinsFolder", d.skinsFolder);
+    current.backupsFolder  = f.getValue ("backupsFolder", d.backupsFolder);
+    applyFolders();
+}
+
+void SettingsManager::applyFolders()
+{
+    // The patch library is below the editor and doesn't read settings: tell it.
+    patches::setUserFolder (juce::File::isAbsolutePath (current.patchesFolder) ? juce::File (current.patchesFolder)
+                                                                               : juce::File());
 }
 
 void SettingsManager::save()
@@ -116,6 +167,9 @@ void SettingsManager::save()
     f.setValue ("cableThickness", current.cableThickness);
     f.setValue ("confirmDeletes", current.confirmDeletes);
     f.setValue ("showExplorer", current.showExplorer);
+    f.setValue ("patchesFolder", current.patchesFolder);
+    f.setValue ("skinsFolder", current.skinsFolder);
+    f.setValue ("backupsFolder", current.backupsFolder);
     // Written to disk a moment later by PropertiesFile itself (and on
     // exit), so dragging a slider doesn't rewrite the file on every move.
 }
@@ -130,6 +184,7 @@ void SettingsManager::update (const std::function<void (Settings&)>& edit)
     next.zoomSmoothness = juce::jlimit (0.0, 1.0, next.zoomSmoothness);
     next.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, next.cableThickness);
     current = next;
+    applyFolders();
     save();
     sendChangeMessage();
 }

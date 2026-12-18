@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "Settings.h"
 #include "SkinManager.h"
+#include "ConfirmationOverlay.h"
 
 namespace gallium::editor
 {
@@ -69,6 +70,9 @@ private:
     juce::Viewport viewport;
     std::vector<std::unique_ptr<Page>> pages;
     int currentTab = 0, hoveredTab = -1;
+
+    // Questions a tab asks (moving files to a new folder), over the panel.
+    ConfirmationOverlay confirm;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SettingsPanel)
 };

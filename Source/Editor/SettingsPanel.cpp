@@ -2,6 +2,7 @@
 #include "Skin.h"
 #include "AppInfo.h"
 #include "Backups.h"
+#include "MenuPlacement.h"
 #include "../Graph/PatchLibrary.h"
 
 namespace gallium::editor
@@ -70,6 +71,7 @@ public:
 
 protected:
     settings::SettingsManager& settingsManager() { return *owner.settings; }
+    ConfirmationOverlay& confirmation() { return owner.confirm; }
     skin::SkinManager& skinManager() { return *owner.skins; }
     const settings::Settings& current() { return owner.settings->get(); }
 
@@ -492,81 +494,200 @@ private:
 };
 
 //==============================================================================
-/** Where Gallium keeps your files, each with a button to open it. */
+/**
+    Where Gallium keeps your files, each with a button to open it -- and,
+    for the folders, to choose another. Changing a folder offers to move
+    what's in the old one across, so nothing seems to vanish.
+*/
 class FilesPage : public SettingsPanel::Page
 {
 public:
     explicit FilesPage (SettingsPanel& p) : Page (p, "Files")
     {
-        add (patchesRow, "Your patches", "Open folder", "Open the folder Save and the patch browser use",
-             [] { return patches::userFolder(); }, false);
-        add (skinsRow, "Your skins", "Open folder", "Open the folder your skins are kept in",
-             [this] { return skinManager().getSkinsFolder(); }, false);
-        add (backupsRow, "Backups", "Open folder", "Open the folder your patches are backed up to (Editing > Back up your work)",
-             [] { return backups::folder(); }, false);
-        add (settingsRow, "Settings", "Show file", "Show the file these settings are saved in",
-             [this] { return settingsManager().getFile(); }, true);
+        addFolder (patchesRow, "Your patches", settings::Folder::patches, "patches",
+                   "Open the folder Save and the patch browser use");
+        addFolder (skinsRow, "Your skins", settings::Folder::skins, "skins",
+                   "Open the folder your skins are kept in");
+        addFolder (backupsRow, "Backups", settings::Folder::backups, "backups",
+                   "Open the folder your patches are backed up to (Editing > Back up your work)");
+
+        settingsRow.title.setText ("Settings", juce::dontSendNotification);
+        styleRow (settingsRow);
+        settingsRow.openButton.setButtonText ("Show file");
+        settingsRow.openButton.setTooltip ("Show the file these settings are saved in");
+        settingsRow.openButton.onClick = [this] { settingsManager().getFile().revealToUser(); };
     }
 
     void refresh() override
     {
-        for (auto* r : { &patchesRow, &skinsRow, &backupsRow, &settingsRow })
+        for (auto* r : rows())
         {
-            const auto file = r->location();
-            r->path.setText (displayPath (file), juce::dontSendNotification);
-            r->path.setTooltip (file.getFullPathName());
+            const auto file = r == &settingsRow ? settingsManager().getFile() : settings::folder (current(), r->which);
+            const bool chosen = r != &settingsRow && settings::chosenFolder (current(), r->which).isNotEmpty();
+            const bool missing = r != &settingsRow && ! file.isDirectory();
+            r->path.setText (displayPath (file) + (missing ? "  (can't be reached)" : ""), juce::dontSendNotification);
+            r->path.setTooltip (file.getFullPathName() + (chosen ? "" : " (the default)"));
         }
     }
 
     int layout (bool apply) override
     {
-        Rows rows { *this, apply };
-        for (auto* r : { &patchesRow, &skinsRow, &backupsRow, &settingsRow })
+        Rows rows_ { *this, apply };
+        for (auto* r : rows())
         {
-            auto area = rows.row (40);
+            auto area = rows_.row (40);
             if (apply)
             {
-                r->button.setBounds (area.removeFromRight (110).withSizeKeepingCentre (110, 24));
-                area.removeFromRight (12);
+                auto buttons = area.removeFromRight (196);
+                if (r == &settingsRow)
+                {
+                    r->openButton.setBounds (buttons.removeFromRight (100).withSizeKeepingCentre (100, 24));
+                }
+                else
+                {
+                    r->changeButton.setBounds (buttons.removeFromRight (90).withSizeKeepingCentre (90, 24));
+                    buttons.removeFromRight (6);
+                    r->openButton.setBounds (buttons.removeFromRight (100).withSizeKeepingCentre (100, 24));
+                }
+                area.removeFromRight (10);
                 r->title.setBounds (area.removeFromTop (20));
                 r->path.setBounds (area);
             }
         }
-        return rows.y;
+        return rows_.y;
     }
 
 private:
     struct Row
     {
         juce::Label title, path;
-        juce::TextButton button;
-        std::function<juce::File()> location;
+        juce::TextButton openButton { "Open folder" }, changeButton { "Change..." };
+        settings::Folder which = settings::Folder::patches;
+        juce::String noun;   // "patches"
+        std::unique_ptr<juce::FileChooser> chooser;
     };
 
-    void add (Row& r, const juce::String& title, const juce::String& buttonText, const juce::String& tooltip,
-              std::function<juce::File()> location, bool isFile)
+    std::array<Row*, 4> rows() { return { &patchesRow, &skinsRow, &backupsRow, &settingsRow }; }
+
+    void styleRow (Row& r)
     {
-        r.location = std::move (location);
-
-        r.title.setText (title, juce::dontSendNotification);
         addLabel (r.title);
-
         r.path.setFont (juce::Font (juce::FontOptions (12.0f)));
         r.path.getProperties().set ("skinColour", "textDim");
-        r.path.setMinimumHorizontalScale (0.75f);
+        r.path.setMinimumHorizontalScale (0.7f);
         addAndMakeVisible (r.path);
+        addAndMakeVisible (r.openButton);
+    }
 
-        r.button.setButtonText (buttonText);
-        r.button.setTooltip (tooltip);
-        r.button.onClick = [&r, isFile]
+    void addFolder (Row& r, const juce::String& title, settings::Folder which, const juce::String& noun,
+                    const juce::String& openTooltip)
+    {
+        r.which = which;
+        r.noun = noun;
+        r.title.setText (title, juce::dontSendNotification);
+        styleRow (r);
+
+        r.openButton.setTooltip (openTooltip);
+        r.openButton.onClick = [this, &r] { settings::folder (current(), r.which).startAsProcess(); };
+
+        r.changeButton.setTooltip ("Keep your " + noun + " in another folder");
+        r.changeButton.onClick = [this, &r] { showChangeMenu (r); };
+        addAndMakeVisible (r.changeButton);
+    }
+
+    void showChangeMenu (Row& r)
+    {
+        const bool chosen = settings::chosenFolder (current(), r.which).isNotEmpty();
+        juce::PopupMenu menu;
+        menu.addItem (1, "Choose a folder...");
+        menu.addItem (2, "Use the default, " + displayPath (settings::defaultFolder (r.which)), chosen);
+        menu.showMenuAsync (menuAt (r.changeButton, r.changeButton.getScreenBounds().getBottomLeft()),
+            [safe = juce::Component::SafePointer<FilesPage> (this), &r] (int result)
+            {
+                if (safe == nullptr)
+                    return;
+                if (result == 1)
+                    safe->chooseFolder (r);
+                else if (result == 2)
+                    safe->switchFolder (r, juce::File());
+            });
+    }
+
+    void chooseFolder (Row& r)
+    {
+        r.chooser = std::make_unique<juce::FileChooser> ("Keep your " + r.noun + " in...", settings::folder (current(), r.which));
+        r.chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+            [safe = juce::Component::SafePointer<FilesPage> (this), &r] (const juce::FileChooser& fc)
+            {
+                if (safe != nullptr && fc.getResult().isDirectory())
+                    safe->switchFolder (r, fc.getResult());
+            });
+    }
+
+    /** Uses `chosen` (or the default, for a default File) from now on, then
+        offers to move what's in the old folder there. */
+    void switchFolder (Row& r, const juce::File& chosen)
+    {
+        const auto oldFolder = settings::folder (current(), r.which);
+        const auto newFolder = chosen != juce::File() ? chosen : settings::defaultFolder (r.which);
+        if (newFolder == oldFolder)
+            return;
+
+        set ([&r, path = chosen != juce::File() ? chosen.getFullPathName() : juce::String()] (auto& s)
         {
-            const auto f = r.location();
-            if (isFile)
-                f.revealToUser();
-            else
-                f.startAsProcess();
-        };
-        addAndMakeVisible (r.button);
+            settings::chosenFolder (s, r.which) = path;
+        });
+        refreshSkinIfMoved (r);
+
+        juce::Array<juce::File> files;
+        for (const auto& f : oldFolder.findChildFiles (juce::File::findFiles, false))
+            if (! f.isHidden())
+                files.add (f);
+        if (files.isEmpty())
+            return;
+
+        confirmation().show (
+            "Move your " + r.noun + " too?",
+            "Gallium now keeps your " + r.noun + " in " + displayPath (newFolder) + ". There "
+                + (files.size() == 1 ? juce::String ("is 1 file") : "are " + juce::String (files.size()) + " files")
+                + " in the old folder, " + displayPath (oldFolder) + ". Move them across? "
+                "If you leave them, they stay where they are, and Gallium won't list them.",
+            "Move them",
+            [safe = juce::Component::SafePointer<FilesPage> (this), &r, files, newFolder] (bool move)
+            {
+                if (safe != nullptr && move)
+                    safe->moveFiles (r, files, newFolder);
+            },
+            "Leave them");
+    }
+
+    void moveFiles (Row& r, const juce::Array<juce::File>& files, const juce::File& newFolder)
+    {
+        newFolder.createDirectory();
+        juce::StringArray notMoved;
+        for (const auto& f : files)
+        {
+            const auto target = newFolder.getChildFile (f.getFileName());
+            if (target.exists() || ! f.moveFileTo (target))
+                notMoved.add (f.getFileName());
+        }
+        refreshSkinIfMoved (r);
+        refresh();
+
+        if (! notMoved.isEmpty())
+            confirmation().showMessage (
+                "Some files weren't moved",
+                "These are still in the old folder, because " + displayPath (newFolder)
+                    + " already has files with the same names (or they couldn't be moved):\n\n"
+                    + notMoved.joinIntoString ("\n"),
+                "OK", [] {});
+    }
+
+    /** A skin of the user's is read from the skins folder: read it again from the new one. */
+    void refreshSkinIfMoved (Row& r)
+    {
+        if (r.which == settings::Folder::skins && ! skinManager().isActiveBuiltIn())
+            skinManager().select (skinManager().getActiveId());
     }
 
     Row patchesRow, skinsRow, backupsRow, settingsRow;
@@ -709,6 +830,7 @@ SettingsPanel::SettingsPanel()
 
     viewport.setScrollBarsShown (true, false);
     addAndMakeVisible (viewport);
+    addChildComponent (confirm); // over everything else
     showTab (juce::jlimit (0, (int) pages.size() - 1, lastTab));
 
     settings->addChangeListener (this);
@@ -822,6 +944,7 @@ void SettingsPanel::resized()
     area.removeFromLeft (tabListWidth);
     viewport.setBounds (area);
     layoutPage();
+    confirm.setBounds (getLocalBounds());
 }
 
 void SettingsPanel::paint (juce::Graphics& g)
@@ -856,7 +979,7 @@ void SettingsPanel::paint (juce::Graphics& g)
 
 bool SettingsPanel::keyPressed (const juce::KeyPress& key)
 {
-    if (key == juce::KeyPress::escapeKey)
+    if (key == juce::KeyPress::escapeKey && ! confirm.isVisible())
     {
         hide();
         return true;
