@@ -716,11 +716,13 @@ public:
         noticesLabel.setJustificationType (juce::Justification::topLeft);
 
         copyButton.setTooltip ("Copy which Gallium this is and what it's running in, for a bug report");
-        copyButton.onClick = [this]
+        // The safe pointer is made out here: MSVC can't take `this` for an
+        // init-capture inside a lambda that's itself inside a lambda.
+        copyButton.onClick = [this, safeThis = juce::Component::SafePointer<AboutPage> (this)]
         {
             juce::SystemClipboard::copyTextToClipboard (app::versionInfo());
             copyButton.setButtonText ("Copied");
-            juce::Timer::callAfterDelay (1500, [safe = juce::Component::SafePointer<AboutPage> (this)]
+            juce::Timer::callAfterDelay (1500, [safe = safeThis]
             {
                 if (safe != nullptr)
                     safe->copyButton.setButtonText (copyText);
