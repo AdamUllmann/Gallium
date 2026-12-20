@@ -687,7 +687,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | **Interface size** | 100% | How big Gallium's window and everything in it are drawn, from 75% to 200%. The window grows or shrinks with it, up to the size of your screen. |
 | **Cables with a signal** | Light up and show it moving | Cables light up and meter their level (see [Building a patch](#building-a-patch)). **Light up** keeps the glow and meter colours without the travelling dots; **Stay the same** draws every cable alike. |
 | **Cable thickness** | 100% | How thick cables are drawn, from 50% to 300% of the skin's own cable width. |
-| **Logo behind canvas** | 2.5% | How strongly Gallium's logo shows, very faintly, in the middle of the canvas, up to 10%. All the way left (Off) hides it. It stays in place as you pan and zoom, and takes the skin's text colour. |
+| **Logo behind canvas** | Off | Shows Gallium's logo very faintly in the middle of the canvas, up to 10%; around 2.5% is barely there. It stays in place as you pan and zoom, and takes the skin's text colour. |
 | **Show tooltips** | On | Shows a short explanation when you hover over a control. |
 
 **Navigation**

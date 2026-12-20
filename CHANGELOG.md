@@ -44,8 +44,8 @@ release workflow puts that version's section on the release page.
 - Gallium has a logo: an input and an output joined by a cable. It's the
   app and plugin icon, sits at the left of the toolbar (click it for
   About), and heads the About tab.
-- The logo shows very faintly behind the canvas. Logo behind canvas
-  (Appearance) sets how strongly, from Off to 10%; the default is 2.5%.
+- The logo can show very faintly behind the canvas: Logo behind canvas
+  (Appearance), from Off (the default) to 10%.
 
 ## 0.1.0
 
