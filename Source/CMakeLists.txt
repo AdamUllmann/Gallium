@@ -35,6 +35,8 @@ set(GALLIUM_SOURCES
         Editor/GraphExplorer.h
         Editor/GraphIONodeComponents.cpp
         Editor/GraphIONodeComponents.h
+        Editor/Logo.cpp
+        Editor/Logo.h
         Editor/MacroLinkController.h
         Editor/MacroLinkableSlider.cpp
         Editor/MacroLinkableSlider.h

@@ -34,6 +34,7 @@ struct Settings
     double interfaceScale = 1.0;              // one of interfaceScales: how big the whole window and everything in it is drawn
     CableActivity cableActivity = CableActivity::flow; // cables carrying a signal light up (and show it moving)
     double cableThickness = 1.0;              // 0.5 - 3.0: cable width, relative to the skin's shape.cableWidth (1.0)
+    double canvasLogo = 0.025;                // 0 - 0.1: how strongly the logo shows behind the canvas; 0 hides it
     bool showTooltips = true;
 
     // -- Navigation ------------------------------------------------------------
@@ -78,6 +79,7 @@ juce::File folder (const Settings& settings, Folder which);
 juce::String& chosenFolder (Settings& settings, Folder which);
 const juce::String& chosenFolder (const Settings& settings, Folder which);
 inline constexpr double minCableThickness = 0.5, maxCableThickness = 3.0;
+inline constexpr double maxCanvasLogo = 0.1;
 
 /** How long a zoom takes to settle at 100% smoothness. 50% is about how
     zooming felt before this was adjustable. See NodeGraphEditor::advanceZoom(). */

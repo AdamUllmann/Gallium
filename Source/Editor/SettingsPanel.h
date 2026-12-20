@@ -42,6 +42,9 @@ public:
     void show();
     void hide();
 
+    /** Opens on the About tab, whichever tab was open last. */
+    void showAbout();
+
     /** Re-reads every control from the current settings and skin list. */
     void refresh();
 

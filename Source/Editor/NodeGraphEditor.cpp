@@ -1,4 +1,5 @@
 #include "NodeGraphEditor.h"
+#include "Logo.h"
 #include "MenuPlacement.h"
 #include "Settings.h"
 #include "Skin.h"
@@ -137,7 +138,21 @@ void NodeGraphEditor::setViewState (const ViewState& state)
 
 void NodeGraphEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (gallium::skin::get().colours.canvas);
+    const auto& skin = gallium::skin::get();
+    g.fillAll (skin.colours.canvas);
+
+    // The logo, faintly, behind everything on the canvas. It stays in the
+    // middle of the view as you pan and zoom. In the skin's text colour, so
+    // it shows on light skins as well as dark ones; how strongly is a
+    // setting, and 0 hides it.
+    if (const auto strength = (float) gallium::settings::get().canvasLogo; strength > 0.0f)
+    {
+        const auto area = getLocalBounds().toFloat();
+        const float side = juce::jmin (area.getWidth(), area.getHeight()) * 0.55f;
+        g.beginTransparencyLayer (strength);
+        logo::drawSilhouette (g, juce::Rectangle<float> (side, side).withCentre (area.getCentre()), skin.colours.text);
+        g.endTransparencyLayer();
+    }
 
     if (isMarqueeSelecting)
     {

@@ -148,6 +148,10 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     settingsButton.onClick = [this] { settingsPanel.show(); };
     addAndMakeVisible (settingsButton);
 
+    logoButton.setTooltip ("About Gallium");
+    logoButton.onClick = [this] { settingsPanel.showAbout(); };
+    addAndMakeVisible (logoButton);
+
     // Toolbar buttons: borderless, each with a small icon (GalliumLookAndFeel).
     const std::pair<juce::TextButton*, const char*> toolbarIcons[] = {
         { &explorerButton, "sidebar" }, { &patchesButton, "patches" }, { &newButton, "new" }, { &loadFileButton, "open" },
@@ -508,6 +512,14 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     row.removeFromRight (14);
     outputMeter.setBounds (row.removeFromRight (OutputMeter::preferredWidth));
     row.removeFromRight (14);
+
+    // The logo, while the window is wide enough to spare the room.
+    logoButton.setVisible (row.getWidth() >= 700);
+    if (logoButton.isVisible())
+    {
+        logoButton.setBounds (row.removeFromLeft (28));
+        row.removeFromLeft (8);
+    }
 
     explorerButton.setBounds (row.removeFromLeft (84));
     row.removeFromLeft (2);

@@ -158,7 +158,7 @@ These fonts come with Gallium, so a skin can use them on any computer:
 | `panel` | `#1c1c22` | Macro bar and graph explorer background |
 | `panelBorder` | `#333340` | Edges of the macro bar and explorer |
 | `card` | `#26262d` | Macro cards in the macro bar |
-| `text` | `#eeeef2` | Main text |
+| `text` | `#eeeef2` | Main text, and the faint logo behind the canvas |
 | `textSecondary` | `#c4c4cc` | Port names, captions, secondary text |
 | `textDim` | `#85858f` | Hints, status text, section headers, knob and slider captions |
 | `accent` | `#4fa3e0` | Focus outlines, ticked checkboxes, accents |

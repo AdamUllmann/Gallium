@@ -41,6 +41,11 @@ release workflow puts that version's section on the release page.
   reads as a map.
 - Fixed: the Visualizer's resize corner didn't follow the mouse while the
   canvas was zoomed.
+- Gallium has a logo: an input and an output joined by a cable. It's the
+  app and plugin icon, sits at the left of the toolbar (click it for
+  About), and heads the About tab.
+- The logo shows very faintly behind the canvas. Logo behind canvas
+  (Appearance) sets how strongly, from Off to 10%; the default is 2.5%.
 
 ## 0.1.0
 

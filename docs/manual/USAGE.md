@@ -687,6 +687,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | **Interface size** | 100% | How big Gallium's window and everything in it are drawn, from 75% to 200%. The window grows or shrinks with it, up to the size of your screen. |
 | **Cables with a signal** | Light up and show it moving | Cables light up and meter their level (see [Building a patch](#building-a-patch)). **Light up** keeps the glow and meter colours without the travelling dots; **Stay the same** draws every cable alike. |
 | **Cable thickness** | 100% | How thick cables are drawn, from 50% to 300% of the skin's own cable width. |
+| **Logo behind canvas** | 2.5% | How strongly Gallium's logo shows, very faintly, in the middle of the canvas, up to 10%. All the way left (Off) hides it. It stays in place as you pan and zoom, and takes the skin's text colour. |
 | **Show tooltips** | On | Shows a short explanation when you hover over a control. |
 
 **Navigation**
@@ -730,7 +731,8 @@ project, with the date and time. Backups are only written when the patch
 has changed, never touch your own files, and are deleted after two weeks
 (only the newest 200 are kept).
 
-**About** shows which version of Gallium you have and what it's running
+**About** (also opened by the logo at the left of the toolbar) shows
+which version of Gallium you have and what it's running
 in (VST3 in your DAW, say, or the standalone app). **Copy version info**
 copies that, for a bug report. Below are links to this manual, what's new,
 the latest version, reporting a bug (with your version filled in), Gallium's

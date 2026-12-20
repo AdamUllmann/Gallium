@@ -115,6 +115,7 @@ void GalliumAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaste
     {
         updateTooltipWindow();
         applyInterfaceScale();
+        repaint(); // settings that change how things are drawn (the logo behind the canvas)
         return;
     }
 

@@ -1,4 +1,5 @@
 #include "SettingsPanel.h"
+#include "Logo.h"
 #include "Skin.h"
 #include "AppInfo.h"
 #include "Backups.h"
@@ -137,7 +138,7 @@ public:
     AppearancePage (SettingsPanel& p, std::function<void()>& onNewSkin, std::function<void()>& onInstallSkin)
         : Page (p, "Appearance")
     {
-        for (auto* l : { &skinLabel, &sizeLabel, &cableLabel, &thicknessLabel })
+        for (auto* l : { &skinLabel, &sizeLabel, &cableLabel, &thicknessLabel, &logoLabel })
             addLabel (*l);
 
         for (auto scale : settings::interfaceScales)
@@ -184,6 +185,17 @@ public:
         thicknessSlider.setTooltip ("How thick cables are drawn. 100% is the skin's own width");
         stylePercentSlider (thicknessSlider);
         addAndMakeVisible (thicknessSlider);
+
+        logoSlider.setRange (0.0, settings::maxCanvasLogo, 0.005);
+        logoSlider.onValueChange = [this] { set ([v = logoSlider.getValue()] (auto& s) { s.canvasLogo = v; }); };
+        logoSlider.setTooltip ("How strongly Gallium's logo shows, faintly, behind the canvas. All the way left hides it");
+        stylePercentSlider (logoSlider);
+        logoSlider.textFromValueFunction = [] (double v)
+        {
+            return v <= 0.0 ? juce::String ("Off") : juce::String (v * 100.0, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + "%";
+        };
+        logoSlider.valueFromTextFunction = [] (const juce::String& t) { return t.containsIgnoreCase ("off") ? 0.0 : fromPercent (t); };
+        addAndMakeVisible (logoSlider);
 
         tooltipsToggle.onClick = [this] { set ([v = tooltipsToggle.getToggleState()] (auto& s) { s.showTooltips = v; }); };
         addAndMakeVisible (tooltipsToggle);
@@ -234,6 +246,8 @@ public:
                 sizeBox.setSelectedId (i + 1, juce::dontSendNotification);
         cableBox.setSelectedId ((int) s.cableActivity + 1, juce::dontSendNotification);
         thicknessSlider.setValue (s.cableThickness, juce::dontSendNotification);
+        logoSlider.setValue (s.canvasLogo, juce::dontSendNotification);
+        logoSlider.updateText();
         tooltipsToggle.setToggleState (s.showTooltips, juce::dontSendNotification);
     }
 
@@ -260,6 +274,8 @@ public:
         rows.labelled (cableLabel, cableBox, 260);
         rows.labelled (thicknessLabel, thicknessSlider, 0);
         rows.gap (6);
+        rows.labelled (logoLabel, logoSlider, 0);
+        rows.gap (6);
         rows.toggle (tooltipsToggle);
         return rows.y;
     }
@@ -271,16 +287,18 @@ public:
         s.interfaceScale = d.interfaceScale;
         s.cableActivity = d.cableActivity;
         s.cableThickness = d.cableThickness;
+        s.canvasLogo = d.canvasLogo;
         s.showTooltips = d.showTooltips;
     }
 
 private:
-    juce::Label skinLabel { {}, "Skin" }, sizeLabel { {}, "Interface size" }, cableLabel { {}, "Cables with a signal" }, thicknessLabel { {}, "Cable thickness" };
+    juce::Label skinLabel { {}, "Skin" }, sizeLabel { {}, "Interface size" }, cableLabel { {}, "Cables with a signal" }, thicknessLabel { {}, "Cable thickness" },
+               logoLabel { {}, "Logo behind canvas" };
     juce::ComboBox skinBox, sizeBox, cableBox;
     juce::StringArray skinIds; // skinBox item id - 1 -> skin id
     juce::TextButton duplicateButton { "Duplicate..." }, editButton { "Edit file" },
                      installButton { "Install..." }, folderButton { "Open folder" };
-    juce::Slider thicknessSlider;
+    juce::Slider thicknessSlider, logoSlider;
     juce::ToggleButton tooltipsToggle { "Show tooltips" };
 };
 
@@ -700,6 +718,8 @@ class AboutPage : public SettingsPanel::Page
 public:
     explicit AboutPage (SettingsPanel& p) : Page (p, "About")
     {
+        addAndMakeVisible (logoView);
+
         nameLabel.setText ("Gallium " + app::version(), juce::dontSendNotification);
         nameLabel.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
         addAndMakeVisible (nameLabel);
@@ -758,6 +778,8 @@ public:
                 c.setBounds (width > 0 ? r.withWidth (width) : r);
         };
 
+        place (logoView, 64, 64);
+        rows.gap (4);
         place (nameLabel, 26);
         rows.y -= rowGap - 2;
         place (runningLabel, 18);
@@ -793,6 +815,13 @@ private:
         return { &manualLink, &changesLink, &updateLink, &bugLink, &koFiLink, &licenceLink };
     }
 
+    struct LogoView : juce::Component
+    {
+        LogoView() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override { logo::drawColour (g, getLocalBounds().toFloat()); }
+    };
+
+    LogoView logoView;
     juce::Label nameLabel, runningLabel, byLabel, noticesLabel;
     juce::TextButton copyButton { copyText };
     juce::HyperlinkButton manualLink, changesLink, updateLink, bugLink, koFiLink, licenceLink;
@@ -853,6 +882,12 @@ void SettingsPanel::show()
     setVisible (true);
     toFront (true);
     grabKeyboardFocus();
+}
+
+void SettingsPanel::showAbout()
+{
+    lastTab = (int) pages.size() - 1; // About is the last tab
+    show();
 }
 
 void SettingsPanel::hide()

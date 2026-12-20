@@ -32,7 +32,7 @@ namespace gallium::skin
     X (panel,              0xff1c1c22, "Macro bar and graph explorer background") \
     X (panelBorder,        0xff333340, "Edges of the macro bar and explorer") \
     X (card,               0xff26262d, "Macro cards in the macro bar") \
-    X (text,               0xffeeeef2, "Main text") \
+    X (text,               0xffeeeef2, "Main text, and the faint logo behind the canvas") \
     X (textSecondary,      0xffc4c4cc, "Port names, captions, secondary text") \
     X (textDim,            0xff85858f, "Hints, status text, section headers, knob and slider captions") \
     X (accent,             0xff4fa3e0, "Focus outlines, ticked checkboxes, accents") \

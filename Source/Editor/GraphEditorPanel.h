@@ -7,6 +7,7 @@
 #include "ConfirmationOverlay.h"
 #include "OutputMeter.h"
 #include "GraphExplorer.h"
+#include "Logo.h"
 #include "SkinManager.h"
 #include "SettingsPanel.h"
 #include "PatchBrowser.h"
@@ -180,6 +181,7 @@ private:
     gallium::GraphPath currentPath;
     std::map<juce::String, NodeGraphEditor::ViewState> viewStates;
 
+    logo::Button logoButton;
     juce::TextButton explorerButton { "Graphs" };
     juce::TextButton newButton { "New" };
     juce::TextButton loadFileButton { "Load" };

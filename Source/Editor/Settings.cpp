@@ -133,6 +133,7 @@ void SettingsManager::load()
     current.backupMinutes  = nearestBackupInterval (f.getIntValue ("backupMinutes", d.backupMinutes));
     current.cableActivity  = readChoice (f, "cableActivity", cableActivityKeys, d.cableActivity);
     current.cableThickness = juce::jlimit (minCableThickness, maxCableThickness, f.getDoubleValue ("cableThickness", d.cableThickness));
+    current.canvasLogo     = juce::jlimit (0.0, maxCanvasLogo, f.getDoubleValue ("canvasLogo", d.canvasLogo));
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
     current.showExplorer   = f.getBoolValue ("showExplorer", d.showExplorer);
     current.patchesFolder  = f.getValue ("patchesFolder", d.patchesFolder);
@@ -165,6 +166,7 @@ void SettingsManager::save()
     f.setValue ("backupMinutes", current.backupMinutes);
     f.setValue ("cableActivity", cableActivityKeys[(int) current.cableActivity]);
     f.setValue ("cableThickness", current.cableThickness);
+    f.setValue ("canvasLogo", current.canvasLogo);
     f.setValue ("confirmDeletes", current.confirmDeletes);
     f.setValue ("showExplorer", current.showExplorer);
     f.setValue ("patchesFolder", current.patchesFolder);
