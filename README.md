@@ -1,6 +1,6 @@
-<img src="Resources/Logo/gallium-mark.svg" alt="" width="96" align="right">
-
 # Gallium
+
+<img src="Resources/Logo/gallium-mark.svg" alt="" width="96" align="right">
 
 [![CI](https://github.com/AdamUllmann/Gallium/actions/workflows/ci.yml/badge.svg)](https://github.com/AdamUllmann/Gallium/actions/workflows/ci.yml)
 
