@@ -146,6 +146,10 @@ juce_add_plugin(Gallium
     VST3_CATEGORIES              ${GALLIUM_VST3_CATEGORIES}
     AU_MAIN_TYPE                 ${GALLIUM_AU_MAIN_TYPE}
     COPY_PLUGIN_AFTER_BUILD      ${GALLIUM_COPY_PLUGIN_AFTER_BUILD}
+    # The app and plugin icon (Resources/Logo). The small one is drawn for
+    # 16 and 32 px; the build makes every other size from the big one.
+    ICON_BIG                     "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Logo/gallium-icon-1024.png"
+    ICON_SMALL                   "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Logo/gallium-icon-32.png"
 )
 
 juce_generate_juce_header(Gallium)

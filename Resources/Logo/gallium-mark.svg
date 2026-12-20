@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <title>Gallium</title>
+  <defs>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset=".5" stop-color="#e0a030"/><stop offset="1" stop-color="#a86a12"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a9dcff"/><stop offset=".5" stop-color="#4fa3e0"/><stop offset="1" stop-color="#1f6aa5"/></linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#30303a"/><stop offset="1" stop-color="#16161b"/></linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M41.08 41.08 C42.06 41.12 45.13 41.1 46.97 41.31 C48.8 41.51 50.61 41.75 52.1 42.3 C53.59 42.85 54.9 43.58 55.92 44.6 C56.94 45.62 57.67 46.93 58.22 48.42 C58.77 49.91 59.01 51.72 59.21 53.55 C59.41 55.39 59.36 57.48 59.44 59.44 C59.52 61.41 59.47 63.49 59.67 65.33 C59.88 67.17 60.12 68.97 60.66 70.46 C61.21 71.95 61.95 73.26 62.97 74.28 C63.99 75.3 65.3 76.04 66.79 76.58 C68.28 77.13 70.08 77.37 71.92 77.58 C73.76 77.78 76.83 77.77 77.81 77.81" stroke="#5d6577" stroke-width="8.5"/>
+    <path d="M41.08 41.08 C42.06 41.12 45.13 41.1 46.97 41.31 C48.8 41.51 50.61 41.75 52.1 42.3 C53.59 42.85 54.9 43.58 55.92 44.6 C56.94 45.62 57.67 46.93 58.22 48.42 C58.77 49.91 59.01 51.72 59.21 53.55 C59.41 55.39 59.36 57.48 59.44 59.44 C59.52 61.41 59.47 63.49 59.67 65.33 C59.88 67.17 60.12 68.97 60.66 70.46 C61.21 71.95 61.95 73.26 62.97 74.28 C63.99 75.3 65.3 76.04 66.79 76.58 C68.28 77.13 70.08 77.37 71.92 77.58 C73.76 77.78 76.83 77.77 77.81 77.81" stroke="#c4cad6" stroke-width="5.53" transform="translate(0 -0.85)"/>
+    <path d="M41.08 41.08 C42.06 41.12 45.13 41.1 46.97 41.31 C48.8 41.51 50.61 41.75 52.1 42.3 C53.59 42.85 54.9 43.58 55.92 44.6 C56.94 45.62 57.67 46.93 58.22 48.42 C58.77 49.91 59.01 51.72 59.21 53.55 C59.41 55.39 59.36 57.48 59.44 59.44 C59.52 61.41 59.47 63.49 59.67 65.33 C59.88 67.17 60.12 68.97 60.66 70.46 C61.21 71.95 61.95 73.26 62.97 74.28 C63.99 75.3 65.3 76.04 66.79 76.58 C68.28 77.13 70.08 77.37 71.92 77.58 C73.76 77.78 76.83 77.77 77.81 77.81" stroke="#fff" stroke-opacity=".85" stroke-width="1.87" transform="translate(0 -2.12)"/>
+  </g>
+  <circle cx="31" cy="31" r="11.5" fill="none" stroke="url(#orange)" stroke-width="9.5"/>
+  <circle cx="87" cy="87" r="17" fill="url(#blue)"/>
+  <path d="M19.89 28.02A11.5 11.5 0 0 1 27.07 20.19" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="2.85" stroke-linecap="round"/>
+  <path d="M75.83 84.01A11.56 11.56 0 0 1 84.01 75.83" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="3.74" stroke-linecap="round"/>
+</svg>

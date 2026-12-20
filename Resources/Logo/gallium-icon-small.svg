@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <title>Gallium</title>
+  <defs>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset=".5" stop-color="#e0a030"/><stop offset="1" stop-color="#a86a12"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a9dcff"/><stop offset=".5" stop-color="#4fa3e0"/><stop offset="1" stop-color="#1f6aa5"/></linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#30303a"/><stop offset="1" stop-color="#16161b"/></linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="26" fill="url(#tile)" stroke="#3a3a44" stroke-width="1.5"/>
+  <g transform="translate(9.6 9.6) scale(0.84)">
+    <path d="M41.25 41.25 C42.33 41.7 45.61 42.99 47.72 43.93 C49.82 44.87 51.92 45.82 53.89 46.89 C55.86 47.97 57.77 49.11 59.53 50.39 C61.3 51.67 62.96 53.06 64.48 54.58 C66 56.1 67.39 57.76 68.67 59.53 C69.95 61.29 71.09 63.2 72.17 65.17 C73.25 67.14 74.19 69.24 75.13 71.34 C76.07 73.45 77.36 76.73 77.81 77.81" fill="none" stroke="#c4cad6" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="31" cy="31" r="12.5" fill="none" stroke="#e0a030" stroke-width="12.5"/>
+    <circle cx="87" cy="87" r="19" fill="#4fa3e0"/>
+  </g>
+</svg>
