@@ -268,6 +268,19 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     // relax 0: every connection orders. 1: a delay-breaking node's
     // cycleBreakingInput() doesn't (its other inputs still do). 2: none of a
     // delay-breaking node's inputs do (a loop through a Delay's Time, say).
+    //
+    // Only nodes that are actually in a loop are relaxed: a loop somewhere
+    // else (inside a reverb, say) must not let a Delay in a plain chain run
+    // before its input, which would add up to a block of extra delay, more
+    // or less depending on the host's buffer size. cycleOf[i] is the loop
+    // (strongly connected component) node i is in, from the first attempt's
+    // dependencies; loopSize says how many nodes that loop has.
+    std::vector<int> cycleOf, loopSize;
+    const auto inSameLoop = [&cycleOf, &loopSize] (size_t a, size_t b)
+    {
+        return ! cycleOf.empty() && cycleOf[a] == cycleOf[b] && loopSize[(size_t) cycleOf[a]] > 1;
+    };
+
     for (const int relax : { 0, 1, 2 })
     {
         const bool allowDelayBreak = relax > 0;
@@ -310,10 +323,15 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
                 continue;
             }
 
-            const bool delayBreaker = allowDelayBreak && e.node->breaksCyclesAsDelay();
+            const bool delayBreaker = allowDelayBreak && e.node->breaksCyclesAsDelay() && inSameLoop (i, i);
             if (delayBreaker && relax == 2)
                 continue; // this node's own inputs don't create ordering dependencies this attempt
-            const InputPort* relaxedInput = delayBreaker ? e.node->cycleBreakingInput() : nullptr;
+            const InputPort* relaxedInput = nullptr;
+            if (delayBreaker)
+                if (auto* loopIn = e.node->cycleBreakingInput())
+                    if (auto* src = loopIn->sourceNode.load (std::memory_order_relaxed))
+                        if (auto it = indexOf.find (src); it != indexOf.end() && inSameLoop (it->second, i))
+                            relaxedInput = loopIn; // the loop arrives through here
 
             Node* enclosingStage = nullptr;
             if (e.enclosing != nullptr)
@@ -423,6 +441,78 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
                 }
             }
             return seq;
+        }
+
+        // The first attempt found a loop: work out which nodes are in one
+        // (Tarjan's strongly connected components), so the next attempts
+        // relax only those.
+        if (relax == 0)
+        {
+            const size_t n = flat.size();
+            cycleOf.assign (n, -1);
+            std::vector<int> index (n, -1), low (n, 0);
+            std::vector<bool> onStack (n, false);
+            std::vector<size_t> stack;
+            int nextIndex = 0;
+
+            for (size_t root = 0; root < n; ++root)
+            {
+                if (index[root] >= 0)
+                    continue;
+
+                // Iterative depth-first search: (node, next dependent to visit).
+                std::vector<std::pair<size_t, size_t>> work { { root, 0 } };
+                index[root] = low[root] = nextIndex++;
+                stack.push_back (root);
+                onStack[root] = true;
+
+                while (! work.empty())
+                {
+                    auto& [v, next] = work.back();
+                    if (next < dependents[v].size())
+                    {
+                        const size_t w = dependents[v][next++];
+                        if (index[w] < 0)
+                        {
+                            index[w] = low[w] = nextIndex++;
+                            stack.push_back (w);
+                            onStack[w] = true;
+                            work.push_back ({ w, 0 });
+                        }
+                        else if (onStack[w])
+                        {
+                            low[v] = std::min (low[v], index[w]);
+                        }
+                        continue;
+                    }
+
+                    if (low[v] == index[v])
+                    {
+                        const int id = (int) loopSize.size();
+                        int size = 0;
+                        size_t w;
+                        do
+                        {
+                            w = stack.back();
+                            stack.pop_back();
+                            onStack[w] = false;
+                            cycleOf[w] = id;
+                            ++size;
+                        } while (w != v);
+                        loopSize.push_back (size);
+                    }
+
+                    const size_t finished = v;
+                    work.pop_back();
+                    if (! work.empty())
+                        low[work.back().first] = std::min (low[work.back().first], low[finished]);
+                }
+            }
+
+            // A node wired straight back into itself is a loop of its own.
+            for (size_t v = 0; v < n; ++v)
+                if (std::find (dependents[v].begin(), dependents[v].end(), v) != dependents[v].end())
+                    loopSize[(size_t) cycleOf[v]] = std::max (loopSize[(size_t) cycleOf[v]], 2);
         }
 
         // Otherwise: still a cycle even allowing delay-breaking (falls
