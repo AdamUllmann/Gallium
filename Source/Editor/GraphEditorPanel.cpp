@@ -100,6 +100,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     : project (projectToEdit),
       macroParameterPool (macroParameterPoolToUse),
       notifyEngine (std::move (onGraphChangedCallback)),
+      board (projectToEdit),
       explorer (projectToEdit)
 {
     explorerButton.setTooltip ("Show or hide the graph explorer");
@@ -165,14 +166,19 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     }
 
     addAndMakeVisible (modeToggle);
-    modeToggle.setTextMode (false, false); // explicit initial state: Nodes, no animation -- see ModeToggle.h, its logical and visual defaults don't agree on their own
-    modeToggle.onToggle = [this] (bool wantsTextMode)
-    {
-        if (wantsTextMode)
-            requestSwitchToTextMode();
-        else
-            switchToNodeMode();
-    };
+    modeToggle.setView (view, false);
+    modeToggle.onRequest = [this] (ModeToggle::View requested) { requestView (requested); };
+
+    // The board: every change it asks for is an ordinary edit of the main graph.
+    board.onAddEffect = [this] (int chainIndex) { requestAddEffectToChain (chainIndex); };
+    board.onOpen = [this] (const juce::String& nodeId) { showGraph (gallium::GraphPath { nodeId }); };
+    board.onRemove = [this] (const juce::String& nodeId) { requestRemovePedal (nodeId); };
+    board.onMove = [this] (const juce::String& nodeId, int newIndex) { movePedal (nodeId, newIndex); };
+    board.onPinKnob = [this] (const juce::String& nodeId, int inputIndex) { pinKnob (nodeId, inputIndex); };
+    board.onShowGraph = [this] { showView (ModeToggle::View::graph); };
+    addChildComponent (board);
+
+    effectBrowser.onChoose = [this] (int effectIndex) { addEffectToChain (effectIndex, pendingChainIndex); };
 
     explorer.onNavigate = [this] (const gallium::GraphPath& path) { showGraph (path); };
     explorer.onGraphContextMenu = [this] (const gallium::GraphPath& path, juce::Point<int> pos) { showGraphMenu (path, pos); };
@@ -208,6 +214,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
         markLoaded (patch.key());
     };
     addChildComponent (patchBrowser);
+    addChildComponent (effectBrowser);
 
     addChildComponent (confirmOverlay); // last: on top when shown; starts hidden
 
@@ -255,9 +262,11 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     if (nodeEditor != nullptr)
         viewStates[currentPath.joinIntoString ("/")] = nodeEditor->getViewState();
 
-    // Leaving text mode without applying is always safe -- see switchToNodeMode().
-    if (textEditor.isVisible())
-        switchToNodeMode();
+    // Leaving text mode without applying is always safe -- see
+    // switchToNodeMode(). The board only shows the main graph, so opening
+    // a subgraph goes to the Graph view.
+    if (view == ModeToggle::View::text || (view == ModeToggle::View::board && ! path.isEmpty()))
+        setView (ModeToggle::View::graph, true);
 
     macroToolbar.reset();
     nodeEditor.reset();
@@ -343,7 +352,10 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
         settingsPanel.toFront (false);
     if (patchBrowser.isVisible())
         patchBrowser.toFront (true); // keeps the arrow keys working
+    if (effectBrowser.isVisible())
+        effectBrowser.toFront (true);
     confirmOverlay.toFront (false);
+    applyView();
     resized();
 }
 
@@ -351,6 +363,8 @@ void GraphEditorPanel::refreshFromGraph()
 {
     viewStates.clear();
     showGraph (currentPath);
+    if (board.isVisible())
+        board.refresh();
 }
 
 void GraphEditorPanel::refreshAfterUndo (const juce::String& status)
@@ -368,7 +382,7 @@ void GraphEditorPanel::refreshAfterUndo (const juce::String& status)
 
 bool GraphEditorPanel::isShowingOverlayOrText() const
 {
-    return confirmOverlay.isVisible() || settingsPanel.isVisible() || textEditor.isVisible();
+    return confirmOverlay.isVisible() || settingsPanel.isVisible() || textEditor.isVisible() || effectBrowser.isVisible();
 }
 
 // -- Edits ----------------------------------------------------------------------
@@ -510,7 +524,7 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     // Every control is 26px tall, centred in the bar.
     row = row.withSizeKeepingCentre (row.getWidth(), 26);
 
-    modeToggle.setBounds (row.removeFromRight (124));
+    modeToggle.setBounds (row.removeFromRight (186));
     row.removeFromRight (10);
     settingsButton.setBounds (row.removeFromRight (92));
     row.removeFromRight (14);
@@ -518,7 +532,7 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     row.removeFromRight (14);
 
     // The logo, while the window is wide enough to spare the room.
-    logoButton.setVisible (row.getWidth() >= 700);
+    logoButton.setVisible (row.getWidth() >= 640);
     if (logoButton.isVisible())
     {
         logoButton.setBounds (row.removeFromLeft (28));
@@ -548,6 +562,7 @@ void GraphEditorPanel::resized()
     confirmOverlay.setBounds (getLocalBounds());
     settingsPanel.setBounds (getLocalBounds());
     patchBrowser.setBounds (getLocalBounds());
+    effectBrowser.setBounds (getLocalBounds());
 
     auto area = getLocalBounds();
     layoutToolbar (area.removeFromTop (30));
@@ -568,6 +583,7 @@ void GraphEditorPanel::resized()
 
     if (nodeEditor != nullptr)
         nodeEditor->setBounds (area);
+    board.setBounds (area);
 
     auto errorRow = area.removeFromBottom (44);
     errorLabel.setBounds (errorRow);
@@ -765,19 +781,126 @@ void GraphEditorPanel::addEffectToChain (int effectIndex, int chainIndex)
     }
 
     afterChainEdit();
+    board.reveal (gallium::chain::find (root).indexOf (node.get()));
     setStatus ("Added " + list[(size_t) effectIndex].name);
+}
+
+void GraphEditorPanel::requestAddEffectToChain (int chainIndex)
+{
+    pendingChainIndex = chainIndex;
+
+    const auto c = gallium::chain::find (project.getRoot());
+    const auto nameAt = [this, &c] (int i) { return project.getDisplayName (gallium::GraphPath { c.pedals[(size_t) i]->id }); };
+
+    juce::String where;
+    if (c.pedals.empty())
+        where = "It goes just before Audio Out.";
+    else if (chainIndex < 0 || chainIndex >= (int) c.pedals.size())
+        where = "It goes after " + nameAt ((int) c.pedals.size() - 1) + ", just before Audio Out.";
+    else if (chainIndex == 0)
+        where = "It goes first, before " + nameAt (0) + ".";
+    else
+        where = "It goes between " + nameAt (chainIndex - 1) + " and " + nameAt (chainIndex) + ".";
+
+    effectBrowser.show (where);
+}
+
+void GraphEditorPanel::requestRemovePedal (const juce::String& nodeId)
+{
+    auto removeIt = [this, nodeId] (bool confirmed)
+    {
+        if (! confirmed)
+            return;
+
+        auto& root = project.getRoot();
+        auto* sub = dynamic_cast<gallium::SubgraphNode*> (root.findNode (nodeId));
+        if (sub == nullptr)
+            return;
+
+        // Kept alive until everything showing it has been rebuilt.
+        std::shared_ptr<gallium::Node> keep;
+        for (auto& n : root.getNodes())
+            if (n->id == nodeId)
+                keep = n;
+
+        const auto name = project.getDisplayName (gallium::GraphPath { nodeId });
+        gallium::chain::detach (root, *sub);
+        root.removeNode (nodeId);
+        project.removeOrphanedDrafts();
+        afterChainEdit();
+        setStatus ("Removed " + name);
+    };
+
+    if (! gallium::settings::get().confirmDeletes)
+    {
+        removeIt (true);
+        return;
+    }
+
+    confirmOverlay.show ("Remove \"" + project.getDisplayName (gallium::GraphPath { nodeId }) + "\"?",
+                         "It comes out of the chain, and what fed it goes straight on to what comes after. " + undoHint,
+                         "Remove", removeIt);
+}
+
+void GraphEditorPanel::movePedal (const juce::String& nodeId, int newIndex)
+{
+    auto& root = project.getRoot();
+    if (auto* sub = dynamic_cast<gallium::SubgraphNode*> (root.findNode (nodeId)))
+        if (gallium::chain::move (root, *sub, newIndex))
+            afterChainEdit();
+}
+
+void GraphEditorPanel::pinKnob (const juce::String& nodeId, int inputIndex)
+{
+    auto& root = project.getRoot();
+    auto* sub = dynamic_cast<gallium::SubgraphNode*> (root.findNode (nodeId));
+    if (sub == nullptr || ! juce::isPositiveAndBelow (inputIndex, (int) sub->inputs.size()))
+        return;
+
+    if (macroParameterPool.isFull (root))
+    {
+        showError ("The macro bar is full", "Delete a macro from the macro bar to make room for this knob.");
+        return;
+    }
+
+    auto& port = *sub->inputs[(size_t) inputIndex];
+    const auto pedalName = project.getDisplayName (gallium::GraphPath { nodeId });
+
+    // A main-graph macro that turns this knob over its whole range, in the
+    // knob's own colour, starting where the knob is.
+    auto macro = std::make_shared<gallium::Macro>();
+    macro->id = root.generateUniqueMacroId();
+    macro->name = pedalName + " " + port.name;
+    if (auto* inner = sub->getMacroForInput (inputIndex))
+        macro->colour = inner->colour;
+    macro->value = port.constantValue.load();
+    root.addMacro (macro);
+    macroParameterPool.reconcileSlots (root);
+
+    port.macroSource = macro.get();
+    port.macroRangeMin = 0.0f;
+    port.macroRangeMax = 1.0f;
+    port.mode = gallium::InputSourceMode::macro;
+
+    handleGraphEdited();
+    showGraph (currentPath); // the macro bar, with the new macro in it
+    setStatus ("Added " + macro->name + " to the macro bar");
 }
 
 void GraphEditorPanel::afterChainEdit()
 {
     handleGraphEdited();
 
-    // The canvas shows the main graph whenever the chain can be edited.
+    // The canvas may be hidden behind the board, but it still shows the
+    // main graph, so it's rebuilt now rather than left pointing at nodes
+    // that have moved or gone.
     if (nodeEditor != nullptr && ! isInSubgraph())
         nodeEditor->refreshFromGraph();
 
     explorer.refresh();
     breadcrumb->update();
+    if (board.isVisible())
+        board.refresh();
 }
 
 // -- Text mode ----------------------------------------------------------------
@@ -795,30 +918,76 @@ void GraphEditorPanel::requestSwitchToTextMode()
             if (confirmed)
                 switchToTextModeConfirmed();
             else
-                modeToggle.setTextMode (false, false); // snap back, no animation needed for a cancelled request
+                modeToggle.setView (view, false); // snap back, no animation needed for a cancelled request
         });
 }
 
 void GraphEditorPanel::switchToTextModeConfirmed()
 {
     regenerateTextFromGraph();
-
-    modeToggle.setTextMode (true, true);
-    if (nodeEditor != nullptr)
-        nodeEditor->setVisible (false);
-    textEditor.setVisible (true);
-    saveButton.setVisible (true);
-    errorLabel.setVisible (false);
+    setView (ModeToggle::View::text, true);
 }
 
 void GraphEditorPanel::switchToNodeMode()
 {
-    modeToggle.setTextMode (false, true);
+    setView (ModeToggle::View::graph, true);
+}
+
+// -- Views ----------------------------------------------------------------------
+
+void GraphEditorPanel::showView (ModeToggle::View newView)
+{
+    if (newView == ModeToggle::View::text)
+    {
+        requestSwitchToTextMode();
+        return;
+    }
+
+    if (newView == ModeToggle::View::board && isInSubgraph())
+        showGraph ({}); // the board shows the main graph's chain
+
+    // Back to the graph from the board: the canvas was hidden while the
+    // board changed the graph, so it's rebuilt (keeping its view).
+    if (newView == ModeToggle::View::graph && view == ModeToggle::View::board)
+    {
+        setView (newView, true);
+        showGraph (currentPath);
+        return;
+    }
+
+    setView (newView, true);
+}
+
+void GraphEditorPanel::requestView (ModeToggle::View requested)
+{
+    if (requested == view)
+        return;
+
+    showView (requested);
+}
+
+void GraphEditorPanel::setView (ModeToggle::View newView, bool animate)
+{
+    const bool changed = newView != view;
+    view = newView;
+    modeToggle.setView (newView, animate);
+    applyView();
+
+    if (changed && onViewChanged)
+        onViewChanged (newView);
+}
+
+void GraphEditorPanel::applyView()
+{
+    const bool text = view == ModeToggle::View::text;
+
     if (nodeEditor != nullptr)
-        nodeEditor->setVisible (true);
-    textEditor.setVisible (false);
-    saveButton.setVisible (false);
-    errorLabel.setVisible (false);
+        nodeEditor->setVisible (view == ModeToggle::View::graph);
+    board.setVisible (view == ModeToggle::View::board);
+    textEditor.setVisible (text);
+    saveButton.setVisible (text);
+    if (! text)
+        errorLabel.setVisible (false);
 }
 
 void GraphEditorPanel::regenerateTextFromGraph()

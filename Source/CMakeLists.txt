@@ -20,6 +20,10 @@ set(GALLIUM_SOURCES
         Editor/RandomNodeComponent.cpp
         Editor/PatchBrowser.cpp
         Editor/PatchBrowser.h
+        Editor/PedalboardView.cpp
+        Editor/PedalboardView.h
+        Editor/EffectBrowser.cpp
+        Editor/EffectBrowser.h
         Editor/RandomNodeComponent.h
         Editor/FeedbackNodeComponent.cpp
         Editor/FeedbackNodeComponent.h

@@ -8,13 +8,13 @@ namespace gallium::editor
 
 ModeToggle::ModeToggle()
 {
-    setSize (140, 28);
+    setSize (186, 28);
 }
 
-void ModeToggle::setTextMode (bool shouldBeTextMode, bool animate)
+void ModeToggle::setView (View newView, bool animate)
 {
-    textModeActive = shouldBeTextMode;
-    targetSlide = shouldBeTextMode ? 0.0f : 1.0f;
+    view = newView;
+    targetSlide = (float) (int) newView;
 
     if (animate)
     {
@@ -43,33 +43,33 @@ void ModeToggle::timerCallback()
 
 void ModeToggle::mouseUp (const juce::MouseEvent& e)
 {
-    juce::ignoreUnused (e);
+    if (! getLocalBounds().contains (e.getPosition()))
+        return;
 
-    if (onToggle)
-        onToggle (! textModeActive); // request the opposite of the current confirmed state
+    const int segment = juce::jlimit (0, numSegments - 1, e.x * numSegments / juce::jmax (1, getWidth()));
+    if (segment != (int) view && onRequest)
+        onRequest ((View) segment);
 }
 
 void ModeToggle::paint (juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
-
     const auto& colours = gallium::skin::get().colours;
+
     gallium::skin::drawToggleTrack (g, bounds);
 
-    const float pillWidth = bounds.getWidth() * 0.5f;
-    const float pillX = currentSlide * (bounds.getWidth() - pillWidth);
-    auto pillBounds = juce::Rectangle<float> (pillX, 0.0f, pillWidth, bounds.getHeight()).reduced (2.0f);
-
+    const float segmentWidth = bounds.getWidth() / (float) numSegments;
+    auto pillBounds = juce::Rectangle<float> (currentSlide * segmentWidth, 0.0f, segmentWidth, bounds.getHeight()).reduced (2.0f);
     gallium::skin::drawToggleSelection (g, pillBounds);
 
-    g.setFont (juce::Font (13.0f, juce::Font::bold));
-
-    auto textHalf = bounds.removeFromLeft (bounds.getWidth() * 0.5f);
-    g.setColour (textModeActive ? gallium::skin::toggleSelectedTextColour() : colours.toggleText);
-    g.drawText ("Text", textHalf, juce::Justification::centred);
-
-    g.setColour (! textModeActive ? gallium::skin::toggleSelectedTextColour() : colours.toggleText);
-    g.drawText ("Graph", bounds, juce::Justification::centred);
+    g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    const char* labels[] = { "Board", "Graph", "Text" };
+    for (int i = 0; i < numSegments; ++i)
+    {
+        g.setColour (i == (int) view ? gallium::skin::toggleSelectedTextColour() : colours.toggleText);
+        g.drawText (labels[i], bounds.withX (bounds.getX() + segmentWidth * (float) i).withWidth (segmentWidth),
+                    juce::Justification::centred);
+    }
 }
 
 } // namespace gallium::editor

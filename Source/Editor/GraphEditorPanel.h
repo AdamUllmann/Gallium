@@ -11,6 +11,8 @@
 #include "SkinManager.h"
 #include "SettingsPanel.h"
 #include "PatchBrowser.h"
+#include "PedalboardView.h"
+#include "EffectBrowser.h"
 #include "../Graph/Project.h"
 #include "../MacroParameterPool.h"
 
@@ -97,6 +99,12 @@ public:
     /** The skin changed: picks up its text-view font and shows any problems reading it. */
     void skinChanged();
 
+    /** Switches to the Board or Graph view (Text asks first: see requestView()). */
+    void showView (ModeToggle::View view);
+
+    /** The view changed (to remember it while the plugin is open -- see GalliumAudioProcessor::editorView). */
+    std::function<void (ModeToggle::View)> onViewChanged;
+
 private:
     class Breadcrumb;
 
@@ -112,6 +120,16 @@ private:
     void setStatus (const juce::String& text, bool lasting = false);
     int statusNumber = 0; // which setStatus() is showing, so an old one's timer doesn't clear a newer one
 
+    // -- Views: Board, Graph, Text --
+
+    /** The toggle was clicked. */
+    void requestView (ModeToggle::View requested);
+    /** Shows `newView` and hides the others; the toggle follows. */
+    void setView (ModeToggle::View newView, bool animate);
+    /** Each view's components shown or hidden to match `view`. */
+    void applyView();
+    ModeToggle::View view = ModeToggle::View::graph;
+
     void requestSwitchToTextMode();
     void switchToTextModeConfirmed();
     void switchToNodeMode();
@@ -122,8 +140,13 @@ private:
     juce::String importEffect (int effectIndex);
     void addEffectAt (int effectIndex, juce::Point<float> worldPos);
     void addEffectToChain (int effectIndex, int chainIndex);
-    /** After Add Effect rewired the main graph: the engine, the canvas and the explorer catch up. */
+    void requestAddEffectToChain (int chainIndex);
+    void requestRemovePedal (const juce::String& nodeId);
+    void movePedal (const juce::String& nodeId, int newIndex);
+    void pinKnob (const juce::String& nodeId, int inputIndex);
+    /** After the board (or Add Effect) rewired the main graph: the engine, the hidden canvas, the explorer and the board catch up. */
     void afterChainEdit();
+    int pendingChainIndex = -1;
     void requestSave();
     void performSave();
     void regenerateTextFromGraph();
@@ -208,6 +231,8 @@ private:
     bool showingSkinWarning = false;
 
     ModeToggle modeToggle;
+    PedalboardView board;
+    EffectBrowser effectBrowser;
     GraphExplorer explorer;
     bool explorerVisible = true;
 

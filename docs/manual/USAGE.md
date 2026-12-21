@@ -11,7 +11,7 @@ through everything you can do with one.
 - [Playing with MIDI](#playing-with-midi)
 - [Playing once per note](#playing-once-per-note)
 - [Getting audio in](#getting-audio-in)
-- [Effects](#effects)
+- [Effects and the board](#effects-and-the-board)
 - [Macros and DAW automation](#macros-and-daw-automation)
 - [Tempo sync](#tempo-sync)
 - [Random](#random)
@@ -32,7 +32,7 @@ through everything you can do with one.
 2. **Graph explorer** — every graph in your patch, nested the way they're nested (see [Subgraphs](#subgraphs)).
 3. **New / Load / Save** — start over, open a patch file, or save one.
 4. **Breadcrumb** — which graph you're looking at. Click a part to go back up.
-5. **Text / Graph** — switch between the canvas and the patch as JSON text.
+5. **Board / Graph / Text** — the effects before Audio Out as a row of pedals (see [Effects and the board](#effects-and-the-board)), the canvas, or the patch as JSON text.
 6. **Macro toolbar** — knobs that can each control many parameters at once.
 7. **Canvas** — where the nodes live.
 8. **Settings** — skins, zooming and other preferences (see [Settings](#settings)).
@@ -338,7 +338,7 @@ build you use decides how easy that is:
 To check it's working: wire Audio In **Left/Right** straight to Audio Out,
 and you should hear the input passing through.
 
-## Effects
+## Effects and the board
 
 Gallium comes with ready-made effects: **Drive**, **Bit Mangler**,
 **Filter**, **Chorus**, **Flanger**, **Tremolo**, **Tape Delay**,
@@ -358,6 +358,35 @@ clicked instead, wired to nothing.
 An effect is copied into your patch when you add it, so the patch sounds
 the same wherever it's opened. Adding the same effect again links to the
 copy already there.
+
+### The board
+
+**Board**, beside Graph and Text, shows the effects just before Audio Out
+as a row of pedals:
+
+![The board in Gallium FX: Audio In, then Drive, Chorus (bypassed) and Reverb, then Audio Out](images/board.png)
+
+- **Source**, on the left, is everything that feeds the first effect: the
+  synth, or Audio In. Click it to see it in the Graph view.
+- Each **pedal** has its effect's knobs. The **footswitch** bypasses it
+  (its light goes out): the sound passes through untouched. The **arrow**
+  opens it in the Graph view; the **cross** removes it and joins up what
+  was either side of it.
+- **Drag a pedal's name** to move it along the chain.
+- **+** between pedals adds an effect there; **Add effect** adds one at the
+  end. Both open the effect list.
+- **Right-click a knob** and choose **Add to Macro Bar** to make a macro
+  that turns it: macros are what your DAW can automate (see
+  [Macros and DAW automation](#macros-and-daw-automation)). The pedal's
+  knob then follows the macro; right-click it again to free it.
+
+Everything on the board is an ordinary edit of the graph: each change is
+one undo step, and the Graph view shows it too. The board only shows a
+plain chain: a run of effects, each fed by the one before, the last
+feeding Audio Out. If you patch around one in the Graph view (split it,
+send its output elsewhere too, feed it from two places), the board shows
+the part of the chain that's still a plain chain, and the rest counts as
+the Source. Nothing is lost.
 
 ## Macros and DAW automation
 

@@ -12,7 +12,7 @@ namespace gallium::editor
     "Hz | BPM" or "ms | BPM | Samples". Used for a node's own mode
     selectors (OscillatorNode's frequency mode, DelayNode's time mode).
 
-    Unlike the top-level "{;} | Graph" ModeToggle (Editor/ModeToggle.h),
+    Unlike the top-level "Board | Graph | Text" ModeToggle (Editor/ModeToggle.h),
     this one commits to a new selection immediately on click -- there's no
     data-loss concern in switching how a number gets interpreted the way
     there is in switching the whole editor to text view, so there's no

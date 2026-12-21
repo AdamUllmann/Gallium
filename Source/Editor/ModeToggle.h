@@ -1,47 +1,50 @@
 #pragma once
 
 #include <JuceHeader.h>
+
 #include <functional>
 
 namespace gallium::editor
 {
 
 /**
-    The "Text | Graph" switch atop the graph editor panel -- the Text side
-    (text/code view) on the left, "Graph" on the right, with a sliding
-    highlight pill that eases between the two (same Timer-based lerp
-    pattern as NodeGraphEditor's zoom animation).
+    The "Board | Graph | Text" switch atop the graph editor panel, with a
+    sliding highlight pill that eases between the three (same Timer-based
+    lerp pattern as NodeGraphEditor's zoom animation).
 
     Deliberately a "dumb" toggle: clicking it never changes state on its
-    own, it only reports what the user is requesting via onToggle.
+    own, it only reports what the user is requesting via onRequest.
     GraphEditorPanel decides whether to actually accept that (e.g. after a
-    confirmation) and calls setTextMode() to reflect the outcome -- which
+    confirmation) and calls setView() to reflect the outcome -- which
     also covers snapping back to the old state if the user cancels.
 */
 class ModeToggle : public juce::Component,
                     private juce::Timer
 {
 public:
+    enum class View { board = 0, graph = 1, text = 2 };
+
     ModeToggle();
 
     void paint (juce::Graphics& g) override;
     void mouseUp (const juce::MouseEvent& e) override;
 
-    bool isTextMode() const noexcept { return textModeActive; }
+    View getView() const noexcept { return view; }
 
-    /** Moves the toggle's state, optionally animated. Does not fire onToggle -- this is how the owner syncs it after deciding the outcome. */
-    void setTextMode (bool shouldBeTextMode, bool animate);
+    /** Moves the toggle's state, optionally animated. Does not fire onRequest -- this is how the owner syncs it after deciding the outcome. */
+    void setView (View newView, bool animate);
 
-    /** Fired when the user clicks the toggle, with the state they're requesting. */
-    std::function<void (bool wantsTextMode)> onToggle;
+    /** Fired when the user clicks a segment other than the current one, with the view they're asking for. */
+    std::function<void (View requested)> onRequest;
 
 private:
     void timerCallback() override;
 
     static constexpr float easing = 0.3f;
+    static constexpr int numSegments = 3;
 
-    bool textModeActive = false;
-    float currentSlide = 1.0f; // 0 = fully on the "{;}" side, 1 = fully on "Graph" -- kept consistent with textModeActive's default above
+    View view = View::graph;
+    float currentSlide = 1.0f; // the pill's position, in segments: 0 = Board, 1 = Graph, 2 = Text
     float targetSlide = 1.0f;
 };
 

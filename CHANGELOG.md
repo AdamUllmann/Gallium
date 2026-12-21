@@ -14,6 +14,11 @@ release workflow puts that version's section on the release page.
 - Add Effect Before Output (right-click the canvas): puts an effect just
   before Audio Out with no patching, after any effects already there.
   Subgraphs > Built-in effects places one where you clicked instead.
+- Board view, beside Graph and Text: the effects before Audio Out as a
+  row of pedals, each with its knobs and a footswitch. Add, remove,
+  bypass and drag them into a new order; right-click a knob to add it to
+  the macro bar, where your DAW can automate it. It's a view of the
+  graph, so every change shows in the Graph view and undoes in one step.
 - Bypass on subgraph nodes: the sound passes straight through, with a
   short crossfade. Saved with the patch, so patches saved by this version
   open in this version or later (0.1.0 says to update).

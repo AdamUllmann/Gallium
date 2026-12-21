@@ -226,7 +226,9 @@ controls live directly on the node itself; other node types fall back to
 a plain title-and-ports box until they grow their own inline controls
 (see [The node canvas](#the-node-canvas) for how that extends).
 
-The **Text | Graph** toggle at the top switches to a plain-text (JSON)
+The **Board | Graph | Text** toggle at the top switches to the effects
+before Audio Out as a row of pedals (see
+[Effects and the board](#effects-and-the-board)), or to a plain-text (JSON)
 view of the same graph — paste a patch someone shared, hand-edit one, or
 have an LLM generate one from a description, then hit Save to apply it. See
 [Text format](#text-format) for the full schema and worked examples.
@@ -242,8 +244,10 @@ Source/
   PluginProcessor.*     JUCE AudioProcessor: host I/O <-> GraphEngine
   PluginEditor.*         Thin shell: embeds Editor/GraphEditorPanel
   Editor/
-    GraphEditorPanel.*           Owns the toolbar (New/Load/Save-to-file, the "Text | Graph" toggle); switches between canvas and text view; save/warning flow
-    ModeToggle.*                  The "Text | Graph" switch itself
+    GraphEditorPanel.*           Owns the toolbar (New/Load/Save-to-file, the "Board | Graph | Text" toggle); switches between board, canvas and text view; save/warning flow
+    ModeToggle.*                  The "Board | Graph | Text" switch itself
+    PedalboardView.*              The Board view: the effect chain before Audio Out as pedals -- see Effects and the board
+    EffectBrowser.*               The list of built-in effects the board's + buttons open
     ConfirmationOverlay.*         Reusable in-app confirm/cancel prompt (used for both warnings and macro deletion)
     MacroLinkController.h          Tiny shared state: which macro (if any) is "armed", waiting for a slider drag -- see Macros
     MacroLinkableSlider.*           A juce::Slider that can be dragged onto an armed macro, Serum-style range bar and all -- see Macros
@@ -275,7 +279,7 @@ Source/
     GraphText.*              Graph <-> JSON text conversion (parseGraphFromText / serializeGraphToText)
     GraphState.*             Graph <-> JSON *state* conversion -- positions/sizes/macro slots included, see Saving and loading
     DefaultPatch.*           The one-node "just an Audio Out" starting point -- shared by the plugin's own default and New
-    EffectLibrary.*          The built-in effects (Resources/Effects) -- see Effects
+    EffectLibrary.*          The built-in effects (Resources/Effects) -- see Effects and the board
     EffectChain.*            The chain of effect subgraphs before Audio Out: find, insert, detach, move
     CanvasGeometry.h        Shared world-space sizing (canvas + default node placement agree on this)
     Macro.h                 One macro's own state (id/name/colour/value) -- see Macros. Deliberately not a Node.
@@ -1641,9 +1645,9 @@ switches to the new graph, keeping its own Center knob, the top-level macros
 driving it, and its cables. (The same switch is in the Graphs panel: right-click
 a saved graph ▸ **Replace every use with ▸**.)
 
-## Effects
+## Effects and the board
 
-Two pieces, each usable without the other:
+Three pieces, each usable without the others:
 
 - **The built-in effects** (`Graph/EffectLibrary.h`): the project files in
   `Resources/Effects`, compiled in as the `GalliumEffects` binary data, in
@@ -1683,9 +1687,27 @@ Two pieces, each usable without the other:
   the insertion point, except nodes that can play per note: moving one of
   those could take it out of its voice box.
 
+- **Bypass** (a Subgraph node's `"bypass"`, see
+  [The file format](#the-file-format)) is the board's footswitch.
+
+**The board** (`Editor/PedalboardView.h`) is a view of the chain and
+nothing else: Source block, pedals (a Subgraph node's macro sockets as
+knobs, its bypass as the footswitch), the + slots and Audio Out. It asks
+`GraphEditorPanel` for every structural edit and then rebuilds itself; a
+10 Hz timer rebuilds it when the chain changes from elsewhere (the Graph
+view, undo) and otherwise just updates knob values. The board only ever
+shows the root graph, so switching to it leaves any subgraph, and opening
+a pedal switches to Graph. Each Pedal holds a `shared_ptr` to its node, so
+a node deleted elsewhere can't dangle before the next rebuild.
+
+**Add to Macro Bar** (right-click a pedal knob) makes a root macro driving
+that socket over 0–1, which gives it a host automation slot: the only way
+a knob inside an effect can be automated, since a subgraph's own macros
+never get one.
+
 ## Text format
 
-The **Text | Graph** toggle (top-left of the graph editor) switches between
+The **Board | Graph | Text** toggle (top-left of the graph editor) switches between
 the canvas and a plain-text JSON view of the same graph. The intent: a
 patch is just text, so it can be pasted, shared, hand-written, or generated
 by an LLM from a plain description, not just built by clicking.
