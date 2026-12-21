@@ -399,6 +399,7 @@ namespace
             // the generic port-name loop above this function, the same
             // as any other node's modulatable input.
             if (key == "loop") { sampler->loop = (bool) value; return true; }
+            if (key == "playonload") { sampler->playOnLoad = (bool) value; return true; }
             if (key == "gate") { sampler->playOnlyWhileMidiHeld = (bool) value; return true; }
             if (key == "midi") { sampler->followMidiPitch = (bool) value; return true; }
             if (key == "poly") { sampler->polyMode = (bool) value; return true; }
@@ -1255,6 +1256,7 @@ juce::var serializeNodeProperties (const Node& nodeRef)
     else if (auto* sampler = dynamic_cast<SamplerNode*> (n))
     {
         propsObj->setProperty ("loop", sampler->loop.load());
+        propsObj->setProperty ("playonload", sampler->playOnLoad.load());
         propsObj->setProperty ("gate", sampler->playOnlyWhileMidiHeld.load());
         propsObj->setProperty ("poly", sampler->polyMode.load());
         propsObj->setProperty ("retrigger", sampler->retriggerOnMidi.load());

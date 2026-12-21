@@ -10,12 +10,12 @@
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24740.0,
+        "y": 24850.0,
         "properties": {
           "text": "Start here. A patch is nodes joined by cables, and the sound flows left to right.\n\nPlay some notes and follow them: MIDI In \u2192 Oscillator \u2192 Audio Out."
         },
         "editorwidth": 560,
-        "editorheight": 107
+        "editorheight": 100
       },
       {
         "id": "midi",
@@ -55,45 +55,45 @@
         "id": "n1",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25430.0,
+        "y": 25240.0,
         "properties": {
           "text": "MIDI In: your notes come in here. Its purple MIDI output plays anything with a purple MIDI socket."
         },
         "editorwidth": 260,
-        "editorheight": 107
+        "editorheight": 100
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25320.0,
-        "y": 25610.0,
+        "y": 25590.0,
         "properties": {
           "text": "Envelope: Attack, Decay, Sustain, Release, like any synth's amp envelope. Drag the points on its graph."
         },
         "editorwidth": 260,
-        "editorheight": 107
+        "editorheight": 100
       },
       {
         "id": "n3",
         "type": "Comment",
         "x": 25640.0,
-        "y": 25410.0,
+        "y": 25380.0,
         "properties": {
           "text": "Oscillator: wired to MIDI, it plays your notes. Poly lets it play chords.\n\nIts Volume socket takes the Envelope, so every note gets its own fade in and out."
         },
         "editorwidth": 260,
-        "editorheight": 175
+        "editorheight": 164
       },
       {
         "id": "n4",
         "type": "Comment",
         "x": 25960.0,
-        "y": 25160.0,
+        "y": 25115.0,
         "properties": {
           "text": "Audio Out: what reaches your speakers. Left and Right both come from the one oscillator."
         },
         "editorwidth": 260,
-        "editorheight": 107
+        "editorheight": 100
       }
     ],
     "connections": [

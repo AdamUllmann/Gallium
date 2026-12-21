@@ -196,6 +196,11 @@ public:
 
     std::atomic<bool> loop { false };
 
+    // Starts playing by itself, as if Play had been pressed, when the patch
+    // is opened (and again after the host resets the plugin). Stop still
+    // stops it. Not used by a voice's copy: those play notes.
+    std::atomic<bool> playOnLoad { false };
+
     // Patches saved before MIDI sockets turned MIDI on with this switch
     // (the text format's "midi": true). Loading one wires the MIDI socket
     // up instead and clears this (MidiMigration); while it's set the
@@ -411,6 +416,7 @@ private:
     const LoadedSample* lastCropSample = nullptr;
     int lastCropStartFrame = -1;
 
+    bool startedOnLoad = false; // audio thread: playOnLoad has done its one start -- see process()
     std::atomic<bool> manualPlayRequested { false };
     std::atomic<bool> manualStopRequested { false };
 

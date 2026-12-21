@@ -1,9 +1,9 @@
 # Built-in samples
 
-These recordings are compiled into Gallium, for the Sampler's built-in
-samples (Load… → Built-in) and the demo patches that use them. Each file
-holds several notes one after another; the patch picks one per key with
-the Sampler's Start and End.
+These samples are compiled into Gallium, for the Sampler's built-in
+samples (Load… → Built-in) and the demo patches that use them. The piano
+and the flute hold several notes one after another; the patch picks one
+per key with the Sampler's Start and End.
 
 ## Grand Piano.ogg
 
@@ -31,3 +31,9 @@ taking the A a semitone down, levelled to the same sustained loudness,
 cut to 8 seconds each, joined into one file and encoded as Ogg Vorbis.
 
 Source: https://github.com/sgossner/VSCO-2-CE
+
+## Drum Loop.ogg and Keys Loop.ogg
+
+Two bars each at 120 BPM (exactly 4 seconds, mono), made to loop without a
+seam and to play together. Made with Gallium itself, for Gallium: the drums
+with the Circuit Drums demo, the keys with Suitcase Keys.

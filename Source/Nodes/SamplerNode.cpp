@@ -117,6 +117,7 @@ void SamplerNode::reset()
         v = Voice();
     previousMidiNote = -1;
     lastCropStartFrame = -1;
+    startedOnLoad = false; // "Play on load" starts again
 }
 
 float SamplerNode::noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) noexcept
@@ -387,7 +388,10 @@ void SamplerNode::process (const BlockContext& ctx)
     const bool retrigger = retriggerOnMidi.load();
 
     // -- Manual voice: always processed, MIDI-oblivious ("as is") --
-    if (doManualPlay)
+    // (Only reached with a sample loaded, so a "Play on load" start waits for one.)
+    const bool startNow = playOnLoad.load (std::memory_order_relaxed) && ! startedOnLoad;
+    startedOnLoad = startedOnLoad || startNow;
+    if (doManualPlay || startNow)
     {
         manualVoice.active = true;
         manualVoice.held = true;

@@ -165,7 +165,10 @@ void VoiceGroup::forceSingleVoice (Node& clone) noexcept
     if (auto* osc = dynamic_cast<OscillatorNode*> (&clone))
         osc->setPolyMode (false);
     if (auto* s = dynamic_cast<SamplerNode*> (&clone))
+    {
         s->polyMode = false;
+        s->playOnLoad = false; // a voice's copy plays its note
+    }
 }
 
 namespace

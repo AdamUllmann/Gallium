@@ -8,6 +8,7 @@ CommentNodeComponent::CommentNodeComponent (gallium::CommentNode& commentNode)
     : NodeComponent (commentNode), comment (commentNode)
 {
     nodeWidth = 260;
+    minHeight = 60; // one line
 
     const auto& c = gallium::skin::get().colours;
     editor.setMultiLine (true, true);

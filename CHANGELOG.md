@@ -17,7 +17,7 @@ release workflow puts that version's section on the release page.
   sit in a row like pedals. Subgraph nodes can be bypassed. Gallium FX
   opens on the board.
 - Comment nodes: notes on the canvas, to explain what a part does or why.
-- Tutorials: six small patches in their own section of the patch browser,
+- Tutorials: seven small patches in their own section of the patch browser,
   explained step by step with comments.
 - The Sampler can play samples built into Gallium, so patches using them
   work on any computer.
@@ -40,11 +40,17 @@ release workflow puts that version's section on the release page.
 **Fixed**
 
 - Macro percentages now follow the macro as it changes.
+- A sound multiplied by a Constant node could be cut off by the host as soon
+  as its input stopped.
 - A Delay could play up to one buffer late, depending on the host's buffer
   size, when the patch had a feedback loop somewhere else.
 - The Visualizer's resize corner now follows the mouse.
-- Loading a patch while one with macros was playing could crash.
-- The Sampler has a Volume socket and slider.
+- Loading a patch while one with macros was playing could crash, or set the
+  new patch's macros to 0.
+- The Sampler has a Volume socket and slider, and can start playing when the
+  patch opens (Play on load).
+- The Constant's slider fits its value (0 to 1 to start with), so small
+  numbers can be dragged.
 - A Sampler playing per note now shows a moving playhead for each note.
 
 Known issues:

@@ -1,21 +1,21 @@
 {
   "format": "gallium-project",
   "version": 4,
-  "name": "4 Voice Box",
+  "name": "5 Voice Box",
   "root": {
     "id": "main",
-    "name": "4 Voice Box",
+    "name": "5 Voice Box",
     "nodes": [
       {
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24700.0,
+        "y": 24778.0,
         "properties": {
           "text": "Most nodes are shared by every note: one filter filters the whole chord. Everything inside a voice box plays once per note instead, so each key gets its own oscillator, envelope and filter, and every note of a chord plucks on its own.\n\nMake one with right-click \u2192 Voice Box."
         },
         "editorwidth": 600,
-        "editorheight": 141
+        "editorheight": 132
       },
       {
         "id": "midi",
@@ -80,34 +80,34 @@
         "id": "n1",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25440.0,
+        "y": 25395.0,
         "properties": {
           "text": "Show values (ticked) gives MIDI In outputs like Pitch. Inside a box, Pitch is each note's own pitch, so it can set an Oscillator's Frequency directly."
         },
         "editorwidth": 260,
-        "editorheight": 141
+        "editorheight": 132
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25360.0,
-        "y": 26010.0,
+        "y": 25980.0,
         "properties": {
           "text": "One Envelope per note: it sets the note's volume and, through the Range, its filter."
         },
         "editorwidth": 850,
-        "editorheight": 73
+        "editorheight": 68
       },
       {
         "id": "n3",
         "type": "Comment",
         "x": 26340.0,
-        "y": 25160.0,
+        "y": 25115.0,
         "properties": {
           "text": "Cables leaving a voice box carry every note added together."
         },
         "editorwidth": 260,
-        "editorheight": 90
+        "editorheight": 84
       }
     ],
     "connections": [

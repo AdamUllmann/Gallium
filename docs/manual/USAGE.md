@@ -132,7 +132,7 @@ Every input on every node can be driven in one of four ways:
 - **A macro** — see [Macros](#macros-and-daw-automation).
 
 A slider or knob whose range runs from negative to positive (Feedback, Detune,
-a Sampler's Speed, a Constant) fills outward from zero, with a small tick
+a Sampler's Speed, a negative Constant) fills outward from zero, with a small tick
 marking zero, so you can see at a glance which side of zero it's on.
 
 Signals are just numbers, so a cable can carry audio or a slow control value
@@ -146,7 +146,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | Node | What it does |
 |---|---|
 | **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. Wire its **MIDI** socket to play notes. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
-| **Constant** | Outputs one value. Useful for feeding the same number into several inputs. |
+| **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its slider goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph on the node shows its response. |
 | **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**. Its graph shows the mapping (Input across, output up) with a dot where the Input is now: drag the Min, Max and Mid handles up or down to set them (Shift for fine steps, double-click to reset). |
@@ -481,6 +481,7 @@ Some ways to use it:
 
 1. Click **Load…** and pick a WAV, AIFF, FLAC, OGG or MP3 file.
 2. Click **Play** to hear it, **Stop** to silence it. Tick **Loop** to repeat it.
+   Tick **Play on load** to have it start by itself when the patch opens.
 3. **Start** and **End** crop the file; the waveform dims the parts that are cut
    off. Set them with their sliders, or drag the two markers on the waveform
    itself. **Speed** changes playback rate — 2 is an octave up, negative plays it

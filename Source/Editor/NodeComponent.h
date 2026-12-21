@@ -177,6 +177,7 @@ protected:
 
     static constexpr int minCustomWidth = 160;
     static constexpr int minCustomHeight = 120;
+    int minHeight = minCustomHeight; // a type that can usefully be shorter (a Comment) lowers it
 
 private:
     juce::Rectangle<float> portDotBounds (bool isInput, int rowIndex) const;

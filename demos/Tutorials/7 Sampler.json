@@ -1,21 +1,21 @@
 {
   "format": "gallium-project",
   "version": 4,
-  "name": "6 Sampler",
+  "name": "7 Sampler",
   "root": {
     "id": "main",
-    "name": "6 Sampler",
+    "name": "7 Sampler",
     "nodes": [
       {
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24760.0,
+        "y": 24850.0,
         "properties": {
           "text": "The Sampler plays audio. Load\u2026 picks a file from your computer or a sample built into Gallium; this one plays the built-in flute. Wired to MIDI, middle C plays it as recorded and other keys transpose it."
         },
         "editorwidth": 560,
-        "editorheight": 107
+        "editorheight": 100
       },
       {
         "id": "midi",
@@ -62,12 +62,12 @@
         "id": "n1",
         "type": "Comment",
         "x": 25320.0,
-        "y": 25640.0,
+        "y": 25520.0,
         "properties": {
           "text": "This file holds ten flute notes in a row. Start and End (30% to 40%) pick one of them: drag the markers on the waveform to pick another.\n\nOnly while held stops a note when you let go. Volume sets the level."
         },
         "editorwidth": 300,
-        "editorheight": 175
+        "editorheight": 164
       }
     ],
     "connections": [

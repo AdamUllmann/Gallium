@@ -1,21 +1,21 @@
 {
   "format": "gallium-project",
   "version": 4,
-  "name": "3 Modulation",
+  "name": "3 Filter Envelope",
   "root": {
     "id": "main",
-    "name": "3 Modulation",
+    "name": "3 Filter Envelope",
     "nodes": [
       {
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24740.0,
+        "y": 24818.0,
         "properties": {
-          "text": "Anything that outputs a signal can move any knob. Here a Random node picks a new value on every 16th note (in time with your DAW) and a Range turns it into a cutoff: a stepped, random filter.\n\nAn Envelope, an Oscillator set slow as an LFO, or MIDI In's mod wheel could drive it the same way."
+          "text": "The same start as tutorial 1, now through a low-pass filter, with a second Envelope that opens the filter on every note: the classic pluck.\n\nIn Gallium, a socket can be turned by its knob or driven by a cable. Here a cable drives the filter's Cutoff."
         },
         "editorwidth": 560,
-        "editorheight": 158
+        "editorheight": 132
       },
       {
         "id": "midi",
@@ -46,14 +46,15 @@
         }
       },
       {
-        "id": "rnd",
-        "type": "Random",
+        "id": "fenv",
+        "type": "Envelope",
         "x": 25320.0,
         "y": 25640.0,
         "properties": {
-          "timemode": "bpm",
-          "time": 125.0,
-          "smooth": 0.0
+          "attack": 0,
+          "decay": 350,
+          "sustain": 0.0,
+          "release": 300
         }
       },
       {
@@ -62,9 +63,9 @@
         "x": 25640.0,
         "y": 25640.0,
         "properties": {
-          "min": 300.0,
-          "mid": 1200.0,
-          "max": 5000.0,
+          "min": 20.0,
+          "mid": 200.0,
+          "max": 6000.0,
           "log": true
         }
       },
@@ -76,7 +77,7 @@
         "properties": {
           "filtertype": "lowpass",
           "slope": 24,
-          "resonance": 3.0
+          "resonance": 2.0
         }
       },
       {
@@ -89,23 +90,34 @@
         "id": "n1",
         "type": "Comment",
         "x": 25320.0,
-        "y": 25940.0,
+        "y": 26140.0,
         "properties": {
-          "text": "Random: a new value from -1 to 1 every 1/16. Turn Smooth up to glide between them."
+          "text": "Filter envelope: it rises to 1 when a note starts and falls back to 0 over its Decay."
         },
         "editorwidth": 260,
-        "editorheight": 107
+        "editorheight": 100
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25640.0,
-        "y": 25950.0,
+        "y": 25935.0,
         "properties": {
-          "text": "Range: maps -1 to 1 onto Min to Max, here 300 to 5000 Hz."
+          "text": "Range: turns that 0 to 1 into a frequency. 0 lands on Mid (200 Hz) and 1 on Max (6000 Hz). Drag the handles on its graph to change them."
         },
         "editorwidth": 260,
-        "editorheight": 90
+        "editorheight": 116
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 25960.0,
+        "y": 25300.0,
+        "properties": {
+          "text": "Filter: low-pass, 24 dB. Turn Resonance up for more squelch, or change the Range's Max for a brighter pluck."
+        },
+        "editorwidth": 260,
+        "editorheight": 100
       }
     ],
     "connections": [
@@ -122,7 +134,11 @@
         "to": "osc.Volume"
       },
       {
-        "from": "rnd.Out",
+        "from": "midi.MIDI",
+        "to": "fenv.MIDI"
+      },
+      {
+        "from": "fenv.Out",
         "to": "range.Input"
       },
       {

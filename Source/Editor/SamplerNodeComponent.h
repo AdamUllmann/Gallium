@@ -73,6 +73,7 @@ private:
     MacroLinkableSlider volumeSlider;
 
     juce::ToggleButton loopToggle;
+    juce::ToggleButton playOnLoadToggle;
     // Whether its MIDI socket is wired (so the note options apply),
     // checked a few times a second since that changes on the canvas.
     bool isPlayingMidi() const;

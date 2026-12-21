@@ -280,6 +280,10 @@
       "input": "loop"
     },
     {
+      "name": "math-mixer",
+      "patch": "demos/Tutorials/2 Math Mixer.json"
+    },
+    {
       "name": "voice-stealing",
       "comment": "6-note chord into a 4-voice voice box, then fast repeated notes: steals voices, reuses silent ones",
       "patch": "demos/Songs/Kintsugi/Patches/Kintsugi Bass.json",

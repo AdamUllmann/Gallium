@@ -120,6 +120,12 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     loopToggle.onClick = [this] { sampler.loop = loopToggle.getToggleState(); };
     addAndMakeVisible (loopToggle);
 
+    playOnLoadToggle.setButtonText ("Play on load");
+    playOnLoadToggle.setTooltip ("Start playing by itself when the patch is opened, as if you'd pressed Play");
+    playOnLoadToggle.setToggleState (sampler.playOnLoad.load(), juce::dontSendNotification);
+    playOnLoadToggle.onClick = [this] { sampler.playOnLoad = playOnLoadToggle.getToggleState(); };
+    addAndMakeVisible (playOnLoadToggle);
+
     // The note options show while its MIDI socket is wired; that changes
     // on the canvas, so watch for it.
     playsMidi = isPlayingMidi();
@@ -221,7 +227,7 @@ int SamplerNodeComponent::getExtraContentHeight() const
                 + sliderRowHeight + 6 // start/end crop slider row
                 + sliderRowHeight + 6 // speed slider
                 + sliderRowHeight + 6 // volume slider
-                + 20 + 6;     // loop toggle
+                + 20 + 6;     // loop and play-on-load toggles
 
     if (isPlayingMidi())
         height += (20 + 6) * 3; // poly, only-while-held, retrigger toggles
@@ -271,7 +277,9 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     volumeSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
-    loopToggle.setBounds (area.removeFromTop (20));
+    auto loopRow = area.removeFromTop (20);
+    loopToggle.setBounds (loopRow.removeFromLeft (70));
+    playOnLoadToggle.setBounds (loopRow);
 
     const bool midiMode = isPlayingMidi();
     polyToggle.setVisible (midiMode);

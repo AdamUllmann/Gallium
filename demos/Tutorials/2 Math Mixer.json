@@ -1,0 +1,186 @@
+{
+  "format": "gallium-project",
+  "version": 4,
+  "name": "2 Math Mixer",
+  "root": {
+    "id": "main",
+    "name": "2 Math Mixer",
+    "nodes": [
+      {
+        "id": "intro",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24834.0,
+        "properties": {
+          "text": "A mixer made of Math nodes. Two loops start playing by themselves: drums on top, keys below.\n\nIn Gallium every signal is just numbers, sound included, so you can do maths on it. Multiply changes how loud something is, and Add plays two things together."
+        },
+        "editorwidth": 620,
+        "editorheight": 116
+      },
+      {
+        "id": "drums",
+        "type": "Sampler",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {
+          "sample": "Drum Loop",
+          "loop": true,
+          "playonload": true
+        }
+      },
+      {
+        "id": "drumsvol",
+        "type": "Constant",
+        "x": 25320.0,
+        "y": 25110.0,
+        "properties": {
+          "value": 0.7
+        }
+      },
+      {
+        "id": "drumsx",
+        "type": "Math",
+        "x": 25640.0,
+        "y": 25000.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "keys",
+        "type": "Sampler",
+        "x": 25000.0,
+        "y": 25520.0,
+        "properties": {
+          "sample": "Keys Loop",
+          "loop": true,
+          "playonload": true
+        }
+      },
+      {
+        "id": "keysvol",
+        "type": "Constant",
+        "x": 25320.0,
+        "y": 25630.0,
+        "properties": {
+          "value": 0.7
+        }
+      },
+      {
+        "id": "keysx",
+        "type": "Math",
+        "x": 25640.0,
+        "y": 25520.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25320.0,
+        "y": 25245.0,
+        "properties": {
+          "text": "The drums' volume. Drag it: 1 is full volume, 0 is silent."
+        },
+        "editorwidth": 260,
+        "editorheight": 84
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25320.0,
+        "y": 25765.0,
+        "properties": {
+          "text": "The keys' volume."
+        },
+        "editorwidth": 260,
+        "editorheight": 68
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 25640.0,
+        "y": 25150.0,
+        "properties": {
+          "text": "Multiply: the drums times their volume. Times 0.5 makes them half as big, so quieter."
+        },
+        "editorwidth": 260,
+        "editorheight": 100
+      },
+      {
+        "id": "n4",
+        "type": "Comment",
+        "x": 25640.0,
+        "y": 25670.0,
+        "properties": {
+          "text": "The same for the keys."
+        },
+        "editorwidth": 260,
+        "editorheight": 68
+      },
+      {
+        "id": "mix",
+        "type": "Math",
+        "x": 25990.0,
+        "y": 25260.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "n5",
+        "type": "Comment",
+        "x": 25990.0,
+        "y": 25410.0,
+        "properties": {
+          "text": "Add: drums plus keys. Adding two sounds plays both at once, which is all a mixer does."
+        },
+        "editorwidth": 260,
+        "editorheight": 100
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26310.0,
+        "y": 25260.0
+      }
+    ],
+    "connections": [
+      {
+        "from": "drums.Left",
+        "to": "drumsx.A"
+      },
+      {
+        "from": "drumsvol.Out",
+        "to": "drumsx.B"
+      },
+      {
+        "from": "keys.Left",
+        "to": "keysx.A"
+      },
+      {
+        "from": "keysvol.Out",
+        "to": "keysx.B"
+      },
+      {
+        "from": "drumsx.Result",
+        "to": "mix.A"
+      },
+      {
+        "from": "keysx.Result",
+        "to": "mix.B"
+      },
+      {
+        "from": "mix.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "mix.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

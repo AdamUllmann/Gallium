@@ -1,21 +1,21 @@
 {
   "format": "gallium-project",
   "version": 4,
-  "name": "5 Macros and Effects",
+  "name": "6 Macros and Effects",
   "root": {
     "id": "main",
-    "name": "5 Macros and Effects",
+    "name": "6 Macros and Effects",
     "nodes": [
       {
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24740.0,
+        "y": 24802.0,
         "properties": {
           "text": "Macros are the knobs at the top. Each one can move any number of sockets, and your DAW can automate it. To link one: click its Link button, then drag a knob or slider on a node.\n\nTape Delay and Reverb are built-in effects. Add more with right-click \u2192 Add Effect, or line them up in the Board view."
         },
         "editorwidth": 560,
-        "editorheight": 158
+        "editorheight": 148
       },
       {
         "id": "midi",
@@ -97,23 +97,23 @@
         "id": "n1",
         "type": "Comment",
         "x": 25960.0,
-        "y": 25330.0,
+        "y": 25300.0,
         "properties": {
           "text": "The Brightness macro turns this Cutoff. A knob a macro controls shows the macro's colour."
         },
         "editorwidth": 260,
-        "editorheight": 107
+        "editorheight": 100
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 26280.0,
-        "y": 25500.0,
+        "y": 25485.0,
         "properties": {
           "text": "An effect is a subgraph: nodes packed into one. Double-click it to look inside. Its knobs are its own macros (Echo and Space turn two of them)."
         },
         "editorwidth": 580,
-        "editorheight": 90
+        "editorheight": 84
       }
     ],
     "connections": [
