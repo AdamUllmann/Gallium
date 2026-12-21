@@ -60,7 +60,7 @@ VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numV
     for (auto& m : memberNodes)
     {
         memberIndex[m.get()] = members.size();
-        members.push_back ({ m, {}, {} });
+        members.push_back ({ m, {}, {}, dynamic_cast<SamplerNode*> (m.get()) });
     }
 
     // The notes: the first MIDI socket among the members that's wired, or
@@ -378,7 +378,7 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
     }
 
     // A Sampler's playheads: one for each note playing it.
-    if (auto* sampler = dynamic_cast<SamplerNode*> (&master))
+    if (auto* sampler = m.sampler)
     {
         std::array<const SamplerNode*, 64> playing {};
         size_t count = 0;

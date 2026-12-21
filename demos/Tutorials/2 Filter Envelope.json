@@ -1,0 +1,164 @@
+{
+  "format": "gallium-project",
+  "version": 4,
+  "name": "2 Filter Envelope",
+  "root": {
+    "id": "main",
+    "name": "2 Filter Envelope",
+    "nodes": [
+      {
+        "id": "intro",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24740.0,
+        "properties": {
+          "text": "The same start as tutorial 1, now through a low-pass filter, with a second Envelope that opens the filter on every note: the classic pluck.\n\nIn Gallium, a socket can be turned by its knob or driven by a cable. Here a cable drives the filter's Cutoff."
+        },
+        "editorwidth": 560,
+        "editorheight": 141
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0
+      },
+      {
+        "id": "amp",
+        "type": "Envelope",
+        "x": 25320.0,
+        "y": 25090.0,
+        "properties": {
+          "attack": 2,
+          "decay": 0,
+          "sustain": 1.0,
+          "release": 300
+        }
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25640.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true
+        }
+      },
+      {
+        "id": "fenv",
+        "type": "Envelope",
+        "x": 25320.0,
+        "y": 25640.0,
+        "properties": {
+          "attack": 0,
+          "decay": 350,
+          "sustain": 0.0,
+          "release": 300
+        }
+      },
+      {
+        "id": "range",
+        "type": "Range",
+        "x": 25640.0,
+        "y": 25640.0,
+        "properties": {
+          "min": 20.0,
+          "mid": 200.0,
+          "max": 6000.0,
+          "log": true
+        }
+      },
+      {
+        "id": "lp",
+        "type": "Filter",
+        "x": 25960.0,
+        "y": 25000.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 2.0
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26280.0,
+        "y": 25000.0
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25320.0,
+        "y": 26150.0,
+        "properties": {
+          "text": "Filter envelope: it rises to 1 when a note starts and falls back to 0 over its Decay."
+        },
+        "editorwidth": 260,
+        "editorheight": 107
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25640.0,
+        "y": 25950.0,
+        "properties": {
+          "text": "Range: turns that 0 to 1 into a frequency. 0 lands on Mid (200 Hz) and 1 on Max (6000 Hz). Drag the handles on its graph to change them."
+        },
+        "editorwidth": 260,
+        "editorheight": 124
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 25960.0,
+        "y": 25330.0,
+        "properties": {
+          "text": "Filter: low-pass, 24 dB. Turn Resonance up for more squelch, or change the Range's Max for a brighter pluck."
+        },
+        "editorwidth": 260,
+        "editorheight": 107
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "amp.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "osc.MIDI"
+      },
+      {
+        "from": "amp.Out",
+        "to": "osc.Volume"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "fenv.MIDI"
+      },
+      {
+        "from": "fenv.Out",
+        "to": "range.Input"
+      },
+      {
+        "from": "osc.Out",
+        "to": "lp.Audio In"
+      },
+      {
+        "from": "range.Out",
+        "to": "lp.Cutoff"
+      },
+      {
+        "from": "lp.Out",
+        "to": "out.Left"
+      },
+      {
+        "from": "lp.Out",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

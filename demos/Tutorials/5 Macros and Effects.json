@@ -7,15 +7,15 @@
     "name": "5 Macros and Effects",
     "nodes": [
       {
-        "id": "n0",
+        "id": "intro",
         "type": "Comment",
         "x": 25000.0,
         "y": 24740.0,
         "properties": {
-          "text": "Macros are the knobs at the top: each one can move any number of inputs, and your DAW can automate them.\n\nClick a macro's Link button, then drag a slider on a node to give it a range.\n\nThe Reverb and Tape Delay are built-in effects: right-click the canvas \u2192 Add Effect, or open the Board view."
+          "text": "Macros are the knobs at the top. Each one can move any number of sockets, and your DAW can automate it. To link one: click its Link button, then drag a knob or slider on a node.\n\nTape Delay and Reverb are built-in effects. Add more with right-click \u2192 Add Effect, or line them up in the Board view."
         },
-        "editorwidth": 470,
-        "editorheight": 200
+        "editorwidth": 560,
+        "editorheight": 158
       },
       {
         "id": "midi",
@@ -24,20 +24,10 @@
         "y": 25000.0
       },
       {
-        "id": "osc",
-        "type": "Oscillator",
-        "x": 25300.0,
-        "y": 25000.0,
-        "properties": {
-          "waveform": "triangle",
-          "poly": true
-        }
-      },
-      {
-        "id": "env",
+        "id": "amp",
         "type": "Envelope",
-        "x": 25300.0,
-        "y": 25420.0,
+        "x": 25320.0,
+        "y": 25090.0,
         "properties": {
           "attack": 2,
           "decay": 600,
@@ -46,9 +36,19 @@
         }
       },
       {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25640.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true
+        }
+      },
+      {
         "id": "lp",
         "type": "Filter",
-        "x": 25600.0,
+        "x": 25960.0,
         "y": 25000.0,
         "properties": {
           "filtertype": "lowpass",
@@ -60,7 +60,7 @@
       {
         "id": "echo",
         "type": "Subgraph",
-        "x": 25900.0,
+        "x": 26280.0,
         "y": 25000.0,
         "properties": {
           "graph": "tape-delay",
@@ -75,7 +75,7 @@
       {
         "id": "verb",
         "type": "Subgraph",
-        "x": 26180.0,
+        "x": 26600.0,
         "y": 25000.0,
         "properties": {
           "graph": "reverb",
@@ -88,50 +88,45 @@
         }
       },
       {
-        "id": "n1",
-        "type": "Comment",
-        "x": 25900.0,
-        "y": 25520.0,
-        "properties": {
-          "text": "An effect is a subgraph: double-click it to see the nodes inside. Its knobs are that subgraph's own macros."
-        },
-        "editorwidth": 300,
-        "editorheight": 120
-      },
-      {
-        "id": "volL",
-        "type": "Math",
-        "x": 26460.0,
-        "y": 25000.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.6
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 26460.0,
-        "y": 25160.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.6
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26700.0,
-        "y": 25060.0
+        "x": 26920.0,
+        "y": 25000.0
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25960.0,
+        "y": 25330.0,
+        "properties": {
+          "text": "The Brightness macro turns this Cutoff. A knob a macro controls shows the macro's colour."
+        },
+        "editorwidth": 260,
+        "editorheight": 107
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 26280.0,
+        "y": 25500.0,
+        "properties": {
+          "text": "An effect is a subgraph: nodes packed into one. Double-click it to look inside. Its knobs are its own macros (Echo and Space turn two of them)."
+        },
+        "editorwidth": 580,
+        "editorheight": 90
       }
     ],
     "connections": [
       {
         "from": "midi.MIDI",
+        "to": "amp.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
         "to": "osc.MIDI"
       },
       {
-        "from": "env.Out",
+        "from": "amp.Out",
         "to": "osc.Volume"
       },
       {
@@ -156,18 +151,10 @@
       },
       {
         "from": "verb.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "verb.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "verb.Right",
         "to": "out.Right"
       }
     ],
@@ -209,26 +196,6 @@
           {
             "node": "verb",
             "input": "Mix",
-            "min": 0.0,
-            "max": 1.0
-          }
-        ]
-      },
-      {
-        "id": "macro-4",
-        "name": "Volume",
-        "color": "#3ecf8e",
-        "value": 0.6,
-        "targets": [
-          {
-            "node": "volL",
-            "input": "B",
-            "min": 0.0,
-            "max": 1.0
-          },
-          {
-            "node": "volR",
-            "input": "B",
             "min": 0.0,
             "max": 1.0
           }

@@ -7,15 +7,15 @@
     "name": "6 Sampler",
     "nodes": [
       {
-        "id": "n0",
+        "id": "intro",
         "type": "Comment",
         "x": 25000.0,
         "y": 24760.0,
         "properties": {
-          "text": "The Sampler plays audio files. Load\u2026 picks a file from your computer or a sample built into Gallium (this is the built-in flute).\n\nWired to MIDI, middle C plays it as recorded and other keys transpose it."
+          "text": "The Sampler plays audio. Load\u2026 picks a file from your computer or a sample built into Gallium; this one plays the built-in flute. Wired to MIDI, middle C plays it as recorded and other keys transpose it."
         },
-        "editorwidth": 460,
-        "editorheight": 160
+        "editorwidth": 560,
+        "editorheight": 107
       },
       {
         "id": "midi",
@@ -26,7 +26,7 @@
       {
         "id": "smp",
         "type": "Sampler",
-        "x": 25300.0,
+        "x": 25320.0,
         "y": 25000.0,
         "properties": {
           "sample": "Tape Flute",
@@ -38,20 +38,9 @@
         }
       },
       {
-        "id": "n1",
-        "type": "Comment",
-        "x": 25600.0,
-        "y": 25160.0,
-        "properties": {
-          "text": "Start and End crop the file (drag the markers on the waveform). This file holds ten flute notes; 30% to 40% is the one recorded at C5, so play around C4 and it sounds an octave up.\n\nOnly while held stops a note when you let go. Volume sets the level."
-        },
-        "editorwidth": 320,
-        "editorheight": 230
-      },
-      {
         "id": "verb",
         "type": "Subgraph",
-        "x": 25600.0,
+        "x": 25670.0,
         "y": 25000.0,
         "properties": {
           "graph": "reverb",
@@ -66,8 +55,19 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 25900.0,
+        "x": 25990.0,
         "y": 25000.0
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25320.0,
+        "y": 25640.0,
+        "properties": {
+          "text": "This file holds ten flute notes in a row. Start and End (30% to 40%) pick one of them: drag the markers on the waveform to pick another.\n\nOnly while held stops a note when you let go. Volume sets the level."
+        },
+        "editorwidth": 300,
+        "editorheight": 175
       }
     ],
     "connections": [

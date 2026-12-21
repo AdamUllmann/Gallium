@@ -42,6 +42,23 @@ void GraphEngine::rebuild (const NodeGraph& graph)
     freeRetired();
 }
 
+void GraphEngine::silence()
+{
+    if (owned == nullptr)
+        return;
+
+    retired.push_back (owned);
+    owned = nullptr;
+    live.store (nullptr);
+
+    // The audio thread marks each block's sequence in use (acquireForAudio()):
+    // once it has moved on, nothing reads the old graph. If no audio is
+    // running at all, it never moves on -- so don't wait forever.
+    const auto* old = retired.back().get();
+    for (int waited = 0; waited < 250 && inUse.load() == old; ++waited)
+        juce::Thread::sleep (1);
+}
+
 RenderSequence* GraphEngine::acquireForAudio() noexcept
 {
     // Hazard pointer: mark it, then make sure it's still the live one -- if

@@ -42,6 +42,13 @@ public:
     /** Message thread: compiles `graph` and publishes it for the audio thread. */
     void rebuild (const NodeGraph& graph);
 
+    /**
+        Message thread: stops playing the current graph and waits (briefly)
+        until the audio thread has let go of it, before a whole new project
+        replaces the nodes it reads. Silent until the next rebuild().
+    */
+    void silence();
+
     /** Audio thread: runs one block through the currently published graph.
 
         The graph runs in pieces: at each MIDI event, so a note sounds on

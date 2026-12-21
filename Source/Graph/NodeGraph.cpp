@@ -224,6 +224,13 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     std::vector<FlatEntry> flat;
     flattenInto (*this, {}, nullptr, flat);
 
+    for (auto& m : macros)
+        seq->macrosInUse.push_back (m);
+    for (auto& e : flat)
+        if (auto* sub = dynamic_cast<SubgraphNode*> (e.node.get()))
+            for (auto& m : sub->getInnerGraph().getMacros())
+                seq->macrosInUse.push_back (m);
+
     std::unordered_map<Node*, size_t> indexOf;
     for (size_t i = 0; i < flat.size(); ++i)
         indexOf[flat[i].node.get()] = i;

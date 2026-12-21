@@ -9,6 +9,7 @@ namespace gallium
 {
 
 class MidiInNode;
+class SamplerNode;
 
 /**
     A set of nodes that plays once per note.
@@ -66,6 +67,7 @@ public:
         std::shared_ptr<Node> master;
         std::vector<std::shared_ptr<Node>> clones; // one per voice
         juce::String lastSettings;
+        SamplerNode* sampler = nullptr; // the master, if it's a Sampler (its playheads show the voices')
     };
 
     /** The node whose MIDI output decides the notes, or nullptr (then one voice plays all the time). */

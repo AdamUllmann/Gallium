@@ -43,6 +43,7 @@ release workflow puts that version's section on the release page.
 - A Delay could play up to one buffer late, depending on the host's buffer
   size, when the patch had a feedback loop somewhere else.
 - The Visualizer's resize corner now follows the mouse.
+- Loading a patch while one with macros was playing could crash.
 - The Sampler has a Volume socket and slider.
 - A Sampler playing per note now shows a moving playhead for each note.
 

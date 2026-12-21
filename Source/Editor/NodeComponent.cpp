@@ -36,7 +36,8 @@ juce::Rectangle<int> NodeComponent::getPortRowArea (int row) const
 
 int NodeComponent::portAreaHeight() const
 {
-    const int rows = juce::jmax (getVisibleInputCount(), getVisibleOutputCount(), 1);
+    const int ins = getVisibleInputCount(), outs = getVisibleOutputCount();
+    const int rows = (ins == 0 && outs == 0) ? 0 : juce::jmax (ins, outs, 1); // no sockets (a Comment): no empty row
     return titleHeight + rowsTopMargin + rows * rowHeight + 8;
 }
 

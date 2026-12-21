@@ -371,6 +371,9 @@ void GalliumAudioProcessor::adoptLoadedProject (gallium::Project::LoadResult& pa
     // MacroParameterPool::clearAllSlots()'s own comment.
     macroParameterPool.clearAllSlots();
 
+    // Stop the audio thread reading the old patch before it's taken apart.
+    engine.silence();
+
     graph.clear();
     for (auto& n : parsed.root->getNodes())
         graph.addNode (n);
