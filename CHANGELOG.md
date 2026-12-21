@@ -6,6 +6,11 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- Seven new instruments in the patch browser: Tine Keys (an FM electric
+  piano), Velvet Strings (a string machine), Cathedral Choir (voices from
+  vowel formants), Crystal Bells (FM bells), Neon Pluck (a future-bass
+  chord pluck), Ladder Bass (an analog bass) and Boom 808. Each has six
+  macros, and they're described in demos/README.md.
 - The effect browser has a search box, like the patch browser's: type to
   filter by name, description or kind, Up and Down to move, Return to add.
 - Simplify nodes when zoomed out (Settings > Navigation): turn it off to

@@ -164,6 +164,44 @@
       "notes": "arp"
     },
     {
+      "name": "tine-keys",
+      "patch": "demos/Instruments/Tine Keys.json",
+      "notes": "chord-melody"
+    },
+    {
+      "name": "velvet-strings",
+      "patch": "demos/Instruments/Velvet Strings.json",
+      "notes": "pad",
+      "seconds": 9
+    },
+    {
+      "name": "cathedral-choir",
+      "patch": "demos/Instruments/Cathedral Choir.json",
+      "notes": "pad",
+      "seconds": 9
+    },
+    {
+      "name": "crystal-bells",
+      "patch": "demos/Instruments/Crystal Bells.json",
+      "notes": "chord-melody",
+      "seconds": 9
+    },
+    {
+      "name": "neon-pluck",
+      "patch": "demos/Instruments/Neon Pluck.json",
+      "notes": "arp"
+    },
+    {
+      "name": "ladder-bass",
+      "patch": "demos/Instruments/Ladder Bass.json",
+      "notes": "bass"
+    },
+    {
+      "name": "boom-808",
+      "patch": "demos/Instruments/Boom 808.json",
+      "notes": "bass"
+    },
+    {
       "name": "drum-kit",
       "patch": "demos/Instruments/Drum Kit.json",
       "notes": "drums"
