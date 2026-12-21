@@ -17,7 +17,7 @@ release workflow puts that version's section on the release page.
   sit in a row like pedals. Subgraph nodes can be bypassed. Gallium FX
   opens on the board.
 - Comment nodes: notes on the canvas, to explain what a part does or why.
-- Tutorials: seven small patches in their own section of the patch browser,
+- Tutorials: eight small patches in their own section of the patch browser,
   explained step by step with comments.
 - The Sampler can play samples built into Gallium, so patches using them
   work on any computer.

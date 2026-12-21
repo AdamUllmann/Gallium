@@ -1,10 +1,10 @@
 {
   "format": "gallium-project",
   "version": 4,
-  "name": "7 Sampler",
+  "name": "8 Sampler",
   "root": {
     "id": "main",
-    "name": "7 Sampler",
+    "name": "8 Sampler",
     "nodes": [
       {
         "id": "intro",
