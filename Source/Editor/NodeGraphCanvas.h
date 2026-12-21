@@ -156,6 +156,11 @@ public:
     void setViewZoom (float zoom);
     static constexpr float overviewBelow = 0.45f;
 
+    /** Whether nodes draw as named blocks now: zoomed out below
+        overviewBelow, unless Settings > Navigation > "Simplify nodes when
+        zoomed out" is off. */
+    bool isOverview() const;
+
     /** Removes several nodes as one edit (one undo step) -- the Delete key on a selection. */
     void deleteNodesConfirmed (const juce::StringArray& nodeIds);
 
@@ -232,6 +237,7 @@ private:
     // that's safe (deletion always scrubs these first).
     std::vector<gallium::Node*> selectedNodes;
     float viewZoom = 1.0f;
+    bool shownOverviewSetting = true; // settings' simplifyZoomedOut when the nodes were last told (see timerCallback())
     std::vector<gallium::Node*> marqueeBaseSelection; // snapshot taken by beginMarqueeSelect()
     std::vector<juce::Point<float>> groupDragStartPositions; // parallel to selectedNodes, snapshot taken by groupDragStarted()
 

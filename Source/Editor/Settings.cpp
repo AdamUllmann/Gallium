@@ -133,6 +133,7 @@ void SettingsManager::load()
     current.zoomSmoothness = juce::jlimit (0.0, 1.0, f.getDoubleValue ("zoomSmoothness", d.zoomSmoothness));
     current.zoomCurve      = readChoice (f, "zoomCurve", zoomCurveKeys, d.zoomCurve);
     current.invertZoom     = f.getBoolValue ("invertZoom", d.invertZoom);
+    current.simplifyZoomedOut = f.getBoolValue ("simplifyZoomedOut", d.simplifyZoomedOut);
     current.snapToGrid     = f.getBoolValue ("snapToGrid", d.snapToGrid);
     current.startWith      = readChoice (f, "newPatch", startWithKeys, d.startWith);
     current.startPatchFile = f.getValue ("newPatchFile", d.startPatchFile);
@@ -167,6 +168,7 @@ void SettingsManager::save()
     f.setValue ("zoomSmoothness", current.zoomSmoothness);
     f.setValue ("zoomCurve", zoomCurveKeys[(int) current.zoomCurve]);
     f.setValue ("invertZoom", current.invertZoom);
+    f.setValue ("simplifyZoomedOut", current.simplifyZoomedOut);
     f.setValue ("snapToGrid", current.snapToGrid);
     f.setValue ("newPatch", startWithKeys[(int) current.startWith]);
     f.setValue ("newPatchFile", current.startPatchFile);

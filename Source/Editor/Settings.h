@@ -43,6 +43,7 @@ struct Settings
     double zoomSmoothness = 0.75;             // 0 - 1: 0 jumps straight to the new zoom; 1 settles over 0.6 s
     ZoomCurve zoomCurve = ZoomCurve::easeInOut; // how the zoom moves toward where you've scrolled to
     bool invertZoom = false;
+    bool simplifyZoomedOut = true;            // zoomed out below 45%, nodes draw as blocks with their names (NodeGraphCanvas::isOverview())
 
     // -- Editing ---------------------------------------------------------------
     StartWith startWith = StartWith::starter; // what New, and Gallium newly added to a track, start with

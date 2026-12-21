@@ -344,6 +344,11 @@ public:
 
         invertToggle.onClick = [this] { set ([v = invertToggle.getToggleState()] (auto& s) { s.invertZoom = v; }); };
         addAndMakeVisible (invertToggle);
+
+        simplifyToggle.setTooltip ("Zoomed out below 45%, draw each node as a block with its name, so a big patch reads as a map. "
+                                   "Off: nodes keep all their controls at every zoom.");
+        simplifyToggle.onClick = [this] { set ([v = simplifyToggle.getToggleState()] (auto& s) { s.simplifyZoomedOut = v; }); };
+        addAndMakeVisible (simplifyToggle);
     }
 
     void refresh() override
@@ -356,6 +361,7 @@ public:
         curveBox.setSelectedId ((int) s.zoomCurve + 1, juce::dontSendNotification);
         curveBox.setEnabled (s.zoomSmoothness > 0.0);
         invertToggle.setToggleState (s.invertZoom, juce::dontSendNotification);
+        simplifyToggle.setToggleState (s.simplifyZoomedOut, juce::dontSendNotification);
     }
 
     int layout (bool apply) override
@@ -367,6 +373,7 @@ public:
         rows.labelled (curveLabel, curveBox, 220);
         rows.gap (6);
         rows.toggle (invertToggle);
+        rows.toggle (simplifyToggle);
         return rows.y;
     }
 
@@ -378,6 +385,7 @@ public:
         s.zoomSmoothness = d.zoomSmoothness;
         s.zoomCurve = d.zoomCurve;
         s.invertZoom = d.invertZoom;
+        s.simplifyZoomedOut = d.simplifyZoomedOut;
     }
 
 private:
@@ -386,6 +394,7 @@ private:
     juce::ComboBox scrollBox, curveBox;
     juce::Slider speedSlider, smoothSlider;
     juce::ToggleButton invertToggle { "Invert zoom direction" };
+    juce::ToggleButton simplifyToggle { "Simplify nodes when zoomed out" };
 };
 
 //==============================================================================

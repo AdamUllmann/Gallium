@@ -207,7 +207,7 @@ void NodeGraphCanvas::refreshFromGraph()
         auto comp = createNodeComponent (*n, linkController, componentContext);
         comp->setTopLeftPosition ((int) n->editorPosition.x, (int) n->editorPosition.y);
         comp->setListener (this);
-        comp->setOverview (viewZoom < overviewBelow, viewZoom);
+        comp->setOverview (isOverview(), viewZoom);
         addAndMakeVisible (*comp);
         nodeComponents.push_back (std::move (comp));
     }
@@ -731,6 +731,10 @@ void NodeGraphCanvas::timerCallback()
         }
     }
 
+    // The overview setting changed: nodes switch at once.
+    if (gallium::settings::get().simplifyZoomedOut != shownOverviewSetting)
+        setViewZoom (viewZoom);
+
     // Cables are drawn at the thickness in Settings; redraw them all when it changes.
     const double thickness = gallium::settings::get().cableThickness;
     if (thickness != drawnCableThickness)
@@ -1090,8 +1094,14 @@ void NodeGraphCanvas::deleteNodeRequested (NodeComponent& source)
 void NodeGraphCanvas::setViewZoom (float zoom)
 {
     viewZoom = zoom;
+    shownOverviewSetting = gallium::settings::get().simplifyZoomedOut;
     for (auto& comp : nodeComponents)
-        comp->setOverview (zoom < overviewBelow, zoom);
+        comp->setOverview (isOverview(), zoom);
+}
+
+bool NodeGraphCanvas::isOverview() const
+{
+    return viewZoom < overviewBelow && gallium::settings::get().simplifyZoomedOut;
 }
 
 void NodeGraphCanvas::deleteNodeConfirmed (const juce::String& nodeId)

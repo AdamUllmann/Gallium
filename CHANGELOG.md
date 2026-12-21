@@ -6,6 +6,8 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- Simplify nodes when zoomed out (Settings > Navigation): turn it off to
+  keep every node's controls showing at any zoom.
 - The percentage beside each macro knob now changes as the macro does
   (turning it, automation, a pedal's knob on the board), instead of only
   when the view was redrawn.
