@@ -36,6 +36,11 @@ add_test(NAME newer-state
 add_test(NAME effects
          COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Nylon Pluck.json" --effects-check --seed 1)
 
+# Loading patches while another plays: no crash, and every macro keeps the
+# value its patch saved (20 seconds of it).
+add_test(NAME patch-switching
+         COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Drum Kit.json" --switch-check)
+
 add_test(NAME tail-length
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py
                  --renderer $<TARGET_FILE:GalliumRender> --tail)

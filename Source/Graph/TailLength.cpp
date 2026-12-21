@@ -11,6 +11,7 @@
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/RandomNode.h"
 #include "../Nodes/RangeNode.h"
+#include "../Nodes/ConstantNode.h"
 #include "../Nodes/SamplerNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "VoiceGroup.h"
@@ -383,6 +384,11 @@ namespace
 
             if (auto* filter = dynamic_cast<const FilterNode*> (n))
                 return sound (filter->audioInput) + 0.05; // a little ringing
+
+            // A level that's always there (or a macro's), not a sound that ends:
+            // a sound multiplied by one lasts as long as the sound does.
+            if (auto* fixed = dynamic_cast<const ConstantNode*> (n))
+                return ofPort (fixed->valueInput);
 
             if (auto* range = dynamic_cast<const RangeNode*> (n))
                 return ofPort (range->valueInput);

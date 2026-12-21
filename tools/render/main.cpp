@@ -12,7 +12,7 @@
                        [--seconds S] [--tail S] [--bpm B] [--sample-rate R]
                        [--block N] [--float] [--seed N] [--fingerprint OUT.json] [--check]
                        [--roundtrip] [--tail-check] [--rt-check] [--newer-state-check]
-                       [--effects-check]
+                       [--effects-check] [--switch-check]
        gallium-render --build-info
 
     This is a developer tool: its options and the fingerprint format may
@@ -25,6 +25,7 @@
 #include "Graph/NodeTypes.h"
 #include "Graph/EffectChain.h"
 #include "Graph/EffectLibrary.h"
+#include "Graph/PatchLibrary.h"
 #include "Nodes/AudioOutputNode.h"
 #include "Nodes/SubgraphNode.h"
 #include "Nodes/OscillatorNode.h"
@@ -40,6 +41,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <atomic>
 
 namespace
 {
@@ -106,6 +108,10 @@ Options:
                            and removing keep the chain joined up; bypassed
                            effects pass the source through unchanged; and
                            the chain survives saving and reopening.
+  --switch-check           Load the demo patches one after another, starting
+                           from this one, while an audio thread keeps
+                           playing: nothing may crash or go NaN, and every
+                           macro must keep the value its patch saved.
   --build-info             Print the compiler and platform this was built with
                            (what tests/audio/run.py --cpu checks before
                            comparing instruction counts) and exit.
@@ -116,7 +122,8 @@ Exit status: 0 success, 1 bad arguments, 2 the patch or a file couldn't be
 loaded, 3 the output contains NaN or infinity, 4 --roundtrip found a
 difference, 5 --rt-check found the audio thread allocating, freeing or
 locking, 6 --tail-check found the reported tail too short, 7
---newer-state-check failed, 8 --effects-check failed.
+--newer-state-check failed, 8 --effects-check failed, 9 --switch-check
+failed.
 )";
 }
 
@@ -127,7 +134,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -189,6 +196,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--tail-check")              args.tailCheck = true;
         else if (k == "--newer-state-check")       args.newerStateCheck = true;
         else if (k == "--effects-check")           args.effectsCheck = true;
+        else if (k == "--switch-check")            args.switchCheck = true;
         else if (k == "--rt-check")                args.rtCheck = true;
         else if (k == "-q" || k == "--quiet")      args.quiet = true;
         else if (k.startsWith ("-"))               { std::cerr << "Unknown option " << k << " (see --help)\n"; return false; }
@@ -197,7 +205,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
     }
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
-    if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && args.out == juce::File() && args.fingerprint == juce::File())
+    if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && args.out == juce::File() && args.fingerprint == juce::File())
     {
         std::cerr << "Nothing to write: give -o OUT.wav and/or --fingerprint OUT.json\n";
         return false;
@@ -483,6 +491,74 @@ int main (int argc, char* argv[])
             return 7;
         say ("OK: " + args.patch.getFileName() + ": a newer Gallium's patch is kept, saved back unchanged and silent, "
              "and replaced once a patch is loaded or edited");
+        return 0;
+    }
+
+    if (args.switchCheck)
+    {
+        std::vector<juce::String> texts { args.patch.loadFileAsString() };
+        for (auto& p : gallium::patches::demos())
+            texts.push_back (p.builtInText);
+
+        GalliumAudioProcessor p;
+        p.setPlayConfigDetails (2, 2, args.sampleRate, 64);
+        p.prepareToPlay (args.sampleRate, 64);
+
+        std::atomic<bool> stop { false }, bad { false };
+        std::atomic<int> blocks { 0 };
+        std::thread audio ([&]
+        {
+            juce::AudioBuffer<float> buffer (2, 64);
+            while (! stop)
+            {
+                juce::MidiBuffer midi;
+                if (blocks % 200 == 0)
+                    midi.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+                if (blocks % 200 == 100)
+                    midi.addEvent (juce::MidiMessage::noteOff (1, 60), 0);
+                buffer.clear();
+                p.processBlock (buffer, midi);
+                if (! std::isfinite (buffer.getMagnitude (0, 64)))
+                    bad = true;
+                ++blocks;
+            }
+        });
+
+        int wrong = 0, loads = 0;
+        const auto until = juce::Time::getMillisecondCounter() + 20000u;
+        for (size_t i = 0; juce::Time::getMillisecondCounter() < until; ++i, ++loads)
+        {
+            // Back to the starting patch (with macros, ideally) every other time.
+            const auto& text = texts[i % 2 == 0 ? 0 : 1 + (i / 2) % (texts.size() - 1)];
+            juce::MemoryBlock state;
+            juce::MemoryOutputStream (state, false).writeString (text);
+            p.setStateInformation (state.getData(), (int) state.getSize()); // as a host does
+
+            const int from = blocks;
+            while (blocks < from + 3)
+                juce::Thread::yield();
+
+            const auto saved = juce::JSON::parse (text)["root"]["macros"];
+            const auto& now = p.graph.getMacros();
+            for (int m = 0; m < juce::jmin (saved.size(), (int) now.size()); ++m)
+                if (std::abs (now[(size_t) m]->value.load() - (float) saved[m]["value"]) > 0.0051f) // parameters move in steps of 0.01
+                {
+                    if (++wrong <= 5)
+                        std::cerr << "switch check: macro \"" << saved[m]["name"].toString() << "\" is "
+                                  << now[(size_t) m]->value.load() << ", saved as " << saved[m]["value"].toString() << "\n";
+                }
+        }
+
+        stop = true;
+        audio.join();
+        if (bad)
+            std::cerr << "switch check: the output went NaN or infinite\n";
+        if (wrong > 0 || bad)
+        {
+            std::cerr << "switch check: " << wrong << " wrong macro values in " << loads << " loads\n";
+            return 9;
+        }
+        say ("OK: " + juce::String (loads) + " patches loaded while playing, every macro as saved");
         return 0;
     }
 

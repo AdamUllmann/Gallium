@@ -43,5 +43,6 @@ if [ $# -eq 0 ]; then
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --tail
     "$RENDER" "demos/Instruments/Gallium Bloom.json" --newer-state-check
     "$RENDER" "demos/Instruments/Nylon Pluck.json" --effects-check --seed 1
+    "$RENDER" "demos/Instruments/Drum Kit.json" --switch-check
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --rt     # skips itself off Linux
 fi

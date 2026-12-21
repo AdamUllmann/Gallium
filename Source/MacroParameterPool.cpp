@@ -37,15 +37,11 @@ void MacroParameterPool::reconcileSlots (NodeGraph& graph)
         // see this method's own header comment.
     }
 
-    // Publish: every slot ends up pointing at exactly whichever macro
-    // now owns it (possibly the same one it already pointed to), or
-    // nullptr if none does. Safe with respect to the audio thread --
-    // see this method's own header comment and this class's own header
-    // comment for why: every macro this ever points at is still
-    // genuinely alive in `graph` at this exact moment.
-    for (int slot = 0; slot < Macro::maxMacroSlots; ++slot)
-        macroForSlot[(size_t) slot].store (ownerForSlot[(size_t) slot], std::memory_order_release);
-
+    // First, before the audio thread can see any of these macros: it copies
+    // parameter to macro every block (syncFromHost()), so a block landing
+    // between publishing a macro and pushing its value would overwrite the
+    // value with whatever the last patch left in the parameter.
+    //
     // Push each now-slotted macro's own current value into its
     // parameter -- without this, a macro whose value came from
     // somewhere other than the parameter itself (a freshly restored
@@ -61,6 +57,15 @@ void MacroParameterPool::reconcileSlots (NodeGraph& graph)
         if (auto* m = ownerForSlot[(size_t) slot])
             if (auto* p = getParameter (slot))
                 p->setValueNotifyingHost (m->value.load());
+
+    // Publish: every slot ends up pointing at exactly whichever macro
+    // now owns it (possibly the same one it already pointed to), or
+    // nullptr if none does. Safe with respect to the audio thread --
+    // see this method's own header comment and this class's own header
+    // comment for why: every macro this ever points at is still
+    // genuinely alive in `graph` at this exact moment.
+    for (int slot = 0; slot < Macro::maxMacroSlots; ++slot)
+        macroForSlot[(size_t) slot].store (ownerForSlot[(size_t) slot], std::memory_order_release);
 }
 
 } // namespace gallium
