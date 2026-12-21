@@ -253,14 +253,47 @@ void SubgraphNode::prepare (double newSampleRate, int newMaxBlockSize)
 void SubgraphNode::process (const BlockContext& ctx)
 {
     const int count = juce::jmin ((int) outputNodes.size(), (int) outputs.size());
+    const float target = bypassed.load (std::memory_order_relaxed) ? 1.0f : 0.0f;
+    const float step = (float) (1.0 / juce::jmax (1.0, getSampleRate() * 0.01)); // 10 ms from one to the other
+
+    // A node that starts out bypassed (a project just opened) is simply bypassed, with no fade.
+    if (! playedYet)
+    {
+        bypassAmount = target;
+        playedYet = true;
+    }
+    float amount = bypassAmount;
 
     for (int k = 0; k < count; ++k)
     {
-        const float* src = outputNodes[(size_t) k]->input.resolve (ctx);
+        const float* wet = outputNodes[(size_t) k]->input.resolve (ctx);
         auto& buf = outputs[(size_t) k]->buffer;
-        if (buf.getNumSamples() >= ctx.numSamples)
-            juce::FloatVectorOperations::copy (buf.getWritePointer (0), src, ctx.numSamples);
+        if (buf.getNumSamples() < ctx.numSamples)
+            continue;
+
+        float* out = buf.getWritePointer (0);
+
+        if (bypassAmount <= 0.0f && target <= 0.0f) // not bypassed, and not fading
+        {
+            juce::FloatVectorOperations::copy (out, wet, ctx.numSamples);
+            continue;
+        }
+
+        // The input in the same position, or silence.
+        const float* dry = nullptr;
+        if (k < numSignalInputs && ! inputs[(size_t) k]->acceptsMidi)
+            dry = inputs[(size_t) k]->resolve (ctx);
+
+        amount = bypassAmount;
+        for (int s = 0; s < ctx.numSamples; ++s)
+        {
+            amount = amount < target ? juce::jmin (target, amount + step) : juce::jmax (target, amount - step);
+            const float d = dry != nullptr ? dry[s] : 0.0f;
+            out[s] = wet[s] + (d - wet[s]) * amount;
+        }
     }
+
+    bypassAmount = count > 0 ? amount : target;
 }
 
 Macro* SubgraphNode::getMacroForInput (int index) const
@@ -340,6 +373,7 @@ void SubgraphNode::swapInto (NodeGraph& parent, SubgraphNode& oldNode, std::shar
         replacement->baselineSignature = old->baselineSignature;
     replacement->editorPosition = old->editorPosition;
     replacement->perNote = old->perNote.load();
+    replacement->bypassed = old->bypassed.load();
     replacement->voices = old->voices.load();
     replacement->playing = old->playing;
     replacement->editorWidth = old->editorWidth;

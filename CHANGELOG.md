@@ -6,6 +6,9 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- Bypass on subgraph nodes: the sound passes straight through, with a
+  short crossfade. Saved with the patch, so patches saved by this version
+  open in this version or later (0.1.0 says to update).
 - Hyper Supersaw: the Attack macro now slows the filter's sweep as well
   as the volume, so a long attack swells in everywhere instead of starting
   with a bright blip.

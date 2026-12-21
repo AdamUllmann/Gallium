@@ -1536,7 +1536,7 @@ A project bundle:
 ```json
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 3,
   "name": "My Patch",
   "root": {
     "id": "main", "name": "My Patch",
@@ -1552,7 +1552,7 @@ A project bundle:
   },
   "graphs": {
     "tone": {
-      "format": "gallium-graph", "version": 2,
+      "format": "gallium-graph", "version": 3,
       "id": "tone", "name": "Tone", "draft": false,
       "nodes": [
         { "id": "graph-input-1", "type": "GraphInput", "properties": { "name": "In", "default": 0, "order": 0 } },
@@ -1578,6 +1578,12 @@ A project bundle:
   `graphs`). Its other properties set its sockets by name, the same generic
   rule as every node — `"cutoff": 0.3` sets the Cutoff macro knob; connections
   and parent macros address sockets as `subgraph-1.Cutoff`.
+- A Subgraph node's `"bypass": true` (absent means false) makes each
+  output give the input in the same position instead of the inner graph's
+  result (`SubgraphNode::bypassed`): output *k* gives input *k*, or
+  silence if there's no such input, crossfading over 10 ms. The inner
+  graph keeps running, so tails are still there when it's switched back
+  on, and a node that starts bypassed starts without a fade.
 - `"draft": true` marks a modified or unsaved graph (one owner only);
   `derivedfrom` names the saved graph a modified copy came from.
 - In the folder form, `project.json` has the same shape with each `graphs`

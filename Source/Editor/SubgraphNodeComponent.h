@@ -92,6 +92,7 @@ private:
     juce::TextButton openButton { "Open" };
 
     // Play the whole subgraph once per note.
+    juce::TextButton bypassButton { "Bypass" };
     juce::ToggleButton perNoteToggle { "Once per note" };
     juce::ComboBox voicesBox;
     static constexpr int perNoteRowHeight = 28;

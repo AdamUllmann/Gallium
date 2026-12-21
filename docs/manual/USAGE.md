@@ -638,6 +638,11 @@ build it.
 **Order** on a Graph Input or Output sets where its socket sits on the node.
 Only the top-level graph can have an Audio Out.
 
+**Bypass**, beside **Open**, passes sound straight through the node: each
+input goes out of the output in the same position (the first input out of
+the first output, and so on), with a short crossfade. What's inside keeps
+running, so a reverb's tail is still there when you turn it back on.
+
 ![Inside a subgraph](images/subgraph-inside.png)
 
 **Reuse:** **Save ▸ Save graph…** saves the subgraph by name. It then appears

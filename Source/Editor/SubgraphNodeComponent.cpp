@@ -189,6 +189,18 @@ SubgraphNodeComponent::SubgraphNodeComponent (gallium::SubgraphNode& nodeToShow,
     };
     addAndMakeVisible (openButton);
 
+    bypassButton.setTooltip ("Bypass: what comes in goes straight out, Left to Left and Right to Right");
+    bypassButton.setClickingTogglesState (true);
+    bypassButton.setToggleState (subgraph.bypassed.load(), juce::dontSendNotification);
+    bypassButton.onClick = [this]
+    {
+        subgraph.bypassed = bypassButton.getToggleState();
+        repaint();
+        if (auto* canvas = dynamic_cast<NodeGraphCanvas*> (getParentComponent()))
+            canvas->graphChangedByNode();
+    };
+    addAndMakeVisible (bypassButton);
+
     perNoteToggle.setTooltip ("Everything inside this subgraph plays once per note: each key gets its own copy.");
     perNoteToggle.setToggleState (subgraph.perNote.load(), juce::dontSendNotification);
     for (int n : { 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64 })
@@ -238,6 +250,9 @@ juce::String SubgraphNodeComponent::getTitleText() const
 
 juce::String SubgraphNodeComponent::getStatusText() const
 {
+    if (subgraph.bypassed.load())
+        return "Bypassed";
+
     if (subgraph.perNote.load())
     {
         const int playing = subgraph.playing->load (std::memory_order_relaxed);
@@ -261,6 +276,10 @@ juce::String SubgraphNodeComponent::getStatusText() const
 
 void SubgraphNodeComponent::timerCallback()
 {
+    // Bypass can be switched from the board too.
+    if (bypassButton.getToggleState() != subgraph.bypassed.load())
+        bypassButton.setToggleState (subgraph.bypassed.load(), juce::dontSendNotification);
+
     const auto title = getTitleText();
     const auto status = getStatusText();
 
@@ -294,7 +313,10 @@ void SubgraphNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     extraTop = area.getY();
 
     area.removeFromTop (statusRowHeight);
-    openButton.setBounds (area.removeFromTop (openRowHeight).reduced (8, 0));
+    auto openRow = area.removeFromTop (openRowHeight).reduced (8, 0);
+    bypassButton.setBounds (openRow.removeFromRight (64));
+    openRow.removeFromRight (4);
+    openButton.setBounds (openRow);
     auto row = area.removeFromTop (perNoteRowHeight).reduced (6, 3);
     voicesBox.setBounds (row.removeFromRight (96));
     perNoteToggle.setBounds (row);

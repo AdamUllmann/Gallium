@@ -421,6 +421,7 @@ namespace
             auto* sub = dynamic_cast<SubgraphNode*> (&node);
             if (key == "pernote") { sub->perNote = (bool) value; return true; }
             if (key == "voices")  { sub->voices = juce::jlimit (1, 64, (int) value); return true; }
+            if (key == "bypass")  { sub->bypassed = (bool) value; return true; }
         }
         else if (auto* viz = dynamic_cast<VisualizerNode*> (&node))
         {
@@ -1307,6 +1308,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             propsObj->setProperty ("pernote", true);
             propsObj->setProperty ("voices", sub->voices.load());
         }
+        if (sub->bypassed.load())
+            propsObj->setProperty ("bypass", true);
         hasProps = true;
     }
 
