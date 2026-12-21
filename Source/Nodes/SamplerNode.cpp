@@ -20,12 +20,14 @@ SamplerNode::SamplerNode (juce::String nodeId)
       speedInput (addInput ("Speed")),
       startInput (addInput ("Start")),
       endInput (addInput ("End")),
+      volumeInput (addInput ("Volume")),
       audioOutputLeft (addOutput ("Left", SignalKind::audio)),
       audioOutputRight (addOutput ("Right", SignalKind::audio))
 {
     speedInput.constantValue = 1.0f; // 1.0 == the file's own natural speed
     startInput.constantValue = 0.0f; // the whole file, unmodified, until cropped
     endInput.constantValue = 1.0f;
+    volumeInput.constantValue = 1.0f; // as recorded
 
     for (auto& p : playheads)
         p.store (-1.0f); // nothing playing yet
@@ -317,6 +319,7 @@ void SamplerNode::process (const BlockContext& ctx)
     }
 
     const float* speedValues = speedInput.resolve (ctx);
+    const float* volumeValues = volumeInput.resolve (ctx);
     const double gateIncrement = 1.0 / (gateRampSeconds * ctx.sampleRate);
 
     // Start/End, like MIDI pitch below, resolved once a block rather
@@ -491,8 +494,8 @@ void SamplerNode::process (const BlockContext& ctx)
                                juce::jlimit (minSpeed, maxSpeed, baseSpeed * polyVoiceSpeedRatio[(size_t) v]),
                                loopNow, gateIncrement, cropStartFrame, cropLengthFrames, holding, l, r);
 
-        outL[i] = l;
-        outR[i] = r;
+        outL[i] = l * volumeValues[i];
+        outR[i] = r * volumeValues[i];
     }
 
     // Publish where each voice is for the waveform's playheads (-1: not playing).

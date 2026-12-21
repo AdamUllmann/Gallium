@@ -170,6 +170,30 @@ public:
         released they carry on from wherever they were moved to. */
     void holdPlayheads (bool shouldHold) noexcept { playheadsHeld.store (shouldHold); }
 
+    /** Playing per note (in a voice box), the copies play and this one
+        doesn't: show where each playing copy is. VoiceGroup calls it once a
+        piece with the copies that are sounding. Audio thread. */
+    void showPlayheadsOf (const SamplerNode* const* playingCopies, size_t count) noexcept
+    {
+        std::array<float, (size_t) maxPlayheads> shown;
+        shown.fill (-1.0f);
+        size_t slot = 0;
+        for (size_t c = 0; c < count; ++c)
+        {
+            const auto* copy = playingCopies[c];
+            if (copy == nullptr || slot >= shown.size())
+                continue;
+            for (const auto& p : copy->playheads)
+            {
+                const float at = p.load (std::memory_order_relaxed);
+                if (at >= 0.0f && slot < shown.size())
+                    shown[slot++] = at;
+            }
+        }
+        for (size_t i = 0; i < shown.size(); ++i)
+            playheads[i].store (shown[i], std::memory_order_relaxed);
+    }
+
     std::atomic<bool> loop { false };
 
     // Patches saved before MIDI sockets turned MIDI on with this switch
@@ -250,6 +274,9 @@ public:
     // entire file, unmodified, until a user explicitly crops it.
     InputPort& startInput;
     InputPort& endInput;
+
+    // The output level: 1 plays the file as recorded. Scales every voice.
+    InputPort& volumeInput;
 
     OutputPort& audioOutputLeft;
     OutputPort& audioOutputRight;

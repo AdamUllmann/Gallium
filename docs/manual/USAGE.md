@@ -483,7 +483,7 @@ Some ways to use it:
 3. **Start** and **End** crop the file; the waveform dims the parts that are cut
    off. Set them with their sliders, or drag the two markers on the waveform
    itself. **Speed** changes playback rate — 2 is an octave up, negative plays it
-   backwards.
+   backwards. **Volume** sets its level (1 plays it as recorded).
 
 A marker drag does exactly what dragging its slider would. While a macro
 controls Start or End, its marker takes the macro's colour, a band along the

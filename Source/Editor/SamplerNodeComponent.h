@@ -70,6 +70,7 @@ private:
     SampleWaveformDisplay waveformDisplay;
 
     MacroLinkableSlider speedSlider;
+    MacroLinkableSlider volumeSlider;
 
     juce::ToggleButton loopToggle;
     // Whether its MIDI socket is wired (so the note options apply),

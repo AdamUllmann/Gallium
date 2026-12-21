@@ -40,8 +40,16 @@ release workflow puts that version's section on the release page.
 - A Delay could play up to one buffer late, depending on the host's buffer
   size, when the patch had a feedback loop somewhere else.
 - The Visualizer's resize corner now follows the mouse.
+- The Sampler has a Volume socket and slider.
+- A Sampler playing per note now shows a moving playhead for each note.
 
-Known issue: the canvas can still lag when zoomed far out on big patches.
+Known issues:
+
+- The canvas can lag when zoomed far out on big patches.
+- The Poly switches still show inside a voice box, where they do nothing.
+- A new voice box can land under nodes and hide its header.
+- Changing what's in a voice box or a per-note subgraph restarts notes that
+  are playing.
 
 ## 0.1.0
 

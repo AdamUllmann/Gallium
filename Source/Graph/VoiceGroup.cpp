@@ -6,6 +6,7 @@
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/SamplerNode.h"
 
+#include <array>
 #include <iterator>
 #include <unordered_map>
 
@@ -374,6 +375,17 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
 
         if ((int) v == newestVoice)
             master.copyDisplayStateFrom (clone); // the editor shows the newest note's copy
+    }
+
+    // A Sampler's playheads: one for each note playing it.
+    if (auto* sampler = dynamic_cast<SamplerNode*> (&master))
+    {
+        std::array<const SamplerNode*, 64> playing {};
+        size_t count = 0;
+        for (size_t v = 0; v < voices.size() && count < playing.size(); ++v)
+            if (voices[v].active)
+                playing[count++] = dynamic_cast<const SamplerNode*> (m.clones[v].get());
+        sampler->showPlayheadsOf (playing.data(), count);
     }
 
     // The cable meters (GraphEngine meters the nodes it runs, and this

@@ -9,7 +9,8 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
       startSlider (sampler.startInput, linkController),
       endSlider (sampler.endInput, linkController),
       waveformDisplay (samplerNode, startSlider, endSlider),
-      speedSlider (sampler.speedInput, linkController)
+      speedSlider (sampler.speedInput, linkController),
+      volumeSlider (sampler.volumeInput, linkController)
 {
     // Wider than the 190px default -- the waveform display and the
     // side-by-side Start/End sliders both want more breathing room than
@@ -104,6 +105,15 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // slider never needs disabling; see SamplerNode.h's own header
     // comment and this class's own.
     addAndMakeVisible (speedSlider);
+
+    volumeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    volumeSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 52, 20);
+    setSliderCaption (volumeSlider, "Volume");
+    volumeSlider.setRange (0.0, 2.0, 0.01);
+    volumeSlider.setValue ((double) sampler.volumeInput.constantValue.load(), juce::dontSendNotification);
+    volumeSlider.onValueChange = [this] { sampler.volumeInput.constantValue = (float) volumeSlider.getValue(); };
+    volumeSlider.setTooltip ("The sample's level: 1 plays it as recorded");
+    addAndMakeVisible (volumeSlider);
 
     loopToggle.setButtonText ("Loop");
     loopToggle.setToggleState (sampler.loop.load(), juce::dontSendNotification);
@@ -210,6 +220,7 @@ int SamplerNodeComponent::getExtraContentHeight() const
                 + 56 + 6      // waveform display
                 + sliderRowHeight + 6 // start/end crop slider row
                 + sliderRowHeight + 6 // speed slider
+                + sliderRowHeight + 6 // volume slider
                 + 20 + 6;     // loop toggle
 
     if (isPlayingMidi())
@@ -255,6 +266,9 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     area.removeFromTop (6);
 
     speedSlider.setBounds (area.removeFromTop (sliderRowHeight));
+    area.removeFromTop (6);
+
+    volumeSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
     loopToggle.setBounds (area.removeFromTop (20));
