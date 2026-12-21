@@ -660,19 +660,19 @@ version of Gallium. **New** clears everything back to an empty patch.
 
 **Patches** in the toolbar opens the patch browser:
 
-- **Instruments** and **Effects** are the twelve demo patches, built into
-  Gallium: five effects (a vocoder, a hall reverb, a tape echo, a flanger, a
-  bit mangler) and seven instruments (Gallium Bloom, a supersaw, a pad, a growl
-  bass, a plucked string, a drum kit to play from MIDI, and a drum machine
-  that plays itself), each with its own macros. See
+- **Instruments** and **Effects** are the demo patches built into Gallium, from
+  a grand piano, an organ and an acid bass to a drum machine that plays itself
+  and a vocoder, each with its own macros. See
   [the demos' guide](../../demos/README.md) for what each one shows.
+- **Tutorials** are eight small patches to learn from, each explained by
+  comments on the canvas. Start with **1 First Sound** and work down.
 - **Your patches** are the patches saved in your patches folder. **Open
   folder** shows it, so you can add or tidy patches there.
 
 Click a patch to load it. The browser stays open, so you can play one, click
 the next and play that; the up and down arrow keys step through the list too.
 To find one, type into **Search patches** (or just start typing): it looks
-through all three lists, by name and description, and shows which list each
+through all four lists, by name and description, and shows which list each
 match is from. Enter loads the first match; Escape clears the search.
 Loading is undoable like any edit, so Ctrl+Z brings back what you had.
 
