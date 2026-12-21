@@ -1,0 +1,188 @@
+{
+  "format": "gallium-project",
+  "version": 4,
+  "name": "4 Voice Box",
+  "root": {
+    "id": "main",
+    "name": "4 Voice Box",
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24740.0,
+        "properties": {
+          "text": "Everything inside the box plays once per note: each key gets its own oscillator, envelope and filter, so every note of a chord plucks on its own.\n\nMake one with right-click \u2192 Voice Box. Drag nodes in or out by their top-left corner."
+        },
+        "editorwidth": 470,
+        "editorheight": 160
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {
+          "values": true
+        }
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25340.0,
+        "y": 25040.0,
+        "properties": {
+          "waveform": "square"
+        }
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25340.0,
+        "y": 25460.0,
+        "properties": {
+          "attack": 1,
+          "decay": 500,
+          "sustain": 0.0,
+          "release": 300
+        }
+      },
+      {
+        "id": "cut",
+        "type": "Math",
+        "x": 25640.0,
+        "y": 25460.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 5000.0
+        }
+      },
+      {
+        "id": "cut0",
+        "type": "Math",
+        "x": 25640.0,
+        "y": 25620.0,
+        "properties": {
+          "operation": "add",
+          "b": 200.0
+        }
+      },
+      {
+        "id": "lp",
+        "type": "Filter",
+        "x": 25640.0,
+        "y": 25040.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 12,
+          "resonance": 1.5
+        }
+      },
+      {
+        "id": "vca",
+        "type": "Math",
+        "x": 25940.0,
+        "y": 25040.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 25440.0,
+        "properties": {
+          "text": "Inside a box, MIDI In's Pitch output is each note's own pitch, so it can drive an Oscillator's Frequency directly."
+        },
+        "editorwidth": 280,
+        "editorheight": 130
+      },
+      {
+        "id": "vol",
+        "type": "Math",
+        "x": 26260.0,
+        "y": 25040.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.35
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26500.0,
+        "y": 25040.0
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 26260.0,
+        "y": 25200.0,
+        "properties": {
+          "text": "Cables leaving the box carry every note added together."
+        },
+        "editorwidth": 240,
+        "editorheight": 100
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.Pitch",
+        "to": "osc.Frequency"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "env.Out",
+        "to": "cut.A"
+      },
+      {
+        "from": "cut.Result",
+        "to": "cut0.A"
+      },
+      {
+        "from": "osc.Out",
+        "to": "lp.Audio In"
+      },
+      {
+        "from": "cut0.Result",
+        "to": "lp.Cutoff"
+      },
+      {
+        "from": "lp.Out",
+        "to": "vca.A"
+      },
+      {
+        "from": "env.Out",
+        "to": "vca.B"
+      },
+      {
+        "from": "vca.Result",
+        "to": "vol.A"
+      },
+      {
+        "from": "vol.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "vol.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": [],
+    "voiceboxes": [
+      {
+        "id": "voicebox-1",
+        "x": 25310.0,
+        "y": 25000.0,
+        "w": 900,
+        "h": 820,
+        "voices": 12
+      }
+    ]
+  },
+  "graphs": {}
+}

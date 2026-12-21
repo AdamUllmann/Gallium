@@ -158,6 +158,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
 | **Audio In** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
 | **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
+| **Comment** | A note on the canvas: type what a part of the patch does, or why you chose a value. Drag its corner to resize it. Makes no sound. |
 | **Audio Out** | Where the patch reaches your speakers. One per patch. |
 | **Graph Input / Graph Output** | The sockets of a subgraph. See [Subgraphs](#subgraphs). |
 

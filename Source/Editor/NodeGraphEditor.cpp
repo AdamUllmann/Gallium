@@ -431,7 +431,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
         { "Modulation",    { gallium::NodeType::envelope, gallium::NodeType::random, gallium::NodeType::range } },
         { "Math & values", { gallium::NodeType::math, gallium::NodeType::constant } },
         { "In & out",      { gallium::NodeType::midiIn, gallium::NodeType::audioInput, gallium::NodeType::audioOutput } },
-        { "Display",       { gallium::NodeType::visualizer } },
+        { "Display",       { gallium::NodeType::visualizer, gallium::NodeType::comment } },
     };
 
     const auto dot = [] (juce::Colour colour)

@@ -11,6 +11,7 @@
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/ConstantNode.h"
+#include "../Nodes/CommentNode.h"
 #include "../Nodes/DelayNode.h"
 #include "../Nodes/FeedbackNode.h"
 #include "../Nodes/FilterNode.h"
@@ -91,6 +92,7 @@ namespace
     {
         if (dynamic_cast<const OscillatorNode*> (&node) != nullptr)  return NodeType::oscillator;
         if (dynamic_cast<const ConstantNode*> (&node) != nullptr)    return NodeType::constant;
+        if (dynamic_cast<const CommentNode*> (&node) != nullptr)     return NodeType::comment;
         if (dynamic_cast<const AudioOutputNode*> (&node) != nullptr) return NodeType::audioOutput;
         if (dynamic_cast<const AudioInputNode*> (&node) != nullptr)  return NodeType::audioInput;
         if (dynamic_cast<const MathNode*> (&node) != nullptr)        return NodeType::math;
@@ -385,6 +387,10 @@ namespace
                 range->setLogMode ((bool) value);
                 return true;
             }
+        }
+        else if (auto* note = dynamic_cast<CommentNode*> (&node))
+        {
+            if (key == "text") { note->text = value.toString(); return true; }
         }
         else if (auto* sampler = dynamic_cast<SamplerNode*> (&node))
         {
@@ -1239,6 +1245,11 @@ juce::var serializeNodeProperties (const Node& nodeRef)
     else if (auto* range = dynamic_cast<RangeNode*> (n))
     {
         propsObj->setProperty ("log", range->getLogMode());
+        hasProps = true;
+    }
+    else if (auto* note = dynamic_cast<CommentNode*> (n))
+    {
+        propsObj->setProperty ("text", note->text);
         hasProps = true;
     }
     else if (auto* sampler = dynamic_cast<SamplerNode*> (n))

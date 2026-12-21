@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NodeComponent.h"
+#include "NodeResizeGrip.h"
 #include "SegmentedModeToggle.h"
 #include "../Nodes/VisualizerNode.h"
 
@@ -121,22 +122,6 @@ private:
         double lastUpdateMs = 0.0;
     };
 
-    /** A small diagonal-lines grip in the bottom-right corner; dragging it resizes the whole node via NodeComponent::setEditorSize(). */
-    class ResizeGrip : public juce::Component
-    {
-    public:
-        std::function<void (int newWidth, int newHeight)> onResize;
-
-        void paint (juce::Graphics& g) override;
-        void mouseDown (const juce::MouseEvent& e) override;
-        void mouseDrag (const juce::MouseEvent& e) override;
-
-    private:
-        juce::Point<int> dragStart;
-        int startWidth = 0;
-        int startHeight = 0;
-    };
-
     void setUpKnobRow();
     void showKnobsForCurrentMode();
 
@@ -152,7 +137,7 @@ private:
     KnobControl vecKnobs[3];
 
     DisplayPanel display;
-    ResizeGrip resizeGrip;
+    NodeResizeGrip resizeGrip;
 };
 
 } // namespace gallium::editor

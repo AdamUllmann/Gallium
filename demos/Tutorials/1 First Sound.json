@@ -1,0 +1,134 @@
+{
+  "format": "gallium-project",
+  "version": 4,
+  "name": "1 First Sound",
+  "root": {
+    "id": "main",
+    "name": "1 First Sound",
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24740.0,
+        "properties": {
+          "text": "Welcome! This is the smallest patch that plays notes.\n\nSignals flow left to right along the cables. Play your keyboard (or the computer keys in the standalone app) and follow the sound from MIDI In to Audio Out."
+        },
+        "editorwidth": 420,
+        "editorheight": 150
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 25420.0,
+        "properties": {
+          "text": "MIDI In brings in your notes. Its purple MIDI output plays anything with a MIDI socket."
+        },
+        "editorwidth": 300,
+        "editorheight": 170
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25300.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true
+        }
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25300.0,
+        "y": 25420.0,
+        "properties": {
+          "attack": 5,
+          "decay": 300,
+          "sustain": 0.6,
+          "release": 400
+        }
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25600.0,
+        "y": 25420.0,
+        "properties": {
+          "text": "An Envelope wired straight into the Oscillator's Volume gives every note its own fade in and out (Attack, Decay, Sustain, Release). Drag the points on its graph."
+        },
+        "editorwidth": 300,
+        "editorheight": 170
+      },
+      {
+        "id": "vol",
+        "type": "Math",
+        "x": 25600.0,
+        "y": 25000.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 25600.0,
+        "y": 25160.0,
+        "properties": {
+          "text": "Gallium doesn't limit levels, so a Math node set to Multiply is the volume knob. 0.5 is half as loud."
+        },
+        "editorwidth": 280,
+        "editorheight": 120
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 25860.0,
+        "y": 25000.0
+      },
+      {
+        "id": "n4",
+        "type": "Comment",
+        "x": 25860.0,
+        "y": 25160.0,
+        "properties": {
+          "text": "Try: change the Oscillator's waveform, or untick Poly to play one note at a time."
+        },
+        "editorwidth": 260,
+        "editorheight": 120
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "osc.MIDI"
+      },
+      {
+        "from": "env.Out",
+        "to": "osc.Volume"
+      },
+      {
+        "from": "osc.Out",
+        "to": "vol.A"
+      },
+      {
+        "from": "vol.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "vol.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

@@ -186,12 +186,13 @@ juce_add_binary_data(GalliumBinaryData
 set_target_properties(GalliumBinaryData PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 # The demo patches, built in for the patch browser (Graph/PatchLibrary.h):
-# every .json in demos/Instruments and demos/Effects, plus demos/index.json,
+# every .json in demos/Instruments, demos/Effects and demos/Tutorials, plus demos/index.json,
 # which lists them. Kept apart from GalliumBinaryData, whose .json files
 # are all taken to be skins.
 file(GLOB GALLIUM_DEMOS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/demos/Instruments/*.json"
-    "${CMAKE_CURRENT_SOURCE_DIR}/demos/Effects/*.json")
+    "${CMAKE_CURRENT_SOURCE_DIR}/demos/Effects/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/demos/Tutorials/*.json")
 juce_add_binary_data(GalliumDemos
     HEADER_NAME GalliumDemos.h
     NAMESPACE   GalliumDemos

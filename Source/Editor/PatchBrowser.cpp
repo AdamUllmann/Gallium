@@ -183,7 +183,7 @@ PatchBrowser::PatchBrowser()
 
     sectionPatches[0].clear();
     for (auto& p : gallium::patches::demos())
-        sectionPatches[p.category == "Effects" ? 1 : 0].push_back (p);
+        sectionPatches[p.category == "Effects" ? 1 : p.category == "Tutorials" ? 2 : 0].push_back (p);
 }
 
 PatchBrowser::~PatchBrowser() = default;
@@ -210,7 +210,7 @@ void PatchBrowser::setLoadedKey (const juce::String& key)
 void PatchBrowser::refreshPatches()
 {
     // Your patches can change between visits (a new save, a file dropped in).
-    sectionPatches[2] = gallium::patches::userPatches();
+    sectionPatches[yoursSection] = gallium::patches::userPatches();
     selectSection (section);
 }
 
@@ -264,7 +264,7 @@ void PatchBrowser::selectSection (int index)
         searchResults.clear();
     }
 
-    const bool yours = section == 2;
+    const bool yours = section == yoursSection;
     openFolderButton.setVisible (yours);
     emptyLabel.setVisible (visible().empty());
     emptyLabel.setText (yours ? "No patches here yet. Save a project into\n" + gallium::patches::userFolder().getFullPathName()
@@ -368,7 +368,7 @@ void PatchBrowser::paint (juce::Graphics& g)
     }
 
     // "Demos" over the first two, "Yours" set apart below.
-    const auto divider = sectionBounds (2).getY() - 2;
+    const auto divider = sectionBounds (yoursSection).getY() - 2;
     g.setColour (s.colours.menuBorder.withMultipliedAlpha (0.7f));
     g.drawHorizontalLine (divider, (float) sectionBounds (0).getX() + 6.0f, (float) sectionBounds (0).getRight() - 6.0f);
 }

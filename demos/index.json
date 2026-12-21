@@ -1,6 +1,6 @@
 {
   "format": "gallium-demo-index",
-  "about": "The demo patches built into Gallium's patch browser, in the order it lists them. Adding a demo: put its .json in Instruments or Effects and add it here.",
+  "about": "The demo patches built into Gallium's patch browser, in the order it lists them. Adding a demo: put its .json in Instruments, Effects or Tutorials and add it here.",
   "demos": [
     { "file": "Gallium Bloom.json",       "category": "Instruments", "description": "Hold a key: twenty drifting voices gather, then sweep down into a huge chord." },
     { "file": "One Key Song.json",        "category": "Instruments", "description": "Hold one key: a whole track in its key. Pads and an arpeggio, then drums and bass, a build, and the drop with a lead, in time with your DAW." },
@@ -25,6 +25,12 @@
     { "file": "Boom 808.json",            "category": "Instruments", "description": "The trap 808: a punchy pitch drop, a long sub, a click and drive so it cuts through." },
     { "file": "Drum Kit.json",            "category": "Instruments", "description": "A full General MIDI drum kit, every drum synthesised: play it from any drum pads." },
     { "file": "Circuit Drums.json",       "category": "Instruments", "description": "A synthesised drum machine that plays itself in time with your DAW." },
+    { "file": "1 First Sound.json",       "category": "Tutorials",   "description": "Start here: notes in, an oscillator with an envelope, a volume, sound out." },
+    { "file": "2 Filter Sweep.json",      "category": "Tutorials",   "description": "A low-pass filter opened by an envelope on every note, through a Range." },
+    { "file": "3 LFO Wobble.json",        "category": "Tutorials",   "description": "A slow, tempo-synced oscillator moving a filter, and vibrato on the mod wheel." },
+    { "file": "4 Voice Box.json",         "category": "Tutorials",   "description": "Part of a patch played once per note, so each note gets its own filter." },
+    { "file": "5 Macros and Effects.json","category": "Tutorials",   "description": "Macro knobs your DAW can automate, and the built-in Tape Delay and Reverb." },
+    { "file": "6 Sampler.json",           "category": "Tutorials",   "description": "Playing a sample from the keyboard: Start and End, Only while held, Volume." },
     { "file": "Robot Choir Vocoder.json", "category": "Effects",     "description": "Sing into Gallium and play chords: the chords speak your words." },
     { "file": "Glass Hall Reverb.json",   "category": "Effects",     "description": "A stereo hall reverb built from scratch out of comb and allpass subgraphs." },
     { "file": "Tape Ping-Pong.json",      "category": "Effects",     "description": "A tempo-synced echo that bounces left and right, darker and warmer each repeat." },

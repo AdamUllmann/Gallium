@@ -52,8 +52,9 @@ private:
     const std::vector<gallium::patches::Patch>& visible() const;
     void load (int row);
 
-    static constexpr int numSections = 3;
-    const juce::String sectionNames[numSections] { "Instruments", "Effects", "Your patches" };
+    static constexpr int numSections = 4;
+    static constexpr int yoursSection = numSections - 1;
+    const juce::String sectionNames[numSections] { "Instruments", "Effects", "Tutorials", "Your patches" };
     int section = 0;
     int hoveredSection = -1;
 

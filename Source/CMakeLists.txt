@@ -13,7 +13,11 @@ set(GALLIUM_SOURCES
 
         Editor/ConfirmationOverlay.cpp
         Editor/ConfirmationOverlay.h
+        Editor/CommentNodeComponent.cpp
+        Editor/CommentNodeComponent.h
         Editor/ConstantNodeComponent.cpp
+        Editor/NodeResizeGrip.cpp
+        Editor/NodeResizeGrip.h
         Editor/ConstantNodeComponent.h
         Editor/DelayNodeComponent.cpp
         Editor/DelayNodeComponent.h
@@ -145,6 +149,7 @@ set(GALLIUM_SOURCES
         Nodes/AudioInputNode.h
         Nodes/AudioOutputNode.cpp
         Nodes/AudioOutputNode.h
+        Nodes/CommentNode.h
         Nodes/ConstantNode.cpp
         Nodes/ConstantNode.h
         Nodes/DelayNode.cpp

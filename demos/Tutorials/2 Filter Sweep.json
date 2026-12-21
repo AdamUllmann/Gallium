@@ -1,0 +1,202 @@
+{
+  "format": "gallium-project",
+  "version": 4,
+  "name": "2 Filter Sweep",
+  "root": {
+    "id": "main",
+    "name": "2 Filter Sweep",
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24760.0,
+        "properties": {
+          "text": "A filter takes away part of a sound. A low-pass keeps the lows and removes the highs above its Cutoff.\n\nHere a second Envelope opens the filter with every note: the classic synth \"pluck\"."
+        },
+        "editorwidth": 440,
+        "editorheight": 150
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25300.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true
+        }
+      },
+      {
+        "id": "aenv",
+        "type": "Envelope",
+        "x": 25300.0,
+        "y": 25420.0,
+        "properties": {
+          "attack": 2,
+          "decay": 0,
+          "sustain": 1.0,
+          "release": 300
+        }
+      },
+      {
+        "id": "fenv",
+        "type": "Envelope",
+        "x": 25000.0,
+        "y": 25420.0,
+        "properties": {
+          "attack": 0,
+          "decay": 350,
+          "sustain": 0.0,
+          "release": 300
+        }
+      },
+      {
+        "id": "range",
+        "type": "Range",
+        "x": 25300.0,
+        "y": 25940.0,
+        "properties": {
+          "min": 150.0,
+          "max": 6000.0,
+          "mid": 900.0,
+          "log": true
+        }
+      },
+      {
+        "id": "x2",
+        "type": "Math",
+        "x": 25000.0,
+        "y": 25940.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 2.0
+        }
+      },
+      {
+        "id": "m1",
+        "type": "Math",
+        "x": 25150.0,
+        "y": 26100.0,
+        "properties": {
+          "operation": "subtract",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25600.0,
+        "y": 25940.0,
+        "properties": {
+          "text": "The Envelope goes 0 to 1, but a Range maps -1 to 1 onto Min to Max, so \u00d7 2 \u2212 1 first.\n\nLog spreads the range like a frequency knob, around Mid. Drag Min and Max on the Range's graph."
+        },
+        "editorwidth": 320,
+        "editorheight": 180
+      },
+      {
+        "id": "lp",
+        "type": "Filter",
+        "x": 25600.0,
+        "y": 25000.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 2.0
+        }
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25600.0,
+        "y": 25330.0,
+        "properties": {
+          "text": "Turn Resonance up for a squelchy peak at the cutoff. Slope sets how steeply it cuts."
+        },
+        "editorwidth": 260,
+        "editorheight": 110
+      },
+      {
+        "id": "vol",
+        "type": "Math",
+        "x": 25900.0,
+        "y": 25000.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26150.0,
+        "y": 25000.0
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 26150.0,
+        "y": 25160.0,
+        "properties": {
+          "text": "One filter is shared by every note here. To give each note its own, see tutorial 4."
+        },
+        "editorwidth": 260,
+        "editorheight": 110
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "osc.MIDI"
+      },
+      {
+        "from": "aenv.Out",
+        "to": "osc.Volume"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "fenv.MIDI"
+      },
+      {
+        "from": "fenv.Out",
+        "to": "x2.A"
+      },
+      {
+        "from": "x2.Result",
+        "to": "m1.A"
+      },
+      {
+        "from": "m1.Result",
+        "to": "range.Input"
+      },
+      {
+        "from": "osc.Out",
+        "to": "lp.Audio In"
+      },
+      {
+        "from": "range.Out",
+        "to": "lp.Cutoff"
+      },
+      {
+        "from": "lp.Out",
+        "to": "vol.A"
+      },
+      {
+        "from": "vol.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "vol.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}
