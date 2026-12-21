@@ -74,6 +74,11 @@ their own (`Source/Editor/Skin.cpp`).
   type, a new property, a new meaning. Older Gallium (from 0.1.0 on) then
   says "made with a newer version of Gallium, update to open it" instead.
 
+**Built-in samples** (`Resources/Samples`) are saved by name (`"sample":
+"Grand Piano"`), not copied into the file, so never change or remove one
+once it's released: a project using it would change or fall silent. A better
+recording goes in under a new name.
+
 **Inside a DAW,** an older Gallium that can't open the patch saved in a
 project keeps it, untouched, and saves it back into the project unchanged, so
 opening a project in an older version never destroys the patch. That instance

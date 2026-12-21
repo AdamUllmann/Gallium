@@ -123,6 +123,18 @@ public:
     */
     void loadFile (const juce::File& file);
 
+    /**
+        Plays one of the samples built into Gallium (Graph/SampleLibrary.h)
+        instead of a file: `name` is the sample's name, "Grand Piano". A
+        patch stores the name, not the audio, so it works on any computer.
+        Leaves the current sample in place if there's no such sample, the
+        same as a file that won't load. Message thread.
+    */
+    void loadBuiltIn (const juce::String& name);
+
+    /** The built-in sample playing, or empty when it's a file (or nothing). */
+    const juce::String& getBuiltInName() const noexcept { return builtInName; }
+
     /** Uses `other`'s already-decoded sample (and file) -- for a voice's copy of this node. Message thread. */
     void shareSampleFrom (const SamplerNode& other);
 
@@ -353,6 +365,7 @@ private:
 
     juce::AudioFormatManager formatManager; // message-thread only -- constructs/uses AudioFormatReaders during loadFile()
     juce::File sampleFile;                  // message-thread bookkeeping -- see getFile()
+    juce::String builtInName;               // message-thread bookkeeping -- see getBuiltInName()
     std::atomic<bool> lastLoadSucceeded { false };
 
     // The decoded sample, handed to the audio thread without a lock -- see

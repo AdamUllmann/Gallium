@@ -1,4 +1,5 @@
 #include "SamplerNodeComponent.h"
+#include "../Graph/SampleLibrary.h"
 
 namespace gallium::editor
 {
@@ -15,42 +16,34 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // this node's earlier, simpler control set did.
     nodeWidth = 220;
 
-    loadButton.setTooltip ("Load an audio file from your computer");
+    loadButton.setTooltip ("Load an audio file from your computer, or one of the samples built into Gallium");
     loadButton.onClick = [this]
     {
-        fileChooser = std::make_unique<juce::FileChooser> (
-            "Load audio file...", juce::File(),
-            "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.wma");
-
-        const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
-
-        // A named local, not `this` captured directly inside the async
-        // callback's own init-capture below -- MSVC doesn't reliably
-        // resolve `this` used inside a lambda's init-capture when that
-        // lambda is itself nested inside another lambda that already
-        // captured [this] (as loadButton.onClick's own outer lambda
-        // does here), even though the same *shape* of pattern
-        // (MacroToolbar::showColourPicker()'s own async popup) compiles
-        // fine, since that one isn't nested inside a second lambda.
-        // Constructing this here, as an ordinary statement in a scope
-        // where `this` is completely unambiguous, then capturing this
-        // named variable by value below like any other local, sidesteps
-        // the issue entirely.
-        const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
-
-        fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+        const auto builtIn = gallium::samples::names();
+        if (builtIn.isEmpty())
         {
-            if (safeThis == nullptr)
+            chooseFile();
+            return;
+        }
+
+        juce::PopupMenu menu;
+        menu.addItem (1, "Audio file...");
+        menu.addSectionHeader ("Built in");
+        for (int i = 0; i < builtIn.size(); ++i)
+            menu.addItem (100 + i, builtIn[i], true, builtIn[i] == sampler.getBuiltInName());
+
+        const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&loadButton),
+                            [safeThis, builtIn] (int result)
+        {
+            if (safeThis == nullptr || result == 0)
                 return;
-
-            const auto file = fc.getResult();
-            if (file == juce::File())
-                return; // dialog cancelled
-
-            // Message-thread decode -- see SamplerNode::loadFile()'s
-            // own comment on why that's an accepted trade-off here
-            // rather than a background-thread loader.
-            safeThis->sampler.loadFile (file);
+            if (result == 1)
+            {
+                safeThis->chooseFile();
+                return;
+            }
+            safeThis->sampler.loadBuiltIn (builtIn[result - 100]);
             safeThis->refreshFileLabel();
             safeThis->waveformDisplay.refreshSample();
         });
@@ -161,11 +154,45 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     waveformDisplay.refreshSample();
 }
 
+void SamplerNodeComponent::chooseFile()
+{
+    fileChooser = std::make_unique<juce::FileChooser> (
+        "Load audio file...", juce::File(),
+        "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.wma");
+
+    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+
+    // The node may be gone by the time the dialog closes.
+    const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
+
+    fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        const auto file = fc.getResult();
+        if (file == juce::File())
+            return; // dialog cancelled
+
+        // Message-thread decode -- see SamplerNode::loadFile()'s
+        // own comment on why that's an accepted trade-off here
+        // rather than a background-thread loader.
+        safeThis->sampler.loadFile (file);
+        safeThis->refreshFileLabel();
+        safeThis->waveformDisplay.refreshSample();
+    });
+}
+
 void SamplerNodeComponent::refreshFileLabel()
 {
     const auto& file = sampler.getFile();
 
-    if (file == juce::File())
+    if (sampler.getBuiltInName().isNotEmpty())
+    {
+        fileLabel.setText (sampler.getBuiltInName(), juce::dontSendNotification);
+        fileLabel.setTooltip ("A sample built into Gallium");
+    }
+    else if (file == juce::File())
     {
         fileLabel.setText ("No file loaded", juce::dontSendNotification);
         fileLabel.setTooltip ({});

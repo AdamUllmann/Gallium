@@ -133,6 +133,8 @@ set(GALLIUM_SOURCES
         Graph/UndoHistory.h
         Graph/Project.h
         Graph/RenderSequence.h
+        Graph/SampleLibrary.cpp
+        Graph/SampleLibrary.h
         Graph/TempoSync.cpp
         Graph/TempoSync.h
         Graph/TransportState.h

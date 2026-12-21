@@ -23,7 +23,7 @@ namespace
     // misread or silently drop, so that older versions refuse it instead
     // (see docs/dev/COMPATIBILITY.md); files from every earlier version must
     // keep loading.
-    constexpr int projectFormatVersion = 3; // 3: a Subgraph node's "bypass"
+    constexpr int projectFormatVersion = 4; // 3: a Subgraph node's "bypass"; 4: a Sampler's built-in "sample"
 
     // Stamped next to "version" on every save: which Gallium wrote the file,
     // for messages and for working out where a file came from. Never read

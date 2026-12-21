@@ -53,6 +53,7 @@ protected:
     void layoutExtraContent (juce::Rectangle<int> area) override;
 
 private:
+    void chooseFile();
     void refreshFileLabel();
 
     gallium::SamplerNode& sampler;

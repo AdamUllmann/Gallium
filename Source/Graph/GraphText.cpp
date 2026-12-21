@@ -398,6 +398,7 @@ namespace
             if (key == "poly") { sampler->polyMode = (bool) value; return true; }
             if (key == "retrigger") { sampler->retriggerOnMidi = (bool) value; return true; }
             if (key == "file") { sampler->loadFile (juce::File (value.toString())); return true; }
+            if (key == "sample") { sampler->loadBuiltIn (value.toString()); return true; }
         }
         else if (auto* gin = dynamic_cast<GraphInputNode*> (&node))
         {
@@ -1256,6 +1257,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         // actually been set -- a fresh Sampler has none yet.
         if (sampler->getFile() != juce::File())
             propsObj->setProperty ("file", sampler->getFile().getFullPathName());
+        else if (sampler->getBuiltInName().isNotEmpty())
+            propsObj->setProperty ("sample", sampler->getBuiltInName()); // a built-in sample: its name, not the audio
 
         hasProps = true;
     }
@@ -1337,7 +1340,7 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
         return nullptr;
 
     juce::String ignored;
-    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file" });
+    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file", "sample" });
 
     if (auto* s = dynamic_cast<SamplerNode*> (clone.get()))
         s->shareSampleFrom (dynamic_cast<const SamplerNode&> (master)); // one decoded copy, not one per voice

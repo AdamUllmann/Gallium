@@ -514,6 +514,9 @@ Play/Stop and MIDI work independently and can sound at the same time.
 Patches store the sample's file path, not the audio itself, so on another
 computer you'll need to load the file again.
 
+**Load…** also lists the samples **built in** to Gallium. A patch stores a
+built-in sample by name, so it plays on any computer.
+
 ## Envelope
 
 ![An Envelope node](images/envelope.png)

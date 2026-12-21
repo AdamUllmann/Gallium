@@ -1,4 +1,5 @@
 #include "SamplerNode.h"
+#include "../Graph/SampleLibrary.h"
 
 #include <cmath>
 
@@ -40,12 +41,29 @@ void SamplerNode::shareSampleFrom (const SamplerNode& other)
 {
     auto shared = other.getCurrentSample();
     sampleFile = other.sampleFile;
+    builtInName = other.builtInName;
     currentSample.publish (std::move (shared));
+}
+
+void SamplerNode::loadBuiltIn (const juce::String& name)
+{
+    auto loaded = samples::load (name);
+    if (loaded == nullptr)
+    {
+        lastLoadSucceeded = false;
+        return; // like a file that won't load: whatever was there stays
+    }
+
+    builtInName = name;
+    sampleFile = juce::File();
+    currentSample.publish (std::move (loaded));
+    lastLoadSucceeded = true;
 }
 
 void SamplerNode::loadFile (const juce::File& file)
 {
     sampleFile = file;
+    builtInName = {};
 
     std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
     if (reader == nullptr)
