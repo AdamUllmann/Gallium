@@ -6,6 +6,9 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- Hyper Supersaw: the Attack macro now slows the filter's sweep as well
+  as the volume, so a long attack swells in everywhere instead of starting
+  with a bright blip.
 - Settings are now grouped into tabs: Appearance, Navigation, Editing,
   Files and About. Reset puts back just the open tab.
 - About shows which version of Gallium you have and what it's running in,

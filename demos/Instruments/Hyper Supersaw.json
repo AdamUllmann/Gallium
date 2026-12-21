@@ -681,6 +681,12 @@
       "input": "Attack",
       "min": 8.0,
       "max": 2500.0
+     },
+     {
+      "node": "fenv",
+      "input": "Attack",
+      "min": 2.0,
+      "max": 2500.0
      }
     ]
    },
