@@ -6,6 +6,18 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- Nine new instruments: One Key Song (hold one key for a whole track),
+  Concert Grand (a sampled grand piano), Suitcase Keys, 80s FM Piano,
+  Tonewheel Organ (drawbars and a rotating speaker), Tape Flute (real flute
+  recordings), Synth Brass, Kalimba and Acid Line.
+- The Sampler can play samples built into Gallium (Load… → Built in): a
+  grand piano and a flute so far. Patches save the sample's name, so they
+  work on any computer. Credits and licences are in
+  Resources/Samples/CREDITS.md.
+- Fix: a Delay node that isn't in a feedback loop could run up to one audio
+  buffer late, by an amount that changed with the host's buffer size, when
+  a loop elsewhere in the patch (inside a reverb, say) needed resolving.
+  Patches with such a delay now play it on time.
 - Seven new instruments in the patch browser: Tine Keys (an FM electric
   piano), Velvet Strings (a string machine), Cathedral Choir (voices from
   vowel formants), Crystal Bells (FM bells), Neon Pluck (a future-bass
