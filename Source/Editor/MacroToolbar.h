@@ -59,6 +59,9 @@ public:
 private:
     void timerCallback() override;
 
+    /** Repaints the percentage beside the knob if the number has changed. */
+    void updateValueText();
+
     MacroToolbar& owner;
 
     juce::Label nameLabel;
@@ -67,7 +70,8 @@ private:
     juce::TextButton linkButton { "Link" };
     juce::TextButton colourButton;
     HoverReveal deleteReveal { *this, deleteButton }; // x only on hover
-    juce::Rectangle<int> valueArea;
+    juce::Rectangle<int> valueArea; // where the percentage is drawn
+    int shownPercent = -1;          // the percentage last drawn there
 };
 
 /**

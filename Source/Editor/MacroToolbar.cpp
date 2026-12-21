@@ -51,7 +51,11 @@ MacroWidget::MacroWidget (gallium::Macro& macroToShow, MacroToolbar& ownerToolba
     // Routed through owner rather than writing macro.value directly --
     // see MacroToolbar::setMacroValue()'s own comment for why (a host
     // parameter, where this macro has one, needs to see the change too).
-    valueSlider.onValueChange = [this] { owner.setMacroValue (macro, (float) valueSlider.getValue()); };
+    valueSlider.onValueChange = [this]
+    {
+        owner.setMacroValue (macro, (float) valueSlider.getValue());
+        updateValueText();
+    };
     addAndMakeVisible (valueSlider);
 
     linkButton.setClickingTogglesState (true);
@@ -139,6 +143,21 @@ void MacroWidget::timerCallback()
     // no-op restating the same value juce::Slider already has.
     if (! valueSlider.isMouseButtonDown())
         valueSlider.setValue ((double) macro.value.load(), juce::dontSendNotification);
+
+    updateValueText();
+}
+
+void MacroWidget::updateValueText()
+{
+    // The percentage is drawn beside the knob by this widget, not by the
+    // knob, so the knob moving doesn't redraw it: repaint it whenever the
+    // number it shows changes.
+    const int percent = juce::roundToInt (valueSlider.getValue() * 100.0);
+    if (percent != shownPercent)
+    {
+        shownPercent = percent;
+        repaint (valueArea);
+    }
 }
 
 void MacroWidget::paintOverChildren (juce::Graphics& g)
@@ -146,7 +165,8 @@ void MacroWidget::paintOverChildren (juce::Graphics& g)
     const auto& skin = gallium::skin::get();
     g.setColour (skin.colours.textSecondary);
     g.setFont (juce::Font (juce::FontOptions (12.5f)));
-    g.drawText (juce::String (juce::roundToInt (valueSlider.getValue() * 100.0)) + "%",
+    shownPercent = juce::roundToInt (valueSlider.getValue() * 100.0);
+    g.drawText (juce::String (shownPercent) + "%",
                 valueArea, juce::Justification::centred, false);
 }
 

@@ -6,6 +6,9 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- The percentage beside each macro knob now changes as the macro does
+  (turning it, automation, a pedal's knob on the board), instead of only
+  when the view was redrawn.
 - Envelope: the Attack, Decay and Release sliders give most of their
   length to 0 to 2 s, where most envelopes are, so a small move no longer
   jumps to several seconds. Existing patches sound the same.
