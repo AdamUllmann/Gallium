@@ -107,6 +107,9 @@ protected:
 private:
     void setUpTimeSlider (MacroLinkableSlider& slider, gallium::InputPort& port, const juce::String& caption);
 
+    /** Attack, Decay and Release: 0 to 2 s over most of the slider, each tenfold step taking the same travel, then 2 s to 20 s at the end. */
+    static juce::NormalisableRange<double> timeSliderRange();
+
     gallium::EnvelopeNode& envelope;
 
     MacroLinkableSlider attackSlider, decaySlider, sustainSlider, releaseSlider;

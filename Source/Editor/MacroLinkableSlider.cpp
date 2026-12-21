@@ -249,6 +249,7 @@ void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
         return; // wait for real movement (see mouseDrag) before treating this as "pick me"
     }
 
+    relativeDrag = false;
     juce::Slider::mouseDown (e);
 }
 
@@ -284,7 +285,48 @@ void MacroLinkableSlider::mouseDrag (const juce::MouseEvent& e)
     if (isAttached())
         return;
 
+    if (e.mods.isShiftDown() || relativeDrag)
+    {
+        setValue (fineDragValue (e), juce::sendNotificationSync);
+        return;
+    }
+
     juce::Slider::mouseDrag (e);
+}
+
+double MacroLinkableSlider::fineDragValue (const juce::MouseEvent& e)
+{
+    const bool fine = e.mods.isShiftDown();
+    if (! relativeDrag || fine != fineWasDown)
+    {
+        relativeDrag = true;
+        fineWasDown = fine;
+        dragAnchor = e.position;
+        anchorProportion = valueToProportionOfLength (getValue());
+    }
+
+    // Along the slider, as it's normally dragged: across, up, or (a knob) either.
+    const auto moved = e.position - dragAnchor;
+    const auto bounds = getLookAndFeel().getSliderLayout (*this).sliderBounds;
+    double distance = 0.0, fullTravel = 1.0;
+    if (isHorizontal())
+    {
+        distance = moved.x;
+        fullTravel = bounds.getWidth();
+    }
+    else if (isVertical())
+    {
+        distance = -moved.y;
+        fullTravel = bounds.getHeight();
+    }
+    else
+    {
+        distance = moved.x - moved.y;
+        fullTravel = getMouseDragSensitivity();
+    }
+
+    const double proportion = anchorProportion + distance / juce::jmax (1.0, fullTravel) * (fine ? 0.1 : 1.0);
+    return proportionOfLengthToValue (juce::jlimit (0.0, 1.0, proportion));
 }
 
 void MacroLinkableSlider::mouseUp (const juce::MouseEvent& e)

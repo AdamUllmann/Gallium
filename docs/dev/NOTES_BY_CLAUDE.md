@@ -444,6 +444,11 @@ Scrolling while the cursor is directly over a node works too:
 up to their parent, since JUCE doesn't bubble wheel events on its own the
 way it does for some other event types.
 
+**Fine adjustment.** Every `MacroLinkableSlider` moves at a tenth of the
+speed while Shift is held. Once Shift has been down in a drag, the rest of
+that drag moves from where the value is rather than jumping to the mouse,
+so letting go of Shift doesn't throw the fine adjustment away.
+
 **Connections.** A port dot doubles as a connection handle:
 `NodeComponent::mouseDown`/`mouseDrag`/`mouseUp` hit-test against the port
 rows first, and if the click started on one, notify a `Listener`

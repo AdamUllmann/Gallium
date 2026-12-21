@@ -3,6 +3,8 @@
 #include "GalliumLookAndFeel.h"
 #include "Skin.h"
 
+#include <cmath>
+
 namespace gallium::editor
 {
 
@@ -303,9 +305,14 @@ void EnvelopeDisplay::mouseDrag (const juce::MouseEvent& e)
             break;
     }
 
-    // Dragged past the right edge: widen the scale (it settles again on release).
+    // Dragged past the right edge: widen the scale (it settles again on
+    // release), faster the further past it the mouse is, so a little past
+    // the edge creeps on and far past it races.
     if (target.x > area.getRight() && viewMs < maxMs * 3.0)
-        viewMs = juce::jmin (maxMs * 3.0, viewMs * 1.15);
+    {
+        const double overshoot = juce::jlimit (0.0, 1.0, (double) (target.x - area.getRight()) / juce::jmax (1.0f, area.getWidth()));
+        viewMs = juce::jmin (maxMs * 3.0, viewMs * (1.0 + 0.01 + 0.2 * overshoot));
+    }
 
     repaint();
 }
@@ -501,6 +508,38 @@ void EnvelopeDisplay::timerCallback()
 
 // -- EnvelopeNodeComponent --------------------------------------------------------------
 
+juce::NormalisableRange<double> EnvelopeNodeComponent::timeSliderRange()
+{
+    // Most envelope times are between 10 ms and 2 s, so 0 to 2 s gets the
+    // first 85% of the slider and 2 s to 20 s the rest. Within 0 to 2 s,
+    // equal ratios take equal travel (10 ms to 100 ms as much as 100 ms to
+    // 1 s, about a third of the slider each), turning linear near 0 so the
+    // slider still reaches 0 ms:
+    //     ms = knee * ((mainTop / knee + 1)^(p / split) - 1)    p <= split
+    //     ms = mainTop * (top / mainTop)^((p - split) / (1 - split))
+    // Only where the slider reaches a value changes: the value saved is
+    // milliseconds, as before.
+    constexpr double knee = 5.0, mainTop = 2000.0, split = 0.85;
+    const double top = (double) gallium::EnvelopeNode::maxTimeMs;
+    const double mainLog = std::log (mainTop / knee + 1.0);
+    const double upperLog = std::log (top / mainTop);
+
+    return { 0.0, top,
+             [=] (double, double, double p)
+             {
+                 p = juce::jlimit (0.0, 1.0, p);
+                 return p <= split ? knee * std::expm1 (p / split * mainLog)
+                                   : mainTop * std::exp ((p - split) / (1.0 - split) * upperLog);
+             },
+             [=] (double, double, double ms)
+             {
+                 ms = juce::jlimit (0.0, top, ms);
+                 return ms <= mainTop ? split * std::log1p (ms / knee) / mainLog
+                                      : split + (1.0 - split) * std::log (ms / mainTop) / upperLog;
+             },
+             [top] (double, double, double ms) { return juce::jlimit (0.0, top, std::round (ms * 10.0) / 10.0); } };
+}
+
 EnvelopeNodeComponent::EnvelopeNodeComponent (gallium::EnvelopeNode& envelopeNode, MacroLinkController& linkController)
     : NodeComponent (envelopeNode), envelope (envelopeNode),
       attackSlider (envelope.attackInput, linkController),
@@ -541,8 +580,7 @@ void EnvelopeNodeComponent::setUpTimeSlider (MacroLinkableSlider& slider, galliu
     slider.setSliderStyle (juce::Slider::LinearHorizontal);
     slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 62, 20);
     setSliderCaption (slider, caption);
-    slider.setRange (0.0, (double) gallium::EnvelopeNode::maxTimeMs, 0.1);
-    slider.setSkewFactorFromMidPoint (500.0);
+    slider.setNormalisableRange (timeSliderRange());
     // Milliseconds up to a second, then seconds.
     slider.textFromValueFunction = [] (double ms)
     {

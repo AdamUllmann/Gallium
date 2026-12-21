@@ -6,6 +6,10 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- Envelope: the Attack, Decay and Release sliders give most of their
+  length to 0 to 2 s, where most envelopes are, so a small move no longer
+  jumps to several seconds. Existing patches sound the same.
+- Hold Shift while dragging any slider on a node for fine steps.
 - Built-in effects: Drive, Bit Mangler, Filter, Chorus, Flanger, Tremolo,
   Tape Delay, Reverb, Compressor, Master Chain and Stereo Width. Each is a
   subgraph with Left and Right in and out and its controls as knobs, so

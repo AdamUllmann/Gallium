@@ -123,8 +123,9 @@ See [Playing with MIDI](#playing-with-midi).
 Every input on every node can be driven in one of four ways:
 
 - **A value** — drag the slider on the node, or type a number into its box.
-  Frequencies and times can be typed in either unit: 1.2k or 1200 for a
-  frequency, 1.5 s or 1500 for a time.
+  Hold **Shift** while dragging for fine steps. Frequencies and times can be
+  typed in either unit: 1.2k or 1200 for a frequency, 1.5 s or 1500 for a
+  time.
 - **A cable** — connect another node's output. A connected input ignores its slider.
 - **MIDI** — a MIDI In's values (velocity, mod wheel...) are outputs like any
   other: see [Playing with MIDI](#playing-with-midi).
@@ -550,7 +551,10 @@ Serum's envelope works:
 - A dot rides along the curve while it plays.
 
 The four sliders under the graph set the same values and are handy for
-typing an exact time. A point whose value comes from a cable or a macro
+typing an exact time. The Attack, Decay and Release sliders give most of their
+length to 0 to 2 s, where most envelopes are, with each tenfold step taking
+the same room (10 ms to 100 ms, 100 ms to 1 s); 2 s to 20 s is the last
+stretch. Hold **Shift** for fine steps, or type a time. A point whose value comes from a cable or a macro
 is dimmed and can't be dragged.
 
 Each stage takes exactly its time: a 300 ms Release reaches silence 300 ms

@@ -138,6 +138,15 @@ private:
     MacroLinkController& linkController;
     bool macroLinkingAllowed = true;
 
+    // Shift-drag: fine steps, a tenth of the usual movement. Once Shift has
+    // been down in a drag, the rest of it moves from where it is rather
+    // than jumping to the mouse, so letting go of Shift doesn't lose the
+    // fine adjustment.
+    double fineDragValue (const juce::MouseEvent& e);
+    bool relativeDrag = false, fineWasDown = false;
+    juce::Point<float> dragAnchor;
+    double anchorProportion = 0.0;
+
     bool awaitingArmDrag = false;
     juce::Point<float> armGestureStartPos;
     static constexpr float armDragThreshold = 4.0f;
