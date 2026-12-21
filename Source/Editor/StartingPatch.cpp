@@ -7,7 +7,9 @@ namespace gallium::editor
 
 namespace
 {
-    // Gallium FX's empty patch passes its input through.
+    // Gallium FX's empty patch passes its input through, and so does its
+    // starter: the starter synth is an instrument, which has no place in
+    // an effect slot.
    #if defined (JucePlugin_IsSynth) && JucePlugin_IsSynth
     constexpr bool isEffect = false;
    #else
@@ -22,7 +24,7 @@ std::optional<Project::LoadResult> buildStartingPatch (NodeGraph& graph, juce::S
     const juce::SharedResourcePointer<settings::SettingsManager> manager;
     const auto& s = manager->get();
 
-    if (s.startWith == settings::StartWith::empty)
+    if (s.startWith == settings::StartWith::empty || (isEffect && s.startWith == settings::StartWith::starter))
     {
         resetGraphToEmptyPatch (graph, isEffect);
         return std::nullopt;
@@ -48,7 +50,10 @@ std::optional<Project::LoadResult> buildStartingPatch (NodeGraph& graph, juce::S
         }
     }
 
-    resetGraphToDefaultPatch (graph);
+    if (isEffect)
+        resetGraphToEmptyPatch (graph, true);
+    else
+        resetGraphToDefaultPatch (graph);
     return std::nullopt;
 }
 
@@ -56,6 +61,9 @@ juce::String describeStartingPatch()
 {
     const juce::SharedResourcePointer<settings::SettingsManager> manager;
     const auto& s = manager->get();
+
+    if (isEffect && s.startWith != settings::StartWith::patchFile)
+        return "Audio In wired straight to Audio Out";
 
     switch (s.startWith)
     {
@@ -66,7 +74,7 @@ juce::String describeStartingPatch()
             break;
         case settings::StartWith::starter:   break;
     }
-    return "the starter synth";
+    return isEffect ? "Audio In wired straight to Audio Out" : "the starter synth";
 }
 
 } // namespace gallium::editor

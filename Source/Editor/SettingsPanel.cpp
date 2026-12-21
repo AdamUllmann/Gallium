@@ -423,14 +423,18 @@ public:
         // The starter synth, an empty patch, the patch file chosen (if
         // any), and one to choose another.
         startBox.clear (juce::dontSendNotification);
+       #if defined (JucePlugin_IsSynth) && JucePlugin_IsSynth
         startBox.addItem ("The starter synth", starterId);
         startBox.addItem ("An empty patch", emptyId);
+       #else
+        startBox.addItem ("Audio In to Audio Out", starterId); // Gallium FX: the starter and the empty patch are the same
+       #endif
         const juce::File file (juce::File::isAbsolutePath (s.startPatchFile) ? s.startPatchFile : juce::String());
         if (file != juce::File())
             startBox.addItem (file.getFileNameWithoutExtension() + (file.existsAsFile() ? "" : " (missing)"), fileId);
         startBox.addSeparator();
         startBox.addItem ("Choose a patch...", chooseId);
-        startBox.setSelectedId (s.startWith == settings::StartWith::empty ? emptyId
+        startBox.setSelectedId (s.startWith == settings::StartWith::empty && startBox.indexOfItemId (emptyId) >= 0 ? emptyId
                                 : s.startWith == settings::StartWith::patchFile && file != juce::File() ? fileId
                                 : starterId, juce::dontSendNotification);
         startBox.setTooltip (file != juce::File() && s.startWith == settings::StartWith::patchFile

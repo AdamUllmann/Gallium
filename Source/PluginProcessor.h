@@ -121,6 +121,12 @@ public:
         in the editor, so closing and reopening the window keeps it. */
     gallium::UndoHistory undoHistory;
 
+    /** The view the editor was last on (editor::ModeToggle::View: 0 Board,
+        1 Graph, 2 Text), so closing and reopening the window comes back
+        to it. -1 until the window is first opened: then Gallium FX opens
+        on the board and Gallium on the graph. Not saved with the project. */
+    int editorView = -1;
+
     /** Puts the project back to `snapshot` (from Project::toUndoSnapshotText()),
         for undo and redo. When only node settings, positions and macro values
         differ from `currentSnapshot` -- most edits -- they're changed in

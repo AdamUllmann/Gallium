@@ -22,6 +22,8 @@ release workflow puts that version's section on the release page.
 - Bypass on subgraph nodes: the sound passes straight through, with a
   short crossfade. Saved with the patch, so patches saved by this version
   open in this version or later (0.1.0 says to update).
+- Gallium FX opens on the board, and its new patches start as Audio In
+  wired to Audio Out instead of the starter synth.
 - Importing a graph file that's already in the patch links to it instead
   of adding a second copy.
 - Hyper Supersaw: the Attack macro now slows the filter's sweep as well

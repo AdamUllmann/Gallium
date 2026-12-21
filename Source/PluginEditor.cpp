@@ -28,6 +28,16 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
     observeForUndo (false); // picks up anything changed while the window was closed
     lastBackedUp = processor.project.toUndoSnapshotText(); // back up changes made from here on
     lastBackupCheck = juce::Time::getMillisecondCounter();
+    {
+       #if defined (JucePlugin_IsSynth) && JucePlugin_IsSynth
+        constexpr int firstView = (int) gallium::editor::ModeToggle::View::graph;
+       #else
+        constexpr int firstView = (int) gallium::editor::ModeToggle::View::board; // Gallium FX: the effects, front and centre
+       #endif
+        const int view = processor.editorView >= 0 ? processor.editorView : firstView;
+        graphEditorPanel.showView ((gallium::editor::ModeToggle::View) juce::jlimit (0, 1, view)); // Text always asks first, so it's never reopened straight into
+        graphEditorPanel.onViewChanged = [this] (gallium::editor::ModeToggle::View v) { processor.editorView = (int) v; };
+    }
     graphEditorPanel.onUndo = [this] { undo(); };
     graphEditorPanel.onRedo = [this] { redo(); };
     graphEditorPanel.getOutputMeter().source = [this]

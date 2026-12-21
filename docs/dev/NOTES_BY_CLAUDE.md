@@ -1705,6 +1705,11 @@ that socket over 0–1, which gives it a host automation slot: the only way
 a knob inside an effect can be automated, since a subgraph's own macros
 never get one.
 
+**Gallium FX** opens on the board (the editor's first view comes from
+`GalliumAudioProcessor::editorView`, kept while the plugin is open), and
+its starter patch is Audio In wired to Audio Out (`StartingPatch.cpp`):
+the starter synth is an instrument.
+
 ## Text format
 
 The **Board | Graph | Text** toggle (top-left of the graph editor) switches between

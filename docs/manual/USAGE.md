@@ -47,6 +47,8 @@ it turns red at 80%, when your DAW may start to crackle.
 A new instance starts with a small synth that's ready to play: a MIDI In, an
 Oscillator and an Envelope, wired into Audio Out (see
 [Building a patch](#building-a-patch)). It's silent until you play a note.
+Gallium FX starts with Audio In wired straight to Audio Out, and opens on
+the board, ready for effects.
 
 ## Building a patch
 
@@ -336,7 +338,8 @@ build you use decides how easy that is:
   setup. Not every host sends MIDI to an effect.
 
 To check it's working: wire Audio In **Left/Right** straight to Audio Out,
-and you should hear the input passing through.
+and you should hear the input passing through. (A new Gallium FX patch
+starts like that.)
 
 ## Effects and the board
 
@@ -367,7 +370,7 @@ as a row of pedals:
 ![The board in Gallium FX: Audio In, then Drive, Chorus (bypassed) and Reverb, then Audio Out](images/board.png)
 
 - **Source**, on the left, is everything that feeds the first effect: the
-  synth, or Audio In. Click it to see it in the Graph view.
+  synth, or Audio In in Gallium FX. Click it to see it in the Graph view.
 - Each **pedal** has its effect's knobs. The **footswitch** bypasses it
   (its light goes out): the sound passes through untouched. The **arrow**
   opens it in the Graph view; the **cross** removes it and joins up what
@@ -760,7 +763,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 
 | Setting | Default | What it does |
 |---|---|---|
-| **New patches start with** | The starter synth | What **New** starts with, and Gallium when you add it to a track: the starter synth, **An empty patch** (just an Audio Out; in Gallium FX, an Audio In wired to it, so sound passes through), or **Choose a patch…** to start from one of your own. Starting from your patch doesn't change its file: **Save** makes a new one. If the patch has gone, Gallium starts with the starter synth and says so. Projects that already have a Gallium patch open with their own. |
+| **New patches start with** | The starter synth | What **New** starts with, and Gallium when you add it to a track: the starter synth, **An empty patch** (just an Audio Out; in Gallium FX this choice is **Audio In to Audio Out**, an Audio In wired to it, so sound passes through, which is also what the starter synth means there), or **Choose a patch…** to start from one of your own. Starting from your patch doesn't change its file: **Save** makes a new one. If the patch has gone, Gallium starts with the starter synth and says so. Projects that already have a Gallium patch open with their own. |
 | **Back up your work** | Every 5 minutes | While Gallium's window is open, a changed patch is backed up this often, and once more when you close the window. See below. |
 | **Snap nodes to the grid when dragging** | Off | Dragged nodes land on a 16-pixel grid. A group keeps its spacing. |
 | **Ask before deleting nodes and macros** | On | Turn off to delete straight away. Ctrl+Z (Cmd+Z) brings a deleted node or macro back either way. |

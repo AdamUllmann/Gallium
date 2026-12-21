@@ -1131,7 +1131,7 @@ void GraphEditorPanel::performNew()
     markLoaded ({});
 
     if (problem.isNotEmpty())
-        showError ("Started with the starter synth", problem);
+        showError ("Couldn't start with your patch", problem);
 }
 
 void GraphEditorPanel::requestLoad()
