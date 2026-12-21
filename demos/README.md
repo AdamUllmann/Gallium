@@ -1,7 +1,7 @@
 # Demo patches
 
-Nineteen patches that show what Gallium can do: five effects and
-fourteen instruments. They're built into Gallium: click **Patches** in the toolbar
+Twenty-eight patches that show what Gallium can do: five effects and
+twenty-three instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
 
@@ -484,3 +484,75 @@ on a phone.
 
 *Shows:* an Envelope into an Oscillator's **Detune** for a pitch drop, noise
 through an Envelope for a click, the built-in Drive.
+
+### One Key Song
+
+Hold one key and a whole track plays in its minor key: pads and an arpeggio, then kick, hats, claps and bass at bar 5, a build with a rising sweep at bar 13, and the drop with a lead melody at bar 17, which carries on while you hold. Let go and it fades out. It follows your DAW's tempo; at 120 BPM the sections change on the bar.
+
+Macros: **Drums**, **Bass**, **Pads**, **Arp**, **Lead**, **Pump**, **Echo**, **Space**.
+
+*Shows:* every rhythm and note sequence drawn as a custom waveform on a tempo-synced Oscillator, Envelopes chained as timers for the arrangement, a whole song in a one-voice box.
+
+### Concert Grand
+
+A grand piano from real recordings. The built-in **Grand Piano** sample holds 15 notes, A0 to A7, one after another; each key picks the nearest with the Sampler's **Start** and **End** and plays it at its own pitch. Softer playing is quieter and darker.
+
+Macros: **Dynamics**, **Brightness**, **Release**, **Width**, **Hall**, **Hall Size**.
+
+*Shows:* a built-in sample, multisampling with Math nodes setting Start, End and Speed per note, velocity into a filter.
+
+### Suitcase Keys
+
+A tine electric piano modelled on the real thing: a sine-like tine through a pickup that isn't linear, so harder playing adds the bark. Low notes ring longer. Then the amp's stereo vibrato, a little grit and a room.
+
+Macros: **Bark**, **Tine**, **Decay**, **Vibrato**, **Speed**, **Grit**, **Space**.
+
+*Shows:* a waveshaper built from Math (x + bark x² + x³), key-tracked decay with Math power, the built-in Tremolo.
+
+### 80s FM Piano
+
+The glassy FM electric piano of 80s ballads: a sine frequency-modulated by the note (the body), a second one a few cents sharp, and a ring-modulated partial at 14 times the pitch for the metallic "ding", all answering to velocity, then chorus and hall.
+
+Macros: **Tine**, **Body**, **Decay**, **Chorus**, **Width**, **Space**.
+
+*Shows:* FM and ring modulation from Oscillators and Math in a voice box.
+
+### Tonewheel Organ
+
+A drawbar organ: nine sine tonewheels per note in five drawbar groups, single-trigger percussion, key click, tube drive, and a rotating speaker whose horn and drum speed up and slow down gradually. **Rotary** or the mod wheel switches slow and fast.
+
+Macros: **Bass**, **Body**, **Octaves**, **Fifth**, **Top**, **Percussion**, **Drive**, **Rotary**.
+
+*Shows:* a rotating speaker from Delays (pitch wobble), Math (level), a crossover, and Feedback nodes as a slow lag on the rotor speed.
+
+### Tape Flute
+
+The tape-replay keyboard's flute, from real flute recordings (the built-in **Tape Flute** sample): eight seconds per note like the tape strips, a soft start, shared wow and flutter, a little hiss, and the machine's narrow, warm tone.
+
+Macros: **Wobble**, **Tone**, **Attack**, **Release**, **Hiss**, **Space**.
+
+*Shows:* a built-in sample, Start and End picking a note, a shared Speed wobble for every voice.
+
+### Synth Brass
+
+Big 80s polysynth brass: two saws per note through a low-pass that swells open and settles back, harder the harder you play, a scoop into each note, and vibrato on the mod wheel.
+
+Macros: **Brightness**, **Bite**, **Swell**, **Release**, **Ensemble**, **Space**.
+
+*Shows:* a filter envelope with velocity, a pitch envelope into Detune.
+
+### Kalimba
+
+A thumb piano from its physics: a ringing tine with two brief inharmonic overtones, a soft thump in a wooden box resonance, then a dotted echo and a room.
+
+Macros: **Tink**, **Ring**, **Thump**, **Echo**, **Space**.
+
+*Shows:* modal synthesis with sines at inharmonic ratios, key-tracked decay.
+
+### Acid Line
+
+The squelchy acid bass line: a saw (or square) through a resonant low-pass that snaps shut, accents on hard-played notes, and slides only between notes you play legato. Then drive, a compressor and a dotted echo.
+
+Macros: **Cutoff**, **Resonance**, **Env Mod**, **Decay**, **Accent**, **Glide**, **Wave**, **Drive**.
+
+*Shows:* slide as a low-pass filter on the Pitch value whose speed changes when a key is already held (a Delay on Gate), envelopes that a legato note doesn't restart.
