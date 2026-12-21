@@ -1,4 +1,5 @@
 #include "RangeNodeComponent.h"
+#include "NodeComponent.h"
 #include "Skin.h"
 
 #include <cmath>
@@ -149,6 +150,9 @@ void RangeDisplay::fitView (const Values& v)
 
 void RangeDisplay::timerCallback()
 {
+    if (NodeComponent::isHiddenInOverview (*this))
+        return; // not drawn: see NodeComponent::isHiddenInOverview()
+
     // Repaint only when something shown has changed.
     const auto v = current();
     if (dragging == Handle::none)

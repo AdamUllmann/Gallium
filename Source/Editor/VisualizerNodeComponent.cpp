@@ -1,4 +1,5 @@
 #include "VisualizerNodeComponent.h"
+#include "NodeComponent.h"
 #include "Skin.h"
 
 #include <cmath>
@@ -234,6 +235,9 @@ VisualizerNodeComponent::DisplayPanel::~DisplayPanel()
 
 void VisualizerNodeComponent::DisplayPanel::timerCallback()
 {
+    if (NodeComponent::isHiddenInOverview (*this))
+        return; // not drawn: see NodeComponent::isHiddenInOverview()
+
     const double now = juce::Time::getMillisecondCounterHiRes();
 
     float updateHz = 60.0f;

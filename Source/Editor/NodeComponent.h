@@ -83,6 +83,12 @@ public:
         `zoom`, and its controls are hidden and can't be clicked. Its ports
         stay where they are, so cables still meet them. */
     void setOverview (bool shouldBeOverview, float zoom);
+
+    /** True if `c` is part of a node drawn as a block in the overview, so
+        it isn't drawn: an animated display can skip its work and its
+        repaints, which would otherwise redraw that part of the canvas for
+        nothing. setOverview (false) repaints the node, so nothing is stale. */
+    static bool isHiddenInOverview (const juce::Component& c);
     bool isSelected() const noexcept { return selected; }
 
     void paint (juce::Graphics& g) override;

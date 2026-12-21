@@ -126,6 +126,12 @@ void NodeComponent::setOverview (bool shouldBeOverview, float zoom)
     repaint();
 }
 
+bool NodeComponent::isHiddenInOverview (const juce::Component& c)
+{
+    const auto* nodeComponent = c.findParentComponentOfClass<NodeComponent>();
+    return nodeComponent != nullptr && nodeComponent->overview;
+}
+
 void NodeComponent::paintOverview (juce::Graphics& g)
 {
     const auto& skin = gallium::skin::get();

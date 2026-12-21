@@ -406,8 +406,10 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
     drawVoiceBoxes (g);
 
     // Shadows under the nodes (which paint themselves on top), for the
-    // ones near the area being repainted.
-    if (gallium::skin::get().shape.shadow > 0.0f)
+    // ones near the area being repainted. Not in the zoomed-out overview,
+    // where they'd be a pixel or two wide.
+    const bool overview = viewZoom < overviewBelow;
+    if (gallium::skin::get().shape.shadow > 0.0f && ! overview)
     {
         const auto clip = g.getClipBounds().toFloat().expanded (24.0f);
         const float corner = gallium::skin::get().shape.nodeCorner;
@@ -416,10 +418,15 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
                 gallium::skin::drawShadow (g, c->getBounds().toFloat(), corner);
     }
 
-    // Every existing connection, lit by the signal it carries (timerCallback()).
+    // Every existing connection that crosses the area being repainted, lit
+    // by the signal it carries (timerCallback()).
     const bool showActivity = gallium::settings::get().cableActivity != gallium::settings::CableActivity::off;
+    const auto cableClip = g.getClipBounds().toFloat();
     forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort& out)
     {
+        if (! cableClip.intersects (roughCableBounds (from, to)))
+            return;
+
         static const CableState silent;
         static const CableState silentMidi { 0.0f, 0.0f, false, true };
         const bool midi = out.kind.load() == gallium::SignalKind::midi;
@@ -452,8 +459,30 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
     // Only draw dots within the region that's actually visible/dirty --
     // g.getClipBounds() is already in this component's local (world) space,
     // so this naturally stays cheap regardless of how far the view has
-    // panned, and scales with the current zoom level automatically.
-    static constexpr int spacing = 32; // static: usable in the lambda below without a capture (MSVC requires one otherwise)
+    // panned.
+    //
+    // Zoomed out, the grid gets coarser instead of denser: the spacing
+    // doubles until it's at least minScreenSpacing on screen. Otherwise a
+    // 15% view draws twenty thousand sub-pixel dots on every repaint, which
+    // was most of the cost of a zoomed-out canvas. Dots and lines don't get
+    // thinner than half their size at 100%, so the grid keeps its look.
+    constexpr int baseSpacing = 32;
+    constexpr float minScreenSpacing = 16.0f;
+    const float zoom = juce::jmax (0.01f, viewZoom);
+    int spacing = baseSpacing;
+    while ((float) spacing * zoom < minScreenSpacing && spacing < (1 << 20))
+        spacing *= 2;
+    const float grow = juce::jmax (1.0f, 0.5f / zoom); // world units per unit of size at 100%, at least
+
+    // A dot a couple of pixels across looks the same drawn as a square, and
+    // a square is much quicker to draw.
+    const auto dot = [&g, zoom] (float x, float y, float d)
+    {
+        if (d * zoom < 2.5f)
+            g.fillRect (x, y, d, d);
+        else
+            g.fillEllipse (x, y, d, d);
+    };
 
     const auto clip = g.getClipBounds();
     const int startX = (clip.getX() / spacing - 1) * spacing;
@@ -461,8 +490,8 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
 
     const auto& skin = gallium::skin::get();
     const int majorEvery = juce::roundToInt (skin.shape.gridMajorEvery);
-    auto isMajor = [majorEvery] (int v) { return majorEvery > 0 && juce::negativeAwareModulo (v / spacing, majorEvery) == 0; };
-    const float size = skin.shape.gridDot;
+    auto isMajor = [majorEvery, spacing] (int v) { return majorEvery > 0 && juce::negativeAwareModulo (v / spacing, majorEvery) == 0; };
+    const float size = skin.shape.gridDot * grow;
 
     switch (skin.style.grid)
     {
@@ -487,8 +516,8 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
                 for (int y = startY; y <= clip.getBottom() + spacing; y += spacing)
                 {
                     const bool major = isMajor (x) && isMajor (y);
-                    const float arm = (major ? 4.5f : 3.0f) * juce::jmax (1.0f, size * 0.6f);
-                    const float w = juce::jmax (1.0f, size * 0.5f);
+                    const float arm = (major ? 4.5f : 3.0f) * juce::jmax (grow, size * 0.6f);
+                    const float w = juce::jmax (grow, size * 0.5f);
                     g.setColour (major ? skin.colours.gridMajor : skin.colours.grid);
                     g.fillRect ((float) x - arm, (float) y - w * 0.5f, arm * 2.0f, w);
                     g.fillRect ((float) x - w * 0.5f, (float) y - arm, w, arm * 2.0f);
@@ -498,15 +527,15 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
         case gallium::skin::GridStyle::graph:
         {
             // Graph paper: faint lines every quarter square, the main lines, and the major ones.
-            constexpr int fine = spacing / 4;
-            const float w = juce::jmax (0.5f, size * 0.5f);
+            const int fine = spacing / 4;
+            const float w = juce::jmax (0.5f * grow, size * 0.5f);
             g.setColour (skin.colours.grid.withMultipliedAlpha (0.45f));
             for (int x = startX; x <= clip.getRight() + spacing; x += fine)
                 if (x % spacing != 0)
-                    g.fillRect ((float) x - 0.25f, (float) clip.getY(), 0.5f, (float) clip.getHeight());
+                    g.fillRect ((float) x - 0.25f * grow, (float) clip.getY(), 0.5f * grow, (float) clip.getHeight());
             for (int y = startY; y <= clip.getBottom() + spacing; y += fine)
                 if (y % spacing != 0)
-                    g.fillRect ((float) clip.getX(), (float) y - 0.25f, (float) clip.getWidth(), 0.5f);
+                    g.fillRect ((float) clip.getX(), (float) y - 0.25f * grow, (float) clip.getWidth(), 0.5f * grow);
             for (int x = startX; x <= clip.getRight() + spacing; x += spacing)
             {
                 g.setColour (isMajor (x) ? skin.colours.gridMajor : skin.colours.grid);
@@ -524,7 +553,7 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
         {
             // Lines at 45 degrees, `spacing` apart, anchored to the world so they don't drift:
             // line c runs through every (c + y, y). Only the ones crossing the clip are drawn.
-            const float w = juce::jmax (0.6f, size * 0.5f);
+            const float w = juce::jmax (0.6f * grow, size * 0.5f);
             const float y0 = (float) clip.getY() - (float) spacing, y1 = (float) clip.getBottom() + (float) spacing;
             const int firstC = (int) std::floor ((float) (clip.getX() - clip.getBottom()) / (float) spacing - 1.0f) * spacing;
             const int lastC = clip.getRight() - clip.getY() + spacing;
@@ -550,7 +579,7 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
                     const bool major = majorEvery > 0 && juce::negativeAwareModulo (row, majorEvery) == 0 && isMajor (x - shift);
                     const float d = major ? size * 1.3f : size;
                     g.setColour (major ? skin.colours.gridMajor : skin.colours.grid);
-                    g.fillEllipse ((float) x - d * 0.5f, (float) y - d * 0.5f, d, d);
+                    dot ((float) x - d * 0.5f, (float) y - d * 0.5f, d);
                 }
             }
             break;
@@ -564,10 +593,21 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
                     const bool major = isMajor (x) && isMajor (y);
                     const float d = major ? size * 1.25f : size;
                     g.setColour (major ? skin.colours.gridMajor : skin.colours.grid);
-                    g.fillEllipse ((float) x + (size - d) * 0.5f, (float) y + (size - d) * 0.5f, d, d);
+                    dot ((float) x + (size - d) * 0.5f, (float) y + (size - d) * 0.5f, d);
                 }
             break;
     }
+}
+
+juce::Rectangle<float> NodeGraphCanvas::roughCableBounds (juce::Point<float> from, juce::Point<float> to)
+{
+    // Somewhere inside this, whatever the cable style -- a curve's bend, a
+    // sagging cable's droop, a stepped one's detour -- plus room for its
+    // glow. Cheap enough to test every cable against every repaint, which
+    // building each one's path isn't.
+    const float bend = juce::jmax (30.0f, std::abs (to.x - from.x) * 0.5f);
+    const float droop = 18.0f + from.getDistanceFrom (to) * 0.22f;
+    return juce::Rectangle<float> (from, to).expanded (bend + 24.0f, droop + 24.0f);
 }
 
 juce::Path NodeGraphCanvas::cablePath (juce::Point<float> from, juce::Point<float> to)
@@ -784,7 +824,9 @@ void NodeGraphCanvas::timerCallback()
         const bool looksDifferent = state.value != shown.value
                                  || std::abs (intensity - intensityFor (shown.peak, shown.value)) > 0.01f
                                  || (! state.value && std::abs (state.peak - shown.peak) > 0.02f * juce::jmax (shown.peak, 0.05f));
-        if (looksDifferent || (flowing && intensity > 0.02f))
+        // The moving dots are too small to see in the zoomed-out overview,
+        // so they aren't animated there: only a change of colour repaints.
+        if (looksDifferent || (flowing && intensity > 0.02f && viewZoom >= overviewBelow))
         {
             const auto bounds = juce::Rectangle<float> (from, to).getUnion (cablePath (from, to).getBounds());
             repaint (bounds.expanded (6.0f + 2.5f * gallium::skin::get().shape.cableWidth * (float) thickness).getSmallestIntegerContainer()); // room for the glow
@@ -833,7 +875,7 @@ void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juc
     g.strokePath (path, stroke (width + lit * 0.5f));
 
     // Dots travelling from the output to the input while a signal flows.
-    if (lit > 0.02f && gallium::settings::get().cableActivity == gallium::settings::CableActivity::flow)
+    if (lit > 0.02f && gallium::settings::get().cableActivity == gallium::settings::CableActivity::flow && viewZoom >= overviewBelow)
     {
         const float length = path.getLength();
         const float r = width * 0.5f + 1.2f;

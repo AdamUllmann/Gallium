@@ -213,6 +213,9 @@ private:
                     const CableState* state = nullptr) const;
     static juce::Path cablePath (juce::Point<float> from, juce::Point<float> to);
 
+    /** A box a cable between these points stays inside, glow included, whatever the cable style: for skipping cables away from a repaint. */
+    static juce::Rectangle<float> roughCableBounds (juce::Point<float> from, juce::Point<float> to);
+
     /** Calls fn for every connection drawn on this canvas, with its end points. */
     void forEachCable (const std::function<void (juce::Point<float> from, juce::Point<float> to,
                                                  const gallium::InputPort&, const gallium::OutputPort&)>& fn) const;
