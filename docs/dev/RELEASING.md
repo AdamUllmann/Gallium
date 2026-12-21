@@ -42,8 +42,12 @@ To try the build without releasing anything, run the workflow by hand
 Each one holds the instrument (Gallium), the effect (Gallium FX) as VST3
 (and AU on macOS), the standalone app, `INSTALL.txt` for that system
 (from `docs/manual/install/`), `LICENSE.txt`, and in `Licenses/` the font
-licences and `THIRD-PARTY-NOTICES.txt`. It's made by
+licences, `Samples-CREDITS.txt` and `THIRD-PARTY-NOTICES.txt`. It's made by
 `scripts/package-release.sh`.
+
+`Samples-CREDITS.txt` is `Resources/Samples/CREDITS.md`: who recorded each
+built-in sample, and its licence. The grand piano's (CC BY 3.0) asks for its
+credit to go with every copy, so add an entry there with any new sample.
 
 `THIRD-PARTY-NOTICES.txt` holds the licences of the code JUCE builds into
 Gallium (the VST3 SDK, FLAC, Ogg Vorbis, libpng, HarfBuzz, SheenBidi, the

@@ -33,6 +33,10 @@ release workflow puts that version's section on the release page.
 - Trackpads: two fingers pan, pinch zooms; a mouse wheel still zooms.
 - Envelope times are easier to set in the 0 to 2 second range, and Shift
   gives fine steps on any node slider.
+- The Sampler has a Volume socket and slider, and can start playing when the
+  patch opens (Play on load).
+- The Constant's slider fits its value (0 to 1 to start with), so small
+  numbers can be dragged.
 - The canvas opens patches framed, has zoom controls, and simplifies nodes
   when zoomed far out (can be turned off in Settings).
 - Clearer wording, easier-to-read nodes, and less clutter.
@@ -47,10 +51,6 @@ release workflow puts that version's section on the release page.
 - The Visualizer's resize corner now follows the mouse.
 - Loading a patch while one with macros was playing could crash, or set the
   new patch's macros to 0.
-- The Sampler has a Volume socket and slider, and can start playing when the
-  patch opens (Play on load).
-- The Constant's slider fits its value (0 to 1 to start with), so small
-  numbers can be dragged.
 - A Sampler playing per note now shows a moving playhead for each note.
 
 Known issues:
