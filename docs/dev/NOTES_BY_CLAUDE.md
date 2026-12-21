@@ -17,6 +17,16 @@ host automation both now work (see [Saving and loading](#saving-and-loading)
 and [Host automation](#host-automation)), but plenty of real, substantial
 work remains around the edges — see [Roadmap](#roadmap).
 
+## How changes are made
+
+- A commit that resolves a GitHub issue ends with `Closes #N` (one line
+  per issue), so GitHub closes the issue when the commit is pushed.
+- Until 0.1.1 is released, everything goes straight onto `main`.
+- From the start of 0.1.2: each feature or fix gets its own branch,
+  merged into a staging branch for the release, `rc-staging-0.1.2`, which
+  is merged into `main` when the release is ready. The same for every
+  release after it.
+
 ## Building
 
 No IDE required — everything happens from a terminal. First build will take
