@@ -269,7 +269,19 @@ void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
     fitPending = false;
     const auto& prefs = gallium::settings::get();
 
-    if (prefs.scrollAction == gallium::settings::ScrollAction::pan && ! e.mods.isCommandDown())
+    // Scrolling pans or zooms (Settings > Navigation > Scroll wheel). On
+    // "Trackpad pans, mouse wheel zooms" it depends on where the scroll
+    // came from. Ctrl/Cmd + scroll always zooms; that's also how Windows
+    // sends a pinch on a precision touchpad.
+    bool pans = false;
+    switch (prefs.scrollAction)
+    {
+        case gallium::settings::ScrollAction::automatic: pans = isTrackpadScroll (wheel) && ! e.mods.isCommandDown(); break;
+        case gallium::settings::ScrollAction::pan:       pans = ! e.mods.isCommandDown(); break;
+        case gallium::settings::ScrollAction::zoom:      pans = false; break;
+    }
+
+    if (pans)
     {
         // Pan instantly, by the same amount whatever the zoom; shift a
         // zoom glide in progress along with it so the two don't fight.
@@ -317,6 +329,49 @@ void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
             advanceZoom (dt);
         });
     }
+}
+
+bool NodeGraphEditor::isTrackpadScroll (const juce::MouseWheelDetails& wheel)
+{
+    // macOS says so (a trackpad, or a Magic Mouse, scrolls with precise
+    // deltas). Windows and Linux don't, but a trackpad gives itself away
+    // by scrolling sideways, or by steps finer than a wheel's notch: one
+    // notch is 60/256 as JUCE reports it on Windows, 50/256 on Linux.
+    const auto offNotch = [] (float delta)
+    {
+        if (std::abs (delta) < 1.0e-6f)
+            return false;
+        const auto onMultipleOf = [delta] (float notch)
+        {
+            const float steps = std::abs (delta) / notch;
+            return std::abs (steps - std::round (steps)) < 0.01f;
+        };
+        return ! onMultipleOf (60.0f / 256.0f) && ! onMultipleOf (50.0f / 256.0f);
+    };
+
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    if (wheel.isSmooth || std::abs (wheel.deltaX) > 1.0e-6f || offNotch (wheel.deltaY))
+        lastTrackpadScrollMs = now;
+
+    // One gesture's events stay together, even one that happens to land on
+    // a whole notch: anything soon after trackpad scrolling counts as it.
+    return now - lastTrackpadScrollMs < 300.0;
+}
+
+void NodeGraphEditor::mouseMagnify (const juce::MouseEvent& e, float scaleFactor)
+{
+    // A pinch zooms straight away, with no glide, so the canvas stays
+    // under the fingers; the point between them stays where it is.
+    fitPending = false;
+    const float zoom = juce::jlimit (minZoom, maxZoom, currentZoom * scaleFactor); // from where it is now, even mid-glide
+
+    anchorScreen = e.position;
+    anchorWorld = currentOrigin + e.position / currentZoom;
+    frameClock.reset();
+    zoomVelocity = 0.0;
+    currentZoom = targetZoom = zoom;
+    currentOrigin = targetOrigin = anchorWorld - anchorScreen / zoom;
+    applyTransform();
 }
 
 bool NodeGraphEditor::keyPressed (const juce::KeyPress& key)

@@ -64,7 +64,7 @@ the board, ready for effects.
 | Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
 | Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS), or the arrows beside Save. |
-| Pan / zoom | Drag empty canvas / scroll the mouse wheel. The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names, so a big patch still reads as a map. |
+| Pan / zoom | Drag empty canvas, or scroll with two fingers on a trackpad / scroll the mouse wheel, or pinch on a trackpad. (A trackpad that pans when you'd rather it zoomed, or the other way round: see **Scroll wheel** in [Settings](#settings).) The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names, so a big patch still reads as a map. |
 
 Undo covers every change to the patch: nodes added, moved or deleted, cables,
 knobs and settings, macros, waveforms, voice boxes, edits inside subgraphs, and
@@ -757,7 +757,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Scroll wheel** | Zooms | **Pans** suits trackpads: scrolling moves around the canvas, and Ctrl+scroll (Cmd+scroll on macOS) zooms. |
+| **Scroll wheel** | Trackpad pans, mouse wheel zooms | What scrolling does on the canvas. The default tells a trackpad from a mouse wheel: two fingers on a trackpad move around, and a wheel zooms. **Always zooms** and **Always pans** do one or the other whatever you scroll with. Except on Always zooms, Ctrl+scroll (Cmd+scroll on macOS) zooms. Pinching a trackpad always zooms. macOS tells trackpads apart reliably; on Windows and Linux, Gallium goes by how the scrolling moves, so if it guesses wrong for your mouse or trackpad, pick one of the other two. |
 | **Zoom speed** | 100% | How far each scroll step zooms. |
 | **Zoom smoothness** | 75% | 0% jumps straight to the new zoom; 100% glides there over 0.6 seconds. Whatever the setting, the point under the cursor stays under it. |
 | **Zoom curve** | Ease in and out | How the zoom moves toward where you've scrolled: **Ease in and out** starts and stops gently, **Ease out** starts quickly and settles gently, **Linear** moves at a steady rate. |

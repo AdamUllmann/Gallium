@@ -11,7 +11,7 @@ namespace
 
     // Names as saved in the settings file, in enum order.
     const juce::StringArray zoomCurveKeys    { "easeOut", "linear", "easeInOut" }; // an unknown name (like the old "exponential") loads as the default
-    const juce::StringArray scrollActionKeys { "zoom", "pan" };
+    const juce::StringArray scrollWheelKeys  { "auto", "zoom", "pan" }; // saved as "scrollWheel"; "scrollAction" is the older setting
     const juce::StringArray cableActivityKeys { "flow", "light", "off" };
     const juce::StringArray startWithKeys    { "starter", "empty", "file" };
 
@@ -81,7 +81,7 @@ juce::File folder (const Settings& s, Folder which)
 }
 
 juce::StringArray zoomCurveNames()    { return { "Ease out", "Linear", "Ease in and out" }; }
-juce::StringArray scrollActionNames() { return { "Zooms", "Pans (Ctrl/Cmd + scroll zooms)" }; }
+juce::StringArray scrollActionNames() { return { "Trackpad pans, mouse wheel zooms", "Always zooms", "Always pans (Ctrl/Cmd + scroll zooms)" }; }
 juce::StringArray cableActivityNames() { return { "Light up and show it moving", "Light up", "Stay the same" }; }
 
 //==============================================================================
@@ -122,7 +122,13 @@ void SettingsManager::load()
     current.skin           = f.getValue ("skin", d.skin);
     current.interfaceScale = nearestInterfaceScale (f.getDoubleValue ("interfaceScale", d.interfaceScale));
     current.showTooltips   = f.getBoolValue ("showTooltips", d.showTooltips);
-    current.scrollAction   = readChoice (f, "scrollAction", scrollActionKeys, d.scrollAction);
+    // "scrollWheel" replaced "scrollAction" (zoom or pan) when the trackpad
+    // choice came in. Zoom was the old default, and a mouse wheel still
+    // zooms with the new one, so an old "zoom" becomes it; "pan" stays.
+    if (f.containsKey ("scrollWheel"))
+        current.scrollAction = readChoice (f, "scrollWheel", scrollWheelKeys, d.scrollAction);
+    else
+        current.scrollAction = f.getValue ("scrollAction") == "pan" ? ScrollAction::pan : d.scrollAction;
     current.zoomSpeed      = juce::jlimit (minZoomSpeed, maxZoomSpeed, f.getDoubleValue ("zoomSpeed", d.zoomSpeed));
     current.zoomSmoothness = juce::jlimit (0.0, 1.0, f.getDoubleValue ("zoomSmoothness", d.zoomSmoothness));
     current.zoomCurve      = readChoice (f, "zoomCurve", zoomCurveKeys, d.zoomCurve);
@@ -155,7 +161,8 @@ void SettingsManager::save()
     f.setValue ("skin", current.skin);
     f.setValue ("interfaceScale", current.interfaceScale);
     f.setValue ("showTooltips", current.showTooltips);
-    f.setValue ("scrollAction", scrollActionKeys[(int) current.scrollAction]);
+    f.setValue ("scrollWheel", scrollWheelKeys[(int) current.scrollAction]);
+    f.setValue ("scrollAction", current.scrollAction == ScrollAction::pan ? "pan" : "zoom"); // for older versions
     f.setValue ("zoomSpeed", current.zoomSpeed);
     f.setValue ("zoomSmoothness", current.zoomSmoothness);
     f.setValue ("zoomCurve", zoomCurveKeys[(int) current.zoomCurve]);

@@ -316,6 +316,7 @@ public:
         {
             set ([v = scrollBox.getSelectedId() - 1] (auto& s) { s.scrollAction = (settings::ScrollAction) v; });
         };
+        scrollBox.setTooltip ("What scrolling does on the canvas. Pinching a trackpad always zooms.");
         addAndMakeVisible (scrollBox);
 
         speedSlider.setRange (settings::minZoomSpeed, settings::maxZoomSpeed, 0.05);

@@ -444,6 +444,23 @@ Scrolling while the cursor is directly over a node works too:
 up to their parent, since JUCE doesn't bubble wheel events on its own the
 way it does for some other event types.
 
+**Trackpads.** Settings > Navigation > Scroll wheel defaults to "Trackpad
+pans, mouse wheel zooms" (`ScrollAction::automatic`, saved as
+`scrollWheel`; the older `scrollAction` key, zoom or pan, is still read
+and written for older versions). `NodeGraphEditor::isTrackpadScroll()`
+decides: on macOS JUCE marks trackpad (and Magic Mouse) scrolling
+`isSmooth`; on Windows and Linux it never does, so a scroll counts as a
+trackpad's if it has a sideways part or isn't a whole number of wheel
+notches (60/256 as JUCE reports them on Windows, 50/256 on Linux, where a
+trackpad usually scrolls in whole notches and so reads as a wheel), and anything within 300 ms of
+one counts too, so one gesture doesn't flip between the two. A
+high-resolution mouse wheel can look like a trackpad, hence the other two
+choices. Ctrl/Cmd + scroll zooms on every choice but Always zooms, which
+also covers Windows precision touchpads, whose pinch arrives as Ctrl +
+wheel. On macOS a pinch arrives as `mouseMagnify` (JUCE passes it up to
+the editor from whatever's under the fingers), and zooms at once, with no
+glide, around the point between the fingers.
+
 **Fine adjustment.** Every `MacroLinkableSlider` moves at a tenth of the
 speed while Shift is held. Once Shift has been down in a drag, the rest of
 that drag moves from where the value is rather than jumping to the mouse,

@@ -126,6 +126,7 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    void mouseMagnify (const juce::MouseEvent& e, float scaleFactor) override;
     bool keyPressed (const juce::KeyPress& key) override;
 
 private:
@@ -157,6 +158,10 @@ private:
     static constexpr float maxZoom = 3.0f;
     static constexpr float zoomSensitivity = 2.5f; // zoom per wheel notch at 100% zoom speed: higher = more
     static constexpr float wheelPanDistance = 600.0f; // screen px panned per unit of wheel delta, when the wheel pans
+
+    /** Whether this scroll seems to come from a trackpad rather than a mouse wheel -- see mouseWheelMove(). */
+    bool isTrackpadScroll (const juce::MouseWheelDetails& wheel);
+    double lastTrackpadScrollMs = -1.0e9;
 
     NodeGraphCanvas canvas;
 

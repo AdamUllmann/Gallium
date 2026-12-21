@@ -20,7 +20,7 @@ namespace gallium::settings
 {
 
 enum class ZoomCurve    { easeOut, linear, easeInOut };
-enum class ScrollAction { zoom, pan };
+enum class ScrollAction { automatic, zoom, pan };
 enum class CableActivity { flow, light, off };
 enum class StartWith    { starter, empty, patchFile };
 enum class Folder       { patches, skins, backups };
@@ -38,7 +38,7 @@ struct Settings
     bool showTooltips = true;
 
     // -- Navigation ------------------------------------------------------------
-    ScrollAction scrollAction = ScrollAction::zoom; // pan: the wheel pans, Ctrl/Cmd + wheel zooms
+    ScrollAction scrollAction = ScrollAction::automatic; // automatic: a trackpad pans and a mouse wheel zooms; pan: scrolling always pans; Ctrl/Cmd + scroll zooms in both
     double zoomSpeed = 1.0;                   // 0.25 - 3.0: how far one scroll step zooms, relative to the original speed (1.0)
     double zoomSmoothness = 0.75;             // 0 - 1: 0 jumps straight to the new zoom; 1 settles over 0.6 s
     ZoomCurve zoomCurve = ZoomCurve::easeInOut; // how the zoom moves toward where you've scrolled to
