@@ -6,6 +6,8 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- The effect browser has a search box, like the patch browser's: type to
+  filter by name, description or kind, Up and Down to move, Return to add.
 - Simplify nodes when zoomed out (Settings > Navigation): turn it off to
   keep every node's controls showing at any zoom.
 - The percentage beside each macro knob now changes as the macro does

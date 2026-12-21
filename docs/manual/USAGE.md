@@ -378,7 +378,8 @@ as a row of pedals:
   was either side of it.
 - **Drag a pedal's name** to move it along the chain.
 - **+** between pedals adds an effect there; **Add effect** adds one at the
-  end. Both open the effect list.
+  end. Both open the effect list: type to search it by name, description or
+  kind, and press Return to add the highlighted one.
 - **Right-click a knob** and choose **Add to Macro Bar** to make a macro
   that turns it: macros are what your DAW can automate (see
   [Macros and DAW automation](#macros-and-daw-automation)). The pedal's
