@@ -204,8 +204,20 @@ public:
     /** Takes over a successful LoadResult's library and name. The caller moves its root graph's nodes/macros into the live root graph itself (that needs the host macro-slot bookkeeping only it can do). */
     void adopt (LoadResult& loaded);
 
-    /** Makes the root graph of `file` (and every graph it uses) saved graphs in this project, renaming on any id/name clash. definitionId receives the imported root's id. */
+    /**
+        Makes the root graph of `file` (and every graph it uses) saved graphs
+        in this project. definitionId receives the imported root's id.
+
+        A graph identical to a saved graph of the same name already here
+        (the same file imported twice, or the same built-in effect added
+        twice) isn't copied again: the existing one is used, so the nodes
+        made from them are linked. Anything else that clashes with an id or
+        a name here is renamed ("Reverb 2").
+    */
     bool importGraphFile (const juce::File& file, juce::String& definitionId, juce::String& error);
+
+    /** The same, from a file's text (a built-in effect -- see Graph/EffectLibrary.h). */
+    bool importGraphText (const juce::String& text, juce::String& definitionId, juce::String& error);
 
     /** Back to an empty library and the default name -- for "New". Doesn't touch the root graph. */
     void clearForNew();
@@ -220,6 +232,11 @@ public:
     juce::String toUndoSnapshotText() const;
 
 private:
+    bool importLoaded (LoadResult& loaded, juce::String& definitionId, juce::String& error);
+
+    /** The saved graph named `name` (any case) whose content matches `content`, if there is one. */
+    juce::String findIdenticalSaved (const juce::String& name, const juce::var& content) const;
+
     template <typename Fn>
     void forEachSubgraphNode (const NodeGraph& graph, Fn&& fn) const;
 

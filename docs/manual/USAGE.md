@@ -11,6 +11,7 @@ through everything you can do with one.
 - [Playing with MIDI](#playing-with-midi)
 - [Playing once per note](#playing-once-per-note)
 - [Getting audio in](#getting-audio-in)
+- [Effects](#effects)
 - [Macros and DAW automation](#macros-and-daw-automation)
 - [Tempo sync](#tempo-sync)
 - [Random](#random)
@@ -336,6 +337,27 @@ build you use decides how easy that is:
 
 To check it's working: wire Audio In **Left/Right** straight to Audio Out,
 and you should hear the input passing through.
+
+## Effects
+
+Gallium comes with ready-made effects: **Drive**, **Bit Mangler**,
+**Filter**, **Chorus**, **Flanger**, **Tremolo**, **Tape Delay**,
+**Reverb**, **Compressor**, **Master Chain** and **Stereo Width**. Each is
+an ordinary [subgraph](#subgraphs) with **Left** and **Right** in and out,
+and its controls are knobs on its node. Open one to see how it works, or
+change it.
+
+**Add one with no patching:** right-click the canvas and choose **Add
+Effect Before Output**. The effect goes just before Audio Out: whatever fed
+Audio Out now feeds the effect, and the effect feeds Audio Out. Add another
+and it goes after the first, so effects chain up in the order you add them.
+(If only Audio Out's Left was wired, a mono sound, it feeds both of the
+effect's inputs.) **Subgraphs ▸ Built-in effects** places one where you
+clicked instead, wired to nothing.
+
+An effect is copied into your patch when you add it, so the patch sounds
+the same wherever it's opened. Adding the same effect again links to the
+copy already there.
 
 ## Macros and DAW automation
 

@@ -201,6 +201,20 @@ juce_add_binary_data(GalliumDemos
 )
 set_target_properties(GalliumDemos PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
+# The built-in effects (Graph/EffectLibrary.h): every .json in
+# Resources/Effects, with index.json giving their order, category and
+# one-line description. Its own target for the same reason as the demos.
+file(GLOB GALLIUM_EFFECTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Effects/*.json")
+list(REMOVE_ITEM GALLIUM_EFFECTS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Effects/index.json")
+juce_add_binary_data(GalliumEffects
+    HEADER_NAME GalliumEffects.h
+    NAMESPACE   GalliumEffects
+    SOURCES
+        Resources/Effects/index.json
+        ${GALLIUM_EFFECTS}
+)
+set_target_properties(GalliumEffects PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+
 add_subdirectory(Source)
 
 # -----------------------------------------------------------------------------
@@ -230,6 +244,7 @@ target_link_libraries(Gallium
     PRIVATE
         GalliumBinaryData
         GalliumDemos
+        GalliumEffects
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC

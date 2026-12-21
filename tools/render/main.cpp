@@ -12,6 +12,7 @@
                        [--seconds S] [--tail S] [--bpm B] [--sample-rate R]
                        [--block N] [--float] [--seed N] [--fingerprint OUT.json] [--check]
                        [--roundtrip] [--tail-check] [--rt-check] [--newer-state-check]
+                       [--effects-check]
        gallium-render --build-info
 
     This is a developer tool: its options and the fingerprint format may
@@ -22,6 +23,10 @@
 #include "Graph/Project.h"
 #include "Graph/NodeGraph.h"
 #include "Graph/NodeTypes.h"
+#include "Graph/EffectChain.h"
+#include "Graph/EffectLibrary.h"
+#include "Nodes/AudioOutputNode.h"
+#include "Nodes/SubgraphNode.h"
 #include "Nodes/OscillatorNode.h"
 #include "Nodes/RandomNode.h"
 #include "Nodes/SamplerNode.h"
@@ -93,6 +98,14 @@ Options:
                            back byte for byte, stay silent, and be replaced
                            once a patch is loaded or the patch is edited.
                            See docs/dev/COMPATIBILITY.md.
+  --effects-check          Check the built-in effects and the effect chain
+                           before Audio Out, with this patch as the source:
+                           every effect loads, follows the Left/Right
+                           convention and plays without NaN; adding one
+                           twice links to one saved graph; adding, moving
+                           and removing keep the chain joined up; bypassed
+                           effects pass the source through unchanged; and
+                           the chain survives saving and reopening.
   --build-info             Print the compiler and platform this was built with
                            (what tests/audio/run.py --cpu checks before
                            comparing instruction counts) and exit.
@@ -103,7 +116,7 @@ Exit status: 0 success, 1 bad arguments, 2 the patch or a file couldn't be
 loaded, 3 the output contains NaN or infinity, 4 --roundtrip found a
 difference, 5 --rt-check found the audio thread allocating, freeing or
 locking, 6 --tail-check found the reported tail too short, 7
---newer-state-check failed.
+--newer-state-check failed, 8 --effects-check failed.
 )";
 }
 
@@ -114,7 +127,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false;
+         newerStateCheck = false, effectsCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -175,6 +188,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--roundtrip")               args.roundtrip = true;
         else if (k == "--tail-check")              args.tailCheck = true;
         else if (k == "--newer-state-check")       args.newerStateCheck = true;
+        else if (k == "--effects-check")           args.effectsCheck = true;
         else if (k == "--rt-check")                args.rtCheck = true;
         else if (k == "-q" || k == "--quiet")      args.quiet = true;
         else if (k.startsWith ("-"))               { std::cerr << "Unknown option " << k << " (see --help)\n"; return false; }
@@ -183,7 +197,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
     }
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
-    if (! args.checkOnly && ! args.newerStateCheck && args.out == juce::File() && args.fingerprint == juce::File())
+    if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && args.out == juce::File() && args.fingerprint == juce::File())
     {
         std::cerr << "Nothing to write: give -o OUT.wav and/or --fingerprint OUT.json\n";
         return false;
@@ -469,6 +483,170 @@ int main (int argc, char* argv[])
             return 7;
         say ("OK: " + args.patch.getFileName() + ": a newer Gallium's patch is kept, saved back unchanged and silent, "
              "and replaced once a patch is loaded or edited");
+        return 0;
+    }
+
+    if (args.effectsCheck)
+    {
+        bool ok = true;
+        auto fail = [&ok] (const juce::String& what) { std::cerr << "effects check: " << what << "\n"; ok = false; };
+        const auto& effects = gallium::effects::builtIn();
+        if (effects.size() < 2)
+            fail ("only " + juce::String ((int) effects.size()) + " built-in effects (is Resources/Effects/index.json built in?)");
+
+        // A second or so with a chord held, in blocks like a host.
+        auto render = [&] (GalliumAudioProcessor& p, int blocks)
+        {
+            juce::AudioBuffer<float> out (2, blocks * args.block);
+            juce::AudioBuffer<float> block (2, args.block);
+            for (int b = 0; b < blocks; ++b)
+            {
+                juce::MidiBuffer notes;
+                if (b == 0)
+                    for (int note : { 48, 55, 60, 64 })
+                        notes.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100), 0);
+                block.clear();
+                for (int c = 0; c < 2 && b * args.block < input.getNumSamples(); ++c)
+                    block.copyFrom (c, 0, input, c, b * args.block, juce::jmin (args.block, input.getNumSamples() - b * args.block));
+                p.processBlock (block, notes);
+                for (int c = 0; c < 2; ++c)
+                    out.copyFrom (c, b * args.block, block, c, 0, args.block);
+            }
+            return out;
+        };
+        auto finite = [] (const juce::AudioBuffer<float>& b)
+        {
+            for (int c = 0; c < b.getNumChannels(); ++c)
+                for (int i = 0; i < b.getNumSamples(); ++i)
+                    if (! std::isfinite (b.getSample (c, i)))
+                        return false;
+            return true;
+        };
+        auto pedalNames = [] (GalliumAudioProcessor& p)
+        {
+            juce::StringArray names;
+            for (auto* pedal : gallium::chain::find (p.graph).pedals)
+                if (auto* def = p.project.getLibrary().find (pedal->getDefinitionId()))
+                    names.add (def->name);
+            return names.joinIntoString (", ");
+        };
+        const int blocks = juce::jmax (8, (int) std::ceil (1.0 * args.sampleRate / args.block));
+
+        if (args.fixedSeed) gallium::RandomNode::useFixedSeeds (args.seed);
+        auto dryProcessor = openSession (patchState);
+        const auto dry = render (*dryProcessor, blocks);
+
+        if (args.fixedSeed) gallium::RandomNode::useFixedSeeds (args.seed);
+        auto p = openSession (patchState);
+        auto& root = p->graph;
+        if (gallium::chain::find (root).output == nullptr)
+            fail ("the patch has no Audio Out");
+        const auto pedalsBefore = gallium::chain::find (root).pedals.size();
+
+        // Every effect: loads, is the right shape, goes last in the chain.
+        std::vector<juce::String> ids;
+        for (size_t i = 0; i < effects.size() && ok; ++i)
+        {
+            const auto& fx = effects[i];
+            juce::String id, again, err;
+            if (! p->project.importGraphText (fx.text, id, err)) { fail (fx.name + " doesn't load: " + err); break; }
+            if (! p->project.importGraphText (fx.text, again, err) || again != id)
+                fail (fx.name + ": adding it twice made a second saved graph (" + id + ", " + again + ")");
+
+            auto node = p->project.addLinkedNode (root, id, {}, err);
+            if (node == nullptr) { fail (fx.name + ": no node: " + err); break; }
+            if (! gallium::chain::isEffectShaped (*node))
+                fail (fx.name + " hasn't got Left and Right inputs and outputs");
+            if (! gallium::chain::insert (root, *node, -1))
+                fail (fx.name + " couldn't go in the chain");
+            const auto c = gallium::chain::find (root);
+            if (c.pedals.empty() || c.pedals.back() != node.get())
+                fail (fx.name + " isn't last in the chain after being added (chain: " + pedalNames (*p) + ")");
+            ids.push_back (node->id);
+        }
+        p->notifyGraphChanged();
+
+        const auto chainAfterAdding = gallium::chain::find (root);
+        if (chainAfterAdding.pedals.size() != pedalsBefore + effects.size())
+            fail ("expected " + juce::String ((int) (pedalsBefore + effects.size())) + " pedals, found "
+                  + juce::String ((int) chainAfterAdding.pedals.size()));
+
+        // Played all at once, it's sound, not NaN.
+        const auto wet = render (*p, blocks);
+        if (! finite (wet))
+            fail ("the chain of every effect plays NaN or infinity");
+        if (wet.getMagnitude (0, wet.getNumSamples()) <= 0.0f)
+            fail ("the chain of every effect is silent");
+
+        // Moving the first to the end, and back.
+        if (ok && ids.size() >= 2)
+        {
+            auto* first = dynamic_cast<gallium::SubgraphNode*> (root.findNode (ids.front()));
+            const auto last = (int) gallium::chain::find (root).pedals.size() - 1;
+            gallium::chain::move (root, *first, last);
+            auto c = gallium::chain::find (root);
+            if (c.pedals.size() != chainAfterAdding.pedals.size() || c.pedals.back() != first)
+                fail ("moving a pedal to the end lost or misplaced it (chain: " + pedalNames (*p) + ")");
+            gallium::chain::move (root, *first, (int) pedalsBefore);
+            c = gallium::chain::find (root);
+            if (c.pedals.size() != chainAfterAdding.pedals.size() || c.pedals[pedalsBefore] != first)
+                fail ("moving it back lost or misplaced it (chain: " + pedalNames (*p) + ")");
+        }
+
+        // Taking one out of the middle joins its neighbours.
+        if (ok && ids.size() >= 3)
+        {
+            auto* middle = dynamic_cast<gallium::SubgraphNode*> (root.findNode (ids[1]));
+            auto* before = gallium::chain::find (root).pedals[pedalsBefore];
+            auto* after = gallium::chain::find (root).pedals[pedalsBefore + 2];
+            gallium::chain::detach (root, *middle);
+            root.removeNode (ids[1]);
+            ids.erase (ids.begin() + 1);
+            const auto c = gallium::chain::find (root);
+            if (c.pedals.size() != chainAfterAdding.pedals.size() - 1)
+                fail ("removing a pedal broke the chain (chain: " + pedalNames (*p) + ")");
+            if (after->inputs[0]->sourceNode.load() != before || after->inputs[1]->sourceNode.load() != before)
+                fail ("removing a pedal didn't join its neighbours");
+        }
+
+        // Bypassed, every effect passes the source straight through.
+        for (auto& id : ids)
+            if (auto* sub = dynamic_cast<gallium::SubgraphNode*> (root.findNode (id)))
+                sub->bypassed = true;
+        p->notifyGraphChanged();
+
+        // The same patch again, so Random nodes and envelopes start where the dry one did.
+        juce::MemoryBlock withChain;
+        p->getStateInformation (withChain);
+        if (args.fixedSeed) gallium::RandomNode::useFixedSeeds (args.seed);
+        auto reopened = openSession (withChain);
+        if (reopened->getUnopenedStateReason().isNotEmpty())
+            fail ("the patch with the chain doesn't reopen: " + reopened->getUnopenedStateReason());
+        const auto c2 = gallium::chain::find (reopened->graph);
+        if (c2.pedals.size() != pedalsBefore + ids.size())
+            fail ("after reopening: expected " + juce::String ((int) (pedalsBefore + ids.size())) + " pedals, found "
+                  + juce::String ((int) c2.pedals.size()));
+        int bypassedAfter = 0;
+        for (auto* pedal : c2.pedals)
+            bypassedAfter += pedal->bypassed.load() ? 1 : 0;
+        if (bypassedAfter != (int) ids.size())
+            fail ("after reopening, " + juce::String (bypassedAfter) + " pedals are bypassed, not " + juce::String ((int) ids.size()));
+
+        if (pedalsBefore == 0)
+        {
+            const auto through = render (*reopened, blocks);
+            float worst = 0.0f;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < dry.getNumSamples(); ++i)
+                    worst = std::max (worst, std::abs (through.getSample (ch, i) - dry.getSample (ch, i)));
+            if (worst > 1.0e-5f)
+                fail ("with every effect bypassed the sound isn't the source's (largest difference " + juce::String (worst) + ")");
+        }
+
+        if (! ok)
+            return 8;
+        say ("OK: " + juce::String ((int) effects.size()) + " built-in effects load, chain, move, bypass and reopen after "
+             + args.patch.getFileName());
         return 0;
     }
 

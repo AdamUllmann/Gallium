@@ -42,5 +42,6 @@ if [ $# -eq 0 ]; then
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --roundtrip
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --tail
     "$RENDER" "demos/Instruments/Gallium Bloom.json" --newer-state-check
+    "$RENDER" "demos/Instruments/Nylon Pluck.json" --effects-check --seed 1
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --rt     # skips itself off Linux
 fi

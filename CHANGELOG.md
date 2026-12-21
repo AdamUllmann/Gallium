@@ -6,9 +6,19 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+- Built-in effects: Drive, Bit Mangler, Filter, Chorus, Flanger, Tremolo,
+  Tape Delay, Reverb, Compressor, Master Chain and Stereo Width. Each is a
+  subgraph with Left and Right in and out and its controls as knobs, so
+  you can open it and see how it works. Adding one copies it into the
+  patch; adding it again links to that copy.
+- Add Effect Before Output (right-click the canvas): puts an effect just
+  before Audio Out with no patching, after any effects already there.
+  Subgraphs > Built-in effects places one where you clicked instead.
 - Bypass on subgraph nodes: the sound passes straight through, with a
   short crossfade. Saved with the patch, so patches saved by this version
   open in this version or later (0.1.0 says to update).
+- Importing a graph file that's already in the patch links to it instead
+  of adding a second copy.
 - Hyper Supersaw: the Attack macro now slows the filter's sweep as well
   as the volume, so a long attack swells in everywhere instead of starting
   with a bright blip.

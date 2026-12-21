@@ -1,4 +1,5 @@
 #include "NodeGraphEditor.h"
+#include "../Graph/EffectLibrary.h"
 #include "Logo.h"
 #include "MenuPlacement.h"
 #include "Settings.h"
@@ -424,7 +425,8 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     // Subgraphs, kept apart from ordinary nodes: the boundary nodes (what
     // give a graph its sockets as a subgraph), a new graph, a saved one, or
     // one from a file.
-    static constexpr int newGraphItem = 1000, fromFileItem = 1001, savedGraphBase = 2000, voiceBoxItem = 3000; // static: usable inside the async callback below without capturing (MSVC is picky about that)
+    static constexpr int newGraphItem = 1000, fromFileItem = 1001, savedGraphBase = 2000, voiceBoxItem = 3000, // static: usable inside the async callback below without capturing (MSVC is picky about that)
+                         effectAtBase = 4000, effectChainBase = 5000;
     std::vector<juce::String> savedIds;
 
     juce::PopupMenu subgraphs;
@@ -446,7 +448,33 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     }
     subgraphs.addSubMenu ("Existing graph", existing, ! savedIds.empty());
     subgraphs.addItem (fromFileItem, "From file...");
+
+    // The built-in effects, by category: once placed where you clicked,
+    // once (main graph only) put straight into the chain before Audio Out.
+    const auto effectsMenu = [] (int base)
+    {
+        juce::PopupMenu m;
+        const auto& list = gallium::effects::builtIn();
+        for (auto& category : gallium::effects::categories())
+        {
+            m.addSectionHeader (category);
+            for (size_t i = 0; i < list.size(); ++i)
+                if (list[i].category == category)
+                    m.addItem (base + (int) i, list[i].name);
+        }
+        return m;
+    };
+    subgraphs.addSubMenu ("Built-in effects", effectsMenu (effectAtBase), ! gallium::effects::builtIn().empty());
     addGroup ("Subgraphs", std::move (subgraphs), gallium::skin::get().categories.subgraph);
+
+    if (! canvas.isShowingSubgraph())
+    {
+        menu.addSeparator();
+        juce::PopupMenu::Item item ("Add Effect Before Output");
+        item.subMenu = std::make_unique<juce::PopupMenu> (effectsMenu (effectChainBase));
+        item.image = dot (gallium::skin::get().categories.subgraph);
+        menu.addItem (std::move (item));
+    }
 
     // A voice box (around the selected nodes, if any).
     menu.addSeparator();
@@ -483,6 +511,20 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
             {
                 if (safeThis->onRequestImportGraph)
                     safeThis->onRequestImportGraph (worldPos);
+                return;
+            }
+
+            const int numEffects = (int) gallium::effects::builtIn().size();
+            if (result >= effectAtBase && result < effectAtBase + numEffects)
+            {
+                if (safeThis->onRequestAddEffectAt)
+                    safeThis->onRequestAddEffectAt (result - effectAtBase, worldPos);
+                return;
+            }
+            if (result >= effectChainBase && result < effectChainBase + numEffects)
+            {
+                if (safeThis->onRequestAddEffectToChain)
+                    safeThis->onRequestAddEffectToChain (result - effectChainBase);
                 return;
             }
 

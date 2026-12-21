@@ -275,6 +275,8 @@ Source/
     GraphText.*              Graph <-> JSON text conversion (parseGraphFromText / serializeGraphToText)
     GraphState.*             Graph <-> JSON *state* conversion -- positions/sizes/macro slots included, see Saving and loading
     DefaultPatch.*           The one-node "just an Audio Out" starting point -- shared by the plugin's own default and New
+    EffectLibrary.*          The built-in effects (Resources/Effects) -- see Effects
+    EffectChain.*            The chain of effect subgraphs before Audio Out: find, insert, detach, move
     CanvasGeometry.h        Shared world-space sizing (canvas + default node placement agree on this)
     Macro.h                 One macro's own state (id/name/colour/value) -- see Macros. Deliberately not a Node.
   Nodes/
@@ -1638,6 +1640,48 @@ then **Save ▸ Use this graph everywhere "Vocoder Band" Is Used**. Every band
 switches to the new graph, keeping its own Center knob, the top-level macros
 driving it, and its cables. (The same switch is in the Graphs panel: right-click
 a saved graph ▸ **Replace every use with ▸**.)
+
+## Effects
+
+Two pieces, each usable without the other:
+
+- **The built-in effects** (`Graph/EffectLibrary.h`): the project files in
+  `Resources/Effects`, compiled in as the `GalliumEffects` binary data, in
+  the order and categories `Resources/Effects/index.json` gives. Each is a
+  project whose root graph is the effect, with one convention so they all
+  chain the same way: Graph Inputs Left and Right (orders 0 and 1), Graph
+  Outputs Left and Right, and its controls as macros (the knobs on its
+  node). Seven are the effect demos with their Audio In/Out swapped for
+  Graph Inputs/Outputs (and Visualizers dropped); Drive, Filter, Chorus,
+  Tremolo and Stereo Width are new. To add one: put its file there and
+  list it in `index.json`; the `effects` ctest (`gallium-render
+  --effects-check`) checks it loads, has the shape, plays without NaN and
+  passes the source through when bypassed.
+
+  Adding an effect copies it into the project with
+  `Project::importGraphText()`, as a saved graph (nested graphs too, so
+  the Reverb brings Reverb Comb and Reverb Allpass). Nothing refers to the
+  built-in copy afterwards, so a project never changes because an effect
+  was improved, and it opens in a Gallium without that effect. The import
+  reuses a saved graph that's identical (same name, same
+  `computeGraphSignature()`), so adding Reverb twice links both nodes to
+  one "Reverb", and importing the same file twice no longer makes "X 2".
+
+- **The effect chain** (`Graph/EffectChain.h`): the run of effect-shaped
+  Subgraph nodes (two audio inputs, two outputs) just before the root's
+  Audio Out, read from the graph every time by walking back from Audio Out
+  while both of a node's first two inputs come from outputs 0 and 1 of one
+  such node. Everything the walk stops at is the *source*. `insert()`,
+  `detach()` and `move()` rewire the graph directly. It isn't stored, and
+  no graph is ever refused: anything patched around a pedal just makes the
+  chain shorter. A new node must be prepared by an engine rebuild before
+  it's wired in front of Audio Out (the Audio Out reads its inputs' buffers
+  from the next block), so `GraphEditorPanel::addEffectToChain()` rebuilds
+  between adding and inserting.
+
+  `insert()` makes room on the canvas by moving everything at or right of
+  the insertion point, except nodes that can play per note: moving one of
+  those could take it out of its voice box.
 
 ## Text format
 

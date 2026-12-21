@@ -1,0 +1,17 @@
+{
+  "format": "gallium-effect-index",
+  "about": "The effects built into Gallium, in the order the effect browser lists them. Each file is a project whose main graph takes Left and Right in (Graph Inputs) and gives Left and Right out (Graph Outputs); its macros are the effect's knobs. Adding an effect: put its .json here and add it to this list.",
+  "effects": [
+    { "file": "Drive.json",          "category": "Drive",      "description": "Warm overdrive to hard fuzz: soft clipping with a tone control." },
+    { "file": "Bit Mangler.json",    "category": "Drive",      "description": "A wavefolder, a bitcrusher and a ring modulator, in that order." },
+    { "file": "Filter.json",         "category": "Filter",     "description": "A 24 dB low-pass filter: Cutoff sweeps from 20 Hz to 20 kHz." },
+    { "file": "Chorus.json",         "category": "Modulation", "description": "A wide, shimmering double: the two sides sway in opposite directions." },
+    { "file": "Flanger.json",        "category": "Modulation", "description": "The jet-plane sweep, the two sides sweeping in opposite directions." },
+    { "file": "Tremolo.json",        "category": "Modulation", "description": "The volume pulses up and down; turn up Stereo and it pans side to side." },
+    { "file": "Tape Delay.json",     "category": "Time",       "description": "An echo in time with your song that bounces left and right, darker each repeat." },
+    { "file": "Reverb.json",         "category": "Time",       "description": "A stereo hall reverb, built from comb and allpass subgraphs." },
+    { "file": "Compressor.json",     "category": "Dynamics",   "description": "Evens out the level: loud parts are turned down, both sides together." },
+    { "file": "Master Chain.json",   "category": "Dynamics",   "description": "Mastering in one: low cut, air, glue compression and a soft limiter." },
+    { "file": "Stereo Width.json",   "category": "Utility",    "description": "From mono, through the original width, to extra wide; plus a gain trim." }
+  ]
+}

@@ -34,7 +34,9 @@ normal build in `build/` isn't changed), then:
 5. checks the tail each case reports to the host is long enough (`--tail`);
 6. checks a project holding a patch from a newer Gallium is kept intact
    (`--newer-state-check`, under "Saving and reopening");
-7. on Linux, checks the audio thread never allocates, frees or locks
+7. checks the built-in effects and the effect chain (`--effects-check`,
+   under "Effects");
+8. on Linux, checks the audio thread never allocates, frees or locks
    (`--rt`).
 
 The first run takes a few minutes; after that, a run takes about a minute
@@ -157,6 +159,18 @@ version would save it -- a format version this one can't read -- and checks
 the plugin says so, saves it back byte for byte, stays silent with notes
 playing, and lets it go once another patch is loaded or the patch is edited.
 CI runs it on one demo patch.
+
+## Effects
+
+`gallium-render PATCH --effects-check` checks the built-in effects
+(`Resources/Effects`) and the effect chain before Audio Out, with PATCH as
+the source. Every effect must load, have Left and Right in and out, and go
+last in the chain when added; adding one twice must link to one saved
+graph. With all of them chained, the patch must play sound, not NaN.
+Moving a pedal and removing one must keep the chain joined up. Then every
+effect is bypassed, the patch is saved and reopened, and the chain must
+still be there, still bypassed, and sound exactly like PATCH on its own.
+The `effects` ctest and the test scripts run it on Nylon Pluck.
 
 ## Tail length
 

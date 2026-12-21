@@ -107,6 +107,10 @@ set(GALLIUM_SOURCES
         Graph/GraphState.h
         Graph/DefaultPatch.cpp
         Graph/DefaultPatch.h
+        Graph/EffectChain.cpp
+        Graph/EffectChain.h
+        Graph/EffectLibrary.cpp
+        Graph/EffectLibrary.h
         Graph/Macro.h
         Graph/MidiMigration.cpp
         Graph/MidiMigration.h

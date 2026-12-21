@@ -79,6 +79,12 @@ public:
     /** "Subgraphs > From File..." -- GraphEditorPanel picks and imports a file, then calls addLinkedSubgraphAt(). */
     std::function<void (juce::Point<float> worldPos)> onRequestImportGraph;
 
+    /** "Subgraphs > Effects" -- a built-in effect (an index into effects::builtIn()), placed at worldPos and not wired to anything. */
+    std::function<void (int effectIndex, juce::Point<float> worldPos)> onRequestAddEffectAt;
+
+    /** "Add Effect Before Output" (main graph only) -- a built-in effect, put last in the effect chain (Graph/EffectChain.h). */
+    std::function<void (int effectIndex)> onRequestAddEffectToChain;
+
     /** Relayed from the canvas -- see NodeGraphCanvas::onError. */
     std::function<void (const juce::String& title, const juce::String& message)> onError;
 

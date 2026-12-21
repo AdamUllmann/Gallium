@@ -1,0 +1,352 @@
+{
+  "format": "gallium-project",
+  "version": 2,
+  "name": "Compressor",
+  "root": {
+    "id": "main",
+    "name": "Compressor",
+    "nodes": [
+      {
+        "id": "in-l",
+        "type": "GraphInput",
+        "x": 25030.0,
+        "y": 25030.0,
+        "properties": {
+          "name": "Left",
+          "order": 0,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "in-r",
+        "type": "GraphInput",
+        "x": 25030.0,
+        "y": 25190.0,
+        "properties": {
+          "name": "Right",
+          "order": 1,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "ll",
+        "type": "Math",
+        "x": 25290.0,
+        "y": 25330.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "rr",
+        "type": "Math",
+        "x": 25290.0,
+        "y": 25470.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "pw",
+        "type": "Math",
+        "x": 25530.0,
+        "y": 25390.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "half",
+        "type": "Math",
+        "x": 25770.0,
+        "y": 25390.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "smooth",
+        "type": "Filter",
+        "x": 26010.0,
+        "y": 25390.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 6,
+          "resonance": 0.707
+        }
+      },
+      {
+        "id": "rms",
+        "type": "Math",
+        "x": 26250.0,
+        "y": 25390.0,
+        "properties": {
+          "operation": "power",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "over",
+        "type": "Math",
+        "x": 26490.0,
+        "y": 25390.0,
+        "properties": {
+          "operation": "divide"
+        }
+      },
+      {
+        "id": "knee",
+        "type": "Math",
+        "x": 26730.0,
+        "y": 25390.0,
+        "properties": {
+          "operation": "add",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "inv",
+        "type": "Math",
+        "x": 25290.0,
+        "y": 25710.0,
+        "properties": {
+          "operation": "divide",
+          "a": 1.0
+        }
+      },
+      {
+        "id": "expo",
+        "type": "Math",
+        "x": 25530.0,
+        "y": 25710.0,
+        "properties": {
+          "operation": "subtract",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "gain",
+        "type": "Math",
+        "x": 26970.0,
+        "y": 25390.0,
+        "properties": {
+          "operation": "power"
+        }
+      },
+      {
+        "id": "gl",
+        "type": "Math",
+        "x": 27210.0,
+        "y": 25030.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "gr",
+        "type": "Math",
+        "x": 27210.0,
+        "y": 25190.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "mk-l",
+        "type": "Math",
+        "x": 27450.0,
+        "y": 25030.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "mk-r",
+        "type": "Math",
+        "x": 27450.0,
+        "y": 25190.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "out-l",
+        "type": "GraphOutput",
+        "x": 27690.0,
+        "y": 25030.0,
+        "properties": {
+          "name": "Left",
+          "order": 0
+        }
+      },
+      {
+        "id": "out-r",
+        "type": "GraphOutput",
+        "x": 27690.0,
+        "y": 25190.0,
+        "properties": {
+          "name": "Right",
+          "order": 1
+        }
+      }
+    ],
+    "connections": [
+      {
+        "from": "in-l.Out",
+        "to": "ll.A"
+      },
+      {
+        "from": "in-l.Out",
+        "to": "ll.B"
+      },
+      {
+        "from": "in-r.Out",
+        "to": "rr.A"
+      },
+      {
+        "from": "in-r.Out",
+        "to": "rr.B"
+      },
+      {
+        "from": "ll.Result",
+        "to": "pw.A"
+      },
+      {
+        "from": "rr.Result",
+        "to": "pw.B"
+      },
+      {
+        "from": "pw.Result",
+        "to": "half.A"
+      },
+      {
+        "from": "half.Result",
+        "to": "smooth.Audio In"
+      },
+      {
+        "from": "smooth.Out",
+        "to": "rms.A"
+      },
+      {
+        "from": "rms.Result",
+        "to": "over.A"
+      },
+      {
+        "from": "over.Result",
+        "to": "knee.A"
+      },
+      {
+        "from": "inv.Result",
+        "to": "expo.A"
+      },
+      {
+        "from": "knee.Result",
+        "to": "gain.A"
+      },
+      {
+        "from": "expo.Result",
+        "to": "gain.B"
+      },
+      {
+        "from": "in-l.Out",
+        "to": "gl.A"
+      },
+      {
+        "from": "gain.Result",
+        "to": "gl.B"
+      },
+      {
+        "from": "in-r.Out",
+        "to": "gr.A"
+      },
+      {
+        "from": "gain.Result",
+        "to": "gr.B"
+      },
+      {
+        "from": "gl.Result",
+        "to": "mk-l.A"
+      },
+      {
+        "from": "gr.Result",
+        "to": "mk-r.A"
+      },
+      {
+        "from": "mk-l.Result",
+        "to": "out-l.In"
+      },
+      {
+        "from": "mk-r.Result",
+        "to": "out-r.In"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Threshold",
+        "color": "#4fa3e0",
+        "value": 0.36,
+        "targets": [
+          {
+            "node": "over",
+            "input": "B",
+            "min": 0.05,
+            "max": 0.6
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Ratio",
+        "color": "#e0a030",
+        "value": 0.29,
+        "targets": [
+          {
+            "node": "inv",
+            "input": "B",
+            "min": 1.0,
+            "max": 8.0
+          }
+        ]
+      },
+      {
+        "id": "macro-3",
+        "name": "Speed",
+        "color": "#e5534b",
+        "value": 0.21,
+        "targets": [
+          {
+            "node": "smooth",
+            "input": "Cutoff",
+            "min": 2.0,
+            "max": 30.0
+          }
+        ]
+      },
+      {
+        "id": "macro-4",
+        "name": "Makeup",
+        "color": "#3ecf8e",
+        "value": 0.2,
+        "targets": [
+          {
+            "node": "mk-l",
+            "input": "B",
+            "min": 1.0,
+            "max": 4.0
+          },
+          {
+            "node": "mk-r",
+            "input": "B",
+            "min": 1.0,
+            "max": 4.0
+          }
+        ]
+      }
+    ]
+  },
+  "graphs": {}
+}

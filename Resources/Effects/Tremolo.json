@@ -1,0 +1,284 @@
+{
+  "format": "gallium-project",
+  "version": 2,
+  "name": "Tremolo",
+  "root": {
+    "id": "main",
+    "name": "Tremolo",
+    "nodes": [
+      {
+        "id": "in-l",
+        "type": "GraphInput",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {
+          "name": "Left",
+          "order": 0,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "in-r",
+        "type": "GraphInput",
+        "x": 25000.0,
+        "y": 25600.0,
+        "properties": {
+          "name": "Right",
+          "order": 1,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "out-l",
+        "type": "GraphOutput",
+        "x": 26700.0,
+        "y": 25000.0,
+        "properties": {
+          "name": "Left",
+          "order": 0
+        }
+      },
+      {
+        "id": "out-r",
+        "type": "GraphOutput",
+        "x": 26700.0,
+        "y": 25600.0,
+        "properties": {
+          "name": "Right",
+          "order": 1
+        }
+      },
+      {
+        "id": "lfo",
+        "type": "Oscillator",
+        "x": 25000.0,
+        "y": 25300.0,
+        "properties": {
+          "waveform": "sine",
+          "frequency": 5.0
+        }
+      },
+      {
+        "id": "halfL",
+        "type": "Math",
+        "x": 25480.0,
+        "y": 25200.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "uniL",
+        "type": "Math",
+        "x": 25720.0,
+        "y": 25200.0,
+        "properties": {
+          "operation": "add",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "depthL",
+        "type": "Math",
+        "x": 25960.0,
+        "y": 25200.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "gainL",
+        "type": "Math",
+        "x": 26200.0,
+        "y": 25200.0,
+        "properties": {
+          "operation": "subtract",
+          "a": 1.0
+        }
+      },
+      {
+        "id": "ampL",
+        "type": "Math",
+        "x": 26440.0,
+        "y": 25000.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "stereo",
+        "type": "Math",
+        "x": 25240.0,
+        "y": 25800.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "halfR",
+        "type": "Math",
+        "x": 25480.0,
+        "y": 25800.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "uniR",
+        "type": "Math",
+        "x": 25720.0,
+        "y": 25800.0,
+        "properties": {
+          "operation": "add",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "depthR",
+        "type": "Math",
+        "x": 25960.0,
+        "y": 25800.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "gainR",
+        "type": "Math",
+        "x": 26200.0,
+        "y": 25800.0,
+        "properties": {
+          "operation": "subtract",
+          "a": 1.0
+        }
+      },
+      {
+        "id": "ampR",
+        "type": "Math",
+        "x": 26440.0,
+        "y": 25600.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "from": "lfo.Out",
+        "to": "halfL.A"
+      },
+      {
+        "from": "halfL.Result",
+        "to": "uniL.A"
+      },
+      {
+        "from": "uniL.Result",
+        "to": "depthL.A"
+      },
+      {
+        "from": "depthL.Result",
+        "to": "gainL.B"
+      },
+      {
+        "from": "in-l.Out",
+        "to": "ampL.A"
+      },
+      {
+        "from": "gainL.Result",
+        "to": "ampL.B"
+      },
+      {
+        "from": "ampL.Result",
+        "to": "out-l.In"
+      },
+      {
+        "from": "lfo.Out",
+        "to": "stereo.A"
+      },
+      {
+        "from": "stereo.Result",
+        "to": "halfR.A"
+      },
+      {
+        "from": "halfR.Result",
+        "to": "uniR.A"
+      },
+      {
+        "from": "uniR.Result",
+        "to": "depthR.A"
+      },
+      {
+        "from": "depthR.Result",
+        "to": "gainR.B"
+      },
+      {
+        "from": "in-r.Out",
+        "to": "ampR.A"
+      },
+      {
+        "from": "gainR.Result",
+        "to": "ampR.B"
+      },
+      {
+        "from": "ampR.Result",
+        "to": "out-r.In"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Rate",
+        "color": "#4fa3e0",
+        "value": 0.35,
+        "targets": [
+          {
+            "node": "lfo",
+            "input": "Frequency",
+            "min": 0.5,
+            "max": 12.0
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Depth",
+        "color": "#e0a030",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "depthL",
+            "input": "B",
+            "min": 0.0,
+            "max": 1.0
+          },
+          {
+            "node": "depthR",
+            "input": "B",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-3",
+        "name": "Stereo",
+        "color": "#e5534b",
+        "value": 0.0,
+        "targets": [
+          {
+            "node": "stereo",
+            "input": "B",
+            "min": 1.0,
+            "max": -1.0
+          }
+        ]
+      }
+    ]
+  },
+  "graphs": {}
+}

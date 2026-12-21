@@ -42,5 +42,7 @@ if "%~1"=="" (
     if errorlevel 1 exit /b 1
     "%RENDER%" "demos\Instruments\Gallium Bloom.json" --newer-state-check
     if errorlevel 1 exit /b 1
+    "%RENDER%" "demos\Instruments\Nylon Pluck.json" --effects-check --seed 1
+    if errorlevel 1 exit /b 1
 )
 exit /b 0

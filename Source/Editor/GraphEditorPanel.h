@@ -115,6 +115,15 @@ private:
     void requestSwitchToTextMode();
     void switchToTextModeConfirmed();
     void switchToNodeMode();
+
+    // -- Effects (Graph/EffectLibrary.h) and the chain before Audio Out (Graph/EffectChain.h) --
+
+    /** A built-in effect, added to the project as a saved graph: its definition id, or empty (and the error shown). */
+    juce::String importEffect (int effectIndex);
+    void addEffectAt (int effectIndex, juce::Point<float> worldPos);
+    void addEffectToChain (int effectIndex, int chainIndex);
+    /** After Add Effect rewired the main graph: the engine, the canvas and the explorer catch up. */
+    void afterChainEdit();
     void requestSave();
     void performSave();
     void regenerateTextFromGraph();

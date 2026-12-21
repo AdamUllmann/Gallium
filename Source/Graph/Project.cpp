@@ -4,6 +4,7 @@
 #include "../Nodes/GraphIONodes.h"
 #include "../Nodes/SubgraphNode.h"
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <set>
@@ -913,24 +914,58 @@ void Project::adopt (LoadResult& loaded)
 bool Project::importGraphFile (const juce::File& file, juce::String& definitionId, juce::String& error)
 {
     auto loaded = loadFile (file);
+    return importLoaded (loaded, definitionId, error);
+}
+
+bool Project::importGraphText (const juce::String& text, juce::String& definitionId, juce::String& error)
+{
+    auto loaded = load (text, juce::File());
+    return importLoaded (loaded, definitionId, error);
+}
+
+juce::String Project::findIdenticalSaved (const juce::String& name, const juce::var& content) const
+{
+    // Compared as live graphs (computeGraphSignature()), not as JSON text:
+    // the same graph can be written with its fields in another order, or
+    // with numbers that read back the same but print differently.
+    const auto ctx = makeParseContext();
+    juce::String wanted;
+
+    for (auto* def : library.getSavedSortedByName())
+    {
+        if (! def->name.equalsIgnoreCase (name))
+            continue;
+
+        if (wanted.isEmpty())
+        {
+            auto parsed = parseGraphStateVar (content, ctx);
+            if (! parsed.success)
+                return {};
+            wanted = computeGraphSignature (*parsed.graph);
+        }
+
+        auto existing = parseGraphStateVar (def->content, ctx);
+        if (existing.success && computeGraphSignature (*existing.graph) == wanted)
+            return def->id;
+    }
+
+    return {};
+}
+
+bool Project::importLoaded (LoadResult& loaded, juce::String& definitionId, juce::String& error)
+{
     if (! loaded.success)
     {
         error = loaded.error;
         return false;
     }
 
-    // Pass 1: pick a non-clashing id for every incoming graph (reserving
-    // each as it's picked, so two incoming graphs can't pick the same one).
+    // Each incoming graph either matches a saved graph already here (and
+    // is used as it is) or is added under an id and a name nothing else
+    // has. A graph is only compared once every graph it uses is settled,
+    // since its content refers to them by id -- so they're settled
+    // innermost first.
     std::map<juce::String, juce::String> remap;
-    for (auto& [oldId, def] : loaded.library.getAll())
-    {
-        const auto newId = library.find (oldId) == nullptr ? oldId : library.makeUniqueId (def.name);
-        remap[oldId] = newId;
-        GraphDefinition placeholder;
-        placeholder.id = newId;
-        placeholder.draft = true; // placeholders don't reserve a saved *name*
-        library.add (std::move (placeholder));
-    }
 
     const auto mapRef = [&remap] (const juce::String& id)
     {
@@ -938,29 +973,103 @@ bool Project::importGraphFile (const juce::File& file, juce::String& definitionI
         return it != remap.end() ? it->second : id;
     };
 
-    // Pass 2: the real definitions, every one saved, references rewritten.
-    for (auto& [oldId, src] : loaded.library.getAll())
+    // The incoming ids are held as placeholders while this runs, so a
+    // graph given a new id can't take one another incoming graph still
+    // needs (placeholders are drafts: they don't hold a saved *name*).
+    std::vector<juce::String> placeholders;
+    for (auto& [oldId, def] : loaded.library.getAll())
     {
-        GraphDefinition def;
-        def.id = remap[oldId];
-        def.name = library.makeUniqueSavedName (src.name);
-        def.draft = false;
-        def.content = deepCopy (src.content);
-        rewriteSubgraphRefs (def.content, mapRef);
-        library.add (std::move (def));
+        if (library.find (oldId) != nullptr)
+            continue;
+        GraphDefinition placeholder;
+        placeholder.id = oldId;
+        placeholder.draft = true;
+        library.add (std::move (placeholder));
+        placeholders.push_back (oldId);
     }
+
+    const auto isPlaceholder = [&placeholders] (const juce::String& id)
+    {
+        return std::find (placeholders.begin(), placeholders.end(), id) != placeholders.end();
+    };
+
+    const auto settle = [&] (const juce::String& oldId)
+    {
+        const auto& src = *loaded.library.find (oldId);
+        auto content = deepCopy (src.content);
+        rewriteSubgraphRefs (content, mapRef);
+
+        auto id = findIdenticalSaved (src.name, content);
+        if (id.isEmpty())
+        {
+            GraphDefinition def;
+            def.id = isPlaceholder (oldId) ? oldId : library.makeUniqueId (src.name);
+            def.name = library.makeUniqueSavedName (src.name);
+            def.draft = false;
+            def.content = std::move (content);
+            id = def.id;
+            library.add (std::move (def)); // replaces its placeholder, if it had one
+        }
+        remap[oldId] = id;
+    };
+
+    std::vector<juce::String> pending;
+    for (auto& [oldId, def] : loaded.library.getAll())
+        pending.push_back (oldId);
+
+    while (! pending.empty())
+    {
+        bool progress = false;
+
+        for (auto it = pending.begin(); it != pending.end();)
+        {
+            bool ready = true;
+            for (auto& ref : subgraphRefsIn (loaded.library.find (*it)->content))
+                if (ref != *it && loaded.library.find (ref) != nullptr && remap.count (ref) == 0)
+                    ready = false;
+
+            if (! ready)
+            {
+                ++it;
+                continue;
+            }
+
+            settle (*it);
+            it = pending.erase (it);
+            progress = true;
+        }
+
+        // Only graphs that use each other in a loop are left (they can't
+        // load anyway): settle the next regardless.
+        if (! progress)
+        {
+            settle (pending.front());
+            pending.erase (pending.begin());
+        }
+    }
+
+    // A placeholder whose graph matched one already here isn't needed.
+    for (auto& id : placeholders)
+        if (auto* def = library.find (id); def != nullptr && def->draft && def->content.isVoid())
+            library.remove (id);
+
+    auto content = graphStateToVar (*loaded.root);
+    rewriteSubgraphRefs (content, mapRef);
+
+    if (auto* macros = content.getProperty ("macros", juce::var()).getArray())
+        for (auto& m : *macros)
+            if (auto* obj = m.getDynamicObject())
+                obj->removeProperty ("hostslot"); // a subgraph's macros are driven by its node, never by a host slot
+
+    definitionId = findIdenticalSaved (loaded.rootName, content);
+    if (definitionId.isNotEmpty())
+        return true;
 
     GraphDefinition top;
     top.name = library.makeUniqueSavedName (loaded.rootName);
     top.id = library.makeUniqueId (top.name);
     top.draft = false;
-    top.content = graphStateToVar (*loaded.root);
-    rewriteSubgraphRefs (top.content, mapRef);
-
-    if (auto* macros = top.content.getProperty ("macros", juce::var()).getArray())
-        for (auto& m : *macros)
-            if (auto* obj = m.getDynamicObject())
-                obj->removeProperty ("hostslot"); // a subgraph's macros are driven by its node, never by a host slot
+    top.content = std::move (content);
 
     definitionId = top.id;
     library.add (std::move (top));

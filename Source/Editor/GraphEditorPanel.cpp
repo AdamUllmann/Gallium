@@ -8,6 +8,8 @@
 #include "../Graph/PatchLibrary.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/SubgraphNode.h"
+#include "../Graph/EffectChain.h"
+#include "../Graph/EffectLibrary.h"
 
 namespace gallium::editor
 {
@@ -281,6 +283,8 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     nodeEditor->onRequestNewGraph = [this] (juce::Point<float> worldPos) { requestNewGraphAt (worldPos); };
     nodeEditor->onRequestImportGraph = [this] (juce::Point<float> worldPos) { requestImportGraphAt (worldPos); };
     nodeEditor->onError = [this] (const juce::String& title, const juce::String& message) { showError (title, message); };
+    nodeEditor->onRequestAddEffectAt = [this] (int effectIndex, juce::Point<float> worldPos) { addEffectAt (effectIndex, worldPos); };
+    nodeEditor->onRequestAddEffectToChain = [this] (int effectIndex) { addEffectToChain (effectIndex, -1); };
 
     macroToolbar = std::make_unique<MacroToolbar> (graph, nodeEditor->getLinkController(),
                                                    isInSubgraph() ? nullptr : &macroParameterPool);
@@ -690,6 +694,90 @@ void GraphEditorPanel::requestDeleteNodes (const juce::StringArray& nodeIds)
     confirmOverlay.show ("Delete " + juce::String (nodeIds.size()) + " nodes?",
                          "Every connection to or from them is removed along with them. " + undoHint,
                          "Delete", deleteThem);
+}
+
+// -- Effects and the chain before Audio Out ------------------------------------
+
+juce::String GraphEditorPanel::importEffect (int effectIndex)
+{
+    const auto& list = gallium::effects::builtIn();
+    if (! juce::isPositiveAndBelow (effectIndex, (int) list.size()))
+        return {};
+
+    juce::String definitionId, error;
+    if (! project.importGraphText (list[(size_t) effectIndex].text, definitionId, error))
+    {
+        showError ("Couldn't add " + list[(size_t) effectIndex].name, error);
+        return {};
+    }
+    return definitionId;
+}
+
+void GraphEditorPanel::addEffectAt (int effectIndex, juce::Point<float> worldPos)
+{
+    const auto definitionId = importEffect (effectIndex);
+    if (definitionId.isEmpty() || nodeEditor == nullptr)
+        return;
+
+    nodeEditor->addLinkedSubgraphAt (definitionId, worldPos); // reports the edit itself
+    explorer.refresh();
+}
+
+void GraphEditorPanel::addEffectToChain (int effectIndex, int chainIndex)
+{
+    const auto& list = gallium::effects::builtIn();
+    if (! juce::isPositiveAndBelow (effectIndex, (int) list.size()))
+        return;
+
+    auto& root = project.getRoot();
+    if (gallium::chain::find (root).output == nullptr)
+    {
+        showError ("There's no Audio Out", "An effect goes just before the Audio Out, and this patch doesn't have one. "
+                                            "Add one from the right-click menu (In & Out > Audio Out) first.");
+        return;
+    }
+
+    const auto definitionId = importEffect (effectIndex);
+    if (definitionId.isEmpty())
+        return;
+
+    juce::String error;
+    auto node = project.addLinkedNode (root, definitionId, {}, error);
+    if (node == nullptr)
+    {
+        showError ("Couldn't add " + list[(size_t) effectIndex].name, error);
+        return;
+    }
+
+    // The audio engine prepares the new node (sizes its buffers) before
+    // anything playing is wired to it: the Audio Out reads whatever its
+    // inputs point at from the very next block.
+    if (notifyEngine)
+        notifyEngine();
+
+    if (! gallium::chain::insert (root, *node, chainIndex))
+    {
+        // Only an effect without two inputs and two outputs can get here.
+        root.removeNode (node->id);
+        showError ("Couldn't add " + list[(size_t) effectIndex].name,
+                   "It needs Left and Right inputs and outputs to go in the chain.");
+        return;
+    }
+
+    afterChainEdit();
+    setStatus ("Added " + list[(size_t) effectIndex].name);
+}
+
+void GraphEditorPanel::afterChainEdit()
+{
+    handleGraphEdited();
+
+    // The canvas shows the main graph whenever the chain can be edited.
+    if (nodeEditor != nullptr && ! isInSubgraph())
+        nodeEditor->refreshFromGraph();
+
+    explorer.refresh();
+    breadcrumb->update();
 }
 
 // -- Text mode ----------------------------------------------------------------

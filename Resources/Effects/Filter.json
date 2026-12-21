@@ -1,0 +1,163 @@
+{
+  "format": "gallium-project",
+  "version": 2,
+  "name": "Filter",
+  "root": {
+    "id": "main",
+    "name": "Filter",
+    "nodes": [
+      {
+        "id": "in-l",
+        "type": "GraphInput",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {
+          "name": "Left",
+          "order": 0,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "in-r",
+        "type": "GraphInput",
+        "x": 25000.0,
+        "y": 25600.0,
+        "properties": {
+          "name": "Right",
+          "order": 1,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "out-l",
+        "type": "GraphOutput",
+        "x": 26000.0,
+        "y": 25000.0,
+        "properties": {
+          "name": "Left",
+          "order": 0
+        }
+      },
+      {
+        "id": "out-r",
+        "type": "GraphOutput",
+        "x": 26000.0,
+        "y": 25600.0,
+        "properties": {
+          "name": "Right",
+          "order": 1
+        }
+      },
+      {
+        "id": "sweep",
+        "type": "Math",
+        "x": 25000.0,
+        "y": 25300.0,
+        "properties": {
+          "operation": "power",
+          "a": 1000.0,
+          "b": 0.75
+        }
+      },
+      {
+        "id": "hz",
+        "type": "Math",
+        "x": 25240.0,
+        "y": 25300.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 20.0
+        }
+      },
+      {
+        "id": "lpL",
+        "type": "Filter",
+        "x": 25600.0,
+        "y": 25000.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 0.707
+        }
+      },
+      {
+        "id": "lpR",
+        "type": "Filter",
+        "x": 25600.0,
+        "y": 25600.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 0.707
+        }
+      }
+    ],
+    "connections": [
+      {
+        "from": "sweep.Result",
+        "to": "hz.A"
+      },
+      {
+        "from": "in-l.Out",
+        "to": "lpL.Audio In"
+      },
+      {
+        "from": "hz.Result",
+        "to": "lpL.Cutoff"
+      },
+      {
+        "from": "lpL.Out",
+        "to": "out-l.In"
+      },
+      {
+        "from": "in-r.Out",
+        "to": "lpR.Audio In"
+      },
+      {
+        "from": "hz.Result",
+        "to": "lpR.Cutoff"
+      },
+      {
+        "from": "lpR.Out",
+        "to": "out-r.In"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Cutoff",
+        "color": "#4fa3e0",
+        "value": 0.75,
+        "targets": [
+          {
+            "node": "sweep",
+            "input": "B",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Resonance",
+        "color": "#e0a030",
+        "value": 0.0,
+        "targets": [
+          {
+            "node": "lpL",
+            "input": "Resonance",
+            "min": 0.707,
+            "max": 8.0
+          },
+          {
+            "node": "lpR",
+            "input": "Resonance",
+            "min": 0.707,
+            "max": 8.0
+          }
+        ]
+      }
+    ]
+  },
+  "graphs": {}
+}

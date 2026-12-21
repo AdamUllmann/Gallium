@@ -29,6 +29,7 @@ target_link_libraries(GalliumRender
     PRIVATE
         GalliumBinaryData
         GalliumDemos
+        GalliumEffects
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
