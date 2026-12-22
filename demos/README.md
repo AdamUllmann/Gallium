@@ -519,7 +519,7 @@ Macros: **Tine**, **Body**, **Decay**, **Chorus**, **Width**, **Space**.
 
 ### Tonewheel Organ
 
-A drawbar organ: nine sine tonewheels per note in five drawbar groups, single-trigger percussion, key click, tube drive, and a rotating speaker whose horn and drum speed up and slow down gradually. **Rotary** or the mod wheel switches slow and fast.
+A drawbar organ: nine sine tonewheels per note in five drawbar groups, single-trigger percussion, key click, tube drive when you want it (the **Drive** knob starts at 0), and a rotating speaker whose horn and drum speed up and slow down gradually. **Rotary** or the mod wheel switches slow and fast.
 
 Macros: **Bass**, **Body**, **Octaves**, **Fifth**, **Top**, **Percussion**, **Drive**, **Rotary**.
 
