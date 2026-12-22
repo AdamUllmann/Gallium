@@ -27,13 +27,10 @@ juce::String PortNumberBox::shortText (double value) { return withDigits (value,
 
 PortNumberBox::PortNumberBox (gallium::InputPort& portToShow) : port (portToShow)
 {
-    const auto& c = gallium::skin::get().colours;
     setFont (juce::Font (juce::FontOptions (13.0f)));
     setMinimumHorizontalScale (0.7f);
     setBorderSize ({ 0, 4, 0, 2 });
     setJustificationType (juce::Justification::centredLeft);
-    setColour (juce::Label::backgroundColourId, c.field);
-    setColour (juce::Label::outlineColourId, c.fieldBorder);
     setKeyboardType (juce::TextInputTarget::decimalKeyboard);
     refresh();
     startTimerHz (10);
@@ -53,7 +50,10 @@ void PortNumberBox::refresh()
 
     setEditable (isNumber, isNumber, false);
 
+    // Every time, not once: the skin can change while the node is open.
     const auto& c = gallium::skin::get().colours;
+    setColour (juce::Label::backgroundColourId, c.field);
+    setColour (juce::Label::outlineColourId, c.fieldBorder);
     if (macro != nullptr)
     {
         const float lo = port.macroRangeMin.load(), hi = port.macroRangeMax.load();

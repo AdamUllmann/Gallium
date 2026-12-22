@@ -6,6 +6,10 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+**Fixed**
+
+- Number boxes and comments kept their old colours after a skin change.
+
 ## 0.1.1
 
 **New**

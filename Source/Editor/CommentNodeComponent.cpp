@@ -10,16 +10,13 @@ CommentNodeComponent::CommentNodeComponent (gallium::CommentNode& commentNode)
     nodeWidth = 260;
     minHeight = 60; // one line
 
-    const auto& c = gallium::skin::get().colours;
     editor.setMultiLine (true, true);
     editor.setReturnKeyStartsNewLine (true);
     editor.setScrollbarsShown (true);
     editor.setFont (juce::Font (juce::FontOptions (16.0f))); // for reading, often zoomed out a little
     editor.setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
     editor.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
-    editor.setColour (juce::TextEditor::focusedOutlineColourId, c.textDim);
-    editor.setColour (juce::TextEditor::textColourId, c.text);
-    editor.setTextToShowWhenEmpty ("Type a note: what this part does, or why", c.textDim);
+    useSkinColours();
     editor.setText (comment.text, juce::dontSendNotification);
     editor.onTextChange = [this] { comment.text = editor.getText(); };
     editor.onEscapeKey = [this] { editor.unfocusAllComponents(); };
@@ -29,6 +26,21 @@ CommentNodeComponent::CommentNodeComponent (gallium::CommentNode& commentNode)
     addAndMakeVisible (resizeGrip);
 
     updateSize();
+}
+
+void CommentNodeComponent::useSkinColours()
+{
+    const auto& c = gallium::skin::get().colours;
+    editor.setColour (juce::TextEditor::focusedOutlineColourId, c.textDim);
+    editor.setColour (juce::TextEditor::textColourId, c.text);
+    editor.applyColourToAllText (c.text);
+    editor.setTextToShowWhenEmpty ("Type a note: what this part does, or why", c.textDim);
+}
+
+void CommentNodeComponent::lookAndFeelChanged()
+{
+    NodeComponent::lookAndFeelChanged();
+    useSkinColours(); // the skin changed while the comment is open
 }
 
 void CommentNodeComponent::startTyping()

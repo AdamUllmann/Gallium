@@ -23,6 +23,8 @@ protected:
     int getVisibleOutputCount() const override { return 0; }
 
 private:
+    void lookAndFeelChanged() override;
+    void useSkinColours();
     gallium::CommentNode& comment;
     juce::TextEditor editor;
     NodeResizeGrip resizeGrip;
