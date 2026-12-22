@@ -571,7 +571,7 @@ A slow, dark mass for drones and scenes. Six voices per note start scattered, fa
 
 Macros: **Gravity**, **Unrest**, **Depth**, **Rumble**, **Scrape**, **Swell**, **Echo**, **Void**.
 
-*Shows:* a subgraph used six times inside a voice box, slow Random nodes as drift.
+*Shows:* a subgraph that plays once per note, Oscillators set to the note through their MIDI sockets, slow Random nodes as drift.
 
 ### Chainsaw
 
