@@ -307,7 +307,7 @@
         "properties": {
           "graph": "stereo-width",
           "width": 0.5,
-          "gain": 0.5
+          "gain": 0.35
         }
       },
       {
@@ -326,30 +326,10 @@
         }
       },
       {
-        "id": "volL",
-        "type": "Math",
-        "x": 29670.0,
-        "y": 25707.5,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.7
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 29670.0,
-        "y": 25887.5,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.7
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
-        "x": 29940.0,
-        "y": 25797.5
+        "x": 29670.0,
+        "y": 25707.5
       }
     ],
     "connections": [
@@ -519,18 +499,10 @@
       },
       {
         "from": "hall.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "hall.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "hall.Right",
         "to": "out.Right"
       }
     ],

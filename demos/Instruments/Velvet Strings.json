@@ -266,7 +266,7 @@
       {
         "id": "ensemble",
         "type": "Subgraph",
-        "x": 28050.0,
+        "x": 28320.0,
         "y": 25393.333333333332,
         "properties": {
           "graph": "chorus",
@@ -276,9 +276,29 @@
         }
       },
       {
+        "id": "levelL",
+        "type": "Math",
+        "x": 28050.0,
+        "y": 25223.333333333332,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.63
+        }
+      },
+      {
+        "id": "levelR",
+        "type": "Math",
+        "x": 28050.0,
+        "y": 25563.333333333332,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.63
+        }
+      },
+      {
         "id": "hall",
         "type": "Subgraph",
-        "x": 28320.0,
+        "x": 28590.0,
         "y": 25393.333333333332,
         "properties": {
           "graph": "reverb",
@@ -291,30 +311,10 @@
         }
       },
       {
-        "id": "volL",
-        "type": "Math",
-        "x": 28590.0,
-        "y": 25393.333333333332,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.63
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 28590.0,
-        "y": 25573.333333333332,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.63
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
         "x": 28860.0,
-        "y": 25483.333333333332
+        "y": 25393.333333333332
       }
     ],
     "connections": [
@@ -460,10 +460,18 @@
       },
       {
         "from": "hpL.Out",
+        "to": "levelL.A"
+      },
+      {
+        "from": "levelL.Result",
         "to": "ensemble.Left"
       },
       {
         "from": "hpR.Out",
+        "to": "levelR.A"
+      },
+      {
+        "from": "levelR.Result",
         "to": "ensemble.Right"
       },
       {
@@ -476,18 +484,10 @@
       },
       {
         "from": "hall.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "hall.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "hall.Right",
         "to": "out.Right"
       }
     ],

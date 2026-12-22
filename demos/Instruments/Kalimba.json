@@ -333,22 +333,32 @@
       {
         "id": "echo",
         "type": "Subgraph",
-        "x": 28150.0,
+        "x": 28420.0,
         "y": 25465.0,
         "properties": {
           "graph": "tape-delay",
           "time": 0.55,
-          "feedback": 0.35,
+          "feedback": 0.4462499999999999,
           "tone": 0.5,
           "wobble": 0.25,
-          "drive": 0.1,
-          "mix": 0.2
+          "drive": 0.0,
+          "mix": 0.255
+        }
+      },
+      {
+        "id": "level",
+        "type": "Math",
+        "x": 28150.0,
+        "y": 25465.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 1.8
         }
       },
       {
         "id": "room",
         "type": "Subgraph",
-        "x": 28420.0,
+        "x": 28690.0,
         "y": 25465.0,
         "properties": {
           "graph": "reverb",
@@ -361,30 +371,10 @@
         }
       },
       {
-        "id": "volL",
-        "type": "Math",
-        "x": 28690.0,
-        "y": 25465.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 1.8
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 28690.0,
-        "y": 25645.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 1.8
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
         "x": 28960.0,
-        "y": 25555.0
+        "y": 25465.0
       }
     ],
     "connections": [
@@ -566,10 +556,14 @@
       },
       {
         "from": "lowcut.Out",
+        "to": "level.A"
+      },
+      {
+        "from": "level.Result",
         "to": "echo.Left"
       },
       {
-        "from": "lowcut.Out",
+        "from": "level.Result",
         "to": "echo.Right"
       },
       {
@@ -582,18 +576,10 @@
       },
       {
         "from": "room.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "room.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "room.Right",
         "to": "out.Right"
       }
     ],
@@ -644,7 +630,7 @@
         "id": "macro-4",
         "name": "Echo",
         "color": "#3ecf8e",
-        "value": 0.2,
+        "value": 0.255,
         "targets": [
           {
             "node": "echo",

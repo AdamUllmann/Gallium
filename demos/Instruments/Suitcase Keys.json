@@ -279,7 +279,7 @@
         "y": 25468.75,
         "properties": {
           "operation": "multiply",
-          "b": 0.55
+          "b": 0.28600000000000003
         }
       },
       {
@@ -289,9 +289,9 @@
         "y": 25468.75,
         "properties": {
           "graph": "drive",
-          "drive": 0.25,
+          "drive": 0.5192307692307693,
           "tone": 0.45,
-          "output": 0.75,
+          "output": 0.39,
           "mix": 0.35
         }
       },
@@ -323,30 +323,10 @@
         }
       },
       {
-        "id": "volL",
-        "type": "Math",
-        "x": 29990.0,
-        "y": 25468.75,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.52
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 29990.0,
-        "y": 25648.75,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.52
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
-        "x": 30260.0,
-        "y": 25558.75
+        "x": 29990.0,
+        "y": 25468.75
       }
     ],
     "connections": [
@@ -528,18 +508,10 @@
       },
       {
         "from": "room.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "room.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "room.Right",
         "to": "out.Right"
       }
     ],
@@ -618,12 +590,12 @@
         "id": "macro-6",
         "name": "Grit",
         "color": "#ff7ab6",
-        "value": 0.25,
+        "value": 0.5000000000000001,
         "targets": [
           {
             "node": "amp",
             "input": "Drive",
-            "min": 0.0,
+            "min": 0.03846153846153846,
             "max": 1.0
           }
         ]

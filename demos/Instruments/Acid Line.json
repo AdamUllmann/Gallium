@@ -333,30 +333,10 @@
         }
       },
       {
-        "id": "volL",
-        "type": "Math",
-        "x": 29180.0,
-        "y": 25535.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 1.0
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 29180.0,
-        "y": 25715.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 1.0
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
-        "x": 29450.0,
-        "y": 25625.0
+        "x": 29180.0,
+        "y": 25535.0
       }
     ],
     "connections": [
@@ -522,18 +502,10 @@
       },
       {
         "from": "echo.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "echo.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "echo.Right",
         "to": "out.Right"
       }
     ],

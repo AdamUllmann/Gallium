@@ -195,31 +195,21 @@
       {
         "id": "drive",
         "type": "Subgraph",
-        "x": 27290.0,
+        "x": 27560.0,
         "y": 25675.0,
         "properties": {
           "graph": "drive",
-          "drive": 0.2,
+          "drive": 0.33593750000000006,
           "tone": 0.55,
-          "output": 0.5,
+          "output": 0.32,
           "mix": 0.7
         }
       },
       {
-        "id": "volL",
+        "id": "level",
         "type": "Math",
-        "x": 27560.0,
+        "x": 27290.0,
         "y": 25675.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.64
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 27560.0,
-        "y": 25855.0,
         "properties": {
           "operation": "multiply",
           "b": 0.64
@@ -229,7 +219,7 @@
         "id": "out",
         "type": "AudioOutput",
         "x": 27830.0,
-        "y": 25765.0
+        "y": 25675.0
       }
     ],
     "connections": [
@@ -331,26 +321,22 @@
       },
       {
         "from": "lowcut.Out",
+        "to": "level.A"
+      },
+      {
+        "from": "level.Result",
         "to": "drive.Left"
       },
       {
-        "from": "lowcut.Out",
+        "from": "level.Result",
         "to": "drive.Right"
       },
       {
         "from": "drive.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "drive.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "drive.Right",
         "to": "out.Right"
       }
     ],
@@ -415,12 +401,12 @@
         "id": "macro-5",
         "name": "Drive",
         "color": "#b48cff",
-        "value": 0.2,
+        "value": 0.32000000000000006,
         "targets": [
           {
             "node": "drive",
             "input": "Drive",
-            "min": 0.0,
+            "min": 0.0234375,
             "max": 1.0
           }
         ]

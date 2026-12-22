@@ -279,20 +279,30 @@
       {
         "id": "valve",
         "type": "Subgraph",
-        "x": 29160.0,
+        "x": 29430.0,
         "y": 25265.0,
         "properties": {
           "graph": "drive",
-          "drive": 0.2,
+          "drive": 0.29398148148148157,
           "tone": 0.45,
-          "output": 0.8,
+          "output": 0.576,
           "mix": 0.5
+        }
+      },
+      {
+        "id": "level",
+        "type": "Math",
+        "x": 29160.0,
+        "y": 25265.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.72
         }
       },
       {
         "id": "chorus",
         "type": "Subgraph",
-        "x": 29430.0,
+        "x": 29700.0,
         "y": 25265.0,
         "properties": {
           "graph": "chorus",
@@ -304,7 +314,7 @@
       {
         "id": "plate",
         "type": "Subgraph",
-        "x": 29700.0,
+        "x": 29970.0,
         "y": 25265.0,
         "properties": {
           "graph": "reverb",
@@ -317,30 +327,10 @@
         }
       },
       {
-        "id": "volL",
-        "type": "Math",
-        "x": 29970.0,
-        "y": 25265.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.72
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 29970.0,
-        "y": 25445.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.72
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
         "x": 30240.0,
-        "y": 25355.0
+        "y": 25265.0
       }
     ],
     "connections": [
@@ -470,10 +460,14 @@
       },
       {
         "from": "top.Out",
+        "to": "level.A"
+      },
+      {
+        "from": "level.Result",
         "to": "valve.Left"
       },
       {
-        "from": "top.Out",
+        "from": "level.Result",
         "to": "valve.Right"
       },
       {
@@ -494,18 +488,10 @@
       },
       {
         "from": "plate.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "plate.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "plate.Right",
         "to": "out.Right"
       }
     ],

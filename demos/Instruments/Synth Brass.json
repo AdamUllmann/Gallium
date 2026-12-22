@@ -302,7 +302,7 @@
       {
         "id": "chorus",
         "type": "Subgraph",
-        "x": 27880.0,
+        "x": 28150.0,
         "y": 25605.0,
         "properties": {
           "graph": "chorus",
@@ -312,9 +312,19 @@
         }
       },
       {
+        "id": "level",
+        "type": "Math",
+        "x": 27880.0,
+        "y": 25605.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.85
+        }
+      },
+      {
         "id": "hall",
         "type": "Subgraph",
-        "x": 28150.0,
+        "x": 28420.0,
         "y": 25605.0,
         "properties": {
           "graph": "reverb",
@@ -327,30 +337,10 @@
         }
       },
       {
-        "id": "volL",
-        "type": "Math",
-        "x": 28420.0,
-        "y": 25605.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.85
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 28420.0,
-        "y": 25785.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.85
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
         "x": 28690.0,
-        "y": 25695.0
+        "y": 25605.0
       }
     ],
     "connections": [
@@ -504,10 +494,14 @@
       },
       {
         "from": "lowcut.Out",
+        "to": "level.A"
+      },
+      {
+        "from": "level.Result",
         "to": "chorus.Left"
       },
       {
-        "from": "lowcut.Out",
+        "from": "level.Result",
         "to": "chorus.Right"
       },
       {
@@ -520,18 +514,10 @@
       },
       {
         "from": "hall.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "hall.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "hall.Right",
         "to": "out.Right"
       }
     ],

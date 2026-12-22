@@ -794,7 +794,7 @@
       {
         "id": "room",
         "type": "Subgraph",
-        "x": 30850.0,
+        "x": 31120.0,
         "y": 26711.25,
         "properties": {
           "graph": "reverb",
@@ -807,20 +807,20 @@
         }
       },
       {
-        "id": "volL",
+        "id": "levelL",
         "type": "Math",
-        "x": 31120.0,
-        "y": 26711.25,
+        "x": 30850.0,
+        "y": 26621.25,
         "properties": {
           "operation": "multiply",
           "b": 0.36
         }
       },
       {
-        "id": "volR",
+        "id": "levelR",
         "type": "Math",
-        "x": 31120.0,
-        "y": 26891.25,
+        "x": 30850.0,
+        "y": 26801.25,
         "properties": {
           "operation": "multiply",
           "b": 0.36
@@ -830,7 +830,7 @@
         "id": "out",
         "type": "AudioOutput",
         "x": 31390.0,
-        "y": 26801.25
+        "y": 26711.25
       }
     ],
     "connections": [
@@ -1240,26 +1240,26 @@
       },
       {
         "from": "cabL.Result",
+        "to": "levelL.A"
+      },
+      {
+        "from": "levelL.Result",
         "to": "room.Left"
       },
       {
         "from": "cabR.Result",
+        "to": "levelR.A"
+      },
+      {
+        "from": "levelR.Result",
         "to": "room.Right"
       },
       {
         "from": "room.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "room.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "room.Right",
         "to": "out.Right"
       }
     ],

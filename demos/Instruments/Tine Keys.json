@@ -246,7 +246,7 @@
       {
         "id": "trem",
         "type": "Subgraph",
-        "x": 28150.0,
+        "x": 28420.0,
         "y": 25980.0,
         "properties": {
           "graph": "tremolo",
@@ -256,9 +256,19 @@
         }
       },
       {
+        "id": "level",
+        "type": "Math",
+        "x": 28150.0,
+        "y": 25980.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 1.4
+        }
+      },
+      {
         "id": "chorus",
         "type": "Subgraph",
-        "x": 28420.0,
+        "x": 28690.0,
         "y": 25980.0,
         "properties": {
           "graph": "chorus",
@@ -270,7 +280,7 @@
       {
         "id": "room",
         "type": "Subgraph",
-        "x": 28690.0,
+        "x": 28960.0,
         "y": 25980.0,
         "properties": {
           "graph": "reverb",
@@ -283,30 +293,10 @@
         }
       },
       {
-        "id": "volL",
-        "type": "Math",
-        "x": 28960.0,
-        "y": 25980.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 1.4
-        }
-      },
-      {
-        "id": "volR",
-        "type": "Math",
-        "x": 28960.0,
-        "y": 26160.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 1.4
-        }
-      },
-      {
         "id": "out",
         "type": "AudioOutput",
         "x": 29230.0,
-        "y": 26070.0
+        "y": 25980.0
       }
     ],
     "connections": [
@@ -436,10 +426,14 @@
       },
       {
         "from": "lowcut.Out",
+        "to": "level.A"
+      },
+      {
+        "from": "level.Result",
         "to": "trem.Left"
       },
       {
-        "from": "lowcut.Out",
+        "from": "level.Result",
         "to": "trem.Right"
       },
       {
@@ -460,18 +454,10 @@
       },
       {
         "from": "room.Left",
-        "to": "volL.A"
-      },
-      {
-        "from": "room.Right",
-        "to": "volR.A"
-      },
-      {
-        "from": "volL.Result",
         "to": "out.Left"
       },
       {
-        "from": "volR.Result",
+        "from": "room.Right",
         "to": "out.Right"
       }
     ],
