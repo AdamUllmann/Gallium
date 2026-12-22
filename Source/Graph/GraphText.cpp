@@ -2,6 +2,7 @@
 #include "GraphState.h"
 #include "NodeTypes.h"
 #include "CanvasGeometry.h"
+#include "PackLibrary.h"
 
 #include <algorithm>
 #include <optional>
@@ -417,6 +418,7 @@ namespace
             if (key == "poly") { sampler->polyMode = (bool) value; return true; }
             if (key == "retrigger") { sampler->retriggerOnMidi = (bool) value; return true; }
             if (key == "file") { sampler->loadFile (juce::File (value.toString())); return true; }
+            if (key == "packsample") { sampler->loadFile (packs::fileFor (value.toString())); return true; }
             if (key == "sample") { sampler->loadBuiltIn (value.toString()); return true; }
         }
         else if (auto* gin = dynamic_cast<GraphInputNode*> (&node))
@@ -1283,8 +1285,12 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         // exact path simply outputs silence from this node (see
         // SamplerNode::loadFile()'s own comment) rather than failing
         // the whole parse. Only written at all once a file has
-        // actually been set -- a fresh Sampler has none yet.
-        if (sampler->getFile() != juce::File())
+        // actually been set -- a fresh Sampler has none yet. A sample
+        // that came with a pack is written by where it is in the packs
+        // folder instead, so it's found wherever the pack is installed.
+        if (const auto inPack = packs::referenceTo (sampler->getFile()); inPack.isNotEmpty())
+            propsObj->setProperty ("packsample", inPack);
+        else if (sampler->getFile() != juce::File())
             propsObj->setProperty ("file", sampler->getFile().getFullPathName());
         else if (sampler->getBuiltInName().isNotEmpty())
             propsObj->setProperty ("sample", sampler->getBuiltInName()); // a built-in sample: its name, not the audio
@@ -1369,7 +1375,7 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
         return nullptr;
 
     juce::String ignored;
-    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file", "sample" });
+    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file", "packsample", "sample" });
 
     if (auto* s = dynamic_cast<SamplerNode*> (clone.get()))
         s->shareSampleFrom (dynamic_cast<const SamplerNode&> (master)); // one decoded copy, not one per voice

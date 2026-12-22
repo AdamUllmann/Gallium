@@ -2130,6 +2130,37 @@ an unfamiliar system-dialog API wrong would block the whole thing --
 see `ConfirmationOverlay.h`'s own comment on why that reasoning already
 applied to the confirm/cancel case it was originally built for.
 
+## Packs
+
+A pack is a folder of patches in the packs folder, and a `.galliumpack` is
+that folder zipped (`Graph/PackLibrary.h`, which describes `pack.json` too).
+Nothing else about a pack is special, on purpose: adding, editing and sharing
+one needs no tool but Gallium, or a file manager. There is no copy
+protection. The patches are readable JSON like every other, and a pack that
+can be opened on any computer in ten years is worth more to its buyer than
+one that phones home.
+
+- **Adding one** goes through `packs::Unpacked`: everything is unpacked into
+  a temporary folder on the same drive first and looked at there, so a
+  damaged or half-copied file changes nothing, and installing is a rename.
+  Only patches, samples, pictures and text come out of a zip, never anything
+  whose path leads outside the pack, and never more than a fixed number of
+  files and bytes. The file is somebody else's, so treat it that way when
+  changing this.
+- **Replacing one** sends the old folder to the Recycle Bin rather than
+  deleting it, since its owner may have edited the patches in it.
+- **Samples** are saved by their place in the packs folder (`packsample`, see
+  `SamplerNode`), not by path. It's a separate key from `file` and `sample`,
+  so an older Gallium says the patch is newer than it is instead of loading
+  it silent: that key makes the patch file format 5 (COMPATIBILITY.md).
+- **In the editor**, `GraphEditorPanel` takes the drop (a pack anywhere on
+  the window; a sound still goes to the Sampler under the mouse) and asks
+  about replacing, and `PatchBrowser` lists each pack as a tab of its own.
+  Loading a patch from a pack leaves the patch without a file to save back
+  to, so Save can't change the pack.
+- `gallium-render --packs-check` (`tools/render/PackCheck.cpp`) covers all of
+  this but the editor, in temporary folders.
+
 ## Adding a new node type
 
 1. Write `Source/Nodes/YourNode.h`/`.cpp`, following the shape of any

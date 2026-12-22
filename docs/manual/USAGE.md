@@ -674,13 +674,62 @@ version of Gallium. **New** clears everything back to an empty patch.
   comments on the canvas. Start with **1 First Sound** and work down.
 - **Your patches** are the patches saved in your patches folder. **Open
   folder** shows it, so you can add or tidy patches there.
+- **Packs** are sets of patches you've added, each with its own name. See
+  [Packs](#packs) below.
 
 Click a patch to load it. The browser stays open, so you can play one, click
 the next and play that; the up and down arrow keys step through the list too.
 To find one, type into **Search patches** (or just start typing): it looks
-through all four lists, by name and description, and shows which list each
+through every list and pack, by name and description, and shows which one each
 match is from. Enter loads the first match; Escape clears the search.
 Loading is undoable like any edit, so Ctrl+Z brings back what you had.
+
+### Packs
+
+A pack is a set of patches in one file, ending in `.galliumpack`. To add one,
+drop the file anywhere on Gallium's window, or click **Add a pack…** at the
+bottom of the patch browser and pick it. A file can hold several packs, and
+adds them all. If you already have the pack, Gallium says which version you
+have and asks before replacing it; the old copy goes to the Recycle Bin (the
+Trash on macOS), so changes you made in it aren't lost.
+
+Each pack then has its own list in the patch browser, sorted into groups the
+way its maker arranged them. Loading a patch from a pack never changes the
+pack: **Save** makes a new file in your own patches folder.
+
+With a pack's list open, **This pack…** can:
+
+- **Open its folder**: a pack is an ordinary folder in `Documents/Gallium/Packs`,
+  so you can add, replace, rename or delete patches in it.
+- **Save as a pack file…**: writes the pack, with any changes, to a new
+  `.galliumpack` file to share or back up.
+- **Remove this pack…**: moves the pack's folder to the Recycle Bin (or Trash).
+
+**Making your own.** Put patches in a folder in `Documents/Gallium/Packs` and
+it's a pack, named after the folder; patches in folders inside it are listed
+under those folders' names. **Save as a pack file…** turns it into a file.
+Samples can go in the folder too: a Sampler that uses one saves its place in
+the pack, so the patch works on any computer the pack is added to.
+
+To add an author, descriptions and an order, put a text file called
+`pack.json` in the folder:
+
+```json
+{
+  "format": "gallium-pack",
+  "version": 1,
+  "name": "Night Bus",
+  "author": "Your name",
+  "description": "Slow, foggy patches for the way home.",
+  "packversion": "1.0",
+  "patches": [
+    { "file": "Bass/Last Stop.json", "category": "Bass", "description": "A low hum that opens as you hold it." }
+  ]
+}
+```
+
+Everything but `format` and `version` can be left out, and patches it doesn't
+mention are still listed.
 
 ## Subgraphs
 
@@ -787,7 +836,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | **Show the graph explorer when Gallium opens** | On | Whether the explorer starts open. **Graphs** still shows or hides it. |
 
 **Files** shows where Gallium keeps your files, with a button to open
-each. **Change…** keeps your patches, skins or backups in another folder
+each. **Change…** keeps your patches, packs, skins or backups in another folder
 instead (one that's synced or backed up, say) or goes back to the
 default. Gallium then offers to move what's in the old folder across;
 if you leave them, they stay where they are, and Gallium won't list
@@ -796,6 +845,7 @@ them.
 | What | Where, unless you change it |
 |---|---|
 | Your patches | `Documents/Gallium/Patches` |
+| Your packs | `Documents/Gallium/Packs` |
 | Your skins | `Documents/Gallium/Skins` |
 | Backups | `Documents/Gallium/Autosave` |
 | Settings | `Gallium.settings`, in `%APPDATA%\Gallium` on Windows, `~/Library/Application Support/Gallium` on macOS, and `~/.config/Gallium` on Linux |

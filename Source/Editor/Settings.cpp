@@ -1,5 +1,6 @@
 #include "Settings.h"
 #include "Backups.h"
+#include "../Graph/PackLibrary.h"
 #include "../Graph/PatchLibrary.h"
 
 namespace gallium::settings
@@ -45,6 +46,8 @@ juce::File defaultFolder (Folder which)
 {
     if (which == Folder::patches)
         return patches::defaultUserFolder();
+    if (which == Folder::packs)
+        return packs::defaultFolder();
 
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                .getChildFile ("Gallium").getChildFile (which == Folder::skins ? "Skins" : "Autosave");
@@ -54,6 +57,7 @@ juce::String& chosenFolder (Settings& s, Folder which)
 {
     switch (which)
     {
+        case Folder::packs:   return s.packsFolder;
         case Folder::skins:   return s.skinsFolder;
         case Folder::backups: return s.backupsFolder;
         case Folder::patches: break;
@@ -65,6 +69,7 @@ const juce::String& chosenFolder (const Settings& s, Folder which)
 {
     switch (which)
     {
+        case Folder::packs:   return s.packsFolder;
         case Folder::skins:   return s.skinsFolder;
         case Folder::backups: return s.backupsFolder;
         case Folder::patches: break;
@@ -144,6 +149,7 @@ void SettingsManager::load()
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
     current.showExplorer   = f.getBoolValue ("showExplorer", d.showExplorer);
     current.patchesFolder  = f.getValue ("patchesFolder", d.patchesFolder);
+    current.packsFolder    = f.getValue ("packsFolder", d.packsFolder);
     current.skinsFolder    = f.getValue ("skinsFolder", d.skinsFolder);
     current.backupsFolder  = f.getValue ("backupsFolder", d.backupsFolder);
     applyFolders();
@@ -151,9 +157,10 @@ void SettingsManager::load()
 
 void SettingsManager::applyFolders()
 {
-    // The patch library is below the editor and doesn't read settings: tell it.
-    patches::setUserFolder (juce::File::isAbsolutePath (current.patchesFolder) ? juce::File (current.patchesFolder)
-                                                                               : juce::File());
+    // The patch and pack libraries are below the editor and don't read settings: tell them.
+    const auto fileOrDefault = [] (const juce::String& path) { return juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File(); };
+    patches::setUserFolder (fileOrDefault (current.patchesFolder));
+    packs::setFolder (fileOrDefault (current.packsFolder));
 }
 
 void SettingsManager::save()
@@ -179,6 +186,7 @@ void SettingsManager::save()
     f.setValue ("confirmDeletes", current.confirmDeletes);
     f.setValue ("showExplorer", current.showExplorer);
     f.setValue ("patchesFolder", current.patchesFolder);
+    f.setValue ("packsFolder", current.packsFolder);
     f.setValue ("skinsFolder", current.skinsFolder);
     f.setValue ("backupsFolder", current.backupsFolder);
     // Written to disk a moment later by PropertiesFile itself (and on

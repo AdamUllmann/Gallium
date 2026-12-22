@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 
+#include "../Graph/PackLibrary.h"
 #include "../Graph/PatchLibrary.h"
 
 namespace gallium::editor
@@ -9,16 +10,20 @@ namespace gallium::editor
 
 /**
     The patch browser: the Patches button's card, over the canvas like
-    Settings. Three lists down the left -- the built-in demos (Instruments,
-    Effects) and Your patches (the patches folder, see PatchLibrary.h) --
-    and the chosen list's patches on the right, each with a line about it.
+    Settings. The lists down the left -- what's built into Gallium
+    (Instruments, Effects, Tutorials), Your patches (the patches folder, see
+    PatchLibrary.h) and each pack you've added (PackLibrary.h) -- and the
+    chosen list's patches on the right, each with a line about it.
 
     Clicking a patch loads it straight away and the browser stays open, so
     you can play each one in turn; the arrow keys step through them too.
     Loading is an ordinary edit, so Ctrl+Z brings back what you had.
 
-    The search box (or just typing) filters all three lists at once by name
+    The search box (or just typing) filters every list at once by name
     and description; the results show which list each patch is from.
+
+    Packs are added with the button here, or by dropping one anywhere on
+    Gallium (GraphEditorPanel, which also does the adding and removing).
 */
 class PatchBrowser : public juce::Component
 {
@@ -29,8 +34,18 @@ public:
     /** Called when a patch is clicked: load it. */
     std::function<void (const gallium::patches::Patch&)> onLoad;
 
+    /** The buttons and menu for packs. */
+    std::function<void()> onAddPack;
+    std::function<void (const gallium::packs::Pack&)> onSavePackFile, onRemovePack;
+
     void show();
     void hide();
+
+    /** Shows the list of the pack called `name`, and `message` above it ("Added Night Shift"). */
+    void showPack (const juce::String& name, const juce::String& message);
+
+    /** Reads the patches and packs again, and says `message` ("Removed Night Shift"). */
+    void refresh (const juce::String& message);
 
     /** The patch that's loaded now, highlighted in its list ({} for none). */
     void setLoadedKey (const juce::String& key);
@@ -42,23 +57,29 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
 
 private:
+    class Sidebar;
     class List;
     class SearchField;
 
+    struct Section
+    {
+        juce::String name;
+        std::vector<gallium::patches::Patch> patches;
+        std::optional<gallium::packs::Pack> pack; // for a pack: who made it, and where it is
+    };
+
     juce::Rectangle<int> cardBounds() const;
-    juce::Rectangle<int> sectionBounds (int index) const;
     void selectSection (int index);
     void refreshPatches();
+    void setHint (const juce::String& text);
     const std::vector<gallium::patches::Patch>& visible() const;
-    void load (int row);
+    void load (int index);
+    void showPackMenu();
 
-    static constexpr int numSections = 4;
-    static constexpr int yoursSection = numSections - 1;
-    const juce::String sectionNames[numSections] { "Instruments", "Effects", "Tutorials", "Your patches" };
+    // The built-in lists, then your patches, then a section for each pack.
+    static constexpr int yoursSection = 3;
+    std::vector<Section> sections;
     int section = 0;
-    int hoveredSection = -1;
-
-    std::vector<gallium::patches::Patch> sectionPatches[numSections];
 
     // While searching: the patches from every list that match, shown instead of the chosen list.
     bool isSearching() const;
@@ -68,12 +89,10 @@ private:
     juce::String loadedKey;
 
     juce::Label titleLabel, hintLabel, emptyLabel;
-    juce::TextButton openFolderButton { "Open folder" }, doneButton { "Done" };
-    juce::Viewport viewport;
+    juce::TextButton addPackButton { "Add a pack..." }, openFolderButton { "Open folder" }, packButton { "This pack..." }, doneButton { "Done" };
+    juce::Viewport sidebarViewport, viewport;
+    std::unique_ptr<Sidebar> sidebar;
     std::unique_ptr<List> list;
-
-    void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchBrowser)
 };

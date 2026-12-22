@@ -27,14 +27,16 @@ namespace
     // 3: a Subgraph node's "bypass"
     // 4: a Sampler's built-in "sample", Volume and "playonload"; Comment nodes
     // 5: a "notelength" that isn't straight, triplet or dotted (5/16), which
-    //    older versions' editors change to the nearest that is
+    //    older versions' editors change to the nearest that is; a Sampler's
+    //    "packsample"
     constexpr int projectFormatVersion = 5;
 
     /** Whether a node uses anything from version 5 (and nothing newer exists yet). */
     bool needsVersion5 (const juce::var& node)
     {
         const auto p = node.getProperty ("properties", juce::var());
-        return p.hasProperty ("notelength") && TempoSync::isOwnLength ((double) p.getProperty ("notelength", 1.0));
+        return p.hasProperty ("packsample")
+            || (p.hasProperty ("notelength") && TempoSync::isOwnLength ((double) p.getProperty ("notelength", 1.0)));
     }
 
     /** The version to write for a graph, and the ones it uses: the oldest

@@ -134,6 +134,8 @@ set(GALLIUM_SOURCES
         Graph/NodeTypes.h
         Graph/Project.cpp
         Graph/UndoHistory.cpp
+        Graph/PackLibrary.cpp
+        Graph/PackLibrary.h
         Graph/PatchLibrary.cpp
         Graph/PatchLibrary.h
         Graph/UndoHistory.h

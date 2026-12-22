@@ -74,17 +74,21 @@ juce::File userFolder()
     return folder;
 }
 
+bool looksLikePatch (const juce::File& file)
+{
+    // An older patch is a plain graph, from before projects existed.
+    const auto v = juce::JSON::parse (file.loadFileAsString());
+    const auto format = v.getProperty ("format", juce::var()).toString();
+    return format == "gallium-project" || format == "gallium-graph" || v.getProperty ("nodes", juce::var()).isArray();
+}
+
 std::vector<Patch> userPatches()
 {
     std::vector<Patch> list;
 
     for (auto& f : userFolder().findChildFiles (juce::File::findFiles, false, "*.json"))
     {
-        // Anything Load would take: a project, a single graph, or an older
-        // patch (a plain graph from before projects existed).
-        const auto v = juce::JSON::parse (f.loadFileAsString());
-        const auto format = v.getProperty ("format", juce::var()).toString();
-        if (! (format == "gallium-project" || format == "gallium-graph" || v.getProperty ("nodes", juce::var()).isArray()))
+        if (! looksLikePatch (f))
             continue;
 
         Patch p;
