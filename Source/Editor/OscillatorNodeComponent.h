@@ -3,6 +3,7 @@
 #include "NodeComponent.h"
 #include "SegmentedModeToggle.h"
 #include "MacroLinkableSlider.h"
+#include "PortNumberBox.h"
 #include "WaveformEditor.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Graph/TempoSync.h"
@@ -86,6 +87,7 @@ private:
     // The waveform's picture, in the empty space beside the input sockets;
     // click it for the waveform editor.
     WavePreview wavePreview;
+    PortNumberBox volumeBox; // beside its Volume socket
     void openWaveEditor();
 
     // Whether its MIDI socket is wired (so the note sets the frequency),

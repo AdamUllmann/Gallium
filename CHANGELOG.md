@@ -39,6 +39,10 @@ release workflow puts that version's section on the release page.
   numbers can be dragged.
 - The canvas opens patches framed, has zoom controls, and simplifies nodes
   when zoomed far out (can be turned off in Settings).
+- Math nodes, and the Oscillator's Volume, show the number an input uses when
+  nothing is wired into it, and you can change it there.
+- The demo patches and built-in effects are easier to follow: no nodes that do
+  nothing, and cables no longer run behind nodes.
 - Clearer wording, easier-to-read nodes, and less clutter.
 
 **Fixed**

@@ -9,7 +9,8 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
       freqSlider (osc.frequencyInput, linkController),
       detuneSlider (osc.detuneInput, linkController),
       phaseSlider (osc.phaseInput, linkController),
-      wavePreview (osc)
+      wavePreview (osc),
+      volumeBox (oscillatorNode.volumeInput)
 {
     freqModeToggle.setSelectedIndex ((int) osc.getFrequencyMode());
     freqModeToggle.onChange = [this] (int newIndex)
@@ -67,6 +68,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
 
     wavePreview.onClick = [this] { openWaveEditor(); };
     addAndMakeVisible (wavePreview);
+    addChildComponent (volumeBox); // shows itself
 
     // Wired to a MIDI In, the note sets the frequency: the slider steps
     // aside, and Poly appears. Wiring changes from the canvas, so watch for it.
@@ -355,6 +357,10 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
         const auto rows = getPortRowArea (1).getUnion (getPortRowArea (juce::jmax (1, (int) osc.inputs.size() - 1)));
         wavePreview.setBounds (rows.withTrimmedLeft (juce::jmax (92, getWidth() / 2)).withTrimmedRight (10).reduced (0, 2));
     }
+
+    for (int i = 0; i < (int) osc.inputs.size(); ++i)
+        if (osc.inputs[(size_t) i].get() == &osc.volumeInput)
+            volumeBox.setBounds (getPortRowArea (i).withX (59).withWidth (34).withSizeKeepingCentre (34, PortNumberBox::height));
 
     area.reduce (8, 6);
 

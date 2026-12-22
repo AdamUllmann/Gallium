@@ -66,6 +66,8 @@ set(GALLIUM_SOURCES
         Editor/NodeGraphEditor.h
         Editor/NodeResizeGrip.cpp
         Editor/NodeResizeGrip.h
+        Editor/PortNumberBox.cpp
+        Editor/PortNumberBox.h
         Editor/WaveformEditor.cpp
         Editor/WaveformEditor.h
         Editor/OscillatorNodeComponent.cpp
