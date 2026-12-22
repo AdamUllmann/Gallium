@@ -14,11 +14,12 @@
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
+          "notelength": 4.0,
           "frequency": 0.5,
           "syncstraight": true,
           "synctriplet": false,
           "syncdotted": false,
-          "followlivetempo": true
+          "followlivetempo": false
         }
       },
       {
@@ -29,11 +30,12 @@
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
+          "notelength": 2.0,
           "frequency": 1.0,
           "syncstraight": true,
           "synctriplet": false,
           "syncdotted": false,
-          "followlivetempo": true
+          "followlivetempo": false
         }
       },
       {
@@ -44,11 +46,12 @@
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
+          "notelength": 1.0,
           "frequency": 2.0,
           "syncstraight": true,
           "synctriplet": false,
           "syncdotted": false,
-          "followlivetempo": true
+          "followlivetempo": false
         }
       },
       {
@@ -59,11 +62,12 @@
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
+          "notelength": 0.5,
           "frequency": 4.0,
           "syncstraight": true,
           "synctriplet": false,
           "syncdotted": false,
-          "followlivetempo": true
+          "followlivetempo": false
         }
       },
       {
@@ -74,11 +78,12 @@
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
+          "notelength": 0.25,
           "frequency": 8.0,
           "syncstraight": true,
           "synctriplet": false,
           "syncdotted": false,
-          "followlivetempo": true
+          "followlivetempo": false
         }
       },
       {

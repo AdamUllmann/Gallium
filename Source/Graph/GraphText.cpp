@@ -267,6 +267,12 @@ namespace
                 return false;
             }
 
+            if (key == "notelength") // after "freqmode", which starts it afresh
+            {
+                if (const double length = (double) value; length > 0.0) osc->chooseNoteLength (length);
+                return true;
+            }
+
             if (key == "syncstraight") { osc->setSyncStraight ((bool) value); return true; }
             if (key == "synctriplet")  { osc->setSyncTriplet ((bool) value);  return true; }
             if (key == "syncdotted")   { osc->setSyncDotted ((bool) value);   return true; }
@@ -283,6 +289,12 @@ namespace
                 if (m == "samples")                   { delayNode->setTimeMode (DelayNode::TimeMode::samples);      return true; }
                 error = context + ": unknown timemode \"" + value.toString() + "\" (try ms, bpm, or samples).";
                 return false;
+            }
+
+            if (key == "notelength") // after "timemode", which starts it afresh
+            {
+                if (const double length = (double) value; length > 0.0) delayNode->chooseNoteLength (length);
+                return true;
             }
 
             if (key == "syncstraight") { delayNode->setSyncStraight ((bool) value); return true; }
@@ -1125,6 +1137,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             propsObj->setProperty ("wave", points);
         }
         propsObj->setProperty ("freqmode", osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm ? "bpm" : "hz");
+        if (osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm && osc->isNoteLengthChosen())
+            propsObj->setProperty ("notelength", osc->getAnchoredLength());
         propsObj->setProperty ("syncstraight", osc->getSyncStraight());
         propsObj->setProperty ("synctriplet", osc->getSyncTriplet());
         propsObj->setProperty ("syncdotted", osc->getSyncDotted());
@@ -1142,6 +1156,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             case DelayNode::TimeMode::samples:       m = "samples"; break;
         }
         propsObj->setProperty ("timemode", juce::String (m));
+        if (delayNode->getTimeMode() == DelayNode::TimeMode::bpm && delayNode->isNoteLengthChosen())
+            propsObj->setProperty ("notelength", delayNode->getAnchoredLength());
         propsObj->setProperty ("syncstraight", delayNode->getSyncStraight());
         propsObj->setProperty ("synctriplet", delayNode->getSyncTriplet());
         propsObj->setProperty ("syncdotted", delayNode->getSyncDotted());

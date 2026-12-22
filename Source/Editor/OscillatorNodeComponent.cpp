@@ -22,6 +22,8 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
         freqSlider.forceDetach();
         osc.setFrequencyMode (static_cast<gallium::OscillatorNode::FrequencyMode> (newIndex));
         applyFrequencyModeToSlider();
+        if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm)
+            osc.chooseNoteLength (osc.getAnchoredLength()); // the user's choice from here on, so it's saved
         updateSize();
     };
     addAndMakeVisible (freqModeToggle);
@@ -200,7 +202,7 @@ void OscillatorNodeComponent::rebuildSteps (bool deriveAnchorFromConstantValue)
     // actually driving the sound by then; the constant Hz value isn't
     // kept in sync with it -- see OscillatorNode.h) -- not a raw index
     // clamp, so the display and the DSP's own anchor always agree.
-    const double targetLength = deriveAnchorFromConstantValue
+    const double targetLength = deriveAnchorFromConstantValue && ! osc.isNoteLengthChosen()
         ? gallium::TempoSync::lengthInQuarterNotesFromFrequencyHz (
               osc.getLastKnownBpm(), (double) osc.frequencyInput.constantValue.load())
         : osc.getAnchoredLength();
@@ -270,7 +272,7 @@ void OscillatorNodeComponent::applySliderValueToNode()
         return;
 
     const double length = currentSteps[(size_t) idx].lengthInQuarterNotes;
-    osc.setAnchoredLength (length); // the authoritative state driving BPM mode's direct (Live tempo off) computation
+    osc.chooseNoteLength (length); // the authoritative state driving BPM mode's direct (Live tempo off) computation
 
     // Also keep the plain constant Hz value in a sensible state -- used
     // as a starting point if the user switches back to Hz mode, and as

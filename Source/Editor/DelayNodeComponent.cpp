@@ -18,6 +18,8 @@ DelayNodeComponent::DelayNodeComponent (gallium::DelayNode& delayNode, MacroLink
         timeSlider.forceDetach();
         delay.setTimeMode (static_cast<gallium::DelayNode::TimeMode> (newIndex));
         applyTimeModeToSlider();
+        if (delay.getTimeMode() == gallium::DelayNode::TimeMode::bpm)
+            delay.chooseNoteLength (delay.getAnchoredLength()); // the user's choice from here on, so it's saved
         updateSize();
     };
     addAndMakeVisible (timeModeToggle);
@@ -126,7 +128,7 @@ void DelayNodeComponent::rebuildSteps (bool deriveAnchorFromConstantValue)
     // actually driving the sound by then; the constant ms value isn't
     // kept in sync with it -- see DelayNode.h) -- not a raw index clamp,
     // so the display and the DSP's own anchor always agree.
-    const double targetLength = deriveAnchorFromConstantValue
+    const double targetLength = deriveAnchorFromConstantValue && ! delay.isNoteLengthChosen()
         ? gallium::TempoSync::lengthInQuarterNotesFromDurationSeconds (
               delay.getLastKnownBpm(), (double) delay.timeInput.constantValue.load() * 0.001)
         : delay.getAnchoredLength();
@@ -217,7 +219,7 @@ void DelayNodeComponent::applySliderValueToNode()
         return;
 
     const double length = currentSteps[(size_t) idx].lengthInQuarterNotes;
-    delay.setAnchoredLength (length); // the authoritative state driving BPM mode's direct (Live tempo off) computation
+    delay.chooseNoteLength (length); // the authoritative state driving BPM mode's direct (Live tempo off) computation
 
     // Also keep the plain constant ms value in a sensible state -- used
     // as a starting point if the user switches to ms/Samples mode, and as

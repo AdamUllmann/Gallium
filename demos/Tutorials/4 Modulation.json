@@ -57,6 +57,7 @@
         "y": 25260.0,
         "properties": {
           "timemode": "bpm",
+          "notelength": 0.25,
           "time": 125.0,
           "smooth": 0.0
         }

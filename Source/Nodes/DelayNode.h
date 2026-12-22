@@ -107,6 +107,7 @@ public:
     {
         timeMode.store ((int) m, std::memory_order_relaxed);
         hasAnchoredLength.store (false, std::memory_order_relaxed);
+        noteLengthChosen.store (false, std::memory_order_relaxed);
     }
     TimeMode getTimeMode() const noexcept { return (TimeMode) timeMode.load (std::memory_order_relaxed); }
 
@@ -144,6 +145,16 @@ public:
     }
     double getAnchoredLength() const noexcept { return anchoredLengthInQuarterNotes.load (std::memory_order_relaxed); }
 
+    // The same, chosen by the user or read from a saved patch rather than
+    // worked out from the constant: it's saved ("notelength"), so the patch
+    // opens with the same note length at any tempo.
+    void chooseNoteLength (double lengthInQuarterNotes) noexcept
+    {
+        setAnchoredLength (lengthInQuarterNotes);
+        noteLengthChosen.store (true, std::memory_order_relaxed);
+    }
+    bool isNoteLengthChosen() const noexcept { return noteLengthChosen.load (std::memory_order_relaxed); }
+
     InputPort& audioInput;
     InputPort& timeInput; // interpretation depends on getTimeMode() -- see process()
     OutputPort& audioOutput;
@@ -170,6 +181,7 @@ private:
     std::atomic<bool> followLiveTempo { false };
     std::atomic<double> anchoredLengthInQuarterNotes { 1.0 };
     std::atomic<bool> hasAnchoredLength { false };
+    std::atomic<bool> noteLengthChosen { false }; // see chooseNoteLength()
 };
 
 } // namespace gallium

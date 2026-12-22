@@ -68,6 +68,7 @@
         "properties": {
           "waveform": "sine",
           "freqmode": "bpm",
+          "notelength": 0.5,
           "frequency": 4.0,
           "syncstraight": true,
           "synctriplet": true,

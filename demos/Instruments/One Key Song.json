@@ -515,6 +515,7 @@
             -1.0
           ],
           "freqmode": "bpm",
+          "notelength": 4.0,
           "frequency": 0.5,
           "volume": 27.723405
         }
@@ -805,6 +806,7 @@
             -1.0
           ],
           "freqmode": "bpm",
+          "notelength": 4.0,
           "frequency": 0.5,
           "volume": 29.417633
         }
@@ -1095,6 +1097,7 @@
             -1.0
           ],
           "freqmode": "bpm",
+          "notelength": 4.0,
           "frequency": 0.5,
           "volume": 21.404919
         }
@@ -1385,6 +1388,7 @@
             -1.0
           ],
           "freqmode": "bpm",
+          "notelength": 4.0,
           "frequency": 0.5,
           "volume": 27.723405
         }
@@ -1675,6 +1679,7 @@
             -1.0
           ],
           "freqmode": "bpm",
+          "notelength": 4.0,
           "frequency": 0.5,
           "volume": 24.816716
         }
@@ -1965,6 +1970,7 @@
             -1.0
           ],
           "freqmode": "bpm",
+          "notelength": 4.0,
           "frequency": 0.5,
           "volume": 18.483542
         }
@@ -2255,6 +2261,7 @@
             -1.0
           ],
           "freqmode": "bpm",
+          "notelength": 16.0,
           "frequency": 0.125,
           "volume": 20.387496
         }
@@ -2599,6 +2606,7 @@
             0.0
           ],
           "freqmode": "bpm",
+          "notelength": 16.0,
           "frequency": 0.125
         }
       },
@@ -2888,6 +2896,7 @@
             0.0
           ],
           "freqmode": "bpm",
+          "notelength": 16.0,
           "frequency": 0.125
         }
       },
@@ -3177,6 +3186,7 @@
             1.0
           ],
           "freqmode": "bpm",
+          "notelength": 16.0,
           "frequency": 0.125
         }
       },
@@ -3466,6 +3476,7 @@
             0.875
           ],
           "freqmode": "bpm",
+          "notelength": 16.0,
           "frequency": 0.125
         }
       },
@@ -3755,6 +3766,7 @@
             -1.0
           ],
           "freqmode": "bpm",
+          "notelength": 4.0,
           "frequency": 0.5
         }
       },
@@ -4034,6 +4046,7 @@
             0.3
           ],
           "freqmode": "bpm",
+          "notelength": 16.0,
           "frequency": 0.125
         }
       },
