@@ -21,6 +21,8 @@ release workflow puts that version's section on the release page.
 **Fixed**
 
 - Number boxes and comments kept their old colours after a skin change.
+- Dark Matter's chords played only the newest note's voices; now every note has
+  its own.
 
 ## 0.1.1
 
