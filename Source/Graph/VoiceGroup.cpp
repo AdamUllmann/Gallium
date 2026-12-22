@@ -308,6 +308,7 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
         }
         count += voice.active ? 1 : 0;
     }
+    voicesPlaying = count;
     activeVoices.store (count, std::memory_order_relaxed);
     if (playing != nullptr)
         playing->store (count, std::memory_order_relaxed);
@@ -334,10 +335,16 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
     auto& master = *m.master;
     const int n = ctx.numSamples;
 
-    for (auto& out : master.outputs)
-        if (out->buffer.getNumSamples() >= n)
-            out->buffer.clear (0, n);
+    // Nothing playing: silence, written once and left there.
+    if (voicesPlaying > 0 || n > m.silentSamples)
+    {
+        for (auto& out : master.outputs)
+            if (out->buffer.getNumSamples() >= n)
+                juce::FloatVectorOperations::clear (out->buffer.getWritePointer (0), n);
+        m.silentSamples = voicesPlaying > 0 ? 0 : n;
+    }
 
+    bool first = true;
     for (size_t v = 0; v < voices.size(); ++v)
     {
         if (! voices[v].active)
@@ -365,16 +372,13 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
             if (dst.getNumSamples() < n || srcBuf.getNumSamples() < n)
                 continue;
 
-            if (master.outputs[k]->kind.load() == SignalKind::value)
-            {
-                if ((int) v == newestVoice)
-                    dst.copyFrom (0, 0, srcBuf, 0, 0, n); // a value: the newest note's
-            }
-            else
-            {
-                dst.addFrom (0, 0, srcBuf, 0, 0, n); // sound: every note together
-            }
+            const bool value = master.outputs[k]->kind.load() == SignalKind::value;
+            if (value ? (int) v == newestVoice : first)   // a value: the newest note's
+                juce::FloatVectorOperations::copy (dst.getWritePointer (0), srcBuf.getReadPointer (0), n);
+            else if (! value)                             // sound: every note together
+                juce::FloatVectorOperations::add (dst.getWritePointer (0), srcBuf.getReadPointer (0), n);
         }
+        first = false;
 
         if ((int) v == newestVoice)
             master.copyDisplayStateFrom (clone); // the editor shows the newest note's copy
@@ -393,6 +397,9 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
 
     // The cable meters (GraphEngine meters the nodes it runs, and this
     // member's own outputs aren't on one of those).
+    if (OutputPort::watchers.load (std::memory_order_relaxed) == 0)
+        return;
+
     const auto nowMs = ctx.meterTimeMs;
     const auto decay = ctx.meterDecay;
     for (auto& out : master.outputs)

@@ -163,7 +163,10 @@ private:
     std::vector<juce::Point<float>> startPositions;
 };
 
-NodeGraphCanvas::~NodeGraphCanvas() = default;
+NodeGraphCanvas::~NodeGraphCanvas()
+{
+    --gallium::OutputPort::watchers;
+}
 
 
 NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback,
@@ -171,6 +174,8 @@ NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::funct
     : graph (graphToDisplay), onGraphChanged (std::move (onGraphChangedCallback)),
       componentContext (std::move (context)), subgraphView (isSubgraphView)
 {
+    ++gallium::OutputPort::watchers;   // the cables show what's running through them
+
     // Let clicks/drags/scrolls on empty background fall through to the
     // pan/zoom viewport (our parent); nodes remain independently clickable
     // since they opt back in individually.

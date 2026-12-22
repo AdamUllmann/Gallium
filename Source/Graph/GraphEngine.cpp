@@ -196,6 +196,7 @@ void GraphEngine::processPiece (RenderSequence* seq,
     ctx.startsOnGrid = startsOnGrid;
     ctx.lastPieceOfBlock = lastPieceOfBlock;
 
+    const bool measureLevels = OutputPort::watchers.load (std::memory_order_relaxed) > 0;
     const bool anyDeferred = ! seq->deferredIndices.empty();
     for (size_t k = 0; k < seq->order.size(); ++k)
     {
@@ -204,6 +205,9 @@ void GraphEngine::processPiece (RenderSequence* seq,
             node->processBeforeInput (ctx);   // closes a feedback loop: history now, input below
         else
             node->process (ctx);
+
+        if (! measureLevels)
+            continue;
 
         for (auto& out : node->outputs)
         {

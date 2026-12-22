@@ -12,6 +12,12 @@ release workflow puts that version's section on the release page.
   the ones on the slider: type 5/16 or 7/8 into the box for rhythms that don't
   fit the bar.
 
+**Improved**
+
+- Patches use about a fifth less CPU, some of them 40% less. Nodes no longer
+  redo work when nothing has moved, and notes that aren't sounding cost next
+  to nothing.
+
 **Fixed**
 
 - Number boxes and comments kept their old colours after a skin change.
