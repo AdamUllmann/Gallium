@@ -244,6 +244,10 @@
       "patch": "demos/Instruments/Kalimba.json",
       "notes": "arp"
     },
+    { "name": "dark-matter", "patch": "demos/Instruments/Dark Matter.json", "notes": [[0, 33, 100, 6.0], [2, 45, 80, 4.0]], "seconds": 9 },
+    { "name": "meltdown", "patch": "demos/Instruments/Meltdown.json", "notes": [[0, 33, 115, 1.0], [1.2, 36, 80, 0.4], [1.8, 33, 127, 4.5]], "seconds": 8 },
+    { "name": "chainsaw", "patch": "demos/Instruments/Chainsaw.json", "notes": [[0, 28, 127, 0.9], [1, 28, 60, 0.2], [1.25, 28, 60, 0.2], [1.5, 31, 120, 0.9], [2.5, 28, 127, 2.0], [2.5, 35, 127, 2.0]], "seconds": 6 },
+    { "name": "steelworks", "patch": "demos/Instruments/Steelworks.json", "notes": [[0, 33, 110, 5.4]], "bpm": 170, "seconds": 7 },
     {
       "name": "acid-line",
       "patch": "demos/Instruments/Acid Line.json",

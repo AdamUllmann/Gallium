@@ -10,7 +10,7 @@ release workflow puts that version's section on the release page.
 
 **New**
 
-- 16 new instrument patches, including a sampled grand piano, an organ with
+- 20 new instrument patches, including a sampled grand piano, an organ with
   a rotating speaker, and one that plays a whole song from a single held key.
 - Built-in effects (Drive, Chorus, Reverb, Tape Delay and more), added
   from the canvas or the new Board view, where the effects before Audio Out
@@ -56,6 +56,8 @@ release workflow puts that version's section on the release page.
 - Loading a patch while one with macros was playing could crash, or set the
   new patch's macros to 0.
 - A Sampler playing per note now shows a moving playhead for each note.
+- A tempo-synced Oscillator or Delay could switch to a different note length
+  when a project was opened at another tempo.
 
 Known issues:
 

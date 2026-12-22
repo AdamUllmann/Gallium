@@ -1,7 +1,7 @@
 # Demo patches
 
-Twenty-eight patches that show what Gallium can do: five effects and
-twenty-three instruments. They're built into Gallium: click **Patches** in the toolbar
+Thirty-two patches that show what Gallium can do: five effects and
+twenty-seven instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
 
@@ -556,3 +556,35 @@ The squelchy acid bass line: a saw (or square) through a resonant low-pass that 
 Macros: **Cutoff**, **Resonance**, **Env Mod**, **Decay**, **Accent**, **Glide**, **Wave**, **Drive**.
 
 *Shows:* slide as a low-pass filter on the Pitch value whose speed changes when a key is already held (a Delay on Gate), envelopes that a legato note doesn't restart.
+
+### Meltdown
+
+An analog bass that overheats. Cold, it's a tight three-oscillator bass. Hold a note and it heats up over a few seconds: the oscillators drift apart, the mixer overloads, the filter opens and starts to ring, and the sub oscillator shakes it into a growl. **Temperature** sets how far it goes, **Heat Time** how quickly.
+
+Macros: **Temperature**, **Heat Time**, **Cutoff**, **Ring**, **Punch**, **Sub**, **Echo**, **Space**.
+
+*Shows:* one Envelope driving pitch drift, overload, filter and growl at once; a filter modulated at audio rate.
+
+### Dark Matter
+
+A slow, dark mass for drones and scenes. Six voices per note start scattered, fall into place, and then never quite hold still, through an overloaded filter that rises and sinks on its own. **Gravity** pulls the voices together; turn it down and they wander into a cluster.
+
+Macros: **Gravity**, **Unrest**, **Depth**, **Rumble**, **Scrape**, **Swell**, **Echo**, **Void**.
+
+*Shows:* a subgraph used six times inside a voice box, slow Random nodes as drift.
+
+### Chainsaw
+
+Heavy, distorted riffs. Two takes of the same part, detuned differently, each through its own amp, left and right, with the low end clean in the middle. How hard you play is the picking hand: soft notes are short palm mutes, hard ones ring out. **Rust** makes it rougher.
+
+Macros: **Gain**, **Tight**, **Tone**, **Thump**, **Mute**, **Pick**, **Rust**, **Room**.
+
+*Shows:* a guitar amp built as a subgraph (tighten, two overloaded stages, a cabinet), velocity into an Envelope's Decay and Sustain.
+
+### Steelworks
+
+Hold one key and an industrial machine starts up: a press, a chain on the note you hold, a hammer, struck metal and steam, all through one distorted amp. The two-bar pattern follows your DAW's tempo.
+
+Macros: **Press**, **Chain**, **Hammer**, **Metal**, **Steam**, **Cutoff**, **Gain**, **Room**.
+
+*Shows:* rhythms drawn as custom waveforms on tempo-synced Oscillators, Envelopes started from their Gate.
