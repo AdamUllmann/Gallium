@@ -416,7 +416,7 @@ private:
     const LoadedSample* lastCropSample = nullptr;
     int lastCropStartFrame = -1;
 
-    bool startedOnLoad = false; // audio thread: playOnLoad has done its one start -- see process()
+    bool firstBlockPlayed = false; // audio thread: playOnLoad has had its one chance to start it -- see process()
     std::atomic<bool> manualPlayRequested { false };
     std::atomic<bool> manualStopRequested { false };
 

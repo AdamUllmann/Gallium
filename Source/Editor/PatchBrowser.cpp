@@ -367,7 +367,7 @@ void PatchBrowser::paint (juce::Graphics& g)
         g.drawText (sectionNames[i], text, juce::Justification::centredLeft);
     }
 
-    // "Demos" over the first two, "Yours" set apart below.
+    // What comes with Gallium, then your own patches set apart below.
     const auto divider = sectionBounds (yoursSection).getY() - 2;
     g.setColour (s.colours.menuBorder.withMultipliedAlpha (0.7f));
     g.drawHorizontalLine (divider, (float) sectionBounds (0).getX() + 6.0f, (float) sectionBounds (0).getRight() - 6.0f);

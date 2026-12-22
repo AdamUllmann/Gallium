@@ -11,13 +11,11 @@ set(GALLIUM_SOURCES
         MacroParameterPool.cpp
         MacroParameterPool.h
 
-        Editor/ConfirmationOverlay.cpp
-        Editor/ConfirmationOverlay.h
         Editor/CommentNodeComponent.cpp
         Editor/CommentNodeComponent.h
+        Editor/ConfirmationOverlay.cpp
+        Editor/ConfirmationOverlay.h
         Editor/ConstantNodeComponent.cpp
-        Editor/NodeResizeGrip.cpp
-        Editor/NodeResizeGrip.h
         Editor/ConstantNodeComponent.h
         Editor/DelayNodeComponent.cpp
         Editor/DelayNodeComponent.h
@@ -66,6 +64,8 @@ set(GALLIUM_SOURCES
         Editor/NodeGraphCanvas.h
         Editor/NodeGraphEditor.cpp
         Editor/NodeGraphEditor.h
+        Editor/NodeResizeGrip.cpp
+        Editor/NodeResizeGrip.h
         Editor/WaveformEditor.cpp
         Editor/WaveformEditor.h
         Editor/OscillatorNodeComponent.cpp
