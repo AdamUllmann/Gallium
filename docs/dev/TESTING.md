@@ -190,6 +190,16 @@ there (DC ignored). A patch that plays by itself (Circuit Drums) reports an
 unlimited tail, which passes. `gallium-render --tail-check` prints what
 each node adds to the estimate.
 
+## Packs
+
+`gallium-render PATCH --packs-check` (the CTest case `packs`) works through
+`Source/Graph/PackLibrary` in temporary folders: adding a pack, one that's
+already there, and one file holding several; listing them, with and without a
+`pack.json`; saving a pack back to a file; samples that travel with a pack;
+moving the packs folder; and damaged files, files that aren't packs, and zips
+that try to write outside their folder. It never touches the packs of whoever
+runs it.
+
 ## Real-time safety
 
 The audio thread must never wait: no allocating or freeing memory, no

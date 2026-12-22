@@ -40,13 +40,14 @@ try it in several hosts first; some remember a plugin's bus layout in their
 projects.
 
 **Where user files live.** People can choose other folders for their
-patches, skins and backups (Settings > Files, saved as `patchesFolder`,
-`skinsFolder` and `backupsFolder`), but these defaults are where
+patches, packs, skins and backups (Settings > Files, saved as `patchesFolder`,
+`packsFolder`, `skinsFolder` and `backupsFolder`), but these defaults are where
 everyone else's files are; changing them would leave those behind:
 
 | What | Where |
 |---|---|
 | Patches | `Documents/Gallium/Patches` |
+| Packs | `Documents/Gallium/Packs` |
 | Skins | `Documents/Gallium/Skins` |
 | Backups | `Documents/Gallium/Autosave` |
 | Settings | `%APPDATA%\Gallium` (Windows), `~/Library/Application Support/Gallium` (macOS), `~/.config/Gallium` (Linux) |
@@ -78,6 +79,16 @@ their own (`Source/Editor/Skin.cpp`).
 "Grand Piano"`), not copied into the file, so never change or remove one
 once it's released: a project using it would change or fall silent. A better
 recording goes in under a new name.
+
+**Packs** (from 0.1.2) are sold and shared as files, so the format outlives
+any one release. A `.galliumpack` is a zip of one folder, or of several, each
+holding patches and perhaps a `pack.json` (`Source/Graph/PackLibrary.h`).
+Every key in `pack.json` is optional but `"format": "gallium-pack"` and
+`"version": 1`; keep reading that version for good, ignore keys it doesn't
+know, and raise the version only for a pack older Galliums would get wrong. A
+Sampler using a pack's own sample saves it as `"packsample": "Pack
+Name/path/to/file.wav"`, found by the pack's folder name, so never change how
+that name is made (`packs::fileFor()`).
 
 **Inside a DAW,** an older Gallium that can't open the patch saved in a
 project keeps it, untouched, and saves it back into the project unchanged, so

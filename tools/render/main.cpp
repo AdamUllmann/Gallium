@@ -12,7 +12,7 @@
                        [--seconds S] [--tail S] [--bpm B] [--sample-rate R]
                        [--block N] [--float] [--seed N] [--fingerprint OUT.json] [--check]
                        [--roundtrip] [--tail-check] [--rt-check] [--newer-state-check]
-                       [--effects-check] [--switch-check]
+                       [--effects-check] [--switch-check] [--packs-check]
        gallium-render --build-info
 
     This is a developer tool: its options and the fingerprint format may
@@ -31,6 +31,7 @@
 #include "Nodes/OscillatorNode.h"
 #include "Nodes/RandomNode.h"
 #include "Nodes/SamplerNode.h"
+#include "PackCheck.h"
 #include "RealtimeCheck.h"
 
 #include <thread>
@@ -112,6 +113,10 @@ Options:
                            from this one, while an audio thread keeps
                            playing: nothing may crash or go NaN, and every
                            macro must keep the value its patch saved.
+  --packs-check            Check patch packs, in a temporary folder with this
+                           patch in them: adding, listing and saving one,
+                           several in a file, samples that come with one, and
+                           damaged or hostile files.
   --build-info             Print the compiler and platform this was built with
                            (what tests/audio/run.py --cpu checks before
                            comparing instruction counts) and exit.
@@ -123,7 +128,7 @@ loaded, 3 the output contains NaN or infinity, 4 --roundtrip found a
 difference, 5 --rt-check found the audio thread allocating, freeing or
 locking, 6 --tail-check found the reported tail too short, 7
 --newer-state-check failed, 8 --effects-check failed, 9 --switch-check
-failed.
+failed, 10 --packs-check failed.
 )";
 }
 
@@ -134,7 +139,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -197,6 +202,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--newer-state-check")       args.newerStateCheck = true;
         else if (k == "--effects-check")           args.effectsCheck = true;
         else if (k == "--switch-check")            args.switchCheck = true;
+        else if (k == "--packs-check")             args.packsCheck = true;
         else if (k == "--rt-check")                args.rtCheck = true;
         else if (k == "-q" || k == "--quiet")      args.quiet = true;
         else if (k.startsWith ("-"))               { std::cerr << "Unknown option " << k << " (see --help)\n"; return false; }
@@ -205,7 +211,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
     }
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
-    if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && args.out == juce::File() && args.fingerprint == juce::File())
+    if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && args.out == juce::File() && args.fingerprint == juce::File())
     {
         std::cerr << "Nothing to write: give -o OUT.wav and/or --fingerprint OUT.json\n";
         return false;
@@ -491,6 +497,14 @@ int main (int argc, char* argv[])
             return 7;
         say ("OK: " + args.patch.getFileName() + ": a newer Gallium's patch is kept, saved back unchanged and silent, "
              "and replaced once a patch is loaded or edited");
+        return 0;
+    }
+
+    if (args.packsCheck)
+    {
+        if (! checkPacks (args.patch.loadFileAsString()))
+            return 10;
+        say ("OK: packs are added, listed, saved and refused as they should be");
         return 0;
     }
 

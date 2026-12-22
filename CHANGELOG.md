@@ -8,6 +8,9 @@ release workflow puts that version's section on the release page.
 
 **New**
 
+- Packs: drop a `.galliumpack` file onto Gallium to add a whole set of patches,
+  which get their own list in the patch browser. Any folder of patches can be
+  saved as one, samples included.
 - Tempo-synced Oscillators, Delays and Randoms can run at any length, not only
   the ones on the slider: type 5/16 or 7/8 into the box for rhythms that don't
   fit the bar.

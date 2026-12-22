@@ -4,6 +4,7 @@
 #include "AppInfo.h"
 #include "Backups.h"
 #include "MenuPlacement.h"
+#include "../Graph/PackLibrary.h"
 #include "../Graph/PatchLibrary.h"
 
 namespace gallium::editor
@@ -538,6 +539,8 @@ public:
     {
         addFolder (patchesRow, "Your patches", settings::Folder::patches, "patches",
                    "Open the folder Save and the patch browser use");
+        addFolder (packsRow, "Your packs", settings::Folder::packs, "packs",
+                   "Open the folder the packs you've added are kept in");
         addFolder (skinsRow, "Your skins", settings::Folder::skins, "skins",
                    "Open the folder your skins are kept in");
         addFolder (backupsRow, "Backups", settings::Folder::backups, "backups",
@@ -599,7 +602,7 @@ private:
         std::unique_ptr<juce::FileChooser> chooser;
     };
 
-    std::array<Row*, 4> rows() { return { &patchesRow, &skinsRow, &backupsRow, &settingsRow }; }
+    std::array<Row*, 5> rows() { return { &patchesRow, &packsRow, &skinsRow, &backupsRow, &settingsRow }; }
 
     void styleRow (Row& r)
     {
@@ -671,17 +674,20 @@ private:
         });
         refreshSkinIfMoved (r);
 
+        // A pack is a folder; everything else is a file.
+        const bool packs = r.which == settings::Folder::packs;
         juce::Array<juce::File> files;
-        for (const auto& f : oldFolder.findChildFiles (juce::File::findFiles, false))
+        for (const auto& f : oldFolder.findChildFiles (packs ? juce::File::findDirectories : juce::File::findFiles, false))
             if (! f.isHidden())
                 files.add (f);
         if (files.isEmpty())
             return;
 
+        const juce::String one = packs ? "pack" : "file";
         confirmation().show (
             "Move your " + r.noun + " too?",
             "Gallium now keeps your " + r.noun + " in " + displayPath (newFolder) + ". There "
-                + (files.size() == 1 ? juce::String ("is 1 file") : "are " + juce::String (files.size()) + " files")
+                + (files.size() == 1 ? "is 1 " + one : "are " + juce::String (files.size()) + " " + one + "s")
                 + " in the old folder, " + displayPath (oldFolder) + ". Move them across? "
                 "If you leave them, they stay where they are, and Gallium won't list them.",
             "Move them",
@@ -700,7 +706,8 @@ private:
         for (const auto& f : files)
         {
             const auto target = newFolder.getChildFile (f.getFileName());
-            if (target.exists() || ! f.moveFileTo (target))
+            if (r.which == settings::Folder::packs ? ! gallium::packs::moveFolder (f, target)
+                                                   : target.exists() || ! f.moveFileTo (target))
                 notMoved.add (f.getFileName());
         }
         refreshSkinIfMoved (r);
@@ -708,9 +715,10 @@ private:
 
         if (! notMoved.isEmpty())
             confirmation().showMessage (
-                "Some files weren't moved",
+                r.which == settings::Folder::packs ? "Some packs weren't moved" : "Some files weren't moved",
                 "These are still in the old folder, because " + displayPath (newFolder)
-                    + " already has files with the same names (or they couldn't be moved):\n\n"
+                    + " already has " + (r.which == settings::Folder::packs ? "packs" : "files")
+                    + " with the same names (or they couldn't be moved):\n\n"
                     + notMoved.joinIntoString ("\n"),
                 "OK", [] {});
     }
@@ -722,7 +730,7 @@ private:
             skinManager().select (skinManager().getActiveId());
     }
 
-    Row patchesRow, skinsRow, backupsRow, settingsRow;
+    Row patchesRow, packsRow, skinsRow, backupsRow, settingsRow;
 };
 
 //==============================================================================
