@@ -10,12 +10,12 @@
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24866.0,
+        "y": 24889.0,
         "properties": {
           "text": "A subgraph is a node with more nodes inside. Old Radio is two filters packed into one node with one knob, so you can use it like any other node. The built-in effects are made the same way."
         },
-        "editorwidth": 850,
-        "editorheight": 84
+        "editorwidth": 830,
+        "editorheight": 85
       },
       {
         "id": "drums",
@@ -31,7 +31,7 @@
       {
         "id": "radio",
         "type": "Subgraph",
-        "x": 25320.0,
+        "x": 25310.0,
         "y": 25000.0,
         "properties": {
           "graph": "old-radio",
@@ -41,30 +41,30 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 25640.0,
+        "x": 25610.0,
         "y": 25000.0
       },
       {
         "id": "n1",
         "type": "Comment",
-        "x": 25320.0,
-        "y": 25215.0,
+        "x": 25310.0,
+        "y": 25214.0,
         "properties": {
           "text": "Turn Amount to hear what it does, or click Bypass to hear the drums without it.\n\nClick Open to look inside."
         },
-        "editorwidth": 530,
-        "editorheight": 100
+        "editorwidth": 490,
+        "editorheight": 117
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25435.0,
+        "y": 25428.0,
         "properties": {
           "text": "Make your own: right-click an empty spot, choose Subgraphs \u2192 New graph..., and give it a name. Click Open on it and put your nodes between its Graph Input and Graph Output.\n\nTo use it again, choose Save \u2192 Save graph... while you're inside it. Then you'll find it under Subgraphs \u2192 Existing graph. Each copy has its own knob settings."
         },
-        "editorwidth": 850,
-        "editorheight": 132
+        "editorwidth": 830,
+        "editorheight": 133
       }
     ],
     "connections": [
@@ -92,12 +92,12 @@
           "id": "intro",
           "type": "Comment",
           "x": 25000.0,
-          "y": 24834.0,
+          "y": 24889.0,
           "properties": {
-            "text": "This is the inside of Old Radio. It's built like any other patch, but with a Graph Input and a Graph Output at its ends: those are the In and Out sockets you saw on the node.\n\nTo go back out, click 7 Subgraph at the top."
+            "text": "This is the inside of Old Radio. It's built like any other patch, but with a Graph Input and a Graph Output at its ends: those are the In and Out sockets you saw on the node. To go back out, click 7 Subgraph at the top."
           },
-          "editorwidth": 620,
-          "editorheight": 116
+          "editorwidth": 960,
+          "editorheight": 85
         },
         {
           "id": "in",
@@ -112,7 +112,7 @@
         {
           "id": "hp",
           "type": "Filter",
-          "x": 25320.0,
+          "x": 25260.0,
           "y": 25000.0,
           "properties": {
             "filtertype": "highpass",
@@ -123,7 +123,7 @@
         {
           "id": "lp",
           "type": "Filter",
-          "x": 25640.0,
+          "x": 25520.0,
           "y": 25000.0,
           "properties": {
             "filtertype": "lowpass",
@@ -134,7 +134,7 @@
         {
           "id": "out",
           "type": "GraphOutput",
-          "x": 25960.0,
+          "x": 25780.0,
           "y": 25000.0,
           "properties": {
             "name": "Out",
@@ -144,13 +144,13 @@
         {
           "id": "n1",
           "type": "Comment",
-          "x": 25320.0,
-          "y": 25300.0,
+          "x": 25260.0,
+          "y": 25288.0,
           "properties": {
             "text": "Two filters: the first takes away the lows, the second takes away the highs.\n\nThe Amount macro above turns both Cutoffs at once. Outside, it's the knob on the node."
           },
-          "editorwidth": 530,
-          "editorheight": 116
+          "editorwidth": 450,
+          "editorheight": 133
         }
       ],
       "connections": [

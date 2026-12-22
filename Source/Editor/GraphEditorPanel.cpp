@@ -207,6 +207,11 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
 
     patchBrowser.onLoad = [this] (const gallium::patches::Patch& patch)
     {
+        // A tutorial is its nodes and the comments beside them, and the board
+        // shows neither: go to the graph.
+        if (patch.category == "Tutorials" && view != ModeToggle::View::graph)
+            setView (ModeToggle::View::graph, true);
+
         if (patch.isBuiltIn())
             performLoadText (patch.name, patch.builtInText);
         else

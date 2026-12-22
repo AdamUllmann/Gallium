@@ -10,12 +10,12 @@
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24802.0,
+        "y": 24873.0,
         "properties": {
-          "text": "Anything that outputs a signal can move any knob. Here a Random node picks a new value on every 16th note (in time with your DAW) and a Range turns it into a cutoff: a stepped, random filter.\n\nAn Envelope, an Oscillator set slow as an LFO, or MIDI In's mod wheel could drive it the same way."
+          "text": "Anything that puts out a signal can turn any knob. Hold a chord to hear it.\nHere a Random node picks a new value on every 16th note, in time with your DAW, and a Range turns it into a cutoff.\nAn Envelope, a slow Oscillator (an LFO) or the mod wheel from MIDI In could drive it the same way."
         },
-        "editorwidth": 560,
-        "editorheight": 148
+        "editorwidth": 1080,
+        "editorheight": 101
       },
       {
         "id": "midi",
@@ -24,21 +24,9 @@
         "y": 25000.0
       },
       {
-        "id": "amp",
-        "type": "Envelope",
-        "x": 25320.0,
-        "y": 25090.0,
-        "properties": {
-          "attack": 2,
-          "decay": 0,
-          "sustain": 1.0,
-          "release": 300
-        }
-      },
-      {
         "id": "osc",
         "type": "Oscillator",
-        "x": 25640.0,
+        "x": 25310.0,
         "y": 25000.0,
         "properties": {
           "waveform": "saw",
@@ -46,32 +34,9 @@
         }
       },
       {
-        "id": "rnd",
-        "type": "Random",
-        "x": 25320.0,
-        "y": 25640.0,
-        "properties": {
-          "timemode": "bpm",
-          "time": 125.0,
-          "smooth": 0.0
-        }
-      },
-      {
-        "id": "range",
-        "type": "Range",
-        "x": 25640.0,
-        "y": 25640.0,
-        "properties": {
-          "min": 300.0,
-          "mid": 1200.0,
-          "max": 5000.0,
-          "log": true
-        }
-      },
-      {
         "id": "lp",
         "type": "Filter",
-        "x": 25960.0,
+        "x": 25620.0,
         "y": 25000.0,
         "properties": {
           "filtertype": "lowpass",
@@ -82,52 +47,78 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26280.0,
+        "x": 25890.0,
         "y": 25000.0
+      },
+      {
+        "id": "rnd",
+        "type": "Random",
+        "x": 25000.0,
+        "y": 25260.0,
+        "properties": {
+          "timemode": "bpm",
+          "time": 125.0,
+          "smooth": 0.0
+        }
+      },
+      {
+        "id": "range",
+        "type": "Range",
+        "x": 25310.0,
+        "y": 25380.0,
+        "properties": {
+          "min": 300.0,
+          "mid": 1200.0,
+          "max": 5000.0,
+          "log": true
+        }
       },
       {
         "id": "n1",
         "type": "Comment",
-        "x": 25320.0,
-        "y": 26000.0,
+        "x": 25000.0,
+        "y": 25580.0,
         "properties": {
           "text": "Random: a new value from -1 to 1 every 1/16. Turn Smooth up to glide between them."
         },
         "editorwidth": 260,
-        "editorheight": 100
+        "editorheight": 101
       },
       {
         "id": "n2",
         "type": "Comment",
-        "x": 25640.0,
-        "y": 25935.0,
+        "x": 25310.0,
+        "y": 25664.0,
         "properties": {
           "text": "Range: maps -1 to 1 onto Min to Max, here 300 to 5000 Hz."
         },
         "editorwidth": 260,
-        "editorheight": 84
+        "editorheight": 85
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 25620.0,
+        "y": 25288.0,
+        "properties": {
+          "text": "Filter: the cable turns its Cutoff. Turn Resonance up to make each step ring."
+        },
+        "editorwidth": 240,
+        "editorheight": 101
       }
     ],
     "connections": [
       {
         "from": "midi.MIDI",
-        "to": "amp.MIDI"
-      },
-      {
-        "from": "midi.MIDI",
         "to": "osc.MIDI"
-      },
-      {
-        "from": "amp.Out",
-        "to": "osc.Volume"
-      },
-      {
-        "from": "rnd.Out",
-        "to": "range.Input"
       },
       {
         "from": "osc.Out",
         "to": "lp.Audio In"
+      },
+      {
+        "from": "rnd.Out",
+        "to": "range.Input"
       },
       {
         "from": "range.Out",

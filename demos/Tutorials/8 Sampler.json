@@ -10,12 +10,12 @@
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24850.0,
+        "y": 24889.0,
         "properties": {
           "text": "The Sampler plays audio. Load\u2026 picks a file from your computer or a sample built into Gallium; this one plays the built-in flute. Wired to MIDI, middle C plays it as recorded and other keys transpose it."
         },
-        "editorwidth": 560,
-        "editorheight": 100
+        "editorwidth": 1060,
+        "editorheight": 85
       },
       {
         "id": "midi",
@@ -26,7 +26,7 @@
       {
         "id": "smp",
         "type": "Sampler",
-        "x": 25320.0,
+        "x": 25300.0,
         "y": 25000.0,
         "properties": {
           "sample": "Tape Flute",
@@ -40,7 +40,7 @@
       {
         "id": "verb",
         "type": "Subgraph",
-        "x": 25670.0,
+        "x": 25600.0,
         "y": 25000.0,
         "properties": {
           "graph": "reverb",
@@ -55,19 +55,19 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 25990.0,
+        "x": 25870.0,
         "y": 25000.0
       },
       {
         "id": "n1",
         "type": "Comment",
-        "x": 25320.0,
-        "y": 25520.0,
+        "x": 25300.0,
+        "y": 25506.0,
         "properties": {
           "text": "This file holds ten flute notes in a row. Start and End (30% to 40%) pick one of them: drag the markers on the waveform to pick another.\n\nOnly while held stops a note when you let go. Volume sets the level."
         },
-        "editorwidth": 300,
-        "editorheight": 164
+        "editorwidth": 400,
+        "editorheight": 149
       }
     ],
     "connections": [

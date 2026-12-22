@@ -14,7 +14,7 @@ CommentNodeComponent::CommentNodeComponent (gallium::CommentNode& commentNode)
     editor.setMultiLine (true, true);
     editor.setReturnKeyStartsNewLine (true);
     editor.setScrollbarsShown (true);
-    editor.setFont (juce::Font (juce::FontOptions (13.0f)));
+    editor.setFont (juce::Font (juce::FontOptions (16.0f))); // for reading, often zoomed out a little
     editor.setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
     editor.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
     editor.setColour (juce::TextEditor::focusedOutlineColourId, c.textDim);
@@ -31,10 +31,21 @@ CommentNodeComponent::CommentNodeComponent (gallium::CommentNode& commentNode)
     updateSize();
 }
 
+void CommentNodeComponent::startTyping()
+{
+    editor.grabKeyboardFocus();
+}
+
 void CommentNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
     resizeGrip.setBounds (getWidth() - 14, getHeight() - 14, 14, 14);
     editor.setBounds (area.reduced (6, 2).withTrimmedBottom (8));
+
+    // Once a TextEditor has a scrollbar, the scrollbar's own width can keep it
+    // there: narrower text needs one more line. So lay the text out without
+    // one first, and only add it if the text really doesn't fit.
+    editor.setScrollbarsShown (false);
+    editor.setScrollbarsShown (true);
 }
 
 } // namespace gallium::editor

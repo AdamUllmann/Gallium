@@ -10,12 +10,12 @@
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24818.0,
+        "y": 24889.0,
         "properties": {
-          "text": "The same start as tutorial 1, now through a low-pass filter, with a second Envelope that opens the filter on every note: the classic pluck.\n\nIn Gallium, a socket can be turned by its knob or driven by a cable. Here a cable drives the filter's Cutoff."
+          "text": "Tutorial 1 again, now through a low-pass filter that opens on every note: the classic pluck.\nIn Gallium you can turn any socket with its knob, or plug a cable into it and let another node turn it. Here the Envelope turns two: the Oscillator's Volume and, through a Range, the Filter's Cutoff."
         },
-        "editorwidth": 560,
-        "editorheight": 132
+        "editorwidth": 1390,
+        "editorheight": 85
       },
       {
         "id": "midi",
@@ -24,14 +24,14 @@
         "y": 25000.0
       },
       {
-        "id": "amp",
+        "id": "env",
         "type": "Envelope",
-        "x": 25320.0,
-        "y": 25090.0,
+        "x": 25290.0,
+        "y": 25080.0,
         "properties": {
           "attack": 2,
-          "decay": 0,
-          "sustain": 1.0,
+          "decay": 450,
+          "sustain": 0.0,
           "release": 300
         }
       },
@@ -46,22 +46,10 @@
         }
       },
       {
-        "id": "fenv",
-        "type": "Envelope",
-        "x": 25320.0,
-        "y": 25640.0,
-        "properties": {
-          "attack": 0,
-          "decay": 350,
-          "sustain": 0.0,
-          "release": 300
-        }
-      },
-      {
         "id": "range",
         "type": "Range",
         "x": 25640.0,
-        "y": 25640.0,
+        "y": 25380.0,
         "properties": {
           "min": 20.0,
           "mid": 200.0,
@@ -72,7 +60,7 @@
       {
         "id": "lp",
         "type": "Filter",
-        "x": 25960.0,
+        "x": 25950.0,
         "y": 25000.0,
         "properties": {
           "filtertype": "lowpass",
@@ -83,71 +71,67 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26280.0,
+        "x": 26200.0,
         "y": 25000.0
       },
       {
         "id": "n1",
         "type": "Comment",
-        "x": 25320.0,
-        "y": 26140.0,
+        "x": 25290.0,
+        "y": 25572.0,
         "properties": {
-          "text": "Filter envelope: it rises to 1 when a note starts and falls back to 0 over its Decay."
+          "text": "Envelope: one output can feed as many sockets as you like. For a filter that moves differently from the volume, give it an Envelope of its own."
         },
-        "editorwidth": 260,
-        "editorheight": 100
+        "editorwidth": 300,
+        "editorheight": 117
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25640.0,
-        "y": 25935.0,
+        "y": 25664.0,
         "properties": {
-          "text": "Range: turns that 0 to 1 into a frequency. 0 lands on Mid (200 Hz) and 1 on Max (6000 Hz). Drag the handles on its graph to change them."
+          "text": "Range: turns the Envelope's 0 to 1 into a frequency. 0 lands on Mid (200 Hz) and 1 on Max (6000 Hz)."
         },
-        "editorwidth": 260,
-        "editorheight": 116
+        "editorwidth": 300,
+        "editorheight": 101
       },
       {
         "id": "n3",
         "type": "Comment",
-        "x": 25960.0,
-        "y": 25300.0,
+        "x": 25950.0,
+        "y": 25288.0,
         "properties": {
-          "text": "Filter: low-pass, 24 dB. Turn Resonance up for more squelch, or change the Range's Max for a brighter pluck."
+          "text": "Filter: turn Resonance up for more squelch, or raise the Range's Max for a brighter pluck."
         },
         "editorwidth": 260,
-        "editorheight": 100
+        "editorheight": 101
       }
     ],
     "connections": [
       {
         "from": "midi.MIDI",
-        "to": "amp.MIDI"
-      },
-      {
-        "from": "midi.MIDI",
         "to": "osc.MIDI"
       },
       {
-        "from": "amp.Out",
+        "from": "midi.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "env.Out",
         "to": "osc.Volume"
       },
       {
-        "from": "midi.MIDI",
-        "to": "fenv.MIDI"
-      },
-      {
-        "from": "fenv.Out",
+        "from": "env.Out",
         "to": "range.Input"
-      },
-      {
-        "from": "osc.Out",
-        "to": "lp.Audio In"
       },
       {
         "from": "range.Out",
         "to": "lp.Cutoff"
+      },
+      {
+        "from": "osc.Out",
+        "to": "lp.Audio In"
       },
       {
         "from": "lp.Out",

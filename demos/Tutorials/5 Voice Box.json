@@ -10,12 +10,12 @@
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24778.0,
+        "y": 24823.0,
         "properties": {
-          "text": "Most nodes are shared by every note: one filter filters the whole chord. Everything inside a voice box plays once per note instead, so each key gets its own oscillator, envelope and filter, and every note of a chord plucks on its own.\n\nMake one with right-click \u2192 Voice Box."
+          "text": "Tutorial 3's pluck, in a voice box. Most nodes are shared by every note: there, one filter filters the whole chord.\nEverything inside a voice box plays once per note instead, so each key gets an oscillator, an envelope and a filter of its own.\nMake one with right-click \u2192 Voice Box."
         },
-        "editorwidth": 600,
-        "editorheight": 132
+        "editorwidth": 1440,
+        "editorheight": 101
       },
       {
         "id": "midi",
@@ -29,10 +29,10 @@
       {
         "id": "env",
         "type": "Envelope",
-        "x": 25360.0,
-        "y": 25110.0,
+        "x": 25310.0,
+        "y": 25100.0,
         "properties": {
-          "attack": 1,
+          "attack": 2,
           "decay": 450,
           "sustain": 0.0,
           "release": 300
@@ -41,73 +41,73 @@
       {
         "id": "osc",
         "type": "Oscillator",
-        "x": 25680.0,
+        "x": 25650.0,
         "y": 25000.0,
         "properties": {
-          "waveform": "square"
+          "waveform": "saw"
         }
       },
       {
         "id": "range",
         "type": "Range",
-        "x": 25680.0,
-        "y": 25640.0,
+        "x": 25650.0,
+        "y": 25330.0,
         "properties": {
           "min": 20.0,
-          "mid": 250.0,
-          "max": 5000.0,
+          "mid": 200.0,
+          "max": 6000.0,
           "log": true
         }
       },
       {
         "id": "lp",
         "type": "Filter",
-        "x": 26000.0,
+        "x": 25960.0,
         "y": 25000.0,
         "properties": {
           "filtertype": "lowpass",
-          "slope": 12,
-          "resonance": 1.5
+          "slope": 24,
+          "resonance": 2.0
         }
       },
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26340.0,
+        "x": 26250.0,
         "y": 25000.0
       },
       {
         "id": "n1",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25395.0,
+        "y": 25388.0,
         "properties": {
           "text": "Show values (ticked) gives MIDI In outputs like Pitch. Inside a box, Pitch is each note's own pitch, so it can set an Oscillator's Frequency directly."
         },
-        "editorwidth": 260,
-        "editorheight": 132
+        "editorwidth": 240,
+        "editorheight": 133
       },
       {
         "id": "n2",
         "type": "Comment",
-        "x": 25360.0,
-        "y": 25980.0,
+        "x": 25960.0,
+        "y": 25288.0,
         "properties": {
-          "text": "One Envelope per note: it sets the note's volume and, through the Range, its filter."
+          "text": "Play a chord one note at a time: each note opens its own filter, not everyone's."
         },
-        "editorwidth": 850,
-        "editorheight": 68
+        "editorwidth": 215,
+        "editorheight": 101
       },
       {
         "id": "n3",
         "type": "Comment",
-        "x": 26340.0,
-        "y": 25115.0,
+        "x": 26250.0,
+        "y": 25102.0,
         "properties": {
           "text": "Cables leaving a voice box carry every note added together."
         },
-        "editorwidth": 260,
-        "editorheight": 84
+        "editorwidth": 190,
+        "editorheight": 101
       }
     ],
     "connections": [
@@ -128,12 +128,12 @@
         "to": "range.Input"
       },
       {
-        "from": "osc.Out",
-        "to": "lp.Audio In"
-      },
-      {
         "from": "range.Out",
         "to": "lp.Cutoff"
+      },
+      {
+        "from": "osc.Out",
+        "to": "lp.Audio In"
       },
       {
         "from": "lp.Out",
@@ -148,10 +148,10 @@
     "voiceboxes": [
       {
         "id": "voicebox-1",
-        "x": 25330.0,
+        "x": 25280.0,
         "y": 24950.0,
-        "w": 910,
-        "h": 1000,
+        "w": 920,
+        "h": 690,
         "voices": 12
       }
     ]

@@ -4,6 +4,7 @@
 #include "Skin.h"
 #include "Settings.h"
 #include "NodeComponentFactory.h"
+#include "CommentNodeComponent.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Graph/GraphText.h"
 #include "../Graph/Project.h"
@@ -267,6 +268,12 @@ void NodeGraphCanvas::addNodeAt (gallium::NodeType type, juce::Point<float> worl
 
     if (onGraphChanged)
         onGraphChanged();
+
+    // A new comment is ready to type in (unless it's zoomed out to a block).
+    if (type == gallium::NodeType::comment && ! isOverview())
+        for (auto& c : nodeComponents)
+            if (auto* comment = dynamic_cast<CommentNodeComponent*> (c.get()); comment != nullptr && &c->getNode() == node.get())
+                comment->startTyping();
 }
 
 gallium::Node* NodeGraphCanvas::soleMidiIn() const
@@ -454,6 +461,9 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
     // so this naturally stays cheap regardless of how far the view has
     // panned, and scales with the current zoom level automatically.
     static constexpr int spacing = 32; // static: usable in the lambda below without a capture (MSVC requires one otherwise)
+
+    if (viewZoom < gridFrom)
+        return;
 
     const auto clip = g.getClipBounds();
     const int startX = (clip.getX() / spacing - 1) * spacing;

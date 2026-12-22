@@ -10,12 +10,12 @@
         "id": "intro",
         "type": "Comment",
         "x": 25000.0,
-        "y": 24802.0,
+        "y": 24889.0,
         "properties": {
-          "text": "Macros are the knobs at the top. Each one can move any number of sockets, and your DAW can automate it. To link one: click its Link button, then drag a knob or slider on a node.\n\nTape Delay and Reverb are built-in effects. Add more with right-click \u2192 Add Effect Before Output, or line them up in the Board view."
+          "text": "Macros are the knobs at the top. Each one can move any number of sockets, and your DAW can automate it. To link one: click its Link button, then drag a knob or slider on a node.\nTape Delay and Reverb are built-in effects. Add more with right-click \u2192 Add Effect Before Output, or line them up in the Board view."
         },
-        "editorwidth": 560,
-        "editorheight": 148
+        "editorwidth": 1490,
+        "editorheight": 85
       },
       {
         "id": "midi",
@@ -24,21 +24,9 @@
         "y": 25000.0
       },
       {
-        "id": "amp",
-        "type": "Envelope",
-        "x": 25320.0,
-        "y": 25090.0,
-        "properties": {
-          "attack": 2,
-          "decay": 600,
-          "sustain": 0.0,
-          "release": 600
-        }
-      },
-      {
         "id": "osc",
         "type": "Oscillator",
-        "x": 25640.0,
+        "x": 25280.0,
         "y": 25000.0,
         "properties": {
           "waveform": "saw",
@@ -48,7 +36,7 @@
       {
         "id": "lp",
         "type": "Filter",
-        "x": 25960.0,
+        "x": 25530.0,
         "y": 25000.0,
         "properties": {
           "filtertype": "lowpass",
@@ -60,7 +48,7 @@
       {
         "id": "echo",
         "type": "Subgraph",
-        "x": 26280.0,
+        "x": 25780.0,
         "y": 25000.0,
         "properties": {
           "graph": "tape-delay",
@@ -75,7 +63,7 @@
       {
         "id": "verb",
         "type": "Subgraph",
-        "x": 26600.0,
+        "x": 26040.0,
         "y": 25000.0,
         "properties": {
           "graph": "reverb",
@@ -90,44 +78,36 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26920.0,
+        "x": 26300.0,
         "y": 25000.0
       },
       {
         "id": "n1",
         "type": "Comment",
-        "x": 25960.0,
-        "y": 25300.0,
+        "x": 25530.0,
+        "y": 25288.0,
         "properties": {
           "text": "The Brightness macro turns this Cutoff. A knob a macro controls shows the macro's colour."
         },
-        "editorwidth": 260,
-        "editorheight": 100
+        "editorwidth": 230,
+        "editorheight": 101
       },
       {
         "id": "n2",
         "type": "Comment",
-        "x": 26280.0,
-        "y": 25485.0,
+        "x": 25780.0,
+        "y": 25474.0,
         "properties": {
           "text": "An effect is a subgraph: nodes packed into one. Click Open to look inside; the next tutorial shows how they work. Its knobs are its own macros (Echo and Space turn two of them)."
         },
-        "editorwidth": 580,
-        "editorheight": 100
+        "editorwidth": 470,
+        "editorheight": 101
       }
     ],
     "connections": [
       {
         "from": "midi.MIDI",
-        "to": "amp.MIDI"
-      },
-      {
-        "from": "midi.MIDI",
         "to": "osc.MIDI"
-      },
-      {
-        "from": "amp.Out",
-        "to": "osc.Volume"
       },
       {
         "from": "osc.Out",

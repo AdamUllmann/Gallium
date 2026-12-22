@@ -91,7 +91,7 @@ void NodeGraphEditor::zoomAroundCentre (float zoom)
     const auto centre = getLocalBounds().getCentre().toFloat();
     const auto world = screenToWorld (centre);
     freezeZoom();
-    currentZoom = targetZoom = juce::jlimit (minZoom, maxZoom, zoom);
+    currentZoom = targetZoom = juce::jlimit (lowestZoom(), maxZoom, zoom);
     currentOrigin = targetOrigin = world - centre / currentZoom;
     applyTransform();
 }
@@ -103,19 +103,30 @@ void NodeGraphEditor::fitWhenShown()
         resized();
 }
 
+/** Where the graph goes when it's fitted: a margin all round, and room for the zoom controls at the bottom. */
+static juce::Rectangle<float> fitArea (juce::Rectangle<int> view)
+{
+    return view.toFloat().withTrimmedBottom (28.0f).reduced (32.0f);
+}
+
+float NodeGraphEditor::zoomToFit() const
+{
+    const auto content = canvas.getContentBounds();
+    const auto room = fitArea (getLocalBounds());
+    if (content.isEmpty() || room.isEmpty())
+        return 1.0f;
+
+    return juce::jmin (1.0f, room.getWidth() / content.getWidth(), room.getHeight() / content.getHeight());
+}
+
 void NodeGraphEditor::fitToContent()
 {
     const auto content = canvas.getContentBounds();
-    const auto view = getLocalBounds().toFloat();
-    if (content.isEmpty() || view.isEmpty())
+    const auto room = fitArea (getLocalBounds());
+    if (content.isEmpty() || room.isEmpty())
         return;
 
-    // A margin all round, and room for the zoom controls at the bottom.
-    constexpr float margin = 48.0f;
-    const auto room = view.withTrimmedBottom (28.0f).reduced (margin);
-    const float zoom = juce::jlimit (minZoom, 1.0f,
-                                     juce::jmin (room.getWidth() / content.getWidth(),
-                                                 room.getHeight() / content.getHeight()));
+    const float zoom = zoomToFit();
 
     freezeZoom();
     currentZoom = targetZoom = zoom;
@@ -132,7 +143,7 @@ void NodeGraphEditor::setViewState (const ViewState& state)
 {
     fitPending = false;
     freezeZoom();
-    currentZoom = targetZoom = juce::jlimit (minZoom, maxZoom, state.zoom);
+    currentZoom = targetZoom = juce::jlimit (lowestZoom(), maxZoom, state.zoom);
     currentOrigin = targetOrigin = state.origin;
     applyTransform();
 }
@@ -295,7 +306,7 @@ void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
     }
 
     const float direction = prefs.invertZoom ? -1.0f : 1.0f;
-    targetZoom = juce::jlimit (minZoom, maxZoom,
+    targetZoom = juce::jlimit (lowestZoom(), maxZoom,
                                targetZoom * std::pow (2.0f, direction * wheel.deltaY * zoomSensitivity * (float) prefs.zoomSpeed));
 
     // Anchor the zoom at the cursor, using what's on screen *now*: the world
@@ -363,7 +374,7 @@ void NodeGraphEditor::mouseMagnify (const juce::MouseEvent& e, float scaleFactor
     // A pinch zooms straight away, with no glide, so the canvas stays
     // under the fingers; the point between them stays where it is.
     fitPending = false;
-    const float zoom = juce::jlimit (minZoom, maxZoom, currentZoom * scaleFactor); // from where it is now, even mid-glide
+    const float zoom = juce::jlimit (lowestZoom(), maxZoom, currentZoom * scaleFactor); // from where it is now, even mid-glide
 
     anchorScreen = e.position;
     anchorWorld = currentOrigin + e.position / currentZoom;

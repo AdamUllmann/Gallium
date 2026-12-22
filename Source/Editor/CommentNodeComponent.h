@@ -13,6 +13,9 @@ class CommentNodeComponent : public NodeComponent
 public:
     explicit CommentNodeComponent (gallium::CommentNode& commentNode);
 
+    /** Puts the text cursor in the comment. */
+    void startTyping();
+
 protected:
     int getExtraContentHeight() const override { return 110; }
     void layoutExtraContent (juce::Rectangle<int> area) override;

@@ -156,6 +156,11 @@ public:
     void setViewZoom (float zoom);
     static constexpr float overviewBelow = 0.45f;
 
+    /** Zoomed out further than this (Fit, on a very big patch), there's no
+        background grid: its dots would be too small to see, and there would
+        be a hundred thousand of them to draw. */
+    static constexpr float gridFrom = 0.15f;
+
     /** Whether nodes draw as named blocks now: zoomed out below
         overviewBelow, unless Settings > Navigation > "Simplify nodes when
         zoomed out" is off. */

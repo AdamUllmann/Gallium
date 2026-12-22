@@ -154,7 +154,13 @@ private:
     /** This component's own local ("screen") coordinates -> world coordinates, using the *target* transform -- same convention showAddNodeMenu() already used inline before this was pulled out as its own helper. */
     juce::Point<float> screenToWorld (juce::Point<float> screenPos) const;
 
-    static constexpr float minZoom = 0.15f;
+    /** The zoom that shows the whole graph, up to 100%. */
+    float zoomToFit() const;
+
+    /** How far out you can zoom: minZoom, or further if the graph is too big to show all of it at that. */
+    float lowestZoom() const { return juce::jmin (minZoom, zoomToFit()); }
+
+    static constexpr float minZoom = NodeGraphCanvas::gridFrom;
     static constexpr float maxZoom = 3.0f;
     static constexpr float zoomSensitivity = 2.5f; // zoom per wheel notch at 100% zoom speed: higher = more
     static constexpr float wheelPanDistance = 600.0f; // screen px panned per unit of wheel delta, when the wheel pans
