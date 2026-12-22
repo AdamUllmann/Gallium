@@ -10,7 +10,7 @@
         "id": "in-l",
         "type": "GraphInput",
         "x": 25000.0,
-        "y": 25000.0,
+        "y": 16647.0,
         "properties": {
           "name": "Left",
           "order": 0,
@@ -21,7 +21,7 @@
         "id": "in-r",
         "type": "GraphInput",
         "x": 25000.0,
-        "y": 25600.0,
+        "y": 16761.0,
         "properties": {
           "name": "Right",
           "order": 1,
@@ -32,7 +32,7 @@
         "id": "out-l",
         "type": "GraphOutput",
         "x": 26300.0,
-        "y": 25000.0,
+        "y": 16450.0,
         "properties": {
           "name": "Left",
           "order": 0
@@ -42,7 +42,7 @@
         "id": "out-r",
         "type": "GraphOutput",
         "x": 26300.0,
-        "y": 25600.0,
+        "y": 16825.0,
         "properties": {
           "name": "Right",
           "order": 1
@@ -52,7 +52,7 @@
         "id": "sum",
         "type": "Math",
         "x": 25240.0,
-        "y": 25000.0,
+        "y": 16743.0,
         "properties": {
           "operation": "add"
         }
@@ -61,7 +61,7 @@
         "id": "mid",
         "type": "Math",
         "x": 25480.0,
-        "y": 25000.0,
+        "y": 16742.0,
         "properties": {
           "operation": "multiply",
           "b": 0.5
@@ -71,7 +71,7 @@
         "id": "diff",
         "type": "Math",
         "x": 25240.0,
-        "y": 25600.0,
+        "y": 16593.0,
         "properties": {
           "operation": "subtract"
         }
@@ -80,7 +80,7 @@
         "id": "side",
         "type": "Math",
         "x": 25480.0,
-        "y": 25600.0,
+        "y": 16592.0,
         "properties": {
           "operation": "multiply",
           "b": 0.5
@@ -90,7 +90,7 @@
         "id": "width",
         "type": "Math",
         "x": 25720.0,
-        "y": 25600.0,
+        "y": 16670.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -100,7 +100,7 @@
         "id": "left",
         "type": "Math",
         "x": 25840.0,
-        "y": 25000.0,
+        "y": 16449.0,
         "properties": {
           "operation": "add"
         }
@@ -109,7 +109,7 @@
         "id": "right",
         "type": "Math",
         "x": 25840.0,
-        "y": 25400.0,
+        "y": 16827.0,
         "properties": {
           "operation": "subtract"
         }
@@ -118,7 +118,7 @@
         "id": "gainL",
         "type": "Math",
         "x": 26060.0,
-        "y": 25000.0,
+        "y": 16450.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -128,7 +128,7 @@
         "id": "gainR",
         "type": "Math",
         "x": 26060.0,
-        "y": 25600.0,
+        "y": 16825.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
