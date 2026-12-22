@@ -157,7 +157,7 @@ RandomNodeComponent::RandomNodeComponent (RandomNode& randomNode, MacroLinkContr
     timeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     timeSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
     setSliderCaption (timeSlider, "Time");
-    timeSlider.setTooltip ("How long each random value lasts before a new one is picked");
+    timeSlider.setTooltip ("How long each random value lasts before a new one is picked. In BPM you can also type any length into the box, like 5/16.");
     timeSlider.onValueChange = [this] { applySliderValueToNode(); };
     addAndMakeVisible (timeSlider);
 
@@ -276,8 +276,9 @@ void RandomNodeComponent::rebuildSteps (bool deriveFromConstantValue)
     const int nearest = gallium::TempoSync::findNearestStepIndex (currentSteps, target);
     const int chosen = nearest >= 0 ? nearest : 0;
     timeSlider.setValue ((double) chosen, juce::dontSendNotification);
+    if (deriveFromConstantValue || ! gallium::TempoSync::isOwnLength (target)) // a length of its own stays as it is
+        applySliderValueToNode();
     timeSlider.updateText();
-    applySliderValueToNode();
 }
 
 void RandomNodeComponent::applyTimeModeToSlider (bool deriveFromTime)
@@ -331,14 +332,24 @@ void RandomNodeComponent::applyTimeModeToSlider (bool deriveFromTime)
     timeSlider.textFromValueFunction = [this] (double v) -> juce::String
     {
         const int idx = (int) v;
+        if (const double own = random.getAnchoredLength(); gallium::TempoSync::isOwnLength (own)
+                                                         && idx == gallium::TempoSync::findNearestStepIndex (currentSteps, own))
+            return gallium::TempoSync::lengthToText (own); // typed in: "5/16"
         return (idx >= 0 && idx < (int) currentSteps.size()) ? currentSteps[(size_t) idx].label : juce::String();
     };
     timeSlider.valueFromTextFunction = [this] (const juce::String& text) -> double
     {
-        for (int i = 0; i < (int) currentSteps.size(); ++i)
-            if (currentSteps[(size_t) i].label.equalsIgnoreCase (text.trim()))
-                return (double) i;
-        return timeSlider.getValue();
+        // Any length at all: one that isn't a step ("5/16") is kept as it is,
+        // with the slider on the step nearest it.
+        const double typed = gallium::TempoSync::lengthFromText (text);
+        if (typed <= 0.0)
+            return timeSlider.getValue(); // not a length: leave it unchanged
+        if (gallium::TempoSync::isOwnLength (typed))
+        {
+            typedLength = typed;
+            random.setAnchoredLength (typed);
+        }
+        return (double) juce::jmax (0, gallium::TempoSync::findNearestStepIndex (currentSteps, typed));
     };
 
     rebuildSteps (deriveFromTime);
@@ -358,7 +369,10 @@ void RandomNodeComponent::applySliderValueToNode()
     if (idx < 0 || idx >= (int) currentSteps.size())
         return;
 
-    const double length = currentSteps[(size_t) idx].lengthInQuarterNotes;
+    // The step the slider is on -- unless that's only where a length just typed in put it.
+    const bool justTyped = typedLength > 0.0 && idx == gallium::TempoSync::findNearestStepIndex (currentSteps, typedLength);
+    const double length = justTyped ? typedLength : currentSteps[(size_t) idx].lengthInQuarterNotes;
+    typedLength = 0.0;
     random.setAnchoredLength (length);
 
     // Keep Time (ms) matching, for a later switch back to ms or Samples.

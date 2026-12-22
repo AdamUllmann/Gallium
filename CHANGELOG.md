@@ -6,6 +6,12 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+**New**
+
+- Tempo-synced Oscillators, Delays and Randoms can run at any length, not only
+  the ones on the slider: type 5/16 or 7/8 into the box for rhythms that don't
+  fit the bar.
+
 **Fixed**
 
 - Number boxes and comments kept their old colours after a skin change.

@@ -300,6 +300,11 @@
       "input": "loop"
     },
     {
+      "name": "odd-lengths",
+      "comment": "tempo-synced cycles of 5/16, 7/16 and 9/16, which none of the slider's steps are",
+      "patch": "tests/audio/patches/odd-lengths.json"
+    },
+    {
       "name": "bit-mangler",
       "patch": "demos/Effects/Bit Mangler.json",
       "input": "loop"

@@ -1021,6 +1021,16 @@ empty step list would leave the slider with nothing to show:
   counterpart (a dot adds half the value again — longer, so lower
   frequency for Oscillator).
 
+**A length that isn't any of these** (5/16, 7/8) can be typed into the box, or
+set with `notelength`. The DSP has always taken any length; it's the slider
+that only knows its steps, so it sits on the nearest one while the text says
+what the length really is (`TempoSync::isOwnLength()`, `lengthToText()`,
+`lengthFromText()`), and moving the slider goes back to a step. Up to 0.1.1 the
+editor changed such a length to the nearest step as soon as it showed the node,
+so files using one are written as format version 5 and those versions ask for an
+update instead (`versionFor()` in `Project.cpp`; everything else is still
+written as version 4, which 0.1.1 opens).
+
 With all three on, that's up to 30 distinct steps, sorted by actual length
 rather than grouped by family (a fast triplet can land between two
 straight lengths). `Graph/TempoSync.h`'s `Step` stores each one as a

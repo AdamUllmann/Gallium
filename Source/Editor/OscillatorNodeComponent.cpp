@@ -211,7 +211,9 @@ void OscillatorNodeComponent::rebuildSteps (bool deriveAnchorFromConstantValue)
     const int chosen = nearest >= 0 ? nearest : 0;
 
     freqSlider.setValue ((double) chosen, juce::dontSendNotification);
-    osc.setAnchoredLength (currentSteps[(size_t) chosen].lengthInQuarterNotes);
+    if (! (osc.isNoteLengthChosen() && gallium::TempoSync::isOwnLength (targetLength))) // a length of its own stays as it is
+        osc.setAnchoredLength (currentSteps[(size_t) chosen].lengthInQuarterNotes);
+    freqSlider.updateText();
 }
 
 void OscillatorNodeComponent::applyFrequencyModeToSlider()
@@ -228,6 +230,7 @@ void OscillatorNodeComponent::applyFrequencyModeToSlider()
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
     {
         stopTimer();
+        freqSlider.setTooltip ({});
         freqSlider.textFromValueFunction = nullptr;
         freqSlider.valueFromTextFunction = nullptr;
         freqSlider.setRange ((double) gallium::OscillatorNode::minHz, (double) gallium::OscillatorNode::maxHz, 0.001);
@@ -240,18 +243,29 @@ void OscillatorNodeComponent::applyFrequencyModeToSlider()
     // BPM mode: the slider becomes a discrete index into currentSteps
     // rather than a continuous Hz control. Its text box shows the step's
     // label (e.g. "1/4 t") instead of a raw number.
+    freqSlider.setTooltip ("How long one cycle lasts. You can also type any length into the box, like 5/16 or 7/8.");
     freqSlider.setTextValueSuffix ({});
     freqSlider.textFromValueFunction = [this] (double v) -> juce::String
     {
         const int idx = (int) v;
+        if (const double own = osc.getAnchoredLength(); gallium::TempoSync::isOwnLength (own)
+                                                         && idx == gallium::TempoSync::findNearestStepIndex (currentSteps, own))
+            return gallium::TempoSync::lengthToText (own); // typed in: "5/16"
         return (idx >= 0 && idx < (int) currentSteps.size()) ? currentSteps[(size_t) idx].label : juce::String();
     };
     freqSlider.valueFromTextFunction = [this] (const juce::String& text) -> double
     {
-        for (int i = 0; i < (int) currentSteps.size(); ++i)
-            if (currentSteps[(size_t) i].label.equalsIgnoreCase (text.trim()))
-                return (double) i;
-        return freqSlider.getValue(); // unrecognised typed text -- leave unchanged
+        // Any length at all: one that isn't a step ("5/16") is kept as it is,
+        // with the slider on the step nearest it.
+        const double typed = gallium::TempoSync::lengthFromText (text);
+        if (typed <= 0.0)
+            return freqSlider.getValue(); // not a length: leave it unchanged
+        if (gallium::TempoSync::isOwnLength (typed))
+        {
+            typedLength = typed;
+            osc.chooseNoteLength (typed);
+        }
+        return (double) juce::jmax (0, gallium::TempoSync::findNearestStepIndex (currentSteps, typed));
     };
 
     rebuildSteps (true); // fresh anchor derived from whatever Hz value is currently in the input
@@ -271,7 +285,10 @@ void OscillatorNodeComponent::applySliderValueToNode()
     if (idx < 0 || idx >= (int) currentSteps.size())
         return;
 
-    const double length = currentSteps[(size_t) idx].lengthInQuarterNotes;
+    // The step the slider is on -- unless that's only where a length just typed in put it.
+    const bool justTyped = typedLength > 0.0 && idx == gallium::TempoSync::findNearestStepIndex (currentSteps, typedLength);
+    const double length = justTyped ? typedLength : currentSteps[(size_t) idx].lengthInQuarterNotes;
+    typedLength = 0.0;
     osc.chooseNoteLength (length); // the authoritative state driving BPM mode's direct (Live tempo off) computation
 
     // Also keep the plain constant Hz value in a sensible state -- used

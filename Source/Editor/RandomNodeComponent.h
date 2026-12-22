@@ -94,6 +94,7 @@ private:
     juce::Rectangle<int> glideCaptionArea;
 
     std::vector<gallium::TempoSync::Step> currentSteps;
+    double typedLength = 0.0; // a length just typed into the box, until the slider has taken it in
 };
 
 } // namespace gallium::editor

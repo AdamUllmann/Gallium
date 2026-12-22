@@ -440,6 +440,12 @@ lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 A slow BPM-synced oscillator makes a tempo-locked LFO: wire it through a
 **Range** node into a filter's Cutoff for a rhythmic wobble.
 
+**Any length:** type one into the slider's box as a fraction of a whole note.
+5/16 or 7/8 makes a cycle that doesn't fit a 4/4 bar, so it falls in a
+different place each time round: a 5/16 pattern over a 4/4 beat takes five
+bars to come back to where it started. It stays in time with the song just the
+same. Moving the slider goes back to the lengths it steps through.
+
 ## Random
 
 ![Random as noise, eased steps, and a smooth tempo-synced drift](images/random.png)
