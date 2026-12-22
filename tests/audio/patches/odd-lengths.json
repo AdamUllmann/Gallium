@@ -1,0 +1,149 @@
+{
+  "format": "gallium-project",
+  "version": 5,
+  "name": "Odd Lengths",
+  "root": {
+    "id": "main",
+    "name": "Odd Lengths",
+    "nodes": [
+      {
+        "id": "fives",
+        "type": "Oscillator",
+        "x": 25000,
+        "y": 25000,
+        "properties": {
+          "waveform": "square",
+          "freqmode": "bpm",
+          "notelength": 1.25,
+          "volume": 4.4668
+        }
+      },
+      {
+        "id": "sevens",
+        "type": "Oscillator",
+        "x": 25000,
+        "y": 25360,
+        "properties": {
+          "waveform": "square",
+          "freqmode": "bpm",
+          "notelength": 1.75,
+          "volume": 4.4668
+        }
+      },
+      {
+        "id": "low",
+        "type": "Oscillator",
+        "x": 25260,
+        "y": 25000,
+        "properties": {
+          "waveform": "sine",
+          "frequency": 220.0
+        }
+      },
+      {
+        "id": "high",
+        "type": "Oscillator",
+        "x": 25260,
+        "y": 25360,
+        "properties": {
+          "waveform": "sine",
+          "frequency": 330.0
+        }
+      },
+      {
+        "id": "fiveson",
+        "type": "Range",
+        "x": 25520,
+        "y": 25000,
+        "properties": {
+          "min": 0.0,
+          "max": 1.0
+        }
+      },
+      {
+        "id": "sevenson",
+        "type": "Range",
+        "x": 25520,
+        "y": 25360,
+        "properties": {
+          "min": 0.0,
+          "max": 1.0
+        }
+      },
+      {
+        "id": "a",
+        "type": "Math",
+        "x": 25780,
+        "y": 25000,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "b",
+        "type": "Math",
+        "x": 25780,
+        "y": 25360,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "echo",
+        "type": "Delay",
+        "x": 26040,
+        "y": 25360,
+        "properties": {
+          "timemode": "bpm",
+          "notelength": 2.25
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26300,
+        "y": 25120
+      }
+    ],
+    "connections": [
+      {
+        "from": "fives.Out",
+        "to": "fiveson.Input"
+      },
+      {
+        "from": "sevens.Out",
+        "to": "sevenson.Input"
+      },
+      {
+        "from": "low.Out",
+        "to": "a.A"
+      },
+      {
+        "from": "fiveson.Out",
+        "to": "a.B"
+      },
+      {
+        "from": "high.Out",
+        "to": "b.A"
+      },
+      {
+        "from": "sevenson.Out",
+        "to": "b.B"
+      },
+      {
+        "from": "b.Result",
+        "to": "echo.In"
+      },
+      {
+        "from": "a.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "echo.Out",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

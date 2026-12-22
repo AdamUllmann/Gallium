@@ -127,6 +127,45 @@ int findNearestStepIndex (const std::vector<Step>& steps, double targetLengthInQ
     return bestIndex;
 }
 
+bool isOwnLength (double lengthInQuarterNotes)
+{
+    double lengths[maxCandidates];
+    const int n = collectLengthsInQuarterNotes (true, true, true, lengths);
+    for (int i = 0; i < n; ++i)
+        if (std::abs (lengthInQuarterNotes / lengths[i] - 1.0) < 1.0e-4)
+            return false;
+    return lengthInQuarterNotes > 0.0;
+}
+
+juce::String lengthToText (double lengthInQuarterNotes)
+{
+    // The simplest fraction of a whole note that it is.
+    const double wholes = lengthInQuarterNotes / 4.0;
+    for (int denominator : { 1, 2, 4, 8, 16, 32, 64, 128, 3, 6, 12, 24, 48, 96 })
+    {
+        const double numerator = wholes * denominator;
+        if (numerator > 0.5 && std::abs (numerator - std::round (numerator)) < 1.0e-4 * numerator)
+            return juce::String (juce::roundToInt (numerator)) + (denominator > 1 ? "/" + juce::String (denominator) : juce::String());
+    }
+    return juce::String (lengthInQuarterNotes, 3) + "/4";
+}
+
+double lengthFromText (const juce::String& text)
+{
+    auto t = text.trim().toLowerCase();
+    double scale = 4.0; // a whole note, in quarter notes
+    if (t.endsWithChar ('t'))      { scale *= 2.0 / 3.0; t = t.dropLastCharacters (1).trimEnd(); }
+    else if (t.endsWithChar ('.')) { scale *= 1.5;       t = t.dropLastCharacters (1).trimEnd(); }
+
+    if (t.isEmpty() || ! t.containsOnly ("0123456789./ "))
+        return 0.0;
+
+    const double numerator = t.upToFirstOccurrenceOf ("/", false, false).getDoubleValue();
+    const double denominator = t.containsChar ('/') ? t.fromFirstOccurrenceOf ("/", false, false).getDoubleValue() : 1.0;
+    const double length = denominator > 0.0 ? scale * numerator / denominator : 0.0;
+    return length >= 1.0 / 32.0 && length <= 256.0 ? length : 0.0; // 1/128 note to 64 bars
+}
+
 double lengthInQuarterNotesFromFrequencyHz (double bpm, double frequencyHz) noexcept
 {
     if (bpm <= 0.0 || frequencyHz <= 0.0)

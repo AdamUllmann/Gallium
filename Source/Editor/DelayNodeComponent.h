@@ -80,6 +80,7 @@ private:
     // BPM mode -- rebuilt whenever which sync families are enabled
     // changes. Empty in ms/Samples mode (unused there).
     std::vector<gallium::TempoSync::Step> currentSteps;
+    double typedLength = 0.0; // a length just typed into the box, until the slider has taken it in
 };
 
 } // namespace gallium::editor

@@ -105,6 +105,27 @@ std::vector<Step> collectLabeledSteps (bool straight, bool triplet, bool dotted)
 int findNearestStepIndex (const std::vector<Step>& steps, double targetLengthInQuarterNotes) noexcept;
 
 /**
+    Lengths outside the three families, for rhythms that don't fit the bar
+    -- a 5/16 or 7/8 cycle against 4/4. They're typed into a BPM slider's
+    box (or set with "notelength" in the text view), and stay as they are
+    until the slider is moved.
+
+    isOwnLength(): whether a length is one of those: no straight, triplet
+    or dotted length matches it.
+
+    lengthToText(): its name, as a fraction of a whole note ("5/16").
+
+    lengthFromText(): the length someone typed -- any fraction of a whole
+    note, alone or with the steps' own " t" and "." ("5/16", "7/8", "1/8 t",
+    "3/4."), or a number of whole notes ("3"). 0 for anything else.
+
+    UI-thread only.
+*/
+bool isOwnLength (double lengthInQuarterNotes);
+juce::String lengthToText (double lengthInQuarterNotes);
+double lengthFromText (const juce::String& text);
+
+/**
     Quarter-note length equivalent to a frequency at a given tempo -- the
     inverse of the relationship collectDurationsInSeconds() uses
     internally (L = bpm / (60 * frequencyHz)). Returns 0 if bpm or
