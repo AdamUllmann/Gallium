@@ -122,20 +122,29 @@ void FilterNode::process (const BlockContext& ctx)
     // just what the on-node slider's own fixed range allows.
     const float nyquistSafeCeiling = (float) (ctx.sampleRate * 0.49);
 
+    // tan() is most of what a filter costs, and most filters' cutoffs sit
+    // still: it's only worked out again when the cutoff has moved.
+    float lastCutoff = -1.0f;
+    double g = 0.0;
+
     for (int i = 0; i < ctx.numSamples; ++i)
     {
         const float cutoff = juce::jlimit (minCutoffHz, nyquistSafeCeiling, cutoffHz[i]);
         const float q = juce::jlimit (minResonance, maxResonance, resonance[i]);
 
         // Vadim Zavalishin's TPT/"zero-delay feedback" state-variable
-        // filter. Coefficients are recomputed every sample so Cutoff and
+        // filter. Coefficients follow every sample so Cutoff and
         // Resonance can genuinely be modulated at audio rate without the
         // zipper noise or instability a naive coefficient update would
         // risk -- verified numerically before being written here, see
         // this class's own doc comment. One `g` shared by every active
         // stage this sample -- they're all at the same Cutoff, only
         // stage A's own Q (the user's Resonance) differs from the rest.
-        const double g = std::tan (juce::MathConstants<double>::pi * (double) cutoff / ctx.sampleRate);
+        if (! juce::exactlyEqual (cutoff, lastCutoff))
+        {
+            lastCutoff = cutoff;
+            g = std::tan (juce::MathConstants<double>::pi * (double) cutoff / ctx.sampleRate);
+        }
 
         double y = (double) in[i];
 

@@ -68,6 +68,7 @@ public:
         std::vector<std::shared_ptr<Node>> clones; // one per voice
         juce::String lastSettings;
         SamplerNode* sampler = nullptr; // the master, if it's a Sampler (its playheads show the voices')
+        int silentSamples = 0;          // how much of the master's outputs is already silent, with no voice playing
     };
 
     /** The node whose MIDI output decides the notes, or nullptr (then one voice plays all the time). */
@@ -117,6 +118,7 @@ private:
     juce::uint64 lastBlock = ~(juce::uint64) 0;
     juce::uint64 noteCounter = 0;
     int newestVoice = 0;
+    int voicesPlaying = 0;   // audio thread's own copy of activeVoices
 };
 
 /** Stands in for one member of a VoiceGroup in the RenderSequence. */

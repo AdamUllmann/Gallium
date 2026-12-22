@@ -417,6 +417,28 @@ its node, so a subclass can safely hold a `InputPort&`/`OutputPort&`
 reference (see `OscillatorNode::frequencyInput`) without worrying that a
 later `addOutput()` call in the same constructor invalidates it.
 
+### Doing less
+
+A patch is a lot of nodes that mostly hold still, run 32 samples at a time, so
+what a node costs when nothing is happening matters more than what it costs
+when something is. What keeps that down:
+
+- `InputPort::steady()`: a constant, a macro or a MIDI value fills its buffer
+  once and leaves it, until the value or the length changes.
+- `FilterNode` works out `tan()` again only when Cutoff has moved, `RangeNode`
+  its log curve only when an input has, and `MathNode` treats the exponents
+  2, 0.5 and -0.5 without `std::pow`. Math's add, subtract and multiply are
+  whole-buffer operations, with one pass over the bits to find anything that
+  isn't finite.
+- A voice group with no voice playing writes silence once and then does
+  nothing (`Member::silentSamples`). With voices playing, the first is copied
+  and the rest added, rather than all added to a cleared buffer.
+- Cable levels are measured only while a canvas is open
+  (`OutputPort::watchers`).
+
+None of it changes the sound: `run.py` finds no difference in any case, and
+`--cpu` is how to check that a change here is worth having.
+
 ## The node canvas
 
 `Editor/` splits the canvas into two components on purpose:

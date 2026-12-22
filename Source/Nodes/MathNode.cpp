@@ -1,6 +1,7 @@
 #include "MathNode.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace gallium
 {
@@ -14,6 +15,23 @@ namespace
     float sanitize (float x) noexcept
     {
         return std::isfinite (x) ? x : 0.0f;
+    }
+
+    // sanitize() for a whole buffer. A number that isn't finite has every
+    // exponent bit set, so one pass over the bits (which the compiler does
+    // many samples at a time) finds whether there's anything to put right.
+    void sanitize (float* x, int n) noexcept
+    {
+        juce::uint32 bad = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            juce::uint32 bits;
+            std::memcpy (&bits, x + i, sizeof (bits));
+            bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
+        }
+        if (bad != 0)
+            for (int i = 0; i < n; ++i)
+                x[i] = sanitize (x[i]);
     }
 
     // See MathNode.h: for a negative base, std::pow is only genuinely
@@ -31,6 +49,24 @@ namespace
         }
 
         return sanitize (std::pow (base, exponent));
+    }
+
+    // The exponents that turn up everywhere (squares, roots, one over a
+    // root) without std::pow, which costs many times more. The sign rules
+    // are safePower()'s.
+    bool isQuickExponent (float exponent) noexcept
+    {
+        return juce::exactlyEqual (exponent, 2.0f) || juce::exactlyEqual (std::abs (exponent), 0.5f);
+    }
+
+    float quickPower (float base, float exponent) noexcept
+    {
+        if (juce::exactlyEqual (exponent, 2.0f))
+            return sanitize (base * base);
+
+        const double size = std::abs ((double) base);
+        const double root = juce::exactlyEqual (exponent, 0.5f) ? std::sqrt (size) : 1.0 / std::sqrt (size);
+        return sanitize ((float) (base < 0.0f ? -root : root));
     }
 
     // Below this magnitude, treat the divisor as zero rather than let the
@@ -56,18 +92,18 @@ void MathNode::process (const BlockContext& ctx)
     switch (getOperation())
     {
         case Operation::add:
-            for (int i = 0; i < ctx.numSamples; ++i)
-                out[i] = sanitize (a[i] + b[i]);
+            juce::FloatVectorOperations::add (out, a, b, ctx.numSamples);
+            sanitize (out, ctx.numSamples);
             break;
 
         case Operation::subtract:
-            for (int i = 0; i < ctx.numSamples; ++i)
-                out[i] = sanitize (a[i] - b[i]);
+            juce::FloatVectorOperations::subtract (out, a, b, ctx.numSamples);
+            sanitize (out, ctx.numSamples);
             break;
 
         case Operation::multiply:
-            for (int i = 0; i < ctx.numSamples; ++i)
-                out[i] = sanitize (a[i] * b[i]);
+            juce::FloatVectorOperations::multiply (out, a, b, ctx.numSamples);
+            sanitize (out, ctx.numSamples);
             break;
 
         case Operation::divide:
@@ -82,7 +118,14 @@ void MathNode::process (const BlockContext& ctx)
 
         case Operation::power:
             for (int i = 0; i < ctx.numSamples; ++i)
-                out[i] = safePower (a[i], b[i]);
+            {
+                if (i > 0 && juce::exactlyEqual (a[i], a[i - 1]) && juce::exactlyEqual (b[i], b[i - 1]))
+                    out[i] = out[i - 1]; // nothing has moved
+                else if (isQuickExponent (b[i]))
+                    out[i] = quickPower (a[i], b[i]);
+                else
+                    out[i] = safePower (a[i], b[i]);
+            }
             break;
     }
 }

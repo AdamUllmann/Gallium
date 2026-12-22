@@ -7,6 +7,18 @@ namespace gallium
 void InputPort::prepare (int newMaxBlockSize)
 {
     scratch.setSize (1, newMaxBlockSize, false, false, true);
+    steadySamples = 0;
+}
+
+const float* InputPort::steady (float value, int n) noexcept
+{
+    if (n > steadySamples || ! juce::exactlyEqual (value, steadyValue))
+    {
+        juce::FloatVectorOperations::fill (scratch.getWritePointer (0), value, n);
+        steadyValue = value;
+        steadySamples = n;
+    }
+    return scratch.getReadPointer (0);
 }
 
 const float* InputPort::resolve (const BlockContext& ctx)
@@ -23,8 +35,7 @@ const float* InputPort::resolve (const BlockContext& ctx)
             }
             // Dangling/mid-rewire connection -- fall back to silence rather
             // than risk reading from an invalid index.
-            scratch.clear (0, ctx.numSamples);
-            return scratch.getReadPointer (0);
+            return steady (0.0f, ctx.numSamples);
         }
 
         case InputSourceMode::midi:
@@ -45,8 +56,7 @@ const float* InputPort::resolve (const BlockContext& ctx)
                 }
             }
 
-            juce::FloatVectorOperations::fill (scratch.getWritePointer (0), value, ctx.numSamples);
-            return scratch.getReadPointer (0);
+            return steady (value, ctx.numSamples);
         }
 
         case InputSourceMode::macro:
@@ -65,6 +75,7 @@ const float* InputPort::resolve (const BlockContext& ctx)
                 {
                     const float* t = macro->signal.getReadPointer (0);
                     float* out = scratch.getWritePointer (0);
+                    steadySamples = 0;
                     const float span = hi - lo;
                     for (int i = 0; i < ctx.numSamples; ++i)
                         out[i] = lo + t[i] * span;
@@ -81,16 +92,13 @@ const float* InputPort::resolve (const BlockContext& ctx)
             // this port's own macroRangeMin, matching the "silence/fallback
             // rather than a crash" contract every other mode here follows.
 
-            juce::FloatVectorOperations::fill (scratch.getWritePointer (0), value, ctx.numSamples);
-            return scratch.getReadPointer (0);
+            return steady (value, ctx.numSamples);
         }
 
         case InputSourceMode::constant:
         default:
         {
-            juce::FloatVectorOperations::fill (
-                scratch.getWritePointer (0), constantValue.load (std::memory_order_relaxed), ctx.numSamples);
-            return scratch.getReadPointer (0);
+            return steady (constantValue.load (std::memory_order_relaxed), ctx.numSamples);
         }
     }
 }

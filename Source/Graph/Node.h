@@ -107,7 +107,12 @@ struct InputPort
     const float* resolve (const BlockContext& ctx);
 
 private:
+    /** `value` held for n samples, in scratch: filled in only when it isn't already there. */
+    const float* steady (float value, int n) noexcept;
+
     juce::AudioBuffer<float> scratch; // backs constant/midi modes, and silence fallback
+    float steadyValue = 0.0f;         // what scratch holds steadily...
+    int steadySamples = 0;            // ...for how many samples (0: nothing steady)
 };
 
 /** What an output carries, so the editor's cables know whether to meter it
@@ -151,6 +156,10 @@ struct OutputPort
     // like a frequency in Hz). Written by GraphEngine alongside level.
     std::atomic<bool> carriesValue { false };
     std::atomic<juce::uint32> levelTimeMs { 0 };
+
+    // How many editor canvases are open to show any of this. With none,
+    // GraphEngine and VoiceGroup don't measure levels at all.
+    static inline std::atomic<int> watchers { 0 };
 
     void prepare (int maxBlockSize);
 };
