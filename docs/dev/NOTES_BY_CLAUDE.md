@@ -21,11 +21,9 @@ work remains around the edges — see [Roadmap](#roadmap).
 
 - A commit that resolves a GitHub issue ends with `Closes #N` (one line
   per issue), so GitHub closes the issue when the commit is pushed.
-- Until 0.1.1 is released, everything goes straight onto `main`.
-- From the start of 0.1.2: each feature or fix gets its own branch,
-  merged into a staging branch for the release, `rc-staging-0.1.2`, which
-  is merged into `main` when the release is ready. The same for every
-  release after it.
+- Each feature or fix gets its own branch, merged into a staging branch for
+  the release, such as `rc-staging-0.1.2`, which is merged into `main` when
+  the release is ready. CI runs on staging branches as it does on `main`.
 
 ## Building
 

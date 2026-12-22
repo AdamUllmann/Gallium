@@ -20,7 +20,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'rc-staging-*']
   pull_request:
   workflow_dispatch:
 
