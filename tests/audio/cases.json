@@ -214,6 +214,12 @@
       "seconds": 8
     },
     {
+      "name": "old-grand-piano",
+      "comment": "0.1.1's Concert Grand: its built-in sample \"Grand Piano\" is gone, and the name plays the new piano, laid out as the old one was",
+      "patch": "tests/audio/patches/old-grand-piano.json",
+      "notes": "chord-melody"
+    },
+    {
       "name": "suitcase-keys",
       "patch": "demos/Instruments/Suitcase Keys.json",
       "notes": "chord-melody"

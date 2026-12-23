@@ -40,7 +40,7 @@
     {
       "file": "Concert Grand.json",
       "category": "Instruments",
-      "description": "A grand piano from real recordings. Play softer and it gets darker."
+      "description": "A grand piano from real recordings, soft strikes and hard ones. Play harder and it gets brighter."
     },
     {
       "file": "Suitcase Keys.json",

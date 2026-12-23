@@ -30,7 +30,7 @@ namespace
     // 5: a "notelength" that isn't straight, triplet or dotted (5/16), which
     //    older versions' editors change to the nearest that is; a Sampler's
     //    "packsample"; "restrike" on a voice box or a Subgraph that plays
-    //    per note
+    //    per note; the built-in samples Grand Piano Loud and Soft
     constexpr int projectFormatVersion = 5;
 
     /** Whether a node uses anything from version 5 (and nothing newer exists yet). */
@@ -38,6 +38,7 @@ namespace
     {
         const auto p = node.getProperty ("properties", juce::var());
         return p.hasProperty ("packsample")
+            || p.getProperty ("sample", juce::var()).toString().startsWith ("Grand Piano ")
             || (bool) p.getProperty ("restrike", false)
             || (p.hasProperty ("notelength") && TempoSync::isOwnLength ((double) p.getProperty ("notelength", 1.0)));
     }

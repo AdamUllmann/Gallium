@@ -2168,6 +2168,28 @@ an unfamiliar system-dialog API wrong would block the whole thing --
 see `ConfirmationOverlay.h`'s own comment on why that reasoning already
 applied to the confirm/cancel case it was originally built for.
 
+## The piano
+
+Concert Grand's two samples (`Resources/Samples/SOURCES.md`) hold the same 22
+notes at the same places, so one Start and End fits both, and the patch fades
+between them with velocity. That only works because the two strikes of a key
+were tuned and lined up with each other first: two recordings of one string
+that disagree by a few cents, or by a fraction of a millisecond, cancel each
+other in the mix, by up to 6 dB on the top notes. Each note is 8% shorter than
+the one before, since high strings die sooner, which keeps the files to 2 MB
+each and makes finding a note a matter of one power.
+
+The whole voice is a Subgraph set to Once per note, with its own MIDI In, not a
+voice box with a Subgraph for the maths: a Subgraph inside a voice box runs
+once for all the voices, so each new note would move the notes still ringing to
+its own recording.
+
+The first piano, in 0.1.1, was from recordings under a licence that asks for a
+credit in every piece of music made with them. That's no good for an
+instrument, so it's gone, and only public domain recordings go in now. Its name
+still loads (`makeOldGrandPiano()` in `SampleLibrary.cpp`), with the new piano's
+notes at the old one's places, so that projects made with it keep playing.
+
 ## Packs
 
 A pack is a folder of patches in the packs folder, and a `.galliumpack` is

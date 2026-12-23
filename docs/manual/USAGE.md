@@ -296,7 +296,9 @@ last strike to die away by itself, as a piano does. Without it, the same voice
 starts again from wherever it is, which can click on short, percussive sounds.
 
 **Per-note subgraphs**: tick **Once per note** on a Subgraph node and pick how
-many voices. Give it a MIDI Graph Input inside, and wire your MIDI In to it.
+many voices. Give it a MIDI Graph Input inside, and wire your MIDI In to it. Or
+put a MIDI In inside it instead: the values it shows (Note, Velocity) are then
+each voice's own. Concert Grand's **Piano** works this way.
 
 Some patches to try:
 

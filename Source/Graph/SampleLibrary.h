@@ -11,14 +11,18 @@ namespace gallium::samples
     The samples built into Gallium: the .ogg files in the repo's
     Resources/Samples folder, compiled into the plugin (the GalliumSamples
     binary data), named by their file name without the extension
-    ("Grand Piano"). Resources/Samples/CREDITS.md says where each one
-    comes from and under which licence.
+    ("Tape Flute"). Resources/Samples/SOURCES.md says where each one comes
+    from: only the public domain, or made for Gallium.
 
     A Sampler refers to one by name (SamplerNode::loadBuiltIn(), "sample"
     in a patch), so the audio isn't copied into every project that uses
     it. That makes the names a promise: a built-in sample, once released,
     is never changed or removed, or projects that use it would change or
     fall silent. An improved recording gets a new name.
+
+    Broken once, in 0.1.2: "Grand Piano" was a recording that asked for a
+    credit in everyone's music. The name still works, isn't in names(), and
+    plays the same notes from the piano that replaced it.
 */
 
 /** Every built-in sample's name, sorted. */
