@@ -1,4 +1,5 @@
 #include "GraphEngine.h"
+#include "RecentEdits.h"
 
 #include <algorithm>
 
@@ -259,6 +260,11 @@ void GraphEngine::reset()
 void GraphEngine::timerCallback()
 {
     freeRetired();
+
+    // Settings edited since: at once after an edit, else once a second.
+    if (! RecentEdits::any() && ++quietTicks < timerHz)
+        return;
+    quietTicks = 0;
 
     if (owned != nullptr)
         for (auto& g : owned->voiceGroups)

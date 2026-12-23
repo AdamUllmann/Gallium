@@ -140,6 +140,7 @@ set(GALLIUM_SOURCES
         Graph/PatchLibrary.h
         Graph/UndoHistory.h
         Graph/Project.h
+        Graph/RecentEdits.h
         Graph/RenderSequence.h
         Graph/SampleLibrary.cpp
         Graph/SampleLibrary.h

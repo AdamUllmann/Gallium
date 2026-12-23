@@ -45,7 +45,7 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
         return gallium::editor::OutputMeter::Reading { processor.takeOutputPeak (0), processor.takeOutputPeak (1), processor.getCpuLoad() };
     };
 
-    startTimerHz (5);
+    startTimerHz (undoLooksPerSecond);
 
     scaled.addChildComponent (unopenedNotice);
     showUnopenedNotice();
@@ -188,8 +188,17 @@ void GalliumAudioProcessorEditor::applyInterfaceScale()
 
 // -- Undo ---------------------------------------------------------------------------
 
+void GalliumAudioProcessorEditor::ClickWatcher::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails&)
+{
+    // Over a slider it turns it; anywhere else it zooms, pans or scrolls.
+    if (dynamic_cast<juce::Slider*> (e.originalComponent) != nullptr)
+        gallium::RecentEdits::note();
+}
+
 void GalliumAudioProcessorEditor::ClickWatcher::mouseDown (const juce::MouseEvent& e)
 {
+    gallium::RecentEdits::note();
+
     // Only this window's clicks -- other Gallium instances share the desktop.
     if (e.eventComponent == &editor || editor.isParentOf (e.eventComponent))
         editor.clickedSinceLastLook = true;
@@ -206,6 +215,13 @@ void GalliumAudioProcessorEditor::timerCallback()
     // Mid-drag: wait, so the whole gesture is one step.
     if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
         return;
+
+    if (dynamic_cast<juce::TextEditor*> (juce::Component::getCurrentlyFocusedComponent()) != nullptr)
+        gallium::RecentEdits::note(); // typing a value: it changes as the box closes
+
+    if (! gallium::RecentEdits::any() && ++quietTicks < undoLooksPerSecond)
+        return;
+    quietTicks = 0;
 
     observeForUndo (false);
     backUpIfDue (false);

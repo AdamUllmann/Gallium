@@ -356,8 +356,20 @@ void SubgraphNodeComponent::paint (juce::Graphics& g)
 {
     NodeComponent::paint (g);
 
-    g.setFont (juce::Font (11.5f, juce::Font::italic));
     const auto& colours = gallium::skin::get().colours;
+    if (isOverview())
+    {
+        for (int i = 0; i < (int) knobs.size(); ++i)
+        {
+            const auto& in = *subgraph.inputs[(size_t) (subgraph.getNumSignalInputs() + i)];
+            const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
+            drawOverviewPort (g, macroDotBounds (i), macro != nullptr ? macro->colour : colours.portIn,
+                              in.mode.load() != gallium::InputSourceMode::constant);
+        }
+        return;
+    }
+
+    g.setFont (juce::Font (11.5f, juce::Font::italic));
     g.setColour (colours.textDim);
     g.drawText (lastStatus, juce::Rectangle<int> (10, extraTop, getWidth() - 20, statusRowHeight),
                 juce::Justification::centredLeft);

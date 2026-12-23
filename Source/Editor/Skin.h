@@ -227,7 +227,7 @@ void drawPortDot (juce::Graphics&, juce::Rectangle<float> bounds, juce::Colour c
 void drawMidiSocket (juce::Graphics&, juce::Rectangle<float> bounds, juce::Colour colour, bool filled);
 
 /** A soft drop shadow under a rounded rectangle (nothing if the skin's shadow is 0). */
-void drawShadow (juce::Graphics&, juce::Rectangle<float> area, float cornerRadius, float spread = 14.0f, float strength = 1.0f);
+void drawShadow (juce::Graphics&, juce::Rectangle<float> area, float cornerRadius, float spread = 14.0f, float strength = 1.0f, int steps = 5);
 
 /** The background and outline of a segmented selector, and its selected segment. */
 void drawToggleTrack (juce::Graphics&, juce::Rectangle<float> bounds);

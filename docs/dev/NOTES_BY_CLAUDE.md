@@ -690,6 +690,21 @@ stereo Audio Out's Left and Right to two unrelated sources, which is
 perfectly valid, or from leaving inputs unconnected, which just falls
 back to their constant/MIDI value as designed).
 
+### Zoomed far out
+
+Below 45% (`overviewBelow`) nodes draw as named blocks, and everything that
+would be smaller than a pixel is left out, because a big patch has hundreds of
+each: node shadows, a cable's outline, glow and moving dots, port details, and
+the controls inside a node. Displays inside a hidden node skip their timers
+(`NodeComponent::isHiddenInOverview()`): their repaints used to redraw the
+whole canvas 25 times a second. The grid doubles its spacing instead of getting
+denser, and a node's name is laid out once and drawn scaled.
+
+Nothing announces an edit (knobs write straight to the nodes), so undo and the
+voices' copies of settings find out by comparing the whole patch. They do that
+several times a second only just after a click, a drag or typing, and once a
+second otherwise: see `Graph/RecentEdits.h`.
+
 ## Macros
 
 A macro is one knob that can drive any number of parameters across the

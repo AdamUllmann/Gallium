@@ -23,6 +23,9 @@ release workflow puts that version's section on the release page.
 
 **Fixed**
 
+- Zooming far out on a big patch made the canvas lag, even with simplified
+  nodes. It redrew all the time; now it redraws only what changes, about ten
+  times faster. The editor also works far less while you aren't touching it.
 - Clicks when a note is repeated while it still sounds, or when more notes
   play than there are voices. For a voice box in a patch you've already made,
   tick "A repeated note gets a new voice" in the box's menu.

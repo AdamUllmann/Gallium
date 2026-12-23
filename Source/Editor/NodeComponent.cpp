@@ -124,9 +124,8 @@ void NodeComponent::setOverview (bool shouldBeOverview, float zoom)
         for (auto* child : getChildren())
             child->setAlpha (overview ? 0.0f : 1.0f);
         setInterceptsMouseClicks (true, ! overview);
+        repaint(); // a change of zoom alone redraws the whole canvas anyway
     }
-
-    repaint();
 }
 
 bool NodeComponent::isHiddenInOverview (const juce::Component& c)
@@ -150,41 +149,95 @@ void NodeComponent::paintOverview (juce::Graphics& g)
     g.setColour (selected ? c.selection : category.withMultipliedAlpha (0.8f));
     g.drawRoundedRectangle (bounds.reduced (1.5f * px), corner, (selected ? 3.0f : 2.0f) * px);
 
-    // The name, 15 px tall on screen, or smaller so its longest word fits;
-    // left out when that would be too small to read anyway.
-    const auto text = bounds.reduced (6.0f * px);
-    const auto name = getTitleText();
-    juce::Font font (juce::FontOptions (15.0f * px, juce::Font::bold));
-    float widest = 0.0f;
-    for (const auto& word : juce::StringArray::fromTokens (name, " ", ""))
-        widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidth (font, word));
-    if (widest > text.getWidth())
-        font.setHeight (font.getHeight() * text.getWidth() / widest);
-
-    if (font.getHeight() >= 7.0f * px)
-    {
-        g.setColour (c.nodeTitleText);
-        g.setFont (font);
-        g.drawFittedText (name, text.toNearestInt(), juce::Justification::centred, 3, 0.85f);
-    }
+    g.setColour (c.nodeTitleText);
+    drawOverviewTitle (g, bounds.reduced (4.0f * px, 1.5f * px));
 
     // The ports, unlabelled, so cables still meet something.
     for (int i = 0; i < getVisibleInputCount(); ++i)
     {
         const auto& in = *node.inputs[(size_t) i];
-        if (in.acceptsMidi)
-            gallium::skin::drawMidiSocket (g, portDotBounds (true, i), c.portMidi, in.mode.load() == gallium::InputSourceMode::connection);
-        else
-            gallium::skin::drawPortDot (g, portDotBounds (true, i), c.portIn, in.mode.load() != gallium::InputSourceMode::constant);
+        const auto mode = in.mode.load();
+        drawOverviewPort (g, portDotBounds (true, i), in.acceptsMidi ? c.portMidi : c.portIn,
+                          in.acceptsMidi ? mode == gallium::InputSourceMode::connection : mode != gallium::InputSourceMode::constant,
+                          in.acceptsMidi);
     }
     for (int i = 0; i < getVisibleOutputCount(); ++i)
     {
         const bool isMidi = node.outputs[(size_t) i]->kind.load() == gallium::SignalKind::midi;
-        if (isMidi)
-            gallium::skin::drawMidiSocket (g, portDotBounds (false, i), c.portMidi, true);
-        else
-            gallium::skin::drawPortDot (g, portDotBounds (false, i), c.portOut, true);
+        drawOverviewPort (g, portDotBounds (false, i), isMidi ? c.portMidi : c.portOut, true, isMidi);
     }
+}
+
+void NodeComponent::drawOverviewTitle (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    if (const auto title = getTitleText(); overviewTitle.empty() || title != overviewTitleText)
+    {
+        overviewTitleText = title;
+        overviewTitle.clear();
+        const juce::Font font (juce::FontOptions (overviewTextSize, juce::Font::bold));
+        for (const auto& text : juce::StringArray::fromTokens (title, " ", ""))
+        {
+            TitleWord word;
+            word.glyphs.addLineOfText (font, text, 0.0f, 0.0f);
+            word.width = juce::GlyphArrangement::getStringWidth (font, text);
+            overviewTitle.push_back (std::move (word));
+        }
+    }
+
+    // 15 px tall on screen, or smaller so the longest word fits and the
+    // lines do; left out when that would be too small to read anyway.
+    const float px = 1.0f / overviewZoom;
+    const float space = overviewTextSize * 0.28f, lineHeight = overviewTextSize * 1.15f;
+    float widest = 1.0f;
+    for (const auto& word : overviewTitle)
+        widest = juce::jmax (widest, word.width);
+    float scale = juce::jmin (15.0f * px / overviewTextSize, area.getWidth() / widest);
+
+    std::vector<float> lineWidths;
+    std::vector<size_t> lineOf (overviewTitle.size());
+    for (; scale * overviewTextSize >= 7.0f * px; scale *= 0.88f)
+    {
+        lineWidths.clear();
+        for (size_t i = 0; i < overviewTitle.size(); ++i)
+        {
+            const float width = overviewTitle[i].width;
+            if (! lineWidths.empty() && (lineWidths.back() + space + width) * scale <= area.getWidth())
+                lineWidths.back() += space + width;
+            else
+                lineWidths.push_back (width);
+            lineOf[i] = lineWidths.size() - 1;
+        }
+        if ((float) lineWidths.size() * lineHeight * scale <= area.getHeight())
+            break;
+    }
+    if (scale * overviewTextSize < 7.0f * px)
+        return;
+
+    const float top = area.getCentreY() - (float) lineWidths.size() * lineHeight * scale * 0.5f;
+    float x = 0.0f;
+    for (size_t i = 0; i < overviewTitle.size(); ++i)
+    {
+        if (i == 0 || lineOf[i] != lineOf[i - 1])
+            x = area.getCentreX() - lineWidths[lineOf[i]] * scale * 0.5f;
+        const float baseline = top + ((float) lineOf[i] * lineHeight + overviewTextSize * 0.88f) * scale;
+        overviewTitle[i].glyphs.draw (g, juce::AffineTransform::scale (scale).translated (x, baseline));
+        x += (overviewTitle[i].width + space) * scale;
+    }
+}
+
+void NodeComponent::drawOverviewPort (juce::Graphics& g, juce::Rectangle<float> dot, juce::Colour colour, bool driven, bool midi) const
+{
+    if (dot.getWidth() * overviewZoom >= 3.0f)
+    {
+        if (midi)
+            gallium::skin::drawMidiSocket (g, dot, colour, driven);
+        else
+            gallium::skin::drawPortDot (g, dot, colour, driven);
+        return;
+    }
+
+    g.setColour (driven ? colour : colour.withMultipliedAlpha (0.5f));
+    g.fillRect (dot.reduced (dot.getWidth() * 0.1f));
 }
 
 void NodeComponent::paint (juce::Graphics& g)

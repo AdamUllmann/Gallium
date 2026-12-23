@@ -464,7 +464,7 @@ void drawMidiSocket (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Col
     }
 }
 
-void drawShadow (juce::Graphics& g, juce::Rectangle<float> area, float cornerRadius, float spread, float strength)
+void drawShadow (juce::Graphics& g, juce::Rectangle<float> area, float cornerRadius, float spread, float strength, int steps)
 {
     const auto& s = get();
     const float alpha = s.shape.shadow * strength;
@@ -473,12 +473,13 @@ void drawShadow (juce::Graphics& g, juce::Rectangle<float> area, float cornerRad
 
     // A few concentric rounded rectangles at falling opacity: cheap enough
     // to draw under every node on every repaint, soft enough to read as depth.
-    constexpr int steps = 6;
+    // Fewer of them make the same darkness: each is that much stronger.
+    const float each = alpha * 0.35f * 5.0f / (float) steps;
     for (int i = steps; i >= 1; --i)
     {
-        const float t = (float) i / (float) steps;
+        const float t = (float) i / (float) (steps + 1);
         const auto r = area.expanded (spread * t * 0.6f).translated (0.0f, spread * 0.25f);
-        g.setColour (s.colours.shadow.withMultipliedAlpha (alpha * (1.0f - t) * 0.35f));
+        g.setColour (s.colours.shadow.withMultipliedAlpha (each * (1.0f - t)));
         g.fillRoundedRectangle (r, cornerRadius + spread * t * 0.6f);
     }
 }

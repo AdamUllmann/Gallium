@@ -34,7 +34,7 @@ namespace gallium
 class GraphEngine : private juce::Timer
 {
 public:
-    GraphEngine() { startTimerHz (10); }
+    GraphEngine() { startTimerHz (timerHz); }
     ~GraphEngine() override { stopTimer(); }
 
     void prepare (double newSampleRate, int newMaxBlockSize);
@@ -72,6 +72,9 @@ private:
     RenderSequence* acquireForAudio() noexcept;            // audio thread: live sequence, marked in use
     void releaseFromAudio() noexcept { inUse.store (nullptr); }
     void freeRetired();                                    // message thread
+
+    static constexpr int timerHz = 10;
+    int quietTicks = 0;                                    // since the voices' settings were last compared: see timerCallback()
 
     MidiState midiState;
     juce::uint64 blockCounter = 0;

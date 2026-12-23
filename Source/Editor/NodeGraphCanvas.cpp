@@ -431,7 +431,7 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
         const float corner = gallium::skin::get().shape.nodeCorner;
         for (auto& c : nodeComponents)
             if (c->isVisible() && clip.intersects (c->getBounds().toFloat()))
-                gallium::skin::drawShadow (g, c->getBounds().toFloat(), corner);
+                gallium::skin::drawShadow (g, c->getBounds().toFloat(), corner, 14.0f, 1.0f, viewZoom < 0.75f ? 3 : 5);
     }
 
     // Every existing connection that crosses the area being repainted, lit
@@ -879,6 +879,15 @@ void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juc
     if (activity >= 0.0f)
         colour = colour.withMultipliedAlpha (shape.cableIdle).interpolatedWith (meter, lit);
 
+    // Zoomed out, a cable is a fraction of a pixel wide: one plain line, at
+    // least most of a pixel, is all that shows (and a big patch has hundreds).
+    if (viewZoom < overviewBelow)
+    {
+        g.setColour (colour);
+        g.strokePath (path, juce::PathStrokeType (juce::jmax (width + lit * 0.5f, 0.7f / viewZoom)));
+        return;
+    }
+
     // A dark outline so a cable reads over nodes and other cables, a soft
     // glow, then the cable.
     if (shape.cableOutline > 0.0f)
@@ -898,7 +907,7 @@ void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juc
     g.strokePath (path, stroke (width + lit * 0.5f));
 
     // Dots travelling from the output to the input while a signal flows.
-    if (lit > 0.02f && gallium::settings::get().cableActivity == gallium::settings::CableActivity::flow && viewZoom >= overviewBelow)
+    if (lit > 0.02f && gallium::settings::get().cableActivity == gallium::settings::CableActivity::flow)
     {
         const float length = path.getLength();
         const float r = width * 0.5f + 1.2f;
