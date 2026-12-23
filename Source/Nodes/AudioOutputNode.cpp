@@ -22,8 +22,8 @@ namespace
 
 AudioOutputNode::AudioOutputNode (juce::String nodeId)
     : Node (std::move (nodeId), "Audio Out"),
-      leftInput (addInput ("Left")),
-      rightInput (addInput ("Right"))
+      leftInput (addSignalInput ("Left")),
+      rightInput (addSignalInput ("Right"))
 {
 }
 

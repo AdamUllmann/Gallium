@@ -7,7 +7,7 @@ namespace gallium
 
 FeedbackNode::FeedbackNode (juce::String nodeId)
     : Node (std::move (nodeId), "Feedback"),
-      audioInput (addInput ("In")),
+      audioInput (addSignalInput ("In")),
       timeInput (addInput ("Time")),
       feedbackInput (addInput ("Feedback")),
       audioOutput (addOutput ("Out"))

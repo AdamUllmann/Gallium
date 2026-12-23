@@ -1,6 +1,9 @@
 #include "NodeComponent.h"
-#include "MenuPlacement.h"
+#include "MacroLinkableSlider.h"
+#include "../Nodes/AudioOutputNode.h"
 #include "Skin.h"
+
+#include <utility>
 
 namespace gallium::editor
 {
@@ -340,6 +343,9 @@ void NodeComponent::paint (juce::Graphics& g)
         auto& in = *node.inputs[(size_t) i];
         const auto dot = portDotBounds (true, i);
         const float alpha = fits (in.acceptsMidi) ? 1.0f : 0.25f;
+        const auto* armedMacro = armedMacroFor (i);
+        if (armedMacro != nullptr)
+            drawMacroTarget (g, dot, *armedMacro);
 
         if (in.acceptsMidi)
         {
@@ -353,7 +359,7 @@ void NodeComponent::paint (juce::Graphics& g)
             const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
             gallium::skin::drawPortDot (g, dot, (macro != nullptr ? macro->colour : c.portIn).withMultipliedAlpha (alpha),
                                         in.mode.load() != gallium::InputSourceMode::constant);
-            g.setColour (c.textSecondary.withMultipliedAlpha (alpha));
+            g.setColour ((armedMacro != nullptr ? armedMacro->colour : c.textSecondary).withMultipliedAlpha (alpha));
         }
         g.drawText (in.name, portLabelBounds (true, i), juce::Justification::centredLeft);
     }
@@ -434,6 +440,62 @@ int NodeComponent::getInputPortIndexAt (juce::Point<float> localPos) const
     return -1;
 }
 
+int NodeComponent::getInputAt (juce::Point<float> localPos) const
+{
+    if (const int socket = getInputPortIndexAt (localPos); socket >= 0)
+        return socket;
+
+    // Beside each socket, in its row (after a swatch, for a Subgraph's
+    // knobs). Zoomed far out, the names aren't there.
+    for (int i = 0; i < juce::jmin (getConnectableInputCount(), (int) node.inputs.size()) && ! overview; ++i)
+    {
+        const auto socket = getInputPortCenter (i);
+        const float nameWidth = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (12.5f)), node.inputs[(size_t) i]->name);
+        if (juce::Rectangle<float> (socket.x, socket.y - rowHeight * 0.5f, nameWidth + 20.0f, rowHeight).contains (localPos))
+            return i;
+    }
+    return -1;
+}
+
+MacroLinkableSlider* NodeComponent::sliderFor (int inputIndex) const
+{
+    for (auto* child : getChildren())
+        if (auto* slider = dynamic_cast<MacroLinkableSlider*> (child); slider != nullptr && slider->controls (*node.inputs[(size_t) inputIndex]))
+            return slider;
+    return nullptr;
+}
+
+bool NodeComponent::canTakeMacro (int inputIndex) const
+{
+    if (! macrolinks::canLink (*node.inputs[(size_t) inputIndex]) || dynamic_cast<const gallium::AudioOutputNode*> (&node) != nullptr) // a still value in a speaker is only a thump
+        return false;
+    const auto* slider = sliderFor (inputIndex);
+    return slider == nullptr || slider->canTakeMacro();
+}
+
+macrolinks::Target NodeComponent::getMacroTarget (int inputIndex)
+{
+    const auto socket = juce::Rectangle<float> (portDotSize, portDotSize).withCentre (getInputPortCenter (inputIndex)).toNearestInt();
+    if (auto* slider = sliderFor (inputIndex))
+        return slider->getMacroTarget (*this, socket);
+    auto& port = *node.inputs[(size_t) inputIndex];
+    return { *this, socket, port, macrolinks::rangeAround (port) };
+}
+
+const gallium::Macro* NodeComponent::armedMacroFor (int inputIndex) const
+{
+    const auto* macro = linkController != nullptr && ! overview ? linkController->getArmedMacro() : nullptr;
+    return macro != nullptr && canTakeMacro (inputIndex) ? macro : nullptr;
+}
+
+void NodeComponent::drawMacroTarget (juce::Graphics& g, juce::Rectangle<float> dot, const gallium::Macro& macro)
+{
+    g.setColour (macro.colour.withMultipliedAlpha (0.35f));
+    g.fillEllipse (dot.expanded (2.75f));
+    g.setColour (macro.colour);
+    g.drawEllipse (dot.expanded (2.75f), 1.5f);
+}
+
 void NodeComponent::setDragKind (DragKind kind)
 {
     if (kind == dragKind)
@@ -482,8 +544,18 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
-        if (inIdx >= 0)
-            showPortContextMenu (inIdx);
+        if (outIdx < 0)
+            showPortContextMenu (getInputAt (e.position));
+        return;
+    }
+
+    // A lit Link button: the click puts this input under that macro.
+    if (const int input = outIdx < 0 ? getInputAt (e.position) : -1; input >= 0 && armedMacroFor (input) != nullptr)
+    {
+        justLinkedInput = input;
+        macrolinks::link (*node.inputs[(size_t) input], *linkController->getArmedMacro(), getMacroTarget (input).range);
+        linkController->setArmedMacro (nullptr);
+        repaint();
         return;
     }
 
@@ -524,37 +596,15 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
 
 void NodeComponent::showPortContextMenu (int inputPortIndex)
 {
-    if (! juce::isPositiveAndBelow (inputPortIndex, (int) node.inputs.size()))
-        return;
-
-    auto& port = *node.inputs[(size_t) inputPortIndex];
-    if (port.mode.load() != gallium::InputSourceMode::macro)
-        return; // nothing to offer for a plain/connected/MIDI input right now
-
-    juce::PopupMenu menu;
-    menu.addItem (1, "Unassign from macro");
-
-    // SafePointer guards against this NodeComponent being destroyed (node
-    // deleted, graph refreshed) while the async menu is still open -- see
-    // NodeGraphEditor::showAddNodeMenu for the same pattern.
-    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
-        [safeThis = juce::Component::SafePointer<NodeComponent> (this), inputPortIndex] (int result)
-        {
-            if (safeThis == nullptr || result != 1)
-                return;
-
-            if (! juce::isPositiveAndBelow (inputPortIndex, (int) safeThis->node.inputs.size()))
-                return;
-
-            auto& p = *safeThis->node.inputs[(size_t) inputPortIndex];
-            p.macroSource = nullptr;
-            p.mode = gallium::InputSourceMode::constant;
-            safeThis->repaint();
-        });
+    if (linkController != nullptr && juce::isPositiveAndBelow (inputPortIndex, (int) node.inputs.size()) && canTakeMacro (inputPortIndex))
+        macrolinks::showMenu (getMacroTarget (inputPortIndex), *linkController);
 }
 
 void NodeComponent::mouseDrag (const juce::MouseEvent& e)
 {
+    if (justLinkedInput >= 0)
+        return;
+
     if (isDraggingPort)
     {
         if (listener != nullptr)
@@ -591,7 +641,12 @@ void NodeComponent::mouseDrag (const juce::MouseEvent& e)
 
 void NodeComponent::mouseUp (const juce::MouseEvent& e)
 {
-    juce::ignoreUnused (e);
+    if (const int input = std::exchange (justLinkedInput, -1); input >= 0)
+    {
+        if (const auto target = getMacroTarget (input); target.opensRangeBox)
+            macrolinks::showRangeBox (target);
+        return;
+    }
 
     if (isDraggingPort)
     {

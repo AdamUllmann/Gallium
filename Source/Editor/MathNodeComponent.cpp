@@ -3,8 +3,8 @@
 namespace gallium::editor
 {
 
-MathNodeComponent::MathNodeComponent (gallium::MathNode& mathNode)
-    : NodeComponent (mathNode), math (mathNode), numberA (mathNode.inputA), numberB (mathNode.inputB)
+MathNodeComponent::MathNodeComponent (gallium::MathNode& mathNode, MacroLinkController& linkController)
+    : NodeComponent (mathNode), math (mathNode), numberA (mathNode.inputA, linkController), numberB (mathNode.inputB, linkController)
 {
     opBox.addItem ("Add", 1);
     opBox.addItem ("Subtract", 2);

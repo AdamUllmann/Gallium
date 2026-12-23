@@ -609,18 +609,14 @@ void NodeGraph::removeMacro (const juce::String& macroId)
     if (target == nullptr)
         return;
 
-    // Revert every port currently attached to this macro back to a plain
-    // constant *before* the macro itself is destroyed below -- see this
-    // method's own header comment for why a linear scan here, rather than
-    // Macro tracking its own reverse list of attachments, is the simpler
-    // and equally correct choice.
+    // Every port attached to this macro lets go of it *before* it's
+    // destroyed below -- see this method's own header comment for why a
+    // linear scan here, rather than Macro tracking its own reverse list of
+    // attachments, is the simpler and equally correct choice.
     for (auto& n : nodes)
         for (auto& in : n->inputs)
-            if (in->mode.load() == InputSourceMode::macro && in->macroSource.load() == target)
-            {
-                in->macroSource = nullptr;
-                in->mode = InputSourceMode::constant;
-            }
+            if (in->macroSource.load() == target)
+                in->releaseMacro();
 
     macros.erase (
         std::remove_if (macros.begin(), macros.end(),

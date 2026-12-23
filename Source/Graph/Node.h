@@ -69,6 +69,10 @@ struct InputPort
     // constant, a macro or an ordinary signal. Fixed once the port exists.
     bool acceptsMidi = false;
 
+    // An input for a signal, with no number of its own to set: an Audio In, a
+    // Gate (see Node::addSignalInput()). Fixed once the port exists.
+    bool signalOnly = false;
+
     /** For a MIDI socket: the notes it's wired to (the MIDI In's own
         filtered MidiState), or nullptr when nothing is connected -- in
         which case the node doesn't respond to MIDI at all. Audio thread. */
@@ -101,6 +105,12 @@ struct InputPort
     std::atomic<Macro*> macroSource { nullptr };
     std::atomic<float> macroRangeMin { 0.0f };
     std::atomic<float> macroRangeMax { 1.0f };
+
+    /** Takes the input off its macro. It keeps the number the macro gives it
+        now, so nothing jumps -- unless it's signalOnly, where nobody would
+        see that number or could change it: that's as it was, unwired. Does
+        nothing if no macro drives it. */
+    void releaseMacro() noexcept;
 
     void prepare (int maxBlockSize);
 
@@ -291,6 +301,9 @@ public:
 
 protected:
     InputPort& addInput (const juce::String& portName);
+
+    /** Adds an input that's only for a signal: see InputPort::signalOnly. */
+    InputPort& addSignalInput (const juce::String& portName);
 
     /** Adds a MIDI socket: an input that only a MIDI output can connect
         to, read with InputPort::midiSource(). Nodes put it first. */

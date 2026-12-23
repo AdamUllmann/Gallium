@@ -15,11 +15,13 @@ namespace gallium::editor
     mouseExit fires on moving onto one of its sliders, so that alone isn't
     "the pointer left". Whether it did is judged from the pointer's
     position, since during a mouseExit the component being left still
-    counts as under the mouse.
+    counts as under the mouse. And while a menu or a box opened from the
+    area is up, no mouseExit comes at all, so a timer looks as well.
 
     Declare it after both components it refers to, so it's destroyed first.
 */
-class HoverReveal : private juce::MouseListener
+class HoverReveal : private juce::MouseListener,
+                    private juce::Timer
 {
 public:
     HoverReveal (juce::Component& areaToWatch, juce::Component& controlToReveal, std::function<bool()> alsoShowWhen = {})
@@ -40,7 +42,22 @@ private:
 
     void track (const juce::MouseEvent& e)
     {
-        hovered = area.getLocalBounds().contains (e.getEventRelativeTo (&area).getPosition());
+        setHovered (area.getLocalBounds().contains (e.getEventRelativeTo (&area).getPosition()));
+    }
+
+    void timerCallback() override
+    {
+        if (! area.isMouseOverOrDragging (true))
+            setHovered (false);
+    }
+
+    void setHovered (bool isHovered)
+    {
+        hovered = isHovered;
+        if (hovered)
+            startTimerHz (4);
+        else
+            stopTimer();
         update();
     }
 

@@ -543,10 +543,7 @@ private:
                     }
                     else if (result == 2)
                     {
-                        auto& p = safeThis->port();
-                        p.constantValue = (float) safeThis->getValue();
-                        p.macroSource = nullptr;
-                        p.mode = gallium::InputSourceMode::constant;
+                        safeThis->port().releaseMacro();
                         safeThis->update();
                         if (board.onValueChanged)
                             board.onValueChanged();

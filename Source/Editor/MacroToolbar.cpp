@@ -59,7 +59,7 @@ MacroWidget::MacroWidget (gallium::Macro& macroToShow, MacroToolbar& ownerToolba
     addAndMakeVisible (valueSlider);
 
     linkButton.setClickingTogglesState (true);
-    linkButton.setTooltip ("Click, then click a parameter's input port to attach it to this macro");
+    linkButton.setTooltip ("Click, then click what this macro should turn: any input, slider or number on a node");
     linkButton.onClick = [this] { owner.requestLink (macro, linkButton.getToggleState()); };
     addAndMakeVisible (linkButton);
 
@@ -292,7 +292,7 @@ void MacroToolbar::showColourPicker (gallium::Macro& macro, MacroWidget& widget)
         });
 }
 
-void MacroToolbar::addMacro()
+gallium::Macro* MacroToolbar::addMacro()
 {
     // Shouldn't normally fire -- rebuildWidgets() disables addButton once
     // the pool is full -- but checked here too rather than trusting the
@@ -300,7 +300,7 @@ void MacroToolbar::addMacro()
     // habit as checking a precondition inside the function it protects,
     // not just at its one current call site.
     if (isFull())
-        return;
+        return nullptr;
 
     auto macro = std::make_shared<gallium::Macro>();
     macro->id = graph.generateUniqueMacroId();
@@ -318,6 +318,7 @@ void MacroToolbar::addMacro()
 
     if (onMacrosChanged)
         onMacrosChanged();
+    return macro.get();
 }
 
 void MacroToolbar::rebuildWidgets()

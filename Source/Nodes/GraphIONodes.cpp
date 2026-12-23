@@ -42,7 +42,7 @@ void GraphInputNode::process (const BlockContext& ctx)
 
 GraphOutputNode::GraphOutputNode (juce::String nodeId)
     : Node (std::move (nodeId), "Graph Output"),
-      input (addInput ("In"))
+      input (addSignalInput ("In"))
 {
 }
 

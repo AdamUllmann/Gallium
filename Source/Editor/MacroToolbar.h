@@ -123,6 +123,9 @@ public:
     /** Fired when a widget's delete ("x") button is clicked, before anything is actually removed -- GraphEditorPanel shows its own ConfirmationOverlay and calls deleteMacroConfirmed() only if the user confirms. */
     std::function<void (const juce::String& macroId, const juce::String& macroName)> onRequestDeleteConfirmation;
 
+    /** Adds a macro, or returns nullptr if there's no room for one. */
+    gallium::Macro* addMacro();
+
     /** Actually removes the macro (via NodeGraph::removeMacro(), which also reverts every port it was attached to) -- called by GraphEditorPanel once the user has confirmed. */
     void deleteMacroConfirmed (const juce::String& macroId);
 
@@ -143,7 +146,6 @@ private:
         above already use for "actual graph-mutating logic". */
     void setMacroValue (gallium::Macro& macro, float newValue);
 
-    void addMacro();
     void rebuildWidgets();
 
     gallium::NodeGraph& graph;

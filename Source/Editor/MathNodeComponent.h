@@ -11,7 +11,7 @@ namespace gallium::editor
 class MathNodeComponent : public NodeComponent
 {
 public:
-    explicit MathNodeComponent (gallium::MathNode& mathNode);
+    MathNodeComponent (gallium::MathNode& mathNode, MacroLinkController& linkController);
 
 protected:
     int getExtraContentHeight() const override;

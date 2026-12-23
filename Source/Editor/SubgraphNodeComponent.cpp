@@ -1,9 +1,10 @@
 #include "SubgraphNodeComponent.h"
 #include "NodeComponent.h"
-#include "MenuPlacement.h"
 #include "NodeGraphCanvas.h"
 #include "Skin.h"
 #include "../Graph/Project.h"
+
+#include <utility>
 
 namespace gallium::editor
 {
@@ -36,6 +37,12 @@ MacroPortKnob::MacroPortKnob (gallium::SubgraphNode& nodeToControl, int index, M
 MacroPortKnob::~MacroPortKnob()
 {
     stopTimer();
+}
+
+macrolinks::Target MacroPortKnob::getMacroTarget (gallium::InputPort& port, juce::Component& owner, juce::Rectangle<int> area)
+{
+    // The parent macro sweeps this inner macro from 0 to 1, exactly as if you'd turned this knob.
+    return { owner, area, port, { 0.0f, 1.0f }, {}, false };
 }
 
 juce::Colour MacroPortKnob::getMacroColour() const
@@ -90,68 +97,31 @@ void MacroPortKnob::timerCallback()
 
 void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
 {
-    const auto mode = port().mode.load();
-
     if (e.mods.isPopupMenu())
     {
-        if (mode != gallium::InputSourceMode::macro)
-            return;
-
-        juce::PopupMenu menu;
-        menu.addItem (1, "Unassign from macro");
-        menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
-            [safeThis = juce::Component::SafePointer<MacroPortKnob> (this)] (int result)
-            {
-                if (safeThis == nullptr || result != 1)
-                    return;
-                auto& p = safeThis->port();
-                p.macroSource = nullptr;
-                p.mode = gallium::InputSourceMode::constant;
-                safeThis->repaint();
-            });
+        macrolinks::showMenu (getMacroTarget (port(), *this, getLocalBounds()), linkController);
         return;
     }
 
-    if (mode == gallium::InputSourceMode::macro)
-        return; // follows its parent macro -- nothing to drag
-
-    if (mode == gallium::InputSourceMode::constant && linkController.getArmedMacro() != nullptr)
+    if (auto* parentMacro = linkController.getArmedMacro(); parentMacro != nullptr && macrolinks::canLink (port()))
     {
-        awaitingArmDrag = true;
-        armStart = e.position;
+        justLinked = true;
+        macrolinks::link (port(), *parentMacro, getMacroTarget (port(), *this, {}).range);
+        linkController.setArmedMacro (nullptr);
+        if (auto* parent = getParentComponent())
+            parent->repaint();
         return;
     }
+
+    if (port().mode.load() == gallium::InputSourceMode::macro)
+        return; // follows its parent macro -- nothing to drag
 
     juce::Slider::mouseDown (e);
 }
 
 void MacroPortKnob::mouseDrag (const juce::MouseEvent& e)
 {
-    if (awaitingArmDrag)
-    {
-        if (e.position.getDistanceFrom (armStart) >= 4.0f)
-        {
-            awaitingArmDrag = false;
-
-            if (auto* parentMacro = linkController.getArmedMacro())
-            {
-                // The full knob range: the parent macro sweeps this inner
-                // macro from 0 to 1, exactly as if you'd turned this knob.
-                auto& p = port();
-                p.macroSource = parentMacro;
-                p.macroRangeMin = 0.0f;
-                p.macroRangeMax = 1.0f;
-                p.mode = gallium::InputSourceMode::macro;
-                linkController.setArmedMacro (nullptr);
-
-                if (auto* parent = getParentComponent())
-                    parent->repaint();
-            }
-        }
-        return;
-    }
-
-    if (port().mode.load() != gallium::InputSourceMode::constant)
+    if (justLinked || port().mode.load() != gallium::InputSourceMode::constant)
         return;
 
     juce::Slider::mouseDrag (e);
@@ -159,13 +129,7 @@ void MacroPortKnob::mouseDrag (const juce::MouseEvent& e)
 
 void MacroPortKnob::mouseUp (const juce::MouseEvent& e)
 {
-    if (awaitingArmDrag)
-    {
-        awaitingArmDrag = false;
-        return;
-    }
-
-    if (port().mode.load() != gallium::InputSourceMode::constant)
+    if (std::exchange (justLinked, false) || port().mode.load() != gallium::InputSourceMode::constant)
         return;
 
     juce::Slider::mouseUp (e);
@@ -344,6 +308,12 @@ void SubgraphNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     }
 }
 
+macrolinks::Target SubgraphNodeComponent::getMacroTarget (int inputIndex)
+{
+    const auto target = NodeComponent::getMacroTarget (inputIndex);
+    return inputIndex < subgraph.getNumSignalInputs() ? target : MacroPortKnob::getMacroTarget (target.port, *this, target.area);
+}
+
 juce::Point<float> SubgraphNodeComponent::getInputPortCenter (int index) const
 {
     const int macroRow = index - subgraph.getNumSignalInputs();
@@ -382,6 +352,9 @@ void SubgraphNodeComponent::paint (juce::Graphics& g)
         auto& in = *subgraph.inputs[(size_t) inputIndex];
         const auto* parentMacro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
 
+        const auto* armedMacro = armedMacroFor (inputIndex);
+        if (armedMacro != nullptr)
+            drawMacroTarget (g, macroDotBounds (i), *armedMacro);
         gallium::skin::drawPortDot (g, macroDotBounds (i), parentMacro != nullptr ? parentMacro->colour : colours.portIn,
                                     in.mode.load() != gallium::InputSourceMode::constant);
 
@@ -391,7 +364,7 @@ void SubgraphNodeComponent::paint (juce::Graphics& g)
         // A small swatch in the inner macro's colour, then its name.
         g.setColour (knobs[(size_t) i]->getMacroColour());
         g.fillRoundedRectangle (juce::Rectangle<float> ((float) label.getX(), (float) row.getCentreY() - 5.0f, 4.0f, 10.0f), 2.0f);
-        g.setColour (colours.textSecondary);
+        g.setColour (armedMacro != nullptr ? armedMacro->colour : colours.textSecondary);
         g.drawText (in.name, label.withTrimmedLeft (9), juce::Justification::centredLeft);
     }
 }

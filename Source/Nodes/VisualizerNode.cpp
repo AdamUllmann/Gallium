@@ -5,8 +5,8 @@ namespace gallium
 
 VisualizerNode::VisualizerNode (juce::String nodeId)
     : Node (std::move (nodeId), "Visualizer"),
-      leftInput (addInput ("Left")),
-      rightInput (addInput ("Right"))
+      leftInput (addSignalInput ("Left")),
+      rightInput (addSignalInput ("Right"))
 {
     ring.clear();
 }

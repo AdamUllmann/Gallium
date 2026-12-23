@@ -185,6 +185,20 @@ NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::funct
     // pan/zoom viewport (our parent); nodes remain independently clickable
     // since they opt back in individually.
     setInterceptsMouseClicks (false, true);
+
+    linkController.onTargetsChanged = [this]
+    {
+        for (auto& comp : nodeComponents)
+            comp->repaint(); // the inputs that could take the macro light up
+    };
+    linkController.getMacros = [this]
+    {
+        std::vector<gallium::Macro*> macros;
+        for (auto& m : graph.getMacros())
+            macros.push_back (m.get());
+        return macros;
+    };
+
     refreshFromGraph();
     startTimerHz (30); // cable activity -- see timerCallback()
 }
@@ -218,6 +232,7 @@ void NodeGraphCanvas::refreshFromGraph()
         auto comp = createNodeComponent (*n, linkController, componentContext);
         comp->setTopLeftPosition ((int) n->editorPosition.x, (int) n->editorPosition.y);
         comp->setListener (this);
+        comp->setMacroLinkController (linkController);
         comp->setOverview (isOverview(), viewZoom);
         addAndMakeVisible (*comp);
         nodeComponents.push_back (std::move (comp));

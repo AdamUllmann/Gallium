@@ -10,7 +10,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
       detuneSlider (osc.detuneInput, linkController),
       phaseSlider (osc.phaseInput, linkController),
       wavePreview (osc),
-      volumeBox (oscillatorNode.volumeInput)
+      volumeBox (oscillatorNode.volumeInput, linkController)
 {
     freqModeToggle.setSelectedIndex ((int) osc.getFrequencyMode());
     freqModeToggle.onChange = [this] (int newIndex)

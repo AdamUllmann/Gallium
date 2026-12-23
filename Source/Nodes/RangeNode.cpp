@@ -7,7 +7,7 @@ namespace gallium
 
 RangeNode::RangeNode (juce::String nodeId)
     : Node (std::move (nodeId), "Range"),
-      valueInput (addInput ("Input")),
+      valueInput (addSignalInput ("Input")),
       minInput (addInput ("Min")),
       maxInput (addInput ("Max")),
       midInput (addInput ("Mid")),

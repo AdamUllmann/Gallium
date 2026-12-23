@@ -21,6 +21,17 @@ const float* InputPort::steady (float value, int n) noexcept
     return scratch.getReadPointer (0);
 }
 
+void InputPort::releaseMacro() noexcept
+{
+    if (mode.load() == InputSourceMode::macro)
+    {
+        if (const auto* macro = macroSource.load(); macro != nullptr && ! signalOnly)
+            constantValue = macroRangeMin.load() + macro->value.load() * (macroRangeMax.load() - macroRangeMin.load());
+        mode = InputSourceMode::constant; // before the macro goes: until then the audio thread reads it
+    }
+    macroSource = nullptr;
+}
+
 const float* InputPort::resolve (const BlockContext& ctx)
 {
     switch (mode.load (std::memory_order_relaxed))
@@ -140,6 +151,13 @@ InputPort& Node::addInput (const juce::String& portName)
     port->name = portName;
     inputs.push_back (std::move (port));
     return *inputs.back();
+}
+
+InputPort& Node::addSignalInput (const juce::String& portName)
+{
+    auto& port = addInput (portName);
+    port.signalOnly = true;
+    return port;
 }
 
 InputPort& Node::addMidiInput (const juce::String& portName)

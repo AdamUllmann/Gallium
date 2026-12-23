@@ -1,12 +1,15 @@
 #pragma once
 
 #include "HoverReveal.h"
+#include "MacroLinks.h"
 #include <JuceHeader.h>
 #include "../Graph/Node.h"
 #include "GalliumLookAndFeel.h"
 
 namespace gallium::editor
 {
+
+class MacroLinkableSlider;
 
 /** Height of a node's slider row: a 22px slider plus the caption above it (see setSliderCaption). */
 inline constexpr int sliderRowHeight = 22 + sliderCaptionHeight;
@@ -73,6 +76,9 @@ public:
     ~NodeComponent() override = default;
 
     void setListener (Listener* newListener) noexcept { listener = newListener; }
+
+    /** Lets this node's inputs be put under a macro: by a click on the socket or its name while a Link button is lit, or a right-click. */
+    void setMacroLinkController (MacroLinkController& controller) noexcept { linkController = &controller; }
     gallium::Node& getNode() noexcept { return node; }
 
     /** Purely a visual flag -- NodeGraphCanvas is what actually decides who's selected and calls this on every affected component afterward. Draws a highlighted border when true. */
@@ -146,6 +152,15 @@ public:
     bool hasPortFor (DragKind kind, bool wantInput) const;
 
 protected:
+    /** An input for the macro menu, and the range it gets when it's linked. */
+    virtual macrolinks::Target getMacroTarget (int inputIndex);
+
+    /** The macro whose Link button is lit, if this input could take it. */
+    const gallium::Macro* armedMacroFor (int inputIndex) const;
+
+    /** Its colour around the socket. */
+    static void drawMacroTarget (juce::Graphics& g, juce::Rectangle<float> dot, const gallium::Macro& macro);
+
     /** Drawn as a block, because the canvas is zoomed far out: see setOverview(). */
     bool isOverview() const noexcept { return overview; }
 
@@ -197,11 +212,15 @@ private:
     juce::Rectangle<float> portLabelBounds (bool isInput, int rowIndex) const;
     int getInputPortIndexAt (juce::Point<float> localPos) const;
     int getOutputPortIndexAt (juce::Point<float> localPos) const;
+    int getInputAt (juce::Point<float> localPos) const; // by its socket or its name
     int portAreaHeight() const;
     juce::Point<float> localToCanvas (juce::Point<float> localPos) const;
 
-    /** Right-click on an input port -- currently offers "Unassign from Macro" when that port is macro-attached, and nothing otherwise. */
+    /** Right-click on an input: which macro turns it, and over what range. */
     void showPortContextMenu (int inputPortIndex);
+
+    MacroLinkableSlider* sliderFor (int inputIndex) const;
+    bool canTakeMacro (int inputIndex) const;
 
     static constexpr int titleHeight = 28;
     static constexpr int rowHeight = 20;
@@ -236,9 +255,11 @@ private:
     juce::Point<float> dragStartCanvasPos;
 
     Listener* listener = nullptr;
+    MacroLinkController* linkController = nullptr;
     bool isDraggingPort = false;
     juce::Point<float> portDownPos;
     int portDownInput = -1; // the input pressed, for midiSocketClicked()
+    int justLinkedInput = -1; // by this press, so it does nothing else
     DragKind dragKind = DragKind::none;
 };
 
