@@ -93,12 +93,12 @@
         "id": "n2",
         "type": "Comment",
         "x": 25290.0,
-        "y": 25452.0,
+        "y": 25470.0,
         "properties": {
           "text": "Each column is a step and each row a note of your chord, the lowest at the bottom. Rows past the end of it are the same notes an octave up.\n\nDrag to draw: along a row for one long note, onto another row for the next. Click a note to take it out.\n\nUp, Random and the rest of the menu are ready-made. Draw on one to change it."
         },
         "editorwidth": 340,
-        "editorheight": 229
+        "editorheight": 211
       },
       {
         "id": "n3",
