@@ -2,6 +2,7 @@
 
 #include <optional>
 
+#include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/ConstantNode.h"
@@ -41,6 +42,7 @@ juce::String nodeTypeToString (NodeType type)
         case NodeType::random:      return "Random";
         case NodeType::envelope:    return "Envelope";
         case NodeType::midiIn:      return "MIDI In";
+        case NodeType::arpeggiator: return "Arpeggiator";
         case NodeType::graphInput:  return "Graph Input";
         case NodeType::graphOutput: return "Graph Output";
         case NodeType::subgraph:    return "Subgraph";
@@ -69,6 +71,7 @@ juce::String nodeTypeToIdentifier (NodeType type)
         case NodeType::random:      return "Random";
         case NodeType::envelope:    return "Envelope";
         case NodeType::midiIn:      return "MidiIn";
+        case NodeType::arpeggiator: return "Arpeggiator";
         case NodeType::graphInput:  return "GraphInput";
         case NodeType::graphOutput: return "GraphOutput";
         case NodeType::subgraph:    return "Subgraph";
@@ -97,6 +100,7 @@ std::optional<NodeType> nodeTypeFromIdentifier (const juce::String& identifier)
     if (id.equalsIgnoreCase ("Random"))                                           return NodeType::random;
     if (id.equalsIgnoreCase ("Envelope") || id.equalsIgnoreCase ("ADSR"))         return NodeType::envelope;
     if (id.equalsIgnoreCase ("MidiIn") || id.equalsIgnoreCase ("MIDI In"))         return NodeType::midiIn;
+    if (id.equalsIgnoreCase ("Arpeggiator") || id.equalsIgnoreCase ("Arp"))       return NodeType::arpeggiator;
     if (id.equalsIgnoreCase ("GraphInput") || id.equalsIgnoreCase ("Graph Input"))   return NodeType::graphInput;
     if (id.equalsIgnoreCase ("GraphOutput") || id.equalsIgnoreCase ("Graph Output")) return NodeType::graphOutput;
     if (id.equalsIgnoreCase ("Subgraph"))                                         return NodeType::subgraph;
@@ -123,6 +127,7 @@ std::shared_ptr<Node> createNode (NodeType type, const juce::String& id)
         case NodeType::random:      return std::make_shared<RandomNode> (id);
         case NodeType::envelope:    return std::make_shared<EnvelopeNode> (id);
         case NodeType::midiIn:      return std::make_shared<MidiInNode> (id);
+        case NodeType::arpeggiator: return std::make_shared<ArpeggiatorNode> (id);
         case NodeType::graphInput:  return std::make_shared<GraphInputNode> (id);
         case NodeType::graphOutput: return std::make_shared<GraphOutputNode> (id);
         case NodeType::subgraph:    return nullptr; // needs a graph definition -- see this function's own comment

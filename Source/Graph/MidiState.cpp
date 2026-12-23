@@ -58,6 +58,7 @@ void MidiState::processBlock (const juce::MidiBuffer& buffer)
             {
                 pressed.set ((size_t) n);
                 releaseNext.reset ((size_t) n);
+                noteVelocities[(size_t) n] = msg.getVelocity();
             }
             heldNotes.removeAllInstancesOf (msg.getNoteNumber());
             heldNotes.add (msg.getNoteNumber());
@@ -110,6 +111,13 @@ void MidiState::setVoice (const MidiState& source, int note, float velocity, boo
     if (currentNote >= 0)
         heldNotes.add (currentNote);
     currentVelocity = note >= 0 ? velocity : 0.0f;
+    if (juce::isPositiveAndBelow (note, 128))
+        noteVelocities[(size_t) note] = (juce::uint8) juce::jlimit (0, 127, juce::roundToInt (velocity * 127.0f));
+    copyControllersFrom (source);
+}
+
+void MidiState::copyControllersFrom (const MidiState& source) noexcept
+{
     pitchBend14bit = source.pitchBend14bit;
     pitchBendRangeSemitones = source.pitchBendRangeSemitones;
     channelPressure = source.channelPressure;

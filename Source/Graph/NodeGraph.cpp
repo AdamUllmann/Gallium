@@ -1,4 +1,5 @@
 #include "NodeGraph.h"
+#include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/GraphIONodes.h"
 #include "../Nodes/SubgraphNode.h"
@@ -108,6 +109,46 @@ void NodeGraph::disconnect (const juce::String& dstId, int inIdx)
     in.mode = InputSourceMode::constant;
 }
 
+void NodeGraph::insertArpeggiator (const juce::String& arpId, const juce::String& midiInId)
+{
+    auto* arp = dynamic_cast<ArpeggiatorNode*> (findNode (arpId));
+    auto* midiIn = dynamic_cast<MidiInNode*> (findNode (midiInId));
+    if (arp == nullptr || midiIn == nullptr)
+        return;
+
+    // Its outputs are a MIDI In's, as far as they go.
+    for (auto& n : nodes)
+        if (n.get() != arp)
+            for (auto& in : n->inputs)
+                if (in->mode.load() == InputSourceMode::connection && in->sourceNode.load() == midiIn
+                    && juce::isPositiveAndBelow (in->sourceOutputIndex.load(), (int) arp->outputs.size()))
+                    in->sourceNode = arp;
+
+    connect (midiInId, 0, arpId, 0);
+}
+
+void NodeGraph::takeOutArpeggiator (const juce::String& nodeId)
+{
+    auto* arp = dynamic_cast<ArpeggiatorNode*> (findNode (nodeId));
+    if (arp == nullptr || arp->midiInput.mode.load() != InputSourceMode::connection)
+        return;
+    auto* source = arp->midiInput.sourceNode.load();
+    if (source == nullptr)
+        return;
+
+    const bool givesValues = dynamic_cast<MidiInNode*> (source) != nullptr || dynamic_cast<ArpeggiatorNode*> (source) != nullptr;
+    for (auto& n : nodes)
+        for (auto& in : n->inputs)
+            if (in->mode.load() == InputSourceMode::connection && in->sourceNode.load() == arp)
+            {
+                const int output = in->sourceOutputIndex.load();
+                if (output > 0 && ! givesValues)
+                    continue; // a Graph Input: only notes
+                in->sourceOutputIndex = output > 0 ? output : arp->midiInput.sourceOutputIndex.load();
+                in->sourceNode = source;
+            }
+}
+
 namespace
 {
     /** One schedulable entry of the flattened graph -- see NodeGraph::compile(). */
@@ -155,6 +196,7 @@ std::vector<std::shared_ptr<Node>> NodeGraph::collectRunnableNodes() const
 bool NodeGraph::canPlayPerNote (const Node& node)
 {
     return dynamic_cast<const MidiInNode*> (&node) == nullptr
+        && dynamic_cast<const ArpeggiatorNode*> (&node) == nullptr
         && dynamic_cast<const AudioOutputNode*> (&node) == nullptr
         && dynamic_cast<const AudioInputNode*> (&node) == nullptr
         && dynamic_cast<const VisualizerNode*> (&node) == nullptr
@@ -416,6 +458,9 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
                     seq->order.push_back (std::make_shared<VoiceMemberNode> (it->second.first, it->second.second));
                 else
                     seq->order.push_back (flat[i].node);
+
+                if (flat[i].node->schedulesNotes())
+                    seq->noteSchedulers.push_back (flat[i].node.get());
             }
 
             // A delay-breaking node that now runs before the node feeding its

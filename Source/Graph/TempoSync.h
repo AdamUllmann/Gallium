@@ -123,6 +123,10 @@ int findNearestStepIndex (const std::vector<Step>& steps, double targetLengthInQ
 */
 bool isOwnLength (double lengthInQuarterNotes);
 juce::String lengthToText (double lengthInQuarterNotes);
+
+/** What a length is called: as the steps name it ("1/8 t"), or, for one of
+    its own, as above. UI-thread only. */
+juce::String nameOfLength (double lengthInQuarterNotes);
 double lengthFromText (const juce::String& text);
 
 /**

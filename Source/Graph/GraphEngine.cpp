@@ -69,6 +69,34 @@ void GraphEngine::freeRetired()
                    retired.end());
 }
 
+namespace
+{
+    bool changesNotes (const juce::MidiBuffer& events)
+    {
+        for (const auto metadata : events)
+        {
+            const auto msg = metadata.getMessage();
+            if (msg.isNoteOnOrOff() || msg.isAllNotesOff() || msg.isAllSoundOff())
+                return true;
+        }
+        return false;
+    }
+
+    /** Where a piece should end for the patch's Arpeggiators, if before `stop`. */
+    int endForNoteSchedulers (const RenderSequence& seq, const juce::MidiBuffer& events, const TransportState& transport,
+                              int start, int stop)
+    {
+        // What comes after a key going up or down is known once the nodes
+        // have seen it, so that piece is as short as it can be.
+        if (changesNotes (events))
+            return start + 1;
+
+        for (const auto* node : seq.noteSchedulers)
+            stop = juce::jmin (stop, start + juce::jlimit (1, stop - start, node->samplesToNextNote (transport)));
+        return stop;
+    }
+}
+
 void GraphEngine::process (juce::AudioBuffer<float>& output,
                             juce::AudioBuffer<float>* input,
                             const juce::MidiBuffer& midiMessages,
@@ -104,6 +132,13 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
         int stop = juce::jmin (total, start + toGrid);
         if (next != end)
             stop = juce::jlimit (start + 1, stop, (*next).samplePosition);
+
+        TransportState pieceTransport = transport;
+        if (transport.isPlaying)
+            pieceTransport.ppqPosition += start * ppqPerSample;
+
+        if (seq != nullptr && ! seq->noteSchedulers.empty())
+            stop = endForNoteSchedulers (*seq, pieceMidi, pieceTransport, start, stop);
         const int length = stop - start;
 
         juce::AudioBuffer<float> outPiece (output.getArrayOfWritePointers(), output.getNumChannels(), start, length);
@@ -112,10 +147,6 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
         const bool inputCovers = input != nullptr && input->getNumSamples() >= stop;
         if (inputCovers)
             inPiece.setDataToReferTo (input->getArrayOfWritePointers(), input->getNumChannels(), start, length);
-
-        TransportState pieceTransport = transport;
-        if (transport.isPlaying)
-            pieceTransport.ppqPosition += start * ppqPerSample;
 
         processPiece (seq, outPiece, inputCovers ? &inPiece : input, pieceMidi, pieceTransport, meterTimeMs, start == 0, stop == total,
                       (samplesProcessed + (juce::uint64) start) % (juce::uint64) controlInterval == 0);

@@ -225,7 +225,7 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `source` | `#4fa3e0` | Oscillator, Sampler |
 | `process` | `#b07cf0` | Filter, Delay, Feedback |
 | `utility` | `#8d93a3` | Envelope, Random, Range, Math, Constant |
-| `io` | `#4fd0a0` | MIDI In, Audio In/Out, Graph Input/Output |
+| `io` | `#4fd0a0` | MIDI In, Arpeggiator, Audio In/Out, Graph Input/Output |
 | `display` | `#e0a030` | Visualizer |
 | `subgraph` | `#e0507a` | Subgraph nodes |
 

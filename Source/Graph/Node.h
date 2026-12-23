@@ -6,6 +6,7 @@
 #include "Macro.h"
 
 #include <atomic>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -215,6 +216,19 @@ public:
 
     /** Called when playback state resets (e.g. host transport relocate/loop). Optional to override. */
     virtual void reset() {}
+
+    /** For a node that starts and ends notes by itself (an Arpeggiator).
+        Notes are read once per piece, so GraphEngine cuts a piece at each of
+        these, as it does at the host's MIDI events: before a piece runs,
+        samplesToNextNote() says how many samples after its start the next
+        one is, or 0 if one is due as it starts. `transport` is as it will
+        be at the piece's start. Audio thread. */
+    virtual bool schedulesNotes() const noexcept { return false; }
+    virtual int samplesToNextNote (const TransportState& transport) const noexcept
+    {
+        juce::ignoreUnused (transport);
+        return std::numeric_limits<int>::max();
+    }
 
     /**
         True for nodes whose output this block does not depend on their own

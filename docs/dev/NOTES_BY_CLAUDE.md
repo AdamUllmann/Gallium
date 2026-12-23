@@ -372,6 +372,8 @@ host's block as given; it splits it into pieces:
   Oscillator's Phase at note start, a Sampler's Start/End, pitch bend);
   on a fixed grid those reads land on the same samples whatever the host
   does.
+- **Where an [Arpeggiator](#arpeggiator)'s notes start and end**, in a patch
+  that has one. The rest of the loop is untouched when there's none.
 
 The transport's `ppqPosition` is moved on to each piece's start. Anything
 decided per piece that changes the sound -- a voice box freeing a finished
@@ -1338,6 +1340,61 @@ which plays exactly as it did (a kick that restarts its own voice every beat is
 part of how that song sounds). A box with one voice never does either: moving on
 from wherever the voice is, is what makes it a one-voice synth.
 
+## Arpeggiator
+
+`Nodes/ArpeggiatorNode.h`: MIDI in, MIDI out. Its MIDI output carries a
+`MidiState` of its own, fed with the notes it plays, so everything downstream
+(oscillators, envelopes, voice boxes, subgraphs, another arpeggiator) reads it
+like a MIDI In's. Its value outputs are a MIDI In's first five, in the same
+order, because a `VoiceGroup` swaps cables from its notes' source for each
+voice's own by output number (see `VoiceMidiNode`).
+
+**On the exact sample.** `MidiState` is read once per piece, so a note can only
+start or end where a piece does. A node that plays notes by itself says so
+(`Node::schedulesNotes()`), and `GraphEngine::process()` asks it before each
+piece how far off its next one is (`samplesToNextNote()`), and ends the piece
+there. It can't know that until it has seen the keys, so a piece that begins
+with a key going up or down, or with one of its own notes, is a single sample
+long. Each time is worked out from the host's position, not added up, and
+rounded up to a whole sample, less a thousandth for the rounding error, so it's
+the same at any buffer size.
+
+**Lines.** Steps are numbered along the song: line `k` is at `k` step lengths,
+later by swing if `k` is odd. A pattern is a line it began on (`patternLine`)
+and the next line to play (`nextLine`), so a step can't be skipped or played
+twice by a position that wobbles. Only a jump of more than a quarter of a step
+is taken as the host moving (a loop, a click elsewhere): the pattern carries on
+at the next line from there. Some hosts report a loop only at the block after
+it, by when the step at the loop's end has been played; the one it lands on is
+the same step, so it's left out (`sinceStep`).
+
+**A new chord** is one with nothing held over from before, which includes one
+that starts on the very sample the last ends. Its first step plays at once, as
+whichever line is nearest, so timing the rest by the grid never plays two steps
+close together. A chord struck by hand arrives a few milliseconds apart. If the
+first step wants more notes than are down yet, those wait up to 25 ms for them
+(`waitingRows`) instead of playing octaves of the first key; a chord exactly on
+a line is the host's own, complete, and doesn't wait.
+
+**Rate** is `log2` of the steps in a whole note, so a macro sweeps note lengths
+evenly. Set by hand it's any length; a cable or macro lands on the nearest of
+those switched on. A float can't hold a triplet that way exactly, and the error
+would add up along a song, so `lengthForRate()` rounds to 192nds of a quarter
+note when it's that close. In a file it's written by name (`"1/8 t"`).
+
+**Random** is a hash of the line, not a generator with a state, so a song
+plays, loops and renders the same every time. An odd line picks from what the
+even ones either side of it didn't, which is how it never repeats a note
+without remembering any.
+
+**Adding one** to a patch with a single MIDI In puts it in front of everything
+that MIDI In plays (`NodeGraph::insertArpeggiator()`), values included, or it
+would seem to do nothing until every cable had been moved over. Deleting it
+joins them up again.
+
+`gallium-render --arp-check` (the CTest case `arpeggiator`) plays one from a
+simulated host and checks every note against the sample it should be on.
+
 ## Visualizer
 
 One node, three displays, switchable via tabs on the node itself
@@ -1864,6 +1921,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
 | `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. |
 | `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
+| `"Arpeggiator"` | `rate`: a note length (`"1/16"`, `"1/8 t"`, `"1/4."`, `"5/16"`), or a number, the steps in a whole note as a power of two (`4` is 1/16), which is what a macro's `min` and `max` are in. `gate`: `0.01`–`2`, the part of its length a note is held for. `swing`: `0`–`1`. `octaves`: `1`–`4`. `shape`: `up` \| `down` \| `updown` \| `asplayed` \| `random` \| `pattern`. `pattern`: a word per step, the rows it plays (`1` is the lowest note) joined with `+`, each with `:n` if it lasts `n` steps, or `-` for none: `"1 2 3:2 - 1+2+3"`. `steps`: `1`–`32`; after `pattern`, which also sets it. `velocities`: a percentage per step, `"100 60 80 60"`. `restart`: `true`/`false` — each new chord starts from the first step. `syncstraight`/`synctriplet`/`syncdotted`: which lengths a driven `rate` lands on. `values`: `true`/`false` — its value outputs are shown. See [Arpeggiator](#arpeggiator). |
 | `"GraphInput"` | `name`: the socket's name on the Subgraph node using this graph. `default`: what it outputs when nothing feeds it (and a new Subgraph node's starting socket value). `order`: socket order (lower first). See [Subgraphs](#subgraphs). |
 | `"GraphOutput"` | `name`, `order`: as for `GraphInput`. Its one input is `In`. |
 | `"Subgraph"` | `graph`: the id of the graph it uses (from the project's `graphs`). Every other property sets a socket by name — Graph Input sockets and macro knobs alike. Needs a project file (see [Subgraphs](#subgraphs)); a plain graph pasted without one fails with a clear error. |
@@ -2259,7 +2317,8 @@ one that phones home.
    right-click "add node" menu.
 5. Add the two files to `Source/CMakeLists.txt`.
 
-Nothing else in the engine needs to know about the new node type.
+Nothing else in the engine needs to know about the new node type, unless it
+passes notes on (see [Arpeggiator](#arpeggiator)).
 
 If your node has an input that should only be reachable some of the time
 (RangeNode's `Mid`, only relevant with Log checked) rather than always,

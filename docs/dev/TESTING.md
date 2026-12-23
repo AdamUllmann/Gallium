@@ -38,8 +38,9 @@ normal build in `build/` isn't changed), then:
    under "Effects");
 8. loads patches while another plays, and checks the macros
    (`--switch-check`, under "Effects");
-9. on Linux, checks the audio thread never allocates, frees or locks
-   (`--rt`).
+9. checks which notes an Arpeggiator plays, and when (`--arp-check`);
+10. on Linux, checks the audio thread never allocates, frees or locks
+    (`--rt`).
 
 The first run takes a few minutes; after that, a run takes about a minute
 plus whatever needs recompiling. Passing any arguments runs only 1 and 2,
@@ -200,6 +201,16 @@ hand, and one file holding several; listing them, with and without a
 moving the packs folder and renaming a pack's; and damaged files, files that
 aren't packs, and zips that try to write outside their folder. It never
 touches the packs of whoever runs it.
+
+## Arpeggiator
+
+`gallium-render --arp-check` (the CTest case `arpeggiator`, and no patch
+needed) plays one from a simulated host and checks every note it sends against
+the sample it should start and end on: all its shapes, drawn patterns, rates,
+swing and gate, at several tempos, sample rates and block sizes; chords struck
+early, late and one key at a time; a host that stops, starts, jumps and loops,
+splitting its blocks at the loop or not; one arpeggiator into another; and a
+voice box following one.
 
 ## Real-time safety
 

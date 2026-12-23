@@ -9,6 +9,7 @@ through everything you can do with one.
 - [Setting inputs](#setting-inputs)
 - [Nodes](#nodes)
 - [Playing with MIDI](#playing-with-midi)
+- [Arpeggiator](#arpeggiator)
 - [Playing once per note](#playing-once-per-note)
 - [Getting audio in](#getting-audio-in)
 - [Effects and the board](#effects-and-the-board)
@@ -56,7 +57,7 @@ the board, ready for effects.
 
 | To | Do this |
 |---|---|
-| Add a node | Right-click empty canvas, open a group, and pick a node type. The groups (Sound, Effects, Modulation, Math & values, In & out, Display, Subgraphs) each have a dot in the colour of their nodes' title bars. |
+| Add a node | Right-click empty canvas, open a group, and pick a node type. The groups (Sound, Effects, Notes, Modulation, Math & values, In & out, Display, Subgraphs) each have a dot in the colour of their nodes' title bars. |
 | Connect two nodes | Drag from an output dot (right side, blue) to an input dot (left side). |
 | Rewire or disconnect | Drag a cable away from the input it's plugged into, then drop it on another input, or on empty space to remove it. |
 | Move nodes | Drag a node. Dragging any selected node moves the whole selection. |
@@ -155,6 +156,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Random** | Random values from −1 to 1: white noise by default, or stepped or smoothly drifting modulation. See [Random](#random). |
 | **Envelope** | An ADSR envelope: a 0–1 signal that rises when a note starts and falls away when it ends. See [Envelope](#envelope). |
 | **MIDI In** | Brings notes from your keyboard or DAW into the patch, for any node with a MIDI socket. See [Playing with MIDI](#playing-with-midi). |
+| **Arpeggiator** | Plays the notes of a chord one after another, in a pattern you draw or a ready-made one. See [Arpeggiator](#arpeggiator). |
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
 | **Audio In** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
 | **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
@@ -268,6 +270,67 @@ when opened, and sound the same. Inputs set to a MIDI value in the
 They read every note from every channel, so a MIDI In's value outputs are the
 better choice in new patches.
 
+## Arpeggiator
+
+![An Arpeggiator with a drawn pattern](images/arpeggiator.png)
+
+Hold a chord and the Arpeggiator plays its notes one after another, in time
+with your DAW. It takes MIDI in and puts MIDI out, so it goes between a MIDI In
+and whatever should play the pattern: an Oscillator, an Envelope, a Sampler, a
+[voice box](#playing-once-per-note), a [subgraph](#subgraphs), or another
+Arpeggiator. Add one to a patch with a single MIDI In and it goes in front of
+everything that MIDI In plays; delete it and they're joined up again. The
+**9 Arpeggiator** tutorial is a small patch to try it in.
+
+**The pattern.** Each column of the grid is a step. Each row is a note of the
+chord you hold, the lowest at the bottom, so the same pattern works on any
+chord; rows past the end of the chord are its notes an octave up. While you
+play, the rows show the notes' names.
+
+| To | Do this |
+|---|---|
+| Draw | Drag across the steps. Along a row makes one long note; moving onto another row starts the next. Hold Shift for a separate note on every step. |
+| Add a chord | Click more than one row in the same step. |
+| Remove a note | Click it, or right-drag across several. **Clear** removes them all. |
+| Change a note's length or row | Drag it. |
+| Set how hard steps play | Drag across the bars under the grid. At the bottom, a step is a rest. Double-click a bar for full. |
+
+The bars set each step's velocity, which does nothing by itself, just like
+playing harder: use the **Velocity** output for that (see below).
+
+**Ready-made shapes.** The menu has **Up**, **Down**, **Up and down**, **As
+played** (the order you struck the keys) and **Random** (never the same note
+twice in a row, and the same every time your song plays). The grid shows what
+they do. Draw on it to turn what you see into a pattern of your own.
+
+- **Steps**: how many before the pattern starts over, 1 to 32. 16 steps of 1/16
+  is a bar; an odd number like 7 drifts against it. A shape goes on through the
+  chord from one round to the next.
+- **Rate**: how long a step is, with the same **4/4**, **Trip** and **Dot**
+  choices as other [tempo-synced](#tempo-sync) nodes. You can type any length,
+  like 5/16.
+- **Gate**: how much of its length each note is held for. At 100% one note ends
+  as the next begins; past that, they overlap.
+- **Swing**: how late every second step is, up to half a step. 67% is a triplet
+  feel.
+- **Octaves**: how many octaves a shape climbs through. A pattern plays an
+  octave higher each time round instead, then starts over.
+- **Restart on new chord**: each new chord starts from the first step. Untick
+  it and the pattern follows the song: a chord joins in at whichever step the
+  song is on.
+
+Rate, Gate, Swing and Octaves have sockets, so a cable or a macro can turn
+them. A Rate turned that way always lands on a note length.
+
+The first note of a chord sounds as soon as you play it. The rest fall on the
+song's 1/16s (or whatever Rate is), so a chord played slightly early or late
+still ends up in time. With the DAW stopped, the pattern starts from the moment
+you play, at the DAW's tempo.
+
+**Values**: tick **Show values** for the **Pitch**, **Gate**, **Velocity** and
+**Note** of the note it's playing, as ordinary signals, the same as a [MIDI
+In's](#playing-with-midi).
+
 ## Playing once per note
 
 Most nodes run once and are shared by every note: a filter after an
@@ -319,8 +382,8 @@ Some patches to try:
   shared by every note.
 - A note keeps sounding while anything in it is still releasing (an Envelope,
   or an Oscillator's Volume envelope); otherwise it stops when you let go.
-- Some nodes always run once wherever they are: MIDI In, Audio In and Out,
-  Visualizer, Graph Input and Output, and Subgraph nodes (a per-note subgraph
+- Some nodes always run once wherever they are: MIDI In, Arpeggiator, Audio In
+  and Out, Visualizer, Graph Input and Output, and Subgraph nodes (a per-note subgraph
   inside a voice box still plays per note on its own).
 - A voice box inside a per-note subgraph adds nothing: all of it plays per
   note already.
@@ -676,7 +739,7 @@ version of Gallium. **New** clears everything back to an empty patch.
   a grand piano, an organ and an acid bass to a drum machine that plays itself
   and a vocoder, each with its own macros. See
   [the demos' guide](../../demos/README.md) for what each one shows.
-- **Tutorials** are eight small patches to learn from, each explained by
+- **Tutorials** are nine small patches to learn from, each explained by
   comments on the canvas. Start with **1 First Sound** and work down.
 - **Your patches** are the patches saved in your patches folder. **Open
   folder** shows it, so you can add or tidy patches there.

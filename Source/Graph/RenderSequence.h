@@ -34,6 +34,10 @@ struct RenderSequence
     std::vector<bool> deferInput;
     std::vector<size_t> deferredIndices;
 
+    // The nodes in `order` that play notes of their own accord: pieces are
+    // cut where those start and end (Node::samplesToNextNote()). Usually none.
+    std::vector<const Node*> noteSchedulers;
+
     // Per-note groups in this sequence (see VoiceGroup.h).
     // Their members' places in `order` are taken by VoiceMemberNodes.
     std::vector<std::shared_ptr<VoiceGroup>> voiceGroups;
