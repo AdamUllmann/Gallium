@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 5,
   "name": "Neon Pluck",
   "root": {
     "id": "main",
@@ -559,7 +559,8 @@
         "y": 26180.0,
         "w": 1990.0,
         "h": 1528.0,
-        "voices": 16
+        "voices": 16,
+        "restrike": true
       }
     ]
   },

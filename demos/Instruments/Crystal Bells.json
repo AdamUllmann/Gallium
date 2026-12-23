@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 5,
   "name": "Crystal Bells",
   "root": {
     "id": "main",
@@ -614,7 +614,8 @@
         "y": 25595.0,
         "w": 2580.0,
         "h": 1392.0,
-        "voices": 16
+        "voices": 16,
+        "restrike": true
       }
     ]
   },

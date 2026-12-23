@@ -186,6 +186,7 @@ std::vector<NodeGraph::VoiceGroupSpec> NodeGraph::collectVoiceGroups() const
         VoiceGroupSpec spec;
         spec.members = nodesInVoiceBox (box);
         spec.voices = box.voices;
+        spec.restrike = box.restrike;
         spec.playing = box.playing;
         if (! spec.members.empty())
             specs.push_back (std::move (spec));
@@ -204,6 +205,7 @@ std::vector<NodeGraph::VoiceGroupSpec> NodeGraph::collectVoiceGroups() const
                 if (canPlayPerNote (*inner))
                     spec.members.push_back (inner.get());
             spec.voices = sub->voices.load();
+            spec.restrike = sub->restrike.load();
             spec.playing = sub->playing;
             if (! spec.members.empty())
                 specs.push_back (std::move (spec));
@@ -255,7 +257,7 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
         if (members.empty())
             continue;
 
-        auto group = std::make_shared<VoiceGroup> (std::move (members), spec.voices, spec.playing);
+        auto group = std::make_shared<VoiceGroup> (std::move (members), spec.voices, spec.restrike, spec.playing);
         for (size_t k = 0; k < group->members.size(); ++k)
             voiceMemberOf[group->members[k].master.get()] = { group, k };
         seq->voiceGroups.push_back (group);

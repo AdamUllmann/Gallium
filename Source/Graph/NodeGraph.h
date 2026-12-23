@@ -90,6 +90,7 @@ public:
     {
         std::vector<Node*> members;
         int voices = 8;
+        bool restrike = false;                     // see VoiceBox
         std::shared_ptr<std::atomic<int>> playing; // how many voices are sounding, for the editor (may be null)
     };
 
@@ -100,12 +101,18 @@ public:
         In/Out, Visualizer, Graph Input/Output, Subgraph), which stay
         shared wherever they sit. World coordinates, like
         Node::editorPosition. Message thread.
+
+        restrike: a key struck again while its note still sounds gets a new
+        voice, and the old one dies away. Without it (a file that doesn't
+        say, as before 0.1.2) the same voice starts again from where it is,
+        which clicks on anything percussive.
     */
     struct VoiceBox
     {
         juce::String id;
         juce::Rectangle<float> bounds;
         int voices = 8;
+        bool restrike = true;
         std::shared_ptr<std::atomic<int>> playing = std::make_shared<std::atomic<int>> (0);
     };
     std::vector<VoiceBox> voiceBoxes;

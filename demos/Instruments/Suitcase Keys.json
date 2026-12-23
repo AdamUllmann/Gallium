@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 5,
   "name": "Suitcase Keys",
   "root": {
     "id": "main",
@@ -622,7 +622,8 @@
         "y": 25028.0,
         "w": 3070.0,
         "h": 1227.0,
-        "voices": 16
+        "voices": 16,
+        "restrike": true
       }
     ]
   },

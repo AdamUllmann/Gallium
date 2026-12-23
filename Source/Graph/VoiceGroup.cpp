@@ -1,4 +1,5 @@
 #include "VoiceGroup.h"
+#include "GraphEngine.h"
 #include "GraphText.h"
 
 #include "../Nodes/EnvelopeNode.h"
@@ -49,9 +50,9 @@ void VoiceMidiNode::update (const MidiState& source, int note, float velocity, b
 
 // ---------------------------------------------------------------------------
 
-VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numVoices,
+VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numVoices, bool restrike,
                         std::shared_ptr<std::atomic<int>> playingCounter)
-    : playing (std::move (playingCounter))
+    : playing (std::move (playingCounter)), restrikes (restrike)
 {
     numVoices = juce::jlimit (1, 64, numVoices);
     voices.resize ((size_t) numVoices);
@@ -179,6 +180,12 @@ namespace
     const MidiState noNotes;
 }
 
+float VoiceGroup::fadeGain (int sample, int length) noexcept
+{
+    const float x = juce::jmin (1.0f, (float) sample / (float) length);
+    return 1.0f - x * x * (3.0f - 2.0f * x); // 1 to 0, level at both ends
+}
+
 void VoiceGroup::beginBlock (const BlockContext& ctx)
 {
     if (ctx.blockIndex == lastBlock)
@@ -186,7 +193,12 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
     lastBlock = ctx.blockIndex;
 
     for (auto& voice : voices)
+    {
         voice.needsSettings = false;   // set again below for a voice that starts in this piece
+        if (voice.nextNote >= 0)
+            voice.fadeStart += lastPieceLength;
+    }
+    lastPieceLength = ctx.numSamples;
 
     const MidiState* src = nullptr;
     if (midiSourceNode != nullptr && juce::isPositiveAndBelow (midiSourceOutput, (int) midiSourceNode->outputs.size()))
@@ -207,6 +219,30 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
     {
         const auto& held = src->getHeldNotes();
 
+        // Whether each note starts clean: see `restrike` in the class comment.
+        const bool clean = restrikes && voices.size() > 1;
+
+        const int interval = GraphEngine::controlInterval;
+        fadeLength = interval * juce::jmax (1, (int) std::ceil (stolenFadeSeconds * ctx.sampleRate / interval));
+
+        // A voice starts a note: at once if it's free, or once what it was
+        // playing has faded.
+        const auto start = [this, clean] (Voice& voice, int note, float velocity)
+        {
+            const bool alreadyToReset = clean && voice.needsReset; // another note of this chord had it first
+            voice.needsReset = alreadyToReset || ! voice.active || voice.nextNote >= 0;
+            voice.needsSettings = true;
+            voice.active = true;
+            voice.held = true;
+            voice.note = note;
+            voice.velocity = velocity;
+            voice.releasedSamples = 0;
+            voice.leftBehind = false;
+            voice.nextNote = -1;
+            newestVoice = (int) (&voice - voices.data());
+        };
+        juce::uint64 startedNow = 0; // a bit for each voice whose fade ended here (there are at most 64)
+
         // Keys let go, and voices that have finished.
         for (size_t v = 0; v < voices.size(); ++v)
         {
@@ -214,7 +250,22 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
             if (! voice.active)
                 continue;
 
-            voice.held = held.contains (voice.note);
+            if (voice.nextNote >= 0)
+            {
+                // Only on the control grid, for the same reason as below.
+                if (voice.fadeStart >= fadeLength && ctx.startsOnGrid)
+                {
+                    start (voice, voice.nextNote, voice.nextVelocity);
+                    startedNow |= (juce::uint64) 1 << v;
+                }
+                continue;
+            }
+
+            // Struck again (see the class comment).
+            if (clean && src->wasPressed (voice.note))
+                voice.leftBehind = true;
+
+            voice.held = ! voice.leftBehind && held.contains (voice.note);
             if (voice.held)
             {
                 voice.releasedSamples = 0;
@@ -247,11 +298,17 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
         // again only if one comes free): otherwise, with more keys held than
         // voices, they'd take turns stealing from each other every piece,
         // restarting notes over and over.
+        const auto notesBefore = noteCounter;
         for (const int note : held)
         {
             bool has = false;
             for (auto& voice : voices)
-                has = has || (voice.active && voice.note == note);
+                if (voice.active && ! voice.leftBehind && (voice.nextNote >= 0 ? voice.nextNote : voice.note) == note)
+                {
+                    has = true;
+                    if (voice.nextNote >= 0 && src->wasPressed (note))
+                        voice.nextVelocity = src->getVelocity(); // struck again before it had begun
+                }
             if (has)
                 continue;
 
@@ -262,25 +319,31 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
             if (target == nullptr && ! src->wasPressed (note))
                 continue;
 
-            if (target == nullptr)
-                for (auto& voice : voices)
-                    if (! voice.held && (target == nullptr || voice.startedAt < target->startedAt))
-                        target = &voice;
+            const auto oldest = [this, &target] (auto&& canTake)
+            {
+                if (target == nullptr)
+                    for (auto& voice : voices)
+                        if (canTake (voice) && (target == nullptr || voice.startedAt < target->startedAt))
+                            target = &voice;
+            };
+            const auto taken = [] (const Voice& voice) { return voice.nextNote >= 0; };
+            oldest ([&] (const Voice& voice) { return ! taken (voice) && ! voice.held; });
+            oldest ([&] (const Voice& voice) { return ! taken (voice); });
+            oldest ([] (const Voice&) { return true; });
 
-            if (target == nullptr)
-                for (auto& voice : voices)
-                    if (target == nullptr || voice.startedAt < target->startedAt)
-                        target = &voice;
-
-            target->needsReset = ! target->active;
-            target->needsSettings = true;
-            target->active = true;
-            target->held = true;
-            target->note = note;
-            target->velocity = src->getVelocity();
-            target->releasedSamples = 0;
+            const bool heard = target->active && target->startedAt <= notesBefore; // not one from this same chord
+            if (clean && (heard || taken (*target)))
+            {
+                if (! taken (*target))
+                    target->fadeStart = 0;
+                target->nextNote = note;
+                target->nextVelocity = src->getVelocity();
+            }
+            else
+            {
+                start (*target, note, src->getVelocity());
+            }
             target->startedAt = ++noteCounter;
-            newestVoice = (int) (target - voices.data());
         }
 
         const int cc = midiSourceIn != nullptr ? midiSourceIn->ccNumber.load (std::memory_order_relaxed) : 1;
@@ -289,10 +352,11 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
             {
                 // A key pressed again while its voice still plays: the same
                 // voice, its envelopes started again, at the new velocity.
-                const bool pressedNow = voices[v].held && src->wasPressed (voices[v].note);
+                const bool pressedNow = voices[v].held && voices[v].nextNote < 0 && src->wasPressed (voices[v].note);
                 if (pressedNow)
                     voices[v].velocity = src->getVelocity();
-                voiceMidi[v]->update (*src, voices[v].note, voices[v].velocity, voices[v].held, cc, ctx.numSamples, pressedNow);
+                voiceMidi[v]->update (*src, voices[v].note, voices[v].velocity, voices[v].held, cc, ctx.numSamples,
+                                      pressedNow || ((startedNow >> v) & 1) != 0);
             }
     }
 
@@ -358,6 +422,9 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
                     copyPortState (*master.inputs[i], *clone.inputs[i]);
         }
 
+        const bool fading = voices[v].nextNote >= 0; // stolen: what it was playing fades out first
+        const int fadeStart = voices[v].fadeStart;
+
         BlockContext voiceCtx = ctx;
         voiceCtx.midi = &voiceMidi[v]->state; // "midi:..." values read this voice's note
         if (beforeInput)
@@ -373,7 +440,14 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
                 continue;
 
             const bool value = master.outputs[k]->kind.load() == SignalKind::value;
-            if (value ? (int) v == newestVoice : first)   // a value: the newest note's
+            if (fading && ! value)                        // (dst is silent until the first voice, so adding will do)
+            {
+                auto* d = dst.getWritePointer (0);
+                const auto* s = srcBuf.getReadPointer (0);
+                for (int i = 0; i < n; ++i)
+                    d[i] += s[i] * fadeGain (fadeStart + i, fadeLength);
+            }
+            else if (value ? (int) v == newestVoice : first)   // a value: the newest note's
                 juce::FloatVectorOperations::copy (dst.getWritePointer (0), srcBuf.getReadPointer (0), n);
             else if (! value)                             // sound: every note together
                 juce::FloatVectorOperations::add (dst.getWritePointer (0), srcBuf.getReadPointer (0), n);

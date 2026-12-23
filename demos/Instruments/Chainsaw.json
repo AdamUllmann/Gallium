@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 4,
+  "version": 5,
   "name": "Chainsaw",
   "root": {
     "id": "main",
@@ -687,7 +687,8 @@
         "y": 26279.0,
         "w": 2530.0,
         "h": 1601.0,
-        "voices": 4
+        "voices": 4,
+        "restrike": true
       }
     ]
   },

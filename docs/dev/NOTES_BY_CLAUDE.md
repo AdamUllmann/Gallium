@@ -1282,7 +1282,8 @@ narrower one well: "I want to hear a chord out of my oscillator."
   audibly unfinished or, if immediately reassigned, cut it off outright,
   both being exactly the discontinuity this mechanism exists to remove.
 - Holding more than 8 notes at once steals whichever voice was assigned
-  longest ago — verified directly (a dedicated allocation/stealing test,
+  longest ago. The note that loses its voice fades out over 4 ms on a copy of
+  it (`stolen`) rather than stopping dead, which clicked. Verified directly (a dedicated allocation/stealing test,
   not just reasoned about) against a full scripted sequence: a chord held
   and partly released, a released note re-pressed into a *different* free
   voice after its old one has genuinely finished releasing, and a 9-note
@@ -1300,6 +1301,27 @@ narrower one well: "I want to hear a chord out of my oscillator."
 `"Oscillator"` node's own `"properties"` — a plain on/off setting, not an
 `InputPort`, for the same reason `Filter`'s `Slope` isn't one either (see
 [Status](#status)): there's no meaningful value "between" off and on.
+
+## Repeated notes, and more notes than voices
+
+Two things used to click on anything percussive, a piano above all:
+
+- **Losing a voice.** With more notes than voices, the oldest gives up its
+  voice, and what it was playing now fades out instead of being cut. An
+  Oscillator and a Sampler fade a copy while the new note starts at once. A
+  voice box's voice is a whole patch, too much to copy, so it fades for 2.5 ms
+  and then starts the new note.
+- **Striking a key again** while its last note still sounds. In a voice box the
+  new strike gets its own voice and the old one dies away through its own
+  release (`Voice::leftBehind`). Starting the same voice again, the old way,
+  jumps the velocity, the sample position and the envelopes of a voice at full
+  level.
+
+The voice box side of both is `"restrike"`, on a voice box or a per-note
+Subgraph: on for new ones, and off for a saved patch that doesn't have it,
+which plays exactly as it did (a kick that restarts its own voice every beat is
+part of how that song sounds). A box with one voice never does either: moving on
+from wherever the voice is, is what makes it a one-voice synth.
 
 ## Visualizer
 
@@ -1826,6 +1848,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
 | `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. |
+| `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
 | `"GraphInput"` | `name`: the socket's name on the Subgraph node using this graph. `default`: what it outputs when nothing feeds it (and a new Subgraph node's starting socket value). `order`: socket order (lower first). See [Subgraphs](#subgraphs). |
 | `"GraphOutput"` | `name`, `order`: as for `GraphInput`. Its one input is `In`. |
 | `"Subgraph"` | `graph`: the id of the graph it uses (from the project's `graphs`). Every other property sets a socket by name — Graph Input sockets and macro knobs alike. Needs a project file (see [Subgraphs](#subgraphs)); a plain graph pasted without one fails with a clear error. |

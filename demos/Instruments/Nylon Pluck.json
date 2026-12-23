@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 5,
   "name": "Nylon Pluck",
   "root": {
     "id": "main",
@@ -489,7 +489,8 @@
         "y": 29423.0,
         "w": 2010.0,
         "h": 1080.0,
-        "voices": 12
+        "voices": 12,
+        "restrike": true
       }
     ]
   },

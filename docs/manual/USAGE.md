@@ -290,7 +290,10 @@ let go.
 Around Selection**). Drag nodes in or out by their top-left corner. Drag the
 header to move the box with its nodes, and the bottom-right corner to resize
 it. Click the voice count in its header ("16 voices ▾"), or right-click the
-header, to set how many notes it plays at once, or to delete it.
+header, to set how many notes it plays at once, or to delete it. With **A
+repeated note gets a new voice** ticked there, striking a key again leaves the
+last strike to die away by itself, as a piano does. Without it, the same voice
+starts again from wherever it is, which can click on short, percussive sounds.
 
 **Per-note subgraphs**: tick **Once per note** on a Subgraph node and pick how
 many voices. Give it a MIDI Graph Input inside, and wire your MIDI In to it.
@@ -323,8 +326,9 @@ Some patches to try:
   Oscillator's and Sampler's **Poly** switches don't matter there.
 
 In the [text view](#text-view), voice boxes are listed under `voiceboxes`
-(each with its position, size and `voices`), and a per-note Subgraph node has
-`pernote` and `voices`.
+(each with its position, size, `voices` and `restrike`, true if a repeated
+note gets a new voice), and a per-note Subgraph node has `pernote`, `voices`
+and `restrike`.
 
 ## Getting audio in
 
