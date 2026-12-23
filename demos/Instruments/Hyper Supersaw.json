@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 6,
   "name": "Hyper Supersaw",
   "root": {
     "id": "main",
@@ -10,7 +10,10 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 25482.0
+        "y": 25482.0,
+        "properties": {
+          "sustain": true
+        }
       },
       {
         "id": "aenv",

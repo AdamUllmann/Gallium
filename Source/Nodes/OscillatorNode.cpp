@@ -407,6 +407,16 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
         // and the only one of these maxPolyVoices voices that isn't
         // still sounding a note someone's own finger is still holding
         // down right now.
+        //
+        // With the sustain pedal holding notes, one whose key is up goes
+        // before any that's still down.
+        if (target == nullptr && midi.anyKeptByPedal())
+        {
+            for (auto& v : voices)
+                if ((! v.held || midi.isKeptByPedal (v.noteNumber))
+                    && (target == nullptr || v.assignedAtCounter < target->assignedAtCounter))
+                    target = &v;
+        }
         if (target == nullptr)
         {
             for (auto& v : voices)

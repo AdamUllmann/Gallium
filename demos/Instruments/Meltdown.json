@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 4,
+  "version": 6,
   "name": "Meltdown",
   "root": {
     "id": "main",
@@ -12,7 +12,8 @@
         "x": 25000.0,
         "y": 26327.0,
         "properties": {
-          "values": true
+          "values": true,
+          "sustain": true
         }
       },
       {

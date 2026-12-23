@@ -317,6 +317,18 @@
       ]
     },
     {
+      "name": "sustain-pedal",
+      "comment": "a Poly Oscillator, a Poly Sampler and a voice box, with the pedal down: notes kept, more of them than voices, one struck again, let go as the pedal lifts",
+      "patch": "tests/audio/patches/sustain-pedal.json",
+      "notes": [
+        [0.0, 48, 100, 2.6], [0.2, 60, 90, 0.1], [0.4, 64, 90, 0.1], [0.6, 67, 90, 0.1], [0.8, 72, 90, 0.1],
+        [1.0, 76, 90, 0.1], [1.2, 79, 90, 0.1], [1.4, 84, 90, 0.1], [1.6, 60, 110, 0.1], [1.8, 62, 80, 0.1],
+        [2.0, 65, 80, 0.1], [2.2, 69, 80, 0.1], [2.9, 53, 100, 0.3], [2.9, 57, 90, 0.3], [2.9, 60, 90, 0.3],
+        [3.8, 72, 100, 0.06], [3.88, 72, 60, 0.06], [3.96, 72, 100, 0.06], [4.04, 72, 60, 0.06]
+      ],
+      "controls": [[0.1, 64, 127], [2.4, 64, 0], [2.42, 64, 100], [3.0, 64, 20], [3.1, 64, 90], [3.7, 64, 0]]
+    },
+    {
       "name": "bit-mangler",
       "patch": "demos/Effects/Bit Mangler.json",
       "input": "loop"

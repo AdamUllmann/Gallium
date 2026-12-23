@@ -267,6 +267,8 @@ Add an entry to `cases` in `tests/audio/cases.json`:
 
 - `notes`: the name of a stimulus in `stimuli`, or a list of
   `[startSeconds, note, velocity, lengthSeconds]`, played as MIDI.
+- `controls`: a list of `[seconds, controller, value]`, played with the notes
+  (64 is the sustain pedal).
 - `input`: `"loop"` (saw-chord bursts, noise hits and a kick) or `"voice"`
   (a buzz whose vowel moves), fed to the patch's audio input, for effects.
 - `seconds`, `bpm`, `sampleRate`, `tolerance`: override the defaults.

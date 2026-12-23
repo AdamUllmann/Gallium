@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 6,
   "name": "Robot Choir Vocoder",
   "root": {
     "id": "main",
@@ -10,7 +10,10 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 26261.0
+        "y": 26261.0,
+        "properties": {
+          "sustain": true
+        }
       },
       {
         "id": "osc0",

@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 5,
+  "version": 6,
   "name": "Concert Grand",
   "root": {
     "id": "main",
@@ -12,7 +12,8 @@
         "x": 25000.0,
         "y": 25672.0,
         "properties": {
-          "values": true
+          "values": true,
+          "sustain": true
         }
       },
       {
@@ -605,7 +606,7 @@
         "y": 24996.0,
         "w": 3830.0,
         "h": 1540.0,
-        "voices": 16,
+        "voices": 32,
         "restrike": true
       }
     ]

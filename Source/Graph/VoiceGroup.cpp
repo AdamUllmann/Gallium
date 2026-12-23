@@ -220,7 +220,10 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
         const auto& held = src->getHeldNotes();
 
         // Whether each note starts clean: see `restrike` in the class comment.
-        const bool clean = restrikes && voices.size() > 1;
+        bool clean = restrikes || src->isPedalDown();
+        for (auto& voice : voices)
+            clean = clean || voice.keptByPedal;
+        clean = clean && voices.size() > 1;
 
         const int interval = GraphEngine::controlInterval;
         fadeLength = interval * juce::jmax (1, (int) std::ceil (stolenFadeSeconds * ctx.sampleRate / interval));
@@ -292,7 +295,8 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
             }
         }
 
-        // New keys get a voice: a free one, or the oldest (released ones first).
+        // New keys get a voice: a free one, or the oldest (released ones first,
+        // then those only the sustain pedal holds).
         // Stealing happens only as the key goes down. A held key that lost
         // its voice to a newer one doesn't steal it back (it takes a voice
         // again only if one comes free): otherwise, with more keys held than
@@ -328,6 +332,7 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
             };
             const auto taken = [] (const Voice& voice) { return voice.nextNote >= 0; };
             oldest ([&] (const Voice& voice) { return ! taken (voice) && ! voice.held; });
+            oldest ([&] (const Voice& voice) { return ! taken (voice) && src->isKeptByPedal (voice.note); });
             oldest ([&] (const Voice& voice) { return ! taken (voice); });
             oldest ([] (const Voice&) { return true; });
 
@@ -357,6 +362,7 @@ void VoiceGroup::beginBlock (const BlockContext& ctx)
                     voices[v].velocity = src->getVelocity();
                 voiceMidi[v]->update (*src, voices[v].note, voices[v].velocity, voices[v].held, cc, ctx.numSamples,
                                       pressedNow || ((startedNow >> v) & 1) != 0);
+                voices[v].keptByPedal = voices[v].held && src->isKeptByPedal (voices[v].note);
             }
     }
 

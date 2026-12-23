@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 5,
+  "version": 6,
   "name": "Aurora Pad",
   "root": {
     "id": "main",
@@ -10,7 +10,10 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 25310.0
+        "y": 25310.0,
+        "properties": {
+          "sustain": true
+        }
       },
       {
         "id": "glass",

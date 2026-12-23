@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 4,
+  "version": 6,
   "name": "6 Macros and Effects",
   "root": {
     "id": "main",
@@ -21,7 +21,10 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25000.0,
-        "y": 25000.0
+        "y": 25000.0,
+        "properties": {
+          "sustain": true
+        }
       },
       {
         "id": "osc",

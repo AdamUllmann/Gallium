@@ -77,6 +77,7 @@ juce::String upgradeLegacyMidi (NodeGraph& graph)
         added = uniqueId (graph, "midi-in");
         auto node = createNode (NodeType::midiIn, added);
         midiIn = dynamic_cast<MidiInNode*> (node.get());
+        midiIn->sustainPedal = false; // the patch was made before the pedal did anything
         graph.addNode (node);
     }
 

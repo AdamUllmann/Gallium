@@ -67,6 +67,15 @@ public:
         simply kept down. */
     bool  wasPressed (int note) const noexcept   { return juce::isPositiveAndBelow (note, 128) && pressed[(size_t) note]; }
     bool  anyPressed() const noexcept            { return pressed.any(); }
+
+    /** A held note whose key is up: the sustain pedal keeps it (see
+        MidiInNode). When there are more notes than voices, these give up
+        theirs before a key that's still down. */
+    bool  isKeptByPedal (int note) const noexcept { return juce::isPositiveAndBelow (note, 128) && keptByPedal[(size_t) note]; }
+    bool  anyKeptByPedal() const noexcept        { return keptByPedal.any(); }
+    bool  isPedalDown() const noexcept           { return pedalDown; }
+    void  setPedal (bool down, const std::bitset<128>& notesKept) noexcept { pedalDown = down; keptByPedal = notesKept; }
+
     int   getCurrentNote() const noexcept       { return currentNote; }
     float getCurrentNoteFrequencyHz() const noexcept;
     float getVelocity() const noexcept          { return currentVelocity; }
@@ -118,6 +127,8 @@ private:
     std::array<int, 128> ccValues {};
     std::bitset<128> pressed;     // note-ons this block
     std::bitset<128> releaseNext; // pressed and let go this block: released at the start of the next
+    std::bitset<128> keptByPedal; // see isKeptByPedal()
+    bool pedalDown = false;
 
     void release (int note);
 };

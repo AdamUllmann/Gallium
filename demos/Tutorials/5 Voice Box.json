@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 5,
+  "version": 6,
   "name": "5 Voice Box",
   "root": {
     "id": "main",
@@ -23,7 +23,8 @@
         "x": 25000.0,
         "y": 25000.0,
         "properties": {
-          "values": true
+          "values": true,
+          "sustain": true
         }
       },
       {

@@ -43,8 +43,8 @@ private:
 };
 
 /**
-    A MIDI In node: which channel it listens to, which notes (the key strip,
-    or Learn), Transpose, and whether its value outputs (Pitch, Gate,
+    A MIDI In node: which channel it listens to, whether the sustain pedal
+    holds notes, which notes (the key strip, or Learn), Transpose, and whether its value outputs (Pitch, Gate,
     Velocity...) are shown. They're hidden to keep it small until asked
     for, and stay shown while any of them is wired, so a cable is never
     left hanging from a hidden output.
@@ -67,6 +67,7 @@ private:
     gallium::MidiInNode& midiIn;
 
     juce::ComboBox channelBox;
+    juce::ToggleButton pedalToggle { "Sustain pedal" };
     juce::Label rangeCaption, rangeLabel;
     MidiRangeStrip rangeStrip;
     juce::TextButton learnButton { "Learn" };

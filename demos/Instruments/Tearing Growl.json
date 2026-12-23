@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 6,
   "name": "Tearing Growl",
   "root": {
     "id": "main",
@@ -10,7 +10,10 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 25371.0
+        "y": 25371.0,
+        "properties": {
+          "sustain": true
+        }
       },
       {
         "id": "saw",
