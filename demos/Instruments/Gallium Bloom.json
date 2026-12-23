@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 6,
   "name": "Gallium Bloom",
   "root": {
     "id": "main",
@@ -10,7 +10,10 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 26407.0
+        "y": 26407.0,
+        "properties": {
+          "sustain": true
+        }
       },
       {
         "id": "genv",

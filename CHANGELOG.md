@@ -8,6 +8,9 @@ release workflow puts that version's section on the release page.
 
 **New**
 
+- Sustain pedal: notes keep sounding while it's down. It's a tick box on the
+  MIDI In node, on in new patches and the built-in instruments, and off in
+  patches you've already made.
 - Packs: drop a `.galliumpack` file onto Gallium to add a whole set of patches,
   which get their own list in the patch browser. Any folder of patches can be
   saved as one, samples included.

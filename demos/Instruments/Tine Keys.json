@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 5,
+  "version": 6,
   "name": "Tine Keys",
   "root": {
     "id": "main",
@@ -12,7 +12,8 @@
         "x": 25000.0,
         "y": 24845.0,
         "properties": {
-          "values": true
+          "values": true,
+          "sustain": true
         }
       },
       {
@@ -554,7 +555,7 @@
         "y": 24297.0,
         "w": 2580.0,
         "h": 1234.0,
-        "voices": 16,
+        "voices": 24,
         "restrike": true
       }
     ]

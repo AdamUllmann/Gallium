@@ -30,39 +30,41 @@ namespace
     //    older versions' editors change to the nearest that is; a Sampler's
     //    "packsample"; "restrike" on a voice box or a Subgraph that plays
     //    per note
-    constexpr int projectFormatVersion = 5;
+    // 6: a MIDI In's "sustain"
+    constexpr int projectFormatVersion = 6;
 
-    /** Whether a node uses anything from version 5 (and nothing newer exists yet). */
-    bool needsVersion5 (const juce::var& node)
+    /** The oldest version that can hold a node with these properties. */
+    int versionForNode (const juce::NamedValueSet& p)
     {
-        const auto p = node.getProperty ("properties", juce::var());
-        return p.hasProperty ("packsample")
-            || (bool) p.getProperty ("restrike", false)
-            || (p.hasProperty ("notelength") && TempoSync::isOwnLength ((double) p.getProperty ("notelength", 1.0)));
+        if ((bool) p.getWithDefault ("sustain", false))
+            return 6;
+
+        const bool ownLength = p.contains ("notelength") && TempoSync::isOwnLength ((double) p["notelength"]);
+        return p.contains ("packsample") || (bool) p.getWithDefault ("restrike", false) || ownLength ? 5 : 4;
     }
 
     /** The version to write for a graph, and the ones it uses: the oldest
         that can hold them, so an older Gallium still opens whatever it can. */
     int versionFor (const juce::var& graph, const juce::DynamicObject* otherGraphs = nullptr)
     {
-        const auto needsIt = [] (const juce::var& g)
+        int version = 4;
+        const auto lookAt = [&version] (const juce::var& g)
         {
-            const auto any = [&g] (const char* list, auto&& needs)
-            {
-                const auto* items = g.getProperty (list, juce::var()).getArray();
-                return items != nullptr && std::any_of (items->begin(), items->end(), needs);
-            };
-            return any ("nodes", needsVersion5)
-                || any ("voiceboxes", [] (const juce::var& box) { return (bool) box.getProperty ("restrike", false); });
+            if (const auto* nodes = g.getProperty ("nodes", juce::var()).getArray())
+                for (const auto& node : *nodes)
+                    if (const auto* properties = node.getProperty ("properties", juce::var()).getDynamicObject())
+                        version = juce::jmax (version, versionForNode (properties->getProperties()));
+            if (const auto* boxes = g.getProperty ("voiceboxes", juce::var()).getArray())
+                for (const auto& box : *boxes)
+                    if ((bool) box.getProperty ("restrike", false))
+                        version = juce::jmax (version, 5);
         };
 
-        if (needsIt (graph))
-            return projectFormatVersion;
+        lookAt (graph);
         if (otherGraphs != nullptr)
             for (const auto& g : otherGraphs->getProperties())
-                if (needsIt (g.value))
-                    return projectFormatVersion;
-        return 4;
+                lookAt (g.value);
+        return version;
     }
 
     // Stamped next to "version" on every save: which Gallium wrote the file,

@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 5,
+  "version": 6,
   "name": "80s FM Piano",
   "root": {
     "id": "main",
@@ -12,7 +12,8 @@
         "x": 25000.0,
         "y": 25524.0,
         "properties": {
-          "values": true
+          "values": true,
+          "sustain": true
         }
       },
       {
@@ -692,7 +693,7 @@
         "y": 24894.0,
         "w": 3390.0,
         "h": 1425.0,
-        "voices": 16,
+        "voices": 24,
         "restrike": true
       }
     ]

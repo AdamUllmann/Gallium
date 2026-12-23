@@ -1297,8 +1297,10 @@ narrower one well: "I want to hear a chord out of my oscillator."
   audibly unfinished or, if immediately reassigned, cut it off outright,
   both being exactly the discontinuity this mechanism exists to remove.
 - Holding more than 8 notes at once steals whichever voice was assigned
-  longest ago. The note that loses its voice fades out over 4 ms on a copy of
-  it (`stolen`) rather than stopping dead, which clicked. Verified directly (a dedicated allocation/stealing test,
+  longest ago (while the sustain pedal is holding notes, the oldest whose key
+  is up; see [The sustain pedal](#the-sustain-pedal)). The note that loses its
+  voice fades out over 4 ms on a copy of it (`stolen`) rather than stopping
+  dead, which clicked. Verified directly (a dedicated allocation/stealing test,
   not just reasoned about) against a full scripted sequence: a chord held
   and partly released, a released note re-pressed into a *different* free
   voice after its old one has genuinely finished releasing, and a 9-note
@@ -1316,6 +1318,26 @@ narrower one well: "I want to hear a chord out of my oscillator."
 `"Oscillator"` node's own `"properties"` — a plain on/off setting, not an
 `InputPort`, for the same reason `Filter`'s `Slope` isn't one either (see
 [Status](#status)): there's no meaningful value "between" off and on.
+
+## The sustain pedal
+
+`MidiInNode` does all of it. While controller 64 is down it holds back the
+note-off of every key let go (`kept`), and sends them when the pedal comes up,
+so an Oscillator, a Sampler, an Envelope and a voice box all just see a key
+held for longer. All-notes-off, all-sound-off and reset-all-controllers let
+the notes go too. A MIDI In on "All channels" counts the pedal as down if it's
+down on any channel, because an MPE keyboard sends it on only one of them.
+
+It's a setting (`"sustain"`), on for a new MIDI In. A saved patch without it
+has it off: turning it on for everyone would have made existing songs, with
+pedal data nothing ever listened to, sound different.
+
+The pedal means many more notes at once than ten fingers, and the same key
+struck while its last note still rings, so it leans on what the next section
+describes. Notes only the pedal holds lose their voices before keys that are
+down (`MidiState::isKeptByPedal()`), oldest first. And with the pedal down a
+voice box plays as if it had `"restrike"`, since no older patch could have used
+the pedal.
 
 ## Repeated notes, and more notes than voices
 
@@ -1863,7 +1885,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
 | `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. |
-| `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
+| `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `sustain`: `true`/`false` (`false` if left out) — the sustain pedal holds notes, see [The sustain pedal](#the-sustain-pedal). `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
 | `"GraphInput"` | `name`: the socket's name on the Subgraph node using this graph. `default`: what it outputs when nothing feeds it (and a new Subgraph node's starting socket value). `order`: socket order (lower first). See [Subgraphs](#subgraphs). |
 | `"GraphOutput"` | `name`, `order`: as for `GraphInput`. Its one input is `In`. |
 | `"Subgraph"` | `graph`: the id of the graph it uses (from the project's `graphs`). Every other property sets a socket by name — Graph Input sockets and macro knobs alike. Needs a project file (see [Subgraphs](#subgraphs)); a plain graph pasted without one fails with a clear error. |

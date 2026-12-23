@@ -384,6 +384,7 @@ namespace
             if (key == "transpose") { midiIn->transpose = juce::jlimit (MidiInNode::minTranspose, MidiInNode::maxTranspose, (int) value); return true; }
             if (key == "cc")        { midiIn->ccNumber = juce::jlimit (0, 127, (int) value); return true; }
             if (key == "values")    { midiIn->showValues = (bool) value; return true; }
+            if (key == "sustain")   { midiIn->sustainPedal = (bool) value; return true; }
         }
         else if (auto* env = dynamic_cast<EnvelopeNode*> (&node))
         {
@@ -1017,6 +1018,8 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
             else
             {
                 node = createNode (*nodeType, id);
+                if (auto* midiIn = dynamic_cast<MidiInNode*> (node.get()))
+                    midiIn->sustainPedal = false; // unless the text says otherwise: see MidiInNode
             }
 
             if (node == nullptr)
@@ -1243,6 +1246,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("transpose", midiIn->transpose.load());
         propsObj->setProperty ("cc", midiIn->ccNumber.load());
         propsObj->setProperty ("values", midiIn->showValues);
+        if (midiIn->sustainPedal.load())
+            propsObj->setProperty ("sustain", true); // left out, it's off (see MidiInNode)
         hasProps = true;
     }
     else if (auto* env = dynamic_cast<EnvelopeNode*> (n))

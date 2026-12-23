@@ -31,6 +31,14 @@ namespace gallium
     the filters say by then. An all-notes-off or all-sound-off from the
     host releases everything that got through.
 
+    **Sustain pedal** (controller 64): while it's down, a note whose key is
+    let go is kept (`kept`): its note-off goes out when the pedal comes up,
+    so everything the MIDI output feeds holds it like a key. The pedal
+    counts as down if it is on any channel this listens to: a keyboard that
+    plays each note on a channel of its own (MPE) sends it on just one. A
+    patch saved without the setting has it off, so it plays as it did
+    before Gallium knew the pedal; a new MIDI In has it on.
+
     **Values**: its other outputs are ordinary signals, for anything that
     isn't a MIDI socket (a Math, a Range, a filter's cutoff). Like the
     text view's "midi:..." inputs, they follow the most recent note held
@@ -69,6 +77,7 @@ public:
     std::atomic<int> highNote { 127 };
     std::atomic<int> transpose { 0 };
     std::atomic<int> ccNumber { 74 };   // which controller the CC output follows
+    std::atomic<bool> sustainPedal { true }; // the pedal keeps notes: off for a saved patch that doesn't say
 
     // Whether the editor shows the value outputs (message thread only; saved with the patch).
     bool showValues = false;
@@ -97,6 +106,12 @@ private:
     // For each key played (by channel), the note it was sent on as, or -1
     // if it didn't get through -- see the class comment.
     std::array<std::array<int, 128>, 16> sounding {};
+
+    // The sustain pedal, by channel, and the keys let go while it was down,
+    // whose notes are still on.
+    std::bitset<16> pedals;
+    std::array<std::bitset<128>, 16> kept {};
+    bool releaseKept (int position); // true if there were any
 
     // Keys down, by channel (audio thread), and all channels' together
     // as four 32-bit words for the editor (isKeyPressed()).

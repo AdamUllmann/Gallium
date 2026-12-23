@@ -47,8 +47,9 @@ SWEEP_TOLERANCE = {"loudnessDb": 0.05, "levelDb": 0.2, "bandDb": 0.2, "bandRange
 
 
 # --------------------------------------------------------------------------- stimuli
-def write_midi(path, notes, bpm):
-    """A type-0 standard MIDI file: notes are [seconds, note, velocity, length(, channel)]."""
+def write_midi(path, notes, bpm, controls=()):
+    """A type-0 standard MIDI file: notes are [seconds, note, velocity, length(, channel)],
+    controls [seconds, controller, value(, channel)]."""
     ppq = 480
     tick = lambda s: int(round(s * bpm / 60.0 * ppq))
     events = []
@@ -57,6 +58,9 @@ def write_midi(path, notes, bpm):
         ch = (n[4] - 1) if len(n) > 4 else 0
         events.append((tick(t), 1, 0x90 | ch, note, vel))
         events.append((tick(t + ln), 0, 0x80 | ch, note, 0))   # offs sort before ons at the same tick
+    for c in controls:
+        t, number, value = c[:3]
+        events.append((tick(t), 0, 0xB0 | ((c[3] - 1) if len(c) > 3 else 0), number, value))
     events.sort()
     def vlq(v):
         out = [v & 0x7F]; v >>= 7
@@ -192,7 +196,7 @@ def run_case(renderer, case, stimuli, work, keep_audio, block=None, extra=(), ta
     cmd += list(extra)
     if case.get("notes"):
         notes = stimuli[case["notes"]] if isinstance(case["notes"], str) else case["notes"]
-        mid = os.path.join(d, "notes.mid"); write_midi(mid, notes, case["bpm"]); cmd += ["--midi", mid]
+        mid = os.path.join(d, "notes.mid"); write_midi(mid, notes, case["bpm"], case.get("controls", ())); cmd += ["--midi", mid]
     if case.get("input"):
         wav = os.path.join(work, "input-%s-%d.wav" % (case["input"], case["sampleRate"]))
         if not os.path.exists(wav):

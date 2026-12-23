@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 6,
   "name": "Acid Line",
   "root": {
     "id": "main",
@@ -12,7 +12,8 @@
         "x": 25000.0,
         "y": 25048.0,
         "properties": {
-          "values": true
+          "values": true,
+          "sustain": true
         }
       },
       {

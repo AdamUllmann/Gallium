@@ -304,7 +304,15 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
         // No genuinely free voice (one still finishing its own release
         // fade doesn't count as free -- see the Voice struct's own
         // comment in SamplerNode.h): steal whichever was assigned
-        // longest ago.
+        // longest ago -- with the sustain pedal holding notes, one whose
+        // key is up first.
+        if (target == nullptr && midi->anyKeptByPedal())
+        {
+            for (auto& v : polyVoices)
+                if ((! v.keyDown || midi->isKeptByPedal (v.noteNumber))
+                    && (target == nullptr || v.assignedAtCounter < target->assignedAtCounter))
+                    target = &v;
+        }
         if (target == nullptr)
         {
             for (auto& v : polyVoices)

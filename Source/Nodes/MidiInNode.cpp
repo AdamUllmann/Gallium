@@ -23,7 +23,7 @@ MidiInNode::MidiInNode (juce::String nodeId)
 void MidiInNode::prepare (double newSampleRate, int newMaxBlockSize)
 {
     Node::prepare (newSampleRate, newMaxBlockSize);
-    filtered.ensureSize ((size_t) 2048);
+    filtered.ensureSize ((size_t) 20000); // room for a note-off for every key on every channel
 }
 
 void MidiInNode::reset()
@@ -33,10 +33,36 @@ void MidiInNode::reset()
         ch.fill (-1);
     for (auto& p : pressed)
         p.reset();
+    for (auto& k : kept)
+        k.reset();
+    pedals.reset();
     for (auto& w : pressedWords)
         w.store (0);
     lastNote = 60;
     lastVelocity = 0.0f;
+}
+
+bool MidiInNode::releaseKept (int position)
+{
+    bool any = false;
+    for (size_t c = 0; c < kept.size(); ++c)
+    {
+        if (kept[c].none())
+            continue;
+        any = true;
+
+        for (size_t key = 0; key < 128; ++key)
+        {
+            auto& note = sounding[c][key];
+            if (kept[c][key] && note >= 0)
+            {
+                filtered.addEvent (juce::MidiMessage::noteOff ((int) c + 1, note), position);
+                note = -1;
+            }
+        }
+        kept[c].reset();
+    }
+    return any;
 }
 
 void MidiInNode::process (const BlockContext& ctx)
@@ -47,6 +73,15 @@ void MidiInNode::process (const BlockContext& ctx)
     const int lo = juce::jlimit (0, 127, lowNote.load (std::memory_order_relaxed));
     const int hi = juce::jlimit (0, 127, highNote.load (std::memory_order_relaxed));
     const int shift = juce::jlimit (minTranspose, maxTranspose, transpose.load (std::memory_order_relaxed));
+    const bool usePedal = sustainPedal.load (std::memory_order_relaxed);
+
+    const auto pedalDown = [&]
+    {
+        return usePedal && (wantChannel == 0 ? pedals.any() : pedals[(size_t) wantChannel - 1]);
+    };
+    bool notesChanged = ctx.midiEvents != nullptr && ! ctx.midiEvents->isEmpty();
+    if (! pedalDown() && releaseKept (0)) // the setting, or the channel, changed while the pedal was down
+        notesChanged = true;
 
     if (ctx.midiEvents != nullptr)
     {
@@ -78,6 +113,7 @@ void MidiInNode::process (const BlockContext& ctx)
                     filtered.addEvent (juce::MidiMessage::noteOff (ch, held[(size_t) key]), pos);
                     held[(size_t) key] = -1;
                 }
+                kept[(size_t) (ch - 1)].reset ((size_t) key);
 
                 const int note = key + shift;
                 if (key < juce::jmin (lo, hi) || key > juce::jmax (lo, hi) || ! juce::isPositiveAndBelow (note, 128))
@@ -91,7 +127,11 @@ void MidiInNode::process (const BlockContext& ctx)
                 // Whatever the filters say now: release what got through.
                 const int key = msg.getNoteNumber();
                 pressed[(size_t) (ch - 1)].reset ((size_t) key);
-                if (held[(size_t) key] >= 0)
+                if (held[(size_t) key] >= 0 && pedalDown())
+                {
+                    kept[(size_t) (ch - 1)].set ((size_t) key);
+                }
+                else if (held[(size_t) key] >= 0)
                 {
                     filtered.addEvent (juce::MidiMessage::noteOff (ch, held[(size_t) key], msg.getVelocity()), pos);
                     held[(size_t) key] = -1;
@@ -100,6 +140,7 @@ void MidiInNode::process (const BlockContext& ctx)
             else if (msg.isAllNotesOff() || msg.isAllSoundOff())
             {
                 pressed[(size_t) (ch - 1)].reset();
+                kept[(size_t) (ch - 1)].reset();
                 for (auto& note : held)
                 {
                     if (note >= 0)
@@ -109,14 +150,33 @@ void MidiInNode::process (const BlockContext& ctx)
                 if (channelOk)
                     filtered.addEvent (msg, pos);
             }
-            else if (channelOk)
+            else
             {
-                filtered.addEvent (msg, pos); // pitch bend, pressure, controllers
+                if (msg.isSustainPedalOn() || msg.isSustainPedalOff())
+                    pedals.set ((size_t) (ch - 1), msg.isSustainPedalOn());
+                else if (msg.isResetAllControllers())
+                    pedals.reset ((size_t) (ch - 1));
+                if (! pedalDown())
+                    releaseKept (pos);
+
+                if (channelOk)
+                    filtered.addEvent (msg, pos); // pitch bend, pressure, controllers
             }
         }
     }
 
     state.processBlock (filtered);
+
+    if (notesChanged)
+    {
+        // The notes only the pedal is holding: not one that another key plays too.
+        std::bitset<128> byPedal, byKey;
+        for (size_t c = 0; c < kept.size(); ++c)
+            for (size_t key = 0; key < 128; ++key)
+                if (sounding[c][key] >= 0)
+                    (kept[c][key] ? byPedal : byKey).set ((size_t) sounding[c][key]);
+        state.setPedal (pedalDown(), byPedal & ~byKey);
+    }
 
     // Keys down on any channel, for the editor's keyboard (once a block is plenty).
     if (ctx.lastPieceOfBlock)

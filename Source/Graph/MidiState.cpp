@@ -16,6 +16,8 @@ void MidiState::reset()
     ccValues.fill (0);
     pressed.reset();
     releaseNext.reset();
+    keptByPedal.reset();
+    pedalDown = false;
 }
 
 void MidiState::release (int note)

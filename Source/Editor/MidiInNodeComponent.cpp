@@ -202,6 +202,11 @@ MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
     channelBox.setTooltip ("Which MIDI channel it listens to");
     addAndMakeVisible (channelBox);
 
+    pedalToggle.setToggleState (midiIn.sustainPedal.load(), juce::dontSendNotification);
+    pedalToggle.onClick = [this] { midiIn.sustainPedal = pedalToggle.getToggleState(); };
+    pedalToggle.setTooltip ("Notes keep sounding while the sustain pedal is down");
+    addAndMakeVisible (pedalToggle);
+
     for (auto* label : { &rangeCaption, &ccCaption })
     {
         label->getProperties().set ("skinColour", "textDim");
@@ -354,7 +359,7 @@ void MidiInNodeComponent::learnTick()
 
 int MidiInNodeComponent::getExtraContentHeight() const
 {
-    return 8 + 22 + 6                    // channel
+    return 8 + 22 + 6                    // channel, sustain pedal
          + 14 + 26 + 6                   // notes caption + strip
          + sliderRowHeight + 6           // transpose
          + 20 + 6;                       // show values (+ CC)
@@ -365,7 +370,10 @@ void MidiInNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     area.reduce (8, 6);
     area.removeFromTop (2);
 
-    channelBox.setBounds (area.removeFromTop (22));
+    auto channelRow = area.removeFromTop (22);
+    pedalToggle.setBounds (channelRow.removeFromRight (98));
+    channelRow.removeFromRight (4);
+    channelBox.setBounds (channelRow);
     area.removeFromTop (6);
 
     auto captionRow = area.removeFromTop (14);

@@ -219,6 +219,9 @@ straight away.
 
 - **Channel**: all, or just one (1–16), to play different parts from different
   DAW tracks or keyboard zones.
+- **Sustain pedal**: notes keep sounding while the pedal is down, as if you
+  were still holding the keys. It's on in a new MIDI In, and off in patches
+  saved before Gallium knew the pedal: tick it to use it there.
 - **Notes**: the range of keys it passes on. Drag the purple handles on the key
   strip (double-click it for every key), or click **Learn** and play the lowest
   key, then the highest. Keys you play light up on the strip: purple when the

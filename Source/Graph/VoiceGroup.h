@@ -32,13 +32,13 @@ class SamplerNode;
       - a value output: the newest voice's value.
 
     Voices: each held key gets a voice (the oldest is stolen past
-    numVoices). With `restrike` (see NodeGraph::VoiceBox) every note starts
-    clean: a key struck again while its note still sounds gets a new voice
-    and the old one dies away by itself, and a stolen voice first fades out
-    what it was playing, over stolenFadeSeconds. Without it (a patch from
-    before 0.1.2), and with only one voice, the voice moves on to the new
-    note from wherever it is: right for a one-voice synth's legato, a click
-    on anything percussive.
+    numVoices). With `restrike` (see NodeGraph::VoiceBox), or while the
+    sustain pedal is holding notes, every note starts clean: a key struck
+    again while its note still sounds gets a new voice and the old one dies
+    away by itself, and a stolen voice first fades out what it was playing,
+    over stolenFadeSeconds. Otherwise (a patch from before 0.1.2), and with
+    only one voice, the voice moves on to the new note from wherever it is:
+    right for a one-voice synth's legato, a click on anything percussive.
 
     A released voice keeps sounding while any node in it is
     still sounding (Node::isStillSounding(): an Envelope releasing, or an
@@ -111,6 +111,7 @@ private:
         float velocity = 0.0f;
         juce::uint64 startedAt = 0;
         int releasedSamples = 0;   // how long since the key was let go
+        bool keptByPedal = false;  // held by the sustain pedal, as of the last piece
         bool leftBehind = false;   // its key was struck again: another voice plays that now, this one dies away
         int nextNote = -1;         // stolen: the note it plays once it has faded out
         float nextVelocity = 0.0f;
