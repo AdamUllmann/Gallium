@@ -88,7 +88,8 @@ Every key in `pack.json` is optional but `"format": "gallium-pack"` and
 know, and raise the version only for a pack older Galliums would get wrong. A
 Sampler using a pack's own sample saves it as `"packsample": "Pack
 Name/path/to/file.wav"`, found by the pack's folder name, so never change how
-that name is made (`packs::fileFor()`).
+that name is made (`packs::fileFor()`). While a patch in a pack is being
+loaded, its own pack comes first, whatever its folder is called.
 
 **Inside a DAW,** an older Gallium that can't open the patch saved in a
 project keeps it, untouched, and saves it back into the project unchanged, so

@@ -2186,14 +2186,27 @@ one that phones home.
   files and bytes. The file is somebody else's, so treat it that way when
   changing this.
 - **Replacing one** sends the old folder to the Recycle Bin rather than
-  deleting it, since its owner may have edited the patches in it.
+  deleting it, since its owner may have edited the patches in it. The very
+  same pack again (`isInstalled()`) changes nothing and asks nothing. Someone
+  else's pack with the same name isn't a new version of this one: it's
+  installed beside it, as "Name (Maker)".
+- **A pack file put in the packs folder by hand**, or in your patches folder,
+  is added too (`packs::waiting()`): that's how many synths do it, and "Open
+  folder" is right there. The browser looks when it opens, and every second
+  and a half while it's open. A file is then moved to "Added pack files", so
+  that removing the pack doesn't bring it straight back.
 - **Samples** are saved by their place in the packs folder (`packsample`, see
   `SamplerNode`), not by path. It's a separate key from `file` and `sample`,
   so an older Gallium says the patch is newer than it is instead of loading
-  it silent: that key makes the patch file format 5 (COMPATIBILITY.md).
+  it silent: that key makes the patch file format 5 (COMPATIBILITY.md). A
+  patch loaded from a pack looks in its own pack first (`useOwnSamples()`),
+  so it doesn't matter what the pack's folder is called here.
 - **In the editor**, `GraphEditorPanel` takes the drop (a pack anywhere on
   the window; a sound still goes to the Sampler under the mouse) and asks
   about replacing, and `PatchBrowser` lists each pack as a tab of its own.
+  Load takes a pack as well as a patch, since that's the first button people
+  try. The standalone app adds a pack it's started with ("Open with"), except
+  on macOS, where JUCE's standalone app ignores files it's asked to open.
   Loading a patch from a pack leaves the patch without a file to save back
   to, so Save can't change the pack.
 - `gallium-render --packs-check` (`tools/render/PackCheck.cpp`) covers all of

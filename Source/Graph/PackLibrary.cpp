@@ -18,6 +18,9 @@ namespace
     constexpr juce::int64 maxUnpackedFiles = 50000;
     constexpr int maxDepth = 4;
 
+    const juce::String stagingName { ".adding" };             // see Unpacked
+    const juce::String addedFilesName { "Added pack files" }; // see putAway()
+
     // What a pack is made of. Anything else in a pack file is left out.
     const juce::StringArray packFileTypes { ".json", ".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".mid",
                                             ".wav", ".aif", ".aiff", ".flac", ".ogg", ".mp3" };
@@ -145,10 +148,31 @@ namespace
             p.category = pack.name;
     }
 
+    /** Whether there's a patch, a pack.json or a pack file in a folder, or in the folders in it. */
+    bool hasPatches (const juce::File& dir, int depth = 0)
+    {
+        if (dir.getNumberOfChildFiles (juce::File::findFiles, "*" + fileExtension) > 0 || readManifest (dir).isObject())
+            return true;
+        for (const auto& f : children (dir, juce::File::findFiles, "*.json"))
+            if (patches::looksLikePatch (f))
+                return true;
+        if (depth < maxDepth)
+            for (const auto& d : children (dir, juce::File::findDirectories))
+                if (! d.isSymbolicLink() && hasPatches (d, depth + 1))
+                    return true;
+        return false;
+    }
+
     juce::String folderNameFor (const juce::String& packName)
     {
         // A dot at the start hides a folder; Windows drops dots and spaces from the end.
         return juce::File::createLegalFileName (packName).trimCharactersAtStart (". ").trimCharactersAtEnd (". ");
+    }
+
+    /** For a pack whose name is taken by one of someone else's. */
+    juce::String folderNameWithMaker (const juce::String& packName, const juce::String& author)
+    {
+        return folderNameFor (packName + " (" + author + ")");
     }
 
     /** An entry's path in a zip, made safe to unpack; empty for one to leave out. */
@@ -166,6 +190,25 @@ namespace
     std::mutex folderLock; // a host may restore a project, and so look up samples, off the message thread
     juce::File chosenFolder;
     std::vector<juce::File> earlierFolders; // where packs were kept before, this session
+
+    std::set<juce::String> dealtWith; // files that were waiting(), this session
+
+    /** This file as it is now: a new download with the same name is another one. */
+    juce::String versionOf (const juce::File& f)
+    {
+        return f.getFullPathName() + "|" + juce::String (f.getSize()) + "|" + juce::String (f.getLastModificationTime().toMilliseconds());
+    }
+
+    juce::String noPatchesIn (const juce::File& source)
+    {
+        return "There are no Gallium patches in \"" + source.getFileName() + "\".";
+    }
+
+    juce::String cantWriteTo (const juce::File& dir)
+    {
+        return "Gallium can't write to your packs folder, " + dir.getFullPathName()
+                 + ". Check that it's allowed to, or choose another folder in Settings, under Files.";
+    }
 }
 
 //==============================================================================
@@ -214,10 +257,38 @@ std::vector<Pack> installed()
 
 bool mightHoldPacks (const juce::File& file)
 {
-    if (file.isDirectory())
-        return file.getChildFile (manifestName).existsAsFile()
-            || file.getNumberOfChildFiles (juce::File::findFiles, "*" + fileExtension) > 0;
-    return file.hasFileExtension (fileExtension) || file.hasFileExtension (".zip");
+    if (! file.isDirectory())
+        return file.hasFileExtension (fileExtension) || file.hasFileExtension (".zip");
+
+    // In it, or in the folders in it: a quick look, not a search.
+    const auto has = [] (const juce::File& dir) { return dir.getNumberOfChildFiles (juce::File::findFiles, "*.json;*" + fileExtension) > 0; };
+    const auto inside = children (file, juce::File::findDirectories);
+    return has (file) || std::any_of (inside.begin(), inside.begin() + juce::jmin (20, (int) inside.size()), has);
+}
+
+juce::Array<juce::File> waiting()
+{
+    juce::Array<juce::File> files;
+    for (const auto& dir : { folder(), patches::userFolder() })
+        for (const auto& f : children (dir, juce::File::findFiles, "*" + fileExtension))
+        {
+            const auto age = (juce::Time::getCurrentTime() - f.getLastModificationTime()).inSeconds();
+            const bool stillBeingCopied = age >= 0.0 && age < 2.0;
+            if (! stillBeingCopied && dealtWith.count (versionOf (f)) == 0)
+                files.addIfNotAlreadyThere (f);
+        }
+    return files;
+}
+
+void putAway (const juce::File& file, bool wasAdded)
+{
+    if (file.getParentDirectory() != folder() && file.getParentDirectory() != patches::userFolder())
+        return;
+
+    dealtWith.insert (versionOf (file)); // also in case it can't be moved
+    const auto added = folder().getChildFile (addedFilesName);
+    if (wasAdded && added.createDirectory())
+        file.moveFileTo (added.getChildFile (file.getFileName()));
 }
 
 juce::Result remove (const Pack& pack)
@@ -237,9 +308,13 @@ bool moveFolder (const juce::File& from, const juce::File& to)
     if (from.moveFileTo (to))
         return true;
 
-    // Another drive: copy, then delete the original.
+    // Another drive, or (on Windows) a virus scanner looking into a file
+    // that was only just written: copy, then delete what can be.
     if (from.copyDirectoryTo (to))
-        return from.deleteRecursively();
+    {
+        from.deleteRecursively();
+        return true;
+    }
     to.deleteRecursively();
     return false;
 }
@@ -252,10 +327,14 @@ Unpacked::Unpacked (const juce::File& source)
     const auto packsFolder = folder();
     if (! packsFolder.createDirectory())
     {
-        error = "Couldn't create your packs folder, " + packsFolder.getFullPathName() + ".";
+        error = cantWriteTo (packsFolder);
         return;
     }
-    staging = packsFolder.getNonexistentChildFile (".adding", {}, false);
+    // What an earlier one couldn't delete, or was closed in the middle of.
+    for (const auto& old : packsFolder.findChildFiles (juce::File::findDirectories, false, stagingName + "*"))
+        if (juce::Time::getCurrentTime() - old.getLastModificationTime() > juce::RelativeTime::hours (1))
+            old.deleteRecursively();
+    staging = packsFolder.getNonexistentChildFile (stagingName, {}, false);
 
     const auto name = source.isDirectory() ? source.getFileName() : source.getFileNameWithoutExtension();
     const auto first = staging.getChildFile (juce::String (++stagedFolders));
@@ -264,7 +343,7 @@ Unpacked::Unpacked (const juce::File& source)
 
     collect (first, name, 0);
     if (packs.empty() && error.isEmpty())
-        error = "There are no Gallium patches in \"" + source.getFileName() + "\".";
+        error = noPatchesIn (source);
 }
 
 Unpacked::~Unpacked()
@@ -277,7 +356,7 @@ bool Unpacked::unpack (const juce::File& source, const juce::File& target)
 {
     if (! target.createDirectory())
     {
-        error = "Couldn't write to your packs folder, " + folder().getFullPathName() + ".";
+        error = cantWriteTo (folder());
         return false;
     }
 
@@ -290,6 +369,11 @@ bool Unpacked::unpack (const juce::File& source, const juce::File& target)
 
     if (source.isDirectory())
     {
+        if (! hasPatches (source))
+        {
+            error = noPatchesIn (source);
+            return false;
+        }
         for (const auto& f : source.findChildFiles (juce::File::findFiles, true, "*", juce::File::FollowSymlinks::no))
         {
             const auto path = safePath (f.getRelativePathFrom (source));
@@ -309,30 +393,41 @@ bool Unpacked::unpack (const juce::File& source, const juce::File& target)
         return false;
     }
 
-    for (int i = 0; i < zip.getNumEntries(); ++i)
+    // Patches and packs first: without any there's nothing to add, and
+    // somebody's sample library isn't unpacked just to find that out.
+    for (const bool patchesNow : { true, false })
     {
-        const auto& entry = *zip.getEntry (i);
-        const auto path = safePath (entry.filename);
-        if (path.isEmpty() || ! wanted (path) || entry.isSymbolicLink)
-            continue;
-
-        const auto to = target.getChildFile (path);
-        const std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (i));
-        if (in == nullptr || --filesLeft < 0 || ! to.isAChildOf (target) || ! to.getParentDirectory().createDirectory())
-            return couldntWrite (to);
-
-        juce::FileOutputStream out (to);
-        if (out.failedToOpen())
-            return couldntWrite (to);
-
-        // The size the zip gives is only what it says: count what comes out.
-        const auto written = out.writeFromInputStream (*in, juce::jmin (bytesLeft, entry.uncompressedSize + 1));
-        bytesLeft -= written;
-        out.flush();
-        if (written != entry.uncompressedSize || out.getStatus().failed())
+        for (int i = 0; i < zip.getNumEntries(); ++i)
         {
-            error = "\"" + source.getFileName() + "\" is damaged: \"" + path + "\" in it couldn't be read. "
-                    "If you downloaded it, download it again.";
+            const auto& entry = *zip.getEntry (i);
+            const auto path = safePath (entry.filename);
+            const bool isPatchOrPack = path.endsWithIgnoreCase (".json") || path.endsWithIgnoreCase (fileExtension);
+            if (path.isEmpty() || ! wanted (path) || isPatchOrPack != patchesNow || entry.isSymbolicLink)
+                continue;
+
+            const auto to = target.getChildFile (path);
+            const std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (i));
+            if (in == nullptr || --filesLeft < 0 || ! to.isAChildOf (target) || ! to.getParentDirectory().createDirectory())
+                return couldntWrite (to);
+
+            juce::FileOutputStream out (to);
+            if (out.failedToOpen())
+                return couldntWrite (to);
+
+            // The size the zip gives is only what it says: count what comes out.
+            const auto written = out.writeFromInputStream (*in, juce::jmin (bytesLeft, entry.uncompressedSize + 1));
+            bytesLeft -= written;
+            out.flush();
+            if (written != entry.uncompressedSize || out.getStatus().failed())
+            {
+                error = "\"" + source.getFileName() + "\" is damaged: \"" + path + "\" in it couldn't be read. "
+                        "If you downloaded it, download it again.";
+                return false;
+            }
+        }
+        if (patchesNow && ! hasPatches (target))
+        {
+            error = noPatchesIn (source);
             return false;
         }
     }
@@ -389,6 +484,19 @@ void Unpacked::add (Pack pack, const juce::String& nameIfUnnamed)
     if (pack.name.isEmpty())
         pack.name = "Untitled pack";
 
+    // Someone else's pack can have the same name: keep both.
+    if (pack.author.isNotEmpty())
+    {
+        const auto isSomeoneElses = [&pack] (const juce::String& author) { return author.isNotEmpty() && ! author.equalsIgnoreCase (pack.author); };
+        const auto withMaker = folderNameWithMaker (pack.name, pack.author);
+        bool taken = isSomeoneElses (text (readManifest (folder().getChildFile (pack.name)), "author"))
+                  || folder().getChildFile (withMaker).isDirectory(); // where it went last time
+        for (const auto& p : packs)
+            taken = taken || (p.name == pack.name && isSomeoneElses (p.author));
+        if (taken)
+            pack.name = withMaker;
+    }
+
     if ((int) readManifest (pack.folder).getProperty ("version", 0) > packFormatVersion)
     {
         error = "\"" + pack.name + "\" was made for a newer version of Gallium. Update Gallium to add it.";
@@ -413,6 +521,17 @@ std::optional<Pack> Unpacked::installedVersionOf (size_t index) const
     return pack;
 }
 
+bool Unpacked::isInstalled (size_t index) const
+{
+    const auto& pack = packs[index];
+    const auto target = folder().getChildFile (pack.name);
+    const auto files = pack.folder.findChildFiles (juce::File::findFiles, true);
+    return target.isDirectory() && std::all_of (files.begin(), files.end(), [&] (const juce::File& f)
+    {
+        return f.hasIdenticalContentTo (target.getChildFile (f.getRelativePathFrom (pack.folder)));
+    });
+}
+
 juce::Result Unpacked::install (size_t index)
 {
     auto& pack = packs[index];
@@ -421,7 +540,7 @@ juce::Result Unpacked::install (size_t index)
         return juce::Result::fail ("The \"" + pack.name + "\" you already have couldn't be moved to the " + trashName + ". "
                                    "Something may be using a file in it.");
     if (! moveFolder (pack.folder, target))
-        return juce::Result::fail ("Couldn't write \"" + pack.name + "\" to your packs folder, " + folder().getFullPathName() + ".");
+        return juce::Result::fail (cantWriteTo (folder()));
     pack.folder = target;
     return juce::Result::ok();
 }
@@ -441,7 +560,8 @@ juce::Result exportTo (const Pack& pack, const juce::File& file)
     auto* root = manifest.getDynamicObject();
     root->setProperty ("format", "gallium-pack");
     root->setProperty ("version", juce::jmax (1, (int) manifest.getProperty ("version", 1)));
-    if (text (manifest, "name").isEmpty() || folderNameFor (text (manifest, "name")) != pack.name)
+    const auto name = text (manifest, "name");
+    if (name.isEmpty() || (folderNameFor (name) != pack.name && folderNameWithMaker (name, text (manifest, "author")) != pack.name))
         root->setProperty ("name", pack.name); // its folder was renamed
 
     juce::Array<juce::var> entries;
@@ -516,6 +636,39 @@ juce::File fileFor (const juce::String& reference)
     // Only ever something in the packs folder.
     const auto path = safePath (reference);
     return path.isNotEmpty() ? folder().getChildFile (path) : juce::File();
+}
+
+void useOwnSamples (juce::var& patch, const juce::File& patchFolder)
+{
+    const auto packsFolder = folder();
+    if (! patchFolder.isAChildOf (packsFolder))
+        return;
+    const auto packName = relativePath (patchFolder, packsFolder).upToFirstOccurrenceOf ("/", false, false);
+
+    const std::function<void (juce::var&)> lookIn = [&] (juce::var& v)
+    {
+        if (auto* items = v.getArray())
+            for (auto& item : *items)
+                lookIn (item);
+
+        if (auto* object = v.getDynamicObject())
+        {
+            auto& properties = object->getProperties();
+            for (int i = 0; i < properties.size(); ++i)
+            {
+                auto& value = *properties.getVarPointerAt (i);
+                if (properties.getName (i).toString() != "packsample")
+                {
+                    lookIn (value);
+                    continue;
+                }
+                const auto here = packName + "/" + value.toString().fromFirstOccurrenceOf ("/", false, false);
+                if (fileFor (here).existsAsFile())
+                    value = here;
+            }
+        }
+    };
+    lookIn (patch);
 }
 
 } // namespace gallium::packs

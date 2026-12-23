@@ -81,8 +81,17 @@ void setFolder (const juce::File& newFolder);
 /** The packs in folder(), alphabetically. */
 std::vector<Pack> installed();
 
-/** Whether a file (or folder) being dragged over Gallium looks like it holds packs: by its name only. */
+/** Whether a file (or folder) being dragged over Gallium looks like it holds packs or patches: by names only. */
 bool mightHoldPacks (const juce::File& file);
+
+/** Pack files lying in the packs folder or your patches folder. Someone put
+    them there by hand to add them, as you do with other synths. */
+juce::Array<juce::File> waiting();
+
+/** Moves a file that was waiting() to "Added pack files" in the packs
+    folder if its packs are in the lists now, and either way doesn't count
+    it as waiting again. Does nothing to a file from anywhere else. */
+void putAway (const juce::File& file, bool wasAdded);
 
 /**
     The packs in a file, unpacked into a temporary folder beside the
@@ -105,8 +114,13 @@ public:
     const std::vector<Pack>& getPacks() const noexcept { return packs; }
     const juce::String& getError() const noexcept { return error; }
 
-    /** The installed pack that packs[index] would replace, if there is one. */
+    /** The installed pack that packs[index] would replace, if there is one:
+        the same name, and not from someone else (that one gets its maker's
+        name in brackets, so both can stay). */
     std::optional<Pack> installedVersionOf (size_t index) const;
+
+    /** Whether packs[index] is installed already, exactly as it is here. */
+    bool isInstalled (size_t index) const;
 
     /** Moves packs[index] into the packs folder. An installed pack of the
         same name goes to the trash first, in case its patches were edited. */
@@ -132,7 +146,9 @@ juce::Result remove (const Pack& pack);
 /** Writes an installed pack as a .galliumpack file, with a pack.json that matches the patches in its folder now. */
 juce::Result exportTo (const Pack& pack, const juce::File& file);
 
-/** Moves a pack's folder, to another drive too. False if it couldn't be, with the original left where it was. */
+/** Moves a pack's folder, to another drive too. False if it couldn't be, with
+    the original left where it was. (If only the original can't be deleted,
+    because something has a file in it open, that's still a move.) */
 bool moveFolder (const juce::File& from, const juce::File& to);
 
 /** Where a file in the packs folder is, from there: "Night Shift/Samples/Rain.wav". Empty for a file anywhere else. */
@@ -140,5 +156,11 @@ juce::String referenceTo (const juce::File& file);
 
 /** The file a reference means on this computer (whether it's there or not). */
 juce::File fileFor (const juce::String& reference);
+
+/** Points a patch's sample references at the pack the patch itself is in,
+    where that has the sample: the pack's folder may have another name here
+    than where the patch was made. `patchFolder` is where the patch is; one outside
+    the packs folder changes nothing. */
+void useOwnSamples (juce::var& patch, const juce::File& patchFolder);
 
 } // namespace gallium::packs

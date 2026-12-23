@@ -25,7 +25,8 @@ namespace gallium::editor
     Packs are added with the button here, or by dropping one anywhere on
     Gallium (GraphEditorPanel, which also does the adding and removing).
 */
-class PatchBrowser : public juce::Component
+class PatchBrowser : public juce::Component,
+                     private juce::Timer
 {
 public:
     PatchBrowser();
@@ -36,6 +37,8 @@ public:
 
     /** The buttons and menu for packs. */
     std::function<void()> onAddPack;
+    /** Called now and then while this is open: somebody may be putting a pack in the folder. */
+    std::function<void()> onLookForPacks;
     std::function<void (const gallium::packs::Pack&)> onSavePackFile, onRemovePack;
 
     void show();
@@ -55,6 +58,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     void stepThroughList (bool down);
     void mouseDown (const juce::MouseEvent&) override;
+    void visibilityChanged() override;
 
 private:
     class Sidebar;
@@ -71,6 +75,8 @@ private:
     juce::Rectangle<int> cardBounds() const;
     void selectSection (int index);
     void refreshPatches();
+    void timerCallback() override; // while it's open: has either folder changed?
+    juce::String listedFolders;    // what was in them when they were last read
     void setHint (const juce::String& text);
     const std::vector<gallium::patches::Patch>& visible() const;
     void load (int index);

@@ -63,7 +63,8 @@ namespace gallium::editor
     Text mode, New and Load keep the confirmations they always had.
 
     PACKS of patches (Graph/PackLibrary.h) are added by dropping one
-    anywhere here, or with the patch browser's button.
+    anywhere here, with the patch browser's button or with Load, or by
+    putting the file in the packs folder.
 */
 class GraphEditorPanel : public juce::Component,
                          public juce::FileDragAndDropTarget,
@@ -72,6 +73,9 @@ class GraphEditorPanel : public juce::Component,
 public:
     GraphEditorPanel (gallium::Project& projectToEdit, std::function<void()> onGraphChangedCallback, gallium::MacroParameterPool& macroParameterPoolToUse);
     ~GraphEditorPanel() override;
+
+    /** Adds the packs in `files`, asking first about any that would replace one already there. */
+    void addPacks (const juce::Array<juce::File>& files);
 
     void resized() override;
     void paint (juce::Graphics& g) override;
@@ -188,8 +192,7 @@ private:
     // -- Packs --
 
     void showAddPackChooser();
-    /** Adds the packs in `files`, asking first about any that would replace one already there. */
-    void addPacks (const juce::Array<juce::File>& files);
+    void addWaitingPacks(); // put in one of the folders by hand (packs::waiting())
     void requestSavePackFile (const gallium::packs::Pack& pack);
     void requestRemovePack (const gallium::packs::Pack& pack);
     bool packOverWindow = false; // one is being dragged over: say what dropping it does

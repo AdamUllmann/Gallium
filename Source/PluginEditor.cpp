@@ -1,5 +1,8 @@
 #include "PluginEditor.h"
 #include "Editor/Backups.h"
+#include "Graph/PackLibrary.h"
+
+#include <utility>
 
 GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor& p)
     : AudioProcessorEditor (&p), processor (p),
@@ -49,6 +52,29 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
 
     scaled.addChildComponent (unopenedNotice);
     showUnopenedNotice();
+    addPacksOpenedWithApp();
+}
+
+void GalliumAudioProcessorEditor::addPacksOpenedWithApp()
+{
+    // The app was started with a pack: "Open with > Gallium", or a
+    // double-click once that's how these files open. Only the first time:
+    // the app's own menu can make another editor.
+    static bool done = false;
+    if (processor.wrapperType != juce::AudioProcessor::wrapperType_Standalone || std::exchange (done, true))
+        return;
+
+    juce::Array<juce::File> files;
+    for (const auto& argument : juce::JUCEApplicationBase::getCommandLineParameterArray())
+        if (const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (argument); file.exists() && gallium::packs::mightHoldPacks (file))
+            files.add (file);
+
+    if (! files.isEmpty())
+        juce::MessageManager::callAsync ([panel = juce::Component::SafePointer<gallium::editor::GraphEditorPanel> (&graphEditorPanel), files]
+        {
+            if (panel != nullptr)
+                panel->addPacks (files);
+        });
 }
 
 void GalliumAudioProcessorEditor::showUnopenedNotice()
@@ -64,6 +90,7 @@ void GalliumAudioProcessorEditor::showUnopenedNotice()
                  "Starting or loading a patch of your own here replaces it.",
         "OK", [] {});
 }
+
 GalliumAudioProcessorEditor::~GalliumAudioProcessorEditor()
 {
     stopTimer();
