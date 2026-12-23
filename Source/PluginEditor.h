@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 
 #include "PluginProcessor.h"
+#include "Graph/RecentEdits.h"
 #include "Editor/GraphEditorPanel.h"
 #include "Editor/SkinManager.h"
 #include "Editor/ConfirmationOverlay.h"
@@ -53,14 +54,17 @@ private:
     static constexpr int minWidth = 640, minHeight = 460, maxWidth = 2400, maxHeight = 1600; // at 100%
     juce::Point<int> windowSizeFor (juce::Point<double> unscaledSize) const;
 
-    // Undo recording: a few times a second, hand the project's current
-    // state to the processor's UndoHistory -- except mid-gesture, so a
-    // whole drag is one step.
+    // Undo recording: a few times a second after an edit, and once a second
+    // otherwise (see RecentEdits), hand the project's current state to the
+    // processor's UndoHistory -- except mid-gesture, so a whole drag is one
+    // step.
     void timerCallback() override;
     void observeForUndo (bool settleNow);
     void stepHistory (bool forward);
     void updateUndoButtons(); // the toolbar's Undo/Redo: enabled, and what they'd do
     juce::String undoButtonsKey;
+    static constexpr int undoLooksPerSecond = 5;
+    int quietTicks = 0;
 
     // Backups (Settings > Editing > "Back up your work"; Editor/Backups.h):
     // every few minutes, and as the window closes, the project is written
@@ -71,11 +75,15 @@ private:
 
     // Clicks anywhere in this window, watched through the desktop's global
     // mouse listener: they tell a macro knob turn (recorded) from host
-    // automation (not) -- see UndoHistory::observe().
+    // automation (not) -- see UndoHistory::observe(). Presses, drags and
+    // wheels anywhere, menus included, count as RecentEdits.
     struct ClickWatcher : juce::MouseListener
     {
         explicit ClickWatcher (GalliumAudioProcessorEditor& e) : editor (e) {}
         void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override      { gallium::RecentEdits::note(); }
+        void mouseUp (const juce::MouseEvent&) override        { gallium::RecentEdits::note(); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
         GalliumAudioProcessorEditor& editor;
     };
     ClickWatcher clickWatcher { *this };

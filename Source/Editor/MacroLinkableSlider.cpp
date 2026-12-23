@@ -1,4 +1,5 @@
 #include "MacroLinkableSlider.h"
+#include "NodeComponent.h"
 #include "ValueFormat.h"
 #include "MenuPlacement.h"
 
@@ -363,6 +364,9 @@ void MacroLinkableSlider::setOverridden (bool isOverridden)
 
 void MacroLinkableSlider::timerCallback()
 {
+    if (NodeComponent::isHiddenInOverview (*this))
+        return; // not drawn: see NodeComponent::isHiddenInOverview()
+
     if (overridden)
     {
         setEnabled (false);

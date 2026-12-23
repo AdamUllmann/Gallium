@@ -1,4 +1,5 @@
 #include "EnvelopeNodeComponent.h"
+#include "NodeComponent.h"
 
 #include "GalliumLookAndFeel.h"
 #include "Skin.h"
@@ -485,6 +486,9 @@ void EnvelopeDisplay::paint (juce::Graphics& g)
 
 void EnvelopeDisplay::timerCallback()
 {
+    if (NodeComponent::isHiddenInOverview (*this))
+        return; // not drawn: see NodeComponent::isHiddenInOverview()
+
     const std::array<double, 7> settings { attackSlider.getValue(), decaySlider.getValue(),
                                            sustainSlider.getValue(), releaseSlider.getValue(),
                                            envelope.attackCurve.load(), envelope.decayCurve.load(), envelope.releaseCurve.load() };

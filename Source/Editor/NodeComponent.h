@@ -83,6 +83,13 @@ public:
         `zoom`, and its controls are hidden and can't be clicked. Its ports
         stay where they are, so cables still meet them. */
     void setOverview (bool shouldBeOverview, float zoom);
+    void lookAndFeelChanged() override { overviewTitle.clear(); }
+
+    /** True if `c` is part of a node drawn as a block in the overview, so
+        it isn't drawn: an animated display can skip its work and its
+        repaints, which would otherwise redraw that part of the canvas for
+        nothing. setOverview (false) repaints the node, so nothing is stale. */
+    static bool isHiddenInOverview (const juce::Component& c);
     bool isSelected() const noexcept { return selected; }
 
     void paint (juce::Graphics& g) override;
@@ -139,8 +146,14 @@ public:
     bool hasPortFor (DragKind kind, bool wantInput) const;
 
 protected:
+    /** Drawn as a block, because the canvas is zoomed far out: see setOverview(). */
+    bool isOverview() const noexcept { return overview; }
 
-protected:
+    /** A port in the overview: drawn as usual while it's big enough to
+        tell, a plain square once it's a couple of pixels wide (a node has a
+        dozen, and drawing each properly was most of the cost of a node). */
+    void drawOverviewPort (juce::Graphics& g, juce::Rectangle<float> dot, juce::Colour colour, bool driven, bool midi = false) const;
+
     /** What the title bar shows -- the node's type name by default. */
     virtual juce::String getTitleText() const { return node.displayName; }
 
@@ -203,6 +216,15 @@ private:
     bool overview = false;
     float overviewZoom = 1.0f;
     void paintOverview (juce::Graphics& g);
+
+    // The title's words for the overview, laid out once at overviewTextSize
+    // and drawn scaled: laying text out is slow, and zooming redraws every
+    // node on every frame.
+    struct TitleWord { juce::GlyphArrangement glyphs; float width = 0.0f; };
+    std::vector<TitleWord> overviewTitle;
+    juce::String overviewTitleText;
+    static constexpr float overviewTextSize = 100.0f;
+    void drawOverviewTitle (juce::Graphics& g, juce::Rectangle<float> area);
     HoverReveal deleteReveal { *this, deleteButton, [this] { return selected; } }; // x only on hover or selection
 
     // Canvas ("world") coordinates at the moment a body-drag gesture

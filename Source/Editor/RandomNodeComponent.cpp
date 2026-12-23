@@ -384,6 +384,8 @@ void RandomNodeComponent::applySliderValueToNode()
 void RandomNodeComponent::paint (juce::Graphics& g)
 {
     NodeComponent::paint (g);
+    if (isOverview())
+        return;
 
     // "Glide" over the drop-down, drawn the way the slider captions are.
     const auto& s = gallium::skin::get();

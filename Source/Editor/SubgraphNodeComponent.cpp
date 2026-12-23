@@ -1,4 +1,5 @@
 #include "SubgraphNodeComponent.h"
+#include "NodeComponent.h"
 #include "MenuPlacement.h"
 #include "NodeGraphCanvas.h"
 #include "Skin.h"
@@ -46,6 +47,9 @@ juce::Colour MacroPortKnob::getMacroColour() const
 
 void MacroPortKnob::timerCallback()
 {
+    if (NodeComponent::isHiddenInOverview (*this))
+        return; // not drawn: see NodeComponent::isHiddenInOverview()
+
     const auto c = getMacroColour();
     if (findColour (juce::Slider::rotarySliderFillColourId) != c)
     {
@@ -55,6 +59,19 @@ void MacroPortKnob::timerCallback()
 
     const auto mode = port().mode.load();
     setEnabled (mode == gallium::InputSourceMode::constant || mode == gallium::InputSourceMode::macro);
+
+    // The parent macro's ring (paint()): repainted only when it changes.
+    // Repainting every tick, for every knob driven from outside, kept the
+    // whole canvas redrawing twenty times a second.
+    const auto* parent = mode == gallium::InputSourceMode::macro ? port().macroSource.load() : nullptr;
+    const auto parentColour = parent != nullptr ? parent->colour : juce::Colour();
+    if (mode != shownMode || parent != shownParent || parentColour != shownParentColour)
+    {
+        shownMode = mode;
+        shownParent = parent;
+        shownParentColour = parentColour;
+        repaint();
+    }
 
     if (isMouseButtonDown())
         return;
@@ -68,9 +85,7 @@ void MacroPortKnob::timerCallback()
     // Driven by something else: show what the inner macro actually
     // received this block (SubgraphInputStage keeps Macro::value current).
     if (auto* m = node.getMacroForInput (inputIndex))
-        setValue ((double) m->value.load(), juce::dontSendNotification);
-
-    repaint();
+        setValue ((double) m->value.load(), juce::dontSendNotification); // repaints if it moved
 }
 
 void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
@@ -341,8 +356,20 @@ void SubgraphNodeComponent::paint (juce::Graphics& g)
 {
     NodeComponent::paint (g);
 
-    g.setFont (juce::Font (11.5f, juce::Font::italic));
     const auto& colours = gallium::skin::get().colours;
+    if (isOverview())
+    {
+        for (int i = 0; i < (int) knobs.size(); ++i)
+        {
+            const auto& in = *subgraph.inputs[(size_t) (subgraph.getNumSignalInputs() + i)];
+            const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
+            drawOverviewPort (g, macroDotBounds (i), macro != nullptr ? macro->colour : colours.portIn,
+                              in.mode.load() != gallium::InputSourceMode::constant);
+        }
+        return;
+    }
+
+    g.setFont (juce::Font (11.5f, juce::Font::italic));
     g.setColour (colours.textDim);
     g.drawText (lastStatus, juce::Rectangle<int> (10, extraTop, getWidth() - 20, statusRowHeight),
                 juce::Justification::centredLeft);

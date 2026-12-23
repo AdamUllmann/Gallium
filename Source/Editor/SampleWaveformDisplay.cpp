@@ -1,4 +1,5 @@
 #include "SampleWaveformDisplay.h"
+#include "NodeComponent.h"
 #include "Skin.h"
 
 #include <cmath>
@@ -121,6 +122,9 @@ bool SampleWaveformDisplay::updatePlayheads()
 
 void SampleWaveformDisplay::timerCallback()
 {
+    if (NodeComponent::isHiddenInOverview (*this))
+        return; // not drawn: see NodeComponent::isHiddenInOverview()
+
     // Smooth while a playhead moves, relaxed otherwise.
     const bool moving = updatePlayheads();
     const int wantedRate = playheads.empty() ? 20 : 60;

@@ -1,4 +1,5 @@
 #include "MidiInNodeComponent.h"
+#include "NodeComponent.h"
 
 #include "GalliumLookAndFeel.h"
 #include "NodeGraphCanvas.h"
@@ -34,6 +35,9 @@ MidiRangeStrip::~MidiRangeStrip()
 
 void MidiRangeStrip::timerCallback()
 {
+    if (NodeComponent::isHiddenInOverview (*this))
+        return; // not drawn: see NodeComponent::isHiddenInOverview()
+
     std::bitset<128> now;
     for (int n = 0; n < 128; ++n)
         if (midiIn.isKeyPressed (n))

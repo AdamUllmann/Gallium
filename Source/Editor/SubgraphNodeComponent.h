@@ -51,6 +51,12 @@ private:
     MacroLinkController& linkController;
 
     bool awaitingArmDrag = false;
+
+    // What the ring around the knob was last drawn for, so the timer only
+    // repaints when it changes (see timerCallback()).
+    gallium::InputSourceMode shownMode = gallium::InputSourceMode::constant;
+    const gallium::Macro* shownParent = nullptr;
+    juce::Colour shownParentColour;
     juce::Point<float> armStart;
 };
 
