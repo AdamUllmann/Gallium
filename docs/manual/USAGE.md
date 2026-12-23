@@ -315,12 +315,16 @@ they do. Draw on it to turn what you see into a pattern of your own.
   feel.
 - **Octaves**: how many octaves a shape climbs through. A pattern plays an
   octave higher each time round instead, then starts over.
+- **Density**: how many of the steps play. As you turn it down, the ones with
+  the shortest bars drop out first, then the ones furthest off the beat; the
+  grid dims them. The notes that are left don't change.
 - **Restart on new chord**: each new chord starts from the first step. Untick
   it and the pattern follows the song: a chord joins in at whichever step the
   song is on.
 
-Rate, Gate, Swing and Octaves have sockets, so a cable or a macro can turn
-them. A Rate turned that way always lands on a note length.
+Rate, Gate, Swing, Octaves and Density have sockets, so a cable or a macro can
+turn them (Density with the mod wheel, say). A Rate turned that way always lands
+on a note length.
 
 The first note of a chord sounds as soon as you play it. The rest fall on the
 song's 1/16s (or whatever Rate is), so a chord played slightly early or late

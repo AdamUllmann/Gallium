@@ -107,6 +107,14 @@ ArpPatternView::Pattern ArpPatternView::shownPattern (std::array<bool, maxSteps>
     return p;
 }
 
+double ArpPatternView::densityNow() const
+{
+    const auto& port = arp.densityInput;
+    if (port.mode.load() == gallium::InputSourceMode::constant)
+        return port.constantValue.load();
+    return arp.getLastDensity(); // as it was when it last ran
+}
+
 int ArpPatternView::noteCovering (const Pattern& p, Cell c)
 {
     if (c.isValid())
@@ -327,6 +335,7 @@ juce::uint64 ArpPatternView::shownState() const
         add (arp.getFirstLineShown());
     else if (arp.getShape() != Shape::pattern)
         add (arp.getShapePositionAtStart());
+    add (juce::roundToInt (densityNow() * 1000.0));
     for (const auto* port : { &arp.gateInput, &arp.octavesInput, &arp.rateInput })
         add (juce::roundToInt (port->constantValue.load() * 1000.0f) + (int) port->mode.load());
     for (int s = 0; s < arp.getSteps(); ++s)
@@ -407,9 +416,11 @@ void ArpPatternView::paint (juce::Graphics& g)
     const bool gateSet = arp.gateInput.mode.load() == gallium::InputSourceMode::constant;
     const float gate = gateSet ? juce::jlimit (ArpeggiatorNode::minGate, 1.0f, arp.gateInput.constantValue.load()) : 1.0f;
     const float round = juce::jmin (3.0f, h * 0.3f);
+    const double density = densityNow();
     for (int s = 0; s < steps; ++s)
     {
         const float level = (float) arp.getStepVelocity (s) / 100.0f;
+        const bool plays = arp.playsAt (density, s); // else it's thinned out, or a rest
         for (int r = 0; r < numRows; ++r)
         {
             const int length = juce::jmin (pattern[(size_t) s][(size_t) r], steps - s);
@@ -417,9 +428,9 @@ void ArpPatternView::paint (juce::Graphics& g)
                 continue;
             const auto whole = juce::Rectangle<float> (xOf (s), rows.getBottom() - h * (float) (r + 1), w * (float) length, h).reduced (1.0f, 1.5f);
             const auto sounding = whole.withWidth (juce::jmax (juce::jmin (3.0f, whole.getWidth()), whole.getWidth() * gate));
-            const bool now = playing >= s && playing < s + length && level > 0.0f;
+            const bool now = plays && playing >= s && playing < s + length;
             const auto colour = now ? c.portMidi.interpolatedWith (c.text, 0.45f) : c.portMidi;
-            const float strength = level > 0.0f ? 0.35f + 0.65f * level : 0.12f;
+            const float strength = plays ? 0.35f + 0.65f * level : 0.12f;
             g.setColour (colour.withMultipliedAlpha (0.2f * strength));
             g.fillRoundedRectangle (whole, round);
             g.setColour (colour.withMultipliedAlpha (strength * (drawn || now ? 1.0f : 0.4f)));
@@ -430,7 +441,7 @@ void ArpPatternView::paint (juce::Graphics& g)
                 g.drawRoundedRectangle (sounding.reduced (0.5f), round, 1.0f);
             }
         }
-        if (above[(size_t) s]) // higher than there are rows for
+        if (above[(size_t) s] && plays) // higher than there are rows for
         {
             g.setColour (c.portMidi.withMultipliedAlpha (0.7f));
             g.fillRect (juce::Rectangle<float> (xOf (s) + 1.0f, rows.getY(), w - 2.0f, 2.0f));
@@ -440,7 +451,8 @@ void ArpPatternView::paint (juce::Graphics& g)
         const auto slot = juce::Rectangle<float> (xOf (s), bars.getY(), w, bars.getHeight()).reduced (1.0f, 0.0f);
         g.setColour (c.textDim.withAlpha (0.1f));
         g.fillRect (slot);
-        g.setColour (s == playing ? c.accent.interpolatedWith (c.text, 0.3f) : c.accent.withMultipliedAlpha (0.75f));
+        g.setColour (s == playing ? c.accent.interpolatedWith (c.text, 0.3f).withMultipliedAlpha (plays ? 1.0f : 0.5f)
+                                  : c.accent.withMultipliedAlpha (plays || level <= 0.0f ? 0.75f : 0.25f));
         g.fillRect (slot.withTop (slot.getBottom() - juce::jmax (level > 0.0f ? 1.0f : 0.0f, slot.getHeight() * level)));
     }
 
@@ -474,7 +486,8 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
       rateSlider (arp.rateInput, linkController),
       gateSlider (arp.gateInput, linkController),
       swingSlider (arp.swingInput, linkController),
-      octavesSlider (arp.octavesInput, linkController)
+      octavesSlider (arp.octavesInput, linkController),
+      densitySlider (arp.densityInput, linkController)
 {
     nodeWidth = 340;
 
@@ -593,12 +606,20 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
     octavesSlider.setDoubleClickReturnValue (true, 1.0);
     octavesSlider.onValueChange = [this] { arp.octavesInput.constantValue = (float) octavesSlider.getValue(); };
 
+    setUpSlider (densitySlider, "Density", "How many of the steps play. Turned down, the ones with the shortest bars drop out first, then the ones furthest off the beat.", 46);
+    densitySlider.setRange (0.0, 1.0, 0.01);
+    densitySlider.textFromValueFunction = percentText;
+    densitySlider.valueFromTextFunction = percentValue;
+    densitySlider.setValue (arp.densityInput.constantValue.load(), juce::dontSendNotification);
+    densitySlider.setDoubleClickReturnValue (true, 1.0);
+    densitySlider.onValueChange = [this] { arp.densityInput.constantValue = (float) densitySlider.getValue(); };
+
     restartToggle.setTooltip ("On: each new chord starts from the first step. Off: the pattern follows the song, wherever the chord comes in.");
     restartToggle.setToggleState (arp.restartOnChord.load(), juce::dontSendNotification);
     restartToggle.onClick = [this] { arp.restartOnChord = restartToggle.getToggleState(); };
     addAndMakeVisible (restartToggle);
 
-    for (auto* s : { &gateSlider, &swingSlider, &octavesSlider })
+    for (auto* s : { &gateSlider, &swingSlider, &octavesSlider, &densitySlider })
         s->updateText();
     updateRateRange();
     showShape();
@@ -678,14 +699,14 @@ void ArpeggiatorNodeComponent::updateValuesToggle()
 int ArpeggiatorNodeComponent::getExtraContentHeight() const
 {
     return 6 + ArpPatternView::preferredHeight + 6
-         + 3 * (sliderRowHeight + 6) // Rate; Gate and Swing; Octaves and Restart
+         + 3 * (sliderRowHeight + 6) // Rate; Gate and Swing; Octaves and Density
          + 4;
 }
 
 void ArpeggiatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
     // Beside the sockets, clear of their names.
-    auto middle = getPortRowArea (0).withHeight (5 * getPortRowArea (0).getHeight()).withTrimmedLeft (76).withTrimmedRight (72);
+    auto middle = getPortRowArea (0).withHeight (6 * getPortRowArea (0).getHeight()).withTrimmedLeft (76).withTrimmedRight (72);
     auto shapeRow = middle.removeFromTop (22);
     if (clearButton.isVisible())
     {
@@ -696,6 +717,7 @@ void ArpeggiatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     middle.removeFromTop (6);
     stepsSlider.setBounds (middle.removeFromTop (sliderRowHeight));
     middle.removeFromTop (6);
+    restartToggle.setBounds (middle.removeFromTop (22));
     valuesToggle.setBounds (middle.removeFromTop (22));
 
     area.reduce (8, 0);
@@ -722,9 +744,9 @@ void ArpeggiatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     const auto [gateArea, swingArea] = halves();
     gateSlider.setBounds (gateArea);
     swingSlider.setBounds (swingArea);
-    const auto [octavesArea, restartArea] = halves();
+    const auto [octavesArea, densityArea] = halves();
     octavesSlider.setBounds (octavesArea);
-    restartToggle.setBounds (restartArea.withTrimmedTop (sliderCaptionHeight));
+    densitySlider.setBounds (densityArea);
 }
 
 } // namespace gallium::editor

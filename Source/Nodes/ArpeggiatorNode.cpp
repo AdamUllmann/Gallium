@@ -60,6 +60,7 @@ ArpeggiatorNode::ArpeggiatorNode (juce::String nodeId)
       gateInput (addInput ("Gate")),
       swingInput (addInput ("Swing")),
       octavesInput (addInput ("Octaves")),
+      densityInput (addInput ("Density")),
       midiOutput (addOutput ("MIDI", SignalKind::midi)),
       pitchOutput (addOutput ("Pitch", SignalKind::value)),
       gateOutput (addOutput ("Gate", SignalKind::value)),
@@ -71,6 +72,7 @@ ArpeggiatorNode::ArpeggiatorNode (juce::String nodeId)
     gateInput.constantValue = 0.8f;
     swingInput.constantValue = 0.0f;
     octavesInput.constantValue = 1.0f;
+    densityInput.constantValue = 1.0f;
 
     for (auto& v : velocities)
         v.store (100, std::memory_order_relaxed);
@@ -137,6 +139,39 @@ void ArpeggiatorNode::setStepVelocity (int step, int percent) noexcept
 {
     if (juce::isPositiveAndBelow (step, maxSteps))
         velocities[(size_t) step].store ((juce::uint8) juce::jlimit (0, 100, percent), std::memory_order_relaxed);
+}
+
+bool ArpeggiatorNode::playsAt (double howDense, int step) const noexcept
+{
+    const auto hasNotes = [this] (int s)
+    {
+        if (getStepVelocity (s) <= 0)
+            return false;
+        bool any = getShape() != Shape::pattern;
+        for (int r = 0; r < numRows && ! any; ++r)
+            any = getNote (s, r) > 0;
+        return any;
+    };
+    // The step's number with its bits the other way round: halfway through
+    // comes before a quarter, a quarter before an eighth.
+    const auto offTheBeat = [] (int s) { return (s & 1) << 4 | (s & 2) << 2 | (s & 4) | (s & 8) >> 2 | (s & 16) >> 4; };
+
+    if (! hasNotes (step))
+        return false;
+    if (howDense >= 1.0)
+        return true;
+
+    int all = 0, ahead = 0;
+    const int level = getStepVelocity (step);
+    for (int s = 0; s < getSteps(); ++s)
+        if (hasNotes (s))
+        {
+            ++all;
+            const int other = getStepVelocity (s);
+            if (other > level || (other == level && offTheBeat (s) < offTheBeat (step)))
+                ++ahead;
+        }
+    return ahead < juce::jmax (1, juce::roundToInt (howDense * all));
 }
 
 int ArpeggiatorNode::countPlayedSteps (int end) const noexcept
@@ -506,10 +541,10 @@ void ArpeggiatorNode::playStep (juce::int64 line, double position, double perSam
     const auto songLine = line + (juce::int64) std::llround (gridStart / stepLength);
     firstLineShown.store (songLine - step, std::memory_order_relaxed);
 
-    const int level = getStepVelocity (step);
-    if (level <= 0)
-        return; // a rest
+    if (! playsAt (density, step))
+        return; // a rest, or thinned out
 
+    const int level = getStepVelocity (step);
     if (getShape() != Shape::pattern)
     {
         int key = 0;
@@ -599,6 +634,8 @@ void ArpeggiatorNode::process (const BlockContext& ctx)
     gate = juce::jlimit ((double) minGate, (double) maxGate, (double) gateInput.resolve (ctx)[0]);
     swing = juce::jlimit (0.0, 1.0, (double) swingInput.resolve (ctx)[0]);
     octaves = juce::jlimit (1, maxOctaves, juce::roundToInt (octavesInput.resolve (ctx)[0]));
+    density = juce::jlimit (0.0, 1.0, (double) densityInput.resolve (ctx)[0]);
+    densityShown.store ((float) density, std::memory_order_relaxed);
 
     const bool playing = transport.isPlaying;
     const double position = playing ? transport.ppqPosition : clock;

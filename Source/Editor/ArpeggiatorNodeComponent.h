@@ -73,6 +73,9 @@ private:
     static int noteCovering (const Pattern&, Cell);
     static void putNote (Pattern&, int step, int row, int length);
 
+    /** Density as it is now, for showing which steps it leaves out. */
+    double densityNow() const;
+
     void drawTo (Cell);
     void setVelocitiesTo (juce::Point<float>);
 
@@ -93,8 +96,8 @@ private:
 /**
     An Arpeggiator node: the pattern, with the shape it starts from and how
     many steps it has; and Rate (as a note length, with the same 4/4, Trip
-    and Dot choices as the other tempo-synced nodes), Gate, Swing and
-    Octaves, which can all be driven by a cable or a macro.
+    and Dot choices as the other tempo-synced nodes), Gate, Swing, Octaves
+    and Density, which can all be driven by a cable or a macro.
 */
 class ArpeggiatorNodeComponent : public NodeComponent
 {
@@ -122,7 +125,7 @@ private:
 
     ArpPatternView pattern;
 
-    MacroLinkableSlider rateSlider, gateSlider, swingSlider, octavesSlider;
+    MacroLinkableSlider rateSlider, gateSlider, swingSlider, octavesSlider, densitySlider;
     juce::TextButton syncStraightButton { "4/4" }, syncTripletButton { "Trip" }, syncDottedButton { "Dot" };
     juce::ToggleButton restartToggle { "Restart on new chord" };
 

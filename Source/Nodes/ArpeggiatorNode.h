@@ -21,7 +21,8 @@ namespace gallium
     note of the chord, counted from the lowest, and rows past the chord wrap
     round an octave higher, so a pattern suits any chord. A note drawn there
     lasts a number of steps. Every step also has a velocity, which scales how
-    hard the key was struck; at 0 it's a rest, whatever the shape.
+    hard the key was struck; at 0 it's a rest, whatever the shape. Density
+    thins the steps out, keeping the ones with the highest velocity longest.
 
     **Rate** is stored as steps per whole note, as a power of two (4 is a
     sixteenth, 3 an eighth), so a macro or a cable sweeps it evenly. Driven
@@ -59,6 +60,7 @@ public:
     InputPort& gateInput;     // how much of its length a note is held: 1 = right up to the next
     InputPort& swingInput;    // 0 - 1: how late every second step is, up to half a step
     InputPort& octavesInput;  // 1 - 4: how many octaves it climbs through
+    InputPort& densityInput;  // 0 - 1: how many of the steps play (see playsAt())
 
     OutputPort& midiOutput;
     OutputPort& pitchOutput;
@@ -88,6 +90,12 @@ public:
     /** A step's velocity, 0 - 100 %. */
     int getStepVelocity (int step) const noexcept;
     void setStepVelocity (int step, int percent) noexcept;
+
+    /** Whether a step plays at this Density: of the steps with something to
+        play, that share of them does (always one at least). The loudest stay
+        longest, and among equals the ones on the beat. A step left out keeps
+        its place in a shape, so the others play the notes they did. */
+    bool playsAt (double density, int step) const noexcept;
 
     std::atomic<bool> restartOnChord { true };
 
@@ -127,6 +135,9 @@ public:
     static int randomIndex (juce::int64 line, int count) noexcept;
 
     // -- For the editor ----------------------------------------------------------
+    /** Density as it is now, whatever drives it. */
+    float getLastDensity() const noexcept     { return densityShown.load (std::memory_order_relaxed); }
+
     /** The step playing now, or -1. */
     int getCurrentStep() const noexcept       { return currentStep.load (std::memory_order_relaxed); }
 
@@ -176,6 +187,7 @@ private:
     double swing = 0.0;
     double gate = 0.8;
     int octaves = 1;
+    double density = 1.0;
     bool wasPlaying = false;
 
     bool running = false;       // a chord is held
@@ -206,6 +218,7 @@ private:
 
     // -- Shown by the editor --
     std::atomic<int> currentStep { -1 };
+    std::atomic<float> densityShown { 1.0f };
     std::atomic<juce::uint64> heldShown { 0 }; // a byte per note, plus one
     std::atomic<juce::int64> shapePositionShown { 0 }, firstLineShown { 0 };
 };

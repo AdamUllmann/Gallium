@@ -10,8 +10,9 @@ release workflow puts that version's section on the release page.
 
 - Arpeggiator: a node that plays the chord you hold as a pattern, in time with
   your DAW. Draw the steps on a grid, with long notes, chords and velocity, or
-  pick a shape like Up or Random. Rate, gate, swing and octaves can be driven
-  by macros. The new tutorial 9 shows how it works.
+  pick a shape like Up or Random. Rate, gate, swing, octaves and density (how
+  many of the steps play) can be driven by macros. The new tutorial 9 shows how
+  it works.
 - Packs: drop a `.galliumpack` file onto Gallium to add a whole set of patches,
   which get their own list in the patch browser. Any folder of patches can be
   saved as one, samples included.

@@ -419,6 +419,31 @@ namespace
             expectStarts (notes, { 0, 12000, 18000, 24000, 36000, 42000 }, "rests in a shape");
         }
         {
+            // Density: the loudest steps stay longest, then the ones on the
+            // beat; what's left plays the notes it always did.
+            Rig rig;
+            rig.arp->setSteps (8);
+            rig.arp->densityInput.constantValue = 0.5f;
+            rig.press (0, { 60, 64, 67 });
+            expectStarts (rig.run (96000), { 0, 12000, 24000, 36000, 48000 }, "half the steps");
+            expectNotes (rig.probe->notes, { 60, 67, 64, 60, 67 }, "half the steps");
+        }
+        {
+            Rig rig (Shape::pattern, "1 2 3 4 - 1 2 3");
+            rig.arp->velocitiesFromText ("20 100 60 40 100 90 0 80");
+            rig.press (0, { 60, 62, 64, 65 });
+            const auto left = [&rig] (double density)
+            {
+                juce::String steps;
+                for (int s = 0; s < 8; ++s)
+                    if (rig.arp->playsAt (density, s))
+                        steps << s;
+                return steps;
+            };
+            expect (left (1.0) == "012357" && left (0.8) == "12357" && left (0.5) == "157" && left (0.1) == "1" && left (0.0) == "1",
+                    "which steps Density keeps: " + left (1.0) + " " + left (0.8) + " " + left (0.5) + " " + left (0.0));
+        }
+        {
             // A chord by hand, a few milliseconds apart: the right notes, as they come.
             Rig rig (Shape::pattern, "1+2+3 -");
             rig.playing = false;
@@ -502,11 +527,14 @@ namespace
             expectStarts (rig.run (12000), { 0, 12000, 24000, 30000, 36000, 42000, 45000, 48000, 51000, 54000 }, "a macro on Rate");
         }
         expect (gallium::TempoSync::nameOfLength (ArpeggiatorNode::lengthForRate (4.0)) == "1/16", "1/16 by name");
-        for (const char* name : { "1/128", "1/128 t", "1/8 t", "1/4.", "4", "4.", "5/16", "7/8", "1/12" })
+        for (const char* name : { "1/128", "1/128 t", "1/8 t", "1/4.", "4", "4.", "5/16", "7/8", "1/12", "4/63" })
         {
             const double length = gallium::TempoSync::lengthFromText (name);
             const double back = ArpeggiatorNode::lengthForRate ((float) ArpeggiatorNode::rateForLength (length));
-            expect (std::abs (back - length) < 1.0e-14 * 1000.0, juce::String (name) + " comes back as " + juce::String (back, 12));
+            const bool onTheGrid = juce::String (name) != "4/63";
+            expect (std::abs (back - length) < (onTheGrid ? 1.0e-11 : 1.0e-6), juce::String (name) + " comes back as " + juce::String (back, 12));
+            expect (std::abs (gallium::TempoSync::lengthFromText (gallium::TempoSync::nameOfLength (back)) - length) < 1.0e-6,
+                    juce::String (name) + " is called " + gallium::TempoSync::nameOfLength (back));
         }
     }
 

@@ -141,12 +141,19 @@ juce::String lengthToText (double lengthInQuarterNotes)
 {
     // The simplest fraction of a whole note that it is.
     const double wholes = lengthInQuarterNotes / 4.0;
-    for (int denominator : { 1, 2, 4, 8, 16, 32, 64, 128, 3, 6, 12, 24, 48, 96 })
+    const auto over = [wholes] (int denominator)
     {
         const double numerator = wholes * denominator;
-        if (numerator > 0.5 && std::abs (numerator - std::round (numerator)) < 1.0e-4 * numerator)
-            return juce::String (juce::roundToInt (numerator)) + (denominator > 1 ? "/" + juce::String (denominator) : juce::String());
-    }
+        return numerator > 0.5 && std::abs (numerator - std::round (numerator)) < 1.0e-4 * numerator
+                 ? juce::String (juce::roundToInt (numerator)) + (denominator > 1 ? "/" + juce::String (denominator) : juce::String())
+                 : juce::String();
+    };
+    for (int denominator : { 1, 2, 4, 8, 16, 32, 64, 128, 3, 6, 12, 24, 48, 96 })
+        if (const auto text = over (denominator); text.isNotEmpty())
+            return text;
+    for (int denominator = 5; denominator < 128; ++denominator) // a stranger one: 4/63
+        if (const auto text = over (denominator); text.isNotEmpty())
+            return text;
     return juce::String (lengthInQuarterNotes, 3) + "/4";
 }
 
