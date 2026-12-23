@@ -45,5 +45,6 @@ if [ $# -eq 0 ]; then
     "$RENDER" "demos/Instruments/Nylon Pluck.json" --effects-check --seed 1
     "$RENDER" "demos/Instruments/Drum Kit.json" --switch-check
     "$RENDER" --arp-check
+    "$RENDER" --macros-check
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --rt     # skips itself off Linux
 fi

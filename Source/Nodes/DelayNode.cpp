@@ -9,7 +9,7 @@ namespace gallium
 
 DelayNode::DelayNode (juce::String nodeId)
     : Node (std::move (nodeId), "Delay"),
-      audioInput (addInput ("In")),
+      audioInput (addSignalInput ("In")),
       timeInput (addInput ("Time")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {

@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "MacroLinkController.h"
+#include "MacroLinks.h"
 #include "../Graph/Node.h"
 
 namespace gallium::editor
@@ -9,23 +10,14 @@ namespace gallium::editor
 
 /**
     A juce::Slider that can be attached to a macro directly, Serum-style:
-    while a macro is "armed" (see MacroLinkController), dragging this
-    slider claims it -- no separate dialog, no port-dot click needed.
+    while a macro is "armed" (see MacroLinkController), a click on this
+    slider claims it, as on any other input (see MacroLinks.h).
     Once attached, a coloured bar overlaid on the slider's own track
     shows the range the macro will sweep this parameter across, with its
     two edges directly draggable to adjust that range at any time, and
     the slider's own displayed position tracks the macro's live output
     (via a polling Timer) rather than sitting still while the parameter
     it represents is actually moving somewhere else entirely.
-
-    A deliberate drag, not a bare click, is what claims an armed macro --
-    mouseDown while armed only records where the gesture started;
-    mouseDrag only commits the attachment once the mouse has actually
-    moved past armDragThreshold. This is what "indicate which one by
-    simply moving it" means mechanically: the movement itself is the
-    signal, with just enough of a threshold that clicking a slider for
-    some unrelated reason (giving it focus, say) while a macro happens to
-    be armed doesn't silently steal it.
 
     Once attached, dragging the slider's own body -- anywhere except the
     two range-handle edges -- moves the *whole* range together rather
@@ -38,8 +30,8 @@ namespace gallium::editor
     without touching how wide it is or where the macro currently happens
     to be pointing within it. The two range-handle edges remain a
     separate, independent gesture for changing the width itself; right-
-    click still offers "Unassign from Macro". This same slider also owns
-    its own enabled/disabled state for the connection/MIDI modes every
+    click offers the same menu as every other input: link it to a macro,
+    type the range, unassign it. This same slider also owns its own enabled/disabled state for the connection/MIDI modes every
     InputPort already has -- consolidating what used to be a separate
     polling Timer on each owning node component into this one, since both
     needs read the same `mode` atomic at the same cadence anyway.
@@ -75,7 +67,16 @@ public:
     /** Gates whether an armed macro can be claimed by dragging this slider -- see this class's own comment for why a slider might need to say no sometimes. Doesn't itself detach an existing attachment; call forceDetach() for that. */
     void setMacroLinkingAllowed (bool allowed) noexcept { macroLinkingAllowed = allowed; }
 
-    /** Unconditionally clears any macro attachment (mode -> constant, macroSource -> nullptr) -- a no-op if not currently attached. */
+    /** Whether this is the slider for `input`. */
+    bool controls (const gallium::InputPort& input) const noexcept { return &input == &port; }
+
+    /** Whether a macro could be linked now: not while a cable or MIDI sets the parameter, or while the slider can't show a range (see setMacroLinkingAllowed()). */
+    bool canTakeMacro() const noexcept { return macroLinkingAllowed && ! overridden && canBeEdited(); }
+
+    /** This input for the menu and the range box: they point at `area` on `owner`, the slider itself or its socket's node. */
+    macrolinks::Target getMacroTarget (juce::Component& owner, juce::Rectangle<int> area);
+
+    /** Takes the parameter off its macro, if it has one, at the value the macro gives it now. */
     void forceDetach();
 
     /** Something else sets this parameter (an Oscillator's frequency, while
@@ -124,7 +125,7 @@ private:
     double valueForX (float x);
     RangeEdge hitTestRangeEdge (juce::Point<float> localPos);
     void attachToArmedMacro();
-    void showUnassignMenu();
+    juce::Range<float> getStartingRange() const;
 
     // Body-drag (see this class's own comment): translates macroRangeMin
     // and macroRangeMax by the same amount, chosen so the value at `x`
@@ -147,13 +148,11 @@ private:
     juce::Point<float> dragAnchor;
     double anchorProportion = 0.0;
 
-    bool awaitingArmDrag = false;
-    juce::Point<float> armGestureStartPos;
-    static constexpr float armDragThreshold = 4.0f;
-
+    bool justLinked = false; // by this press, so it does nothing else
     RangeEdge draggingEdge = RangeEdge::none;
     bool draggingBody = false;
     bool overridden = false;
+    bool wasAttached = false; // when the timer last looked
 };
 
 } // namespace gallium::editor

@@ -477,21 +477,31 @@ its own range.
 1. Click **Add macro** above the canvas (or **+** beside your macros) to add
    one. Double-click its name to rename it; click the colour swatch to change
    its colour. Its value shows beside its knob.
-2. Click the macro's **Link** button. It lights up.
-3. Drag any slider on a node a little. It's now attached: a bar in the macro's
-   colour appears on the slider, showing the range the macro sweeps.
-4. Turn the macro. Every attached slider moves with it.
+2. Click the macro's **Link** button. It lights up, and so does every input
+   the macro could turn.
+3. Click one of them: a slider, a knob, a number such as Math's **B**, or just
+   the socket or its name. On a slider, a bar in the macro's colour now shows
+   the range the macro sweeps. For a number or a bare socket, a small box opens
+   with the two ends of the range: type them, or drag up and down.
+4. Turn the macro. Everything linked to it moves with it.
 
-To adjust an attachment, drag either end of the coloured bar to change the
-range, or drag the slider itself to slide the whole range up or down.
-Right-click the slider and choose **Unassign from macro** to detach it. The
-macro's **x** (point at the macro to see it) deletes it and returns everything
-it controlled to a plain value.
+Or right-click any input and choose **Link to macro**. **New macro** in that
+menu makes one for it. An input with a cable in it can't be linked until you
+unplug the cable.
+
+To change the range on a slider, drag either end of the coloured bar, or drag
+the slider itself to slide the whole range up or down. For a number, click it to
+open the box again, or drag it to move the whole range. On any input you can
+also right-click and choose **Set range...** to type the two ends.
+
+**Unassign from macro**, in the same menu, takes an input off its macro. The
+macro's **x** (point at the macro to see it) deletes the macro. Either way,
+sliders, knobs and numbers keep the value they had at that moment.
 
 **DAW automation:** each macro in the top-level graph appears in your DAW as
 **Macro 1** … **Macro 16**. Automate those, and the macro moves exactly as if you
-turned it. A parameter that isn't attached to a macro can't be automated, so
-attach anything you want to automate to a macro first.
+turned it. A parameter that isn't linked to a macro can't be automated, so
+link anything you want to automate to a macro first.
 
 ## Tempo sync
 
@@ -835,7 +845,7 @@ build it.
   inside, so a subgraph can be a whole instrument;
 - each **Graph Output** node becomes an output;
 - each **macro** inside becomes a knob on the node, in the macro's colour.
-  Turn it, wire a signal into its dot, or attach a macro from the outer graph.
+  Turn it, wire a signal into its dot, or link a macro from the outer graph.
 
 **Order** on a Graph Input or Output sets where its socket sits on the node.
 Only the top-level graph can have an Audio Out.

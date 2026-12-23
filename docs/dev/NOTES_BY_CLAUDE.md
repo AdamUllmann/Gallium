@@ -257,8 +257,10 @@ Source/
     PedalboardView.*              The Board view: the effect chain before Audio Out as pedals -- see Effects and the board
     EffectBrowser.*               The list of built-in effects the board's + buttons open
     ConfirmationOverlay.*         Reusable in-app confirm/cancel prompt (used for both warnings and macro deletion)
-    MacroLinkController.h          Tiny shared state: which macro (if any) is "armed", waiting for a slider drag -- see Macros
-    MacroLinkableSlider.*           A juce::Slider that can be dragged onto an armed macro, Serum-style range bar and all -- see Macros
+    MacroLinkController.h          Tiny shared state: which macro (if any) is "armed", waiting for a click on an input -- see Macros
+    MacroLinkableSlider.*           A juce::Slider that can be linked to a macro, Serum-style range bar and all -- see Macros
+    MacroLinks.*                   The menu and range box for linking any input to a macro -- see Macros
+    PortNumberBox.*                The number beside a socket with no slider (Math's A and B)
     MacroToolbar.*                 The macro control strip itself: one MacroWidget per macro, plus "+" -- see Macros
     NodeComponent.*               One node's box: title + delete button, ports, selection/group-dragging, port-drag-to-connect
     NodeComponentFactory.*        Picks the right NodeComponent subclass per node (see below)
@@ -723,17 +725,20 @@ concept: an id, a name, a colour, and one live value, sitting in its own
 row at the top of the graph (`Editor/MacroToolbar`), entirely outside the
 node graph it controls.
 
-**Attaching a parameter is a drag, not a dialog.** Click a macro's
-**Link** button — it lights up, "armed" and waiting — then drag any
-macro-linkable slider (Filter's Cutoff/Resonance, Range's Min/Max/Mid;
-see the scope note below for which sliders these are). A small,
-deliberate movement is what claims it, not a bare click, so clicking a
-slider for some unrelated reason while a macro happens to be armed
-doesn't silently steal it. The instant it's claimed, a coloured bar
-appears right on the slider's own track, in the macro's colour, spanning
+**Any input that takes a value can be linked, with a click.** Click a
+macro's **Link** button — it lights up, "armed" and waiting — and every
+input it could turn lights up in its colour (`NodeComponent::armedMacroFor()`).
+The next click on one claims it: on the socket or its name, on its slider,
+on the number box beside it (Math's A and B, the Oscillator's Volume) or on
+a Subgraph's knob. Right-clicking any of those opens the same menu
+(`Editor/MacroLinks`): link it to a macro or a new one, type the range,
+unassign it. An input with a cable in it isn't offered, nor are Audio Out's,
+where a still value would only be a thump. On a slider, a coloured bar then
+appears right on its own track, in the macro's colour, spanning
 the range it'll sweep that parameter across — seeded from a sensible
-spread around wherever the slider already was, the same starting point
-the dialog-based version of this used to ask for explicitly. Turning the
+spread around wherever the slider already was, and kept within the slider so
+both ends can be dragged. An input with no slider has nowhere to show the
+range, so a small box with its two ends opens instead. Turning the
 macro's own knob afterward moves the slider's own displayed position
 through that range live, in real time, so the slider always shows what
 the parameter is actually doing right now, not a frozen value that
@@ -743,11 +748,12 @@ quietly stopped meaning anything the moment the macro took over.
 either end of that coloured bar directly to widen or narrow it, at any
 time, not just when first attaching. Right-click an attached slider for
 **Unassign from macro** to free it without touching anything else the
-macro drives (an attached slider's own port dot also still offers this,
-and its dot still recolours to match, exactly as before). Deleting the
-macro (the small **x** in the toolbar) reverts every parameter it was
-driving back to a plain constant and its default colour in one step —
-nothing is left half-attached.
+macro drives. Deleting the macro (the small **x** in the toolbar) frees
+everything it was driving in one step. Either way the parameter keeps the
+value the macro gave it at that moment (`InputPort::releaseMacro()`), so
+nothing jumps. The exception is an input with no number of its own to show,
+like a Gate or an Audio In (`InputPort::signalOnly`): a value left in one
+would be stuck there unseen, so it goes back to what it was unwired.
 
 **Dragging the slider's own body — not either edge of the range bar —
 repositions the whole range instead of resizing it.** Both ends of the
@@ -762,13 +768,10 @@ you've set up), and neither does dragging an edge (that changes the
 width itself); this is the third, independent gesture for the one thing
 neither of those two already covers.
 
-**Scope, honestly**: Filter's Cutoff/Resonance, Range's Min/Max/Mid,
-Oscillator's Frequency, Delay's Time, Feedback's own Time/Feedback, and
-Constant's own value are all macro-linkable.
-Oscillator's and Delay's own BPM mode gets a real, deliberate
+**The one restriction**: Oscillator's and Delay's own BPM mode gets a real, deliberate
 restriction rather than a half-considered special case: while either is
-in BPM mode, macro-linking that slider is switched off outright (the
-arm-drag gesture just does nothing there), and switching *into or out
+in BPM mode, macro-linking that slider is switched off outright (it
+doesn't light up, and its menu doesn't open), and switching *into or out
 of* BPM mode force-detaches any existing attachment. The reason isn't
 cosmetic -- verified directly against `OscillatorNode::process()` and
 `DelayNode::process()` before this was built, not assumed: BPM mode
@@ -831,16 +834,15 @@ whichever mode is currently active, so a macro-driven port behaves
 exactly like a connection or MIDI-driven one from the DSP's point of
 view: dragging a wire onto an already-macro-attached port simply
 replaces the attachment, the same "one input, one source" rule
-connecting to any other input already follows (and, symmetrically, a
-slider that's already attached to one macro won't jump to a newly-armed
-different one just because you drag it — unassign it first). Ordinary
+connecting to any other input already follows. Clicking an input that has a
+macro while another is armed moves it to that one, over the same range. Ordinary
 value-dragging on an attached slider is disabled outright; only the two
 range handles and the right-click menu remain interactive.
 
 **Included in the JSON**, alongside nodes and connections — see
 [Text format](#text-format) for the exact `"macros"` schema. A macro's
 own colour serialises as a plain `"#rrggbb"` string. This part of the
-format is unaffected by the drag-to-attach UI above -- the underlying
+format is unaffected by the linking UI above -- the underlying
 data (which port, which range) is identical either way.
 
 ## Host automation
@@ -1623,7 +1625,7 @@ What a Subgraph node exposes is decided *inside* the graph:
 - A **macro knob** on the Subgraph node sets that macro inside, exactly like
   turning it from inside the graph. Wire a signal into its dot and the macro
   follows the signal *per sample* (clamped to 0–1), so an LFO into a subgraph
-  macro is smooth. Arm one of the parent graph's macros (**Link**) and drag a
+  macro is smooth. Arm one of the parent graph's macros (**Link**) and click a
   subgraph knob to put the knob under that macro; right-click to unassign.
   Knob values belong to each node — two nodes using the same graph can be set
   differently.
@@ -2301,7 +2303,8 @@ one that phones home.
 
 1. Write `Source/Nodes/YourNode.h`/`.cpp`, following the shape of any
    existing node — call `addInput(...)`/`addOutput(...)` in the
-   constructor, implement `process(const BlockContext&)`.
+   constructor (`addSignalInput(...)` for an input that's only for a signal,
+   with no number of its own to show), implement `process(const BlockContext&)`.
 2. Add it to `NodeType` and to the `switch`es in `Source/Graph/NodeTypes.cpp`
    (`nodeTypeToString`, `nodeTypeToIdentifier`, `nodeTypeFromIdentifier`,
    `createNode`).
@@ -2341,7 +2344,7 @@ construct it with `(yourNode.yourInput, linkController)`, where
 `linkController` comes from a `MacroLinkController&` parameter your own
 `NodeComponent` subclass's constructor accepts and `NodeComponentFactory`
 passes through (see `FilterNodeComponent`/`RangeNodeComponent`/
-`FeedbackNodeComponent` for the pattern). Everything else -- drag-to-attach, the on-slider range bar,
+`FeedbackNodeComponent` for the pattern). Everything else -- linking, the on-slider range bar,
 live value tracking, disabling while connected/MIDI-driven -- comes for
 free, *provided* the slider's own `getValue()`/range represents a single
 continuous quantity in the units your `process()` actually interprets a

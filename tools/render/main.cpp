@@ -15,6 +15,7 @@
                        [--effects-check] [--switch-check] [--packs-check]
        gallium-render --build-info
        gallium-render --arp-check
+       gallium-render --macros-check
 
     This is a developer tool: its options and the fingerprint format may
     change as Gallium does (the fingerprint carries a version number).
@@ -33,6 +34,7 @@
 #include "Nodes/RandomNode.h"
 #include "Nodes/SamplerNode.h"
 #include "ArpCheck.h"
+#include "MacroCheck.h"
 #include "PackCheck.h"
 #include "RealtimeCheck.h"
 
@@ -123,6 +125,9 @@ Options:
                            when: its shapes, patterns, rates, swing and gate,
                            with a host that plays, stops, loops and jumps, at
                            several tempos and block sizes. Needs no patch.
+  --macros-check           Check that a macro can turn every input of every
+                           node, and lets go of it without a jump. Needs no
+                           patch.
   --build-info             Print the compiler and platform this was built with
                            (what tests/audio/run.py --cpu checks before
                            comparing instruction counts) and exit.
@@ -134,7 +139,8 @@ loaded, 3 the output contains NaN or infinity, 4 --roundtrip found a
 difference, 5 --rt-check found the audio thread allocating, freeing or
 locking, 6 --tail-check found the reported tail too short, 7
 --newer-state-check failed, 8 --effects-check failed, 9 --switch-check
-failed, 10 --packs-check failed, 11 --arp-check failed.
+failed, 10 --packs-check failed, 11 --arp-check failed, 12 --macros-check
+failed.
 )";
 }
 
@@ -145,7 +151,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, arpCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, arpCheck = false, macrosCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -192,6 +198,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         if (k == "-h" || k == "--help")            { printUsage(); std::exit (0); }
         else if (k == "--build-info")              { std::cout << buildInfo() << std::endl; std::exit (0); }
         else if (k == "--arp-check")               args.arpCheck = true;
+        else if (k == "--macros-check")            args.macrosCheck = true;
         else if (k == "-o" || k == "--out")        args.out = file (value());
         else if (k == "--midi")                    args.midi = file (value());
         else if (k == "--input")                   args.input = file (value());
@@ -216,7 +223,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck) return true;
+    if (args.arpCheck || args.macrosCheck) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -362,6 +369,14 @@ int main (int argc, char* argv[])
         if (! checkArpeggiator())
             return 11;
         say ("OK: an Arpeggiator plays the right notes at the right moments");
+        return 0;
+    }
+
+    if (args.macrosCheck)
+    {
+        if (! checkMacros())
+            return 12;
+        say ("OK: a macro turns every input, and lets go without a jump");
         return 0;
     }
 

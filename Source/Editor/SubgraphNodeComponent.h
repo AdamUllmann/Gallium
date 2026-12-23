@@ -21,9 +21,9 @@ namespace gallium::editor
       - Wire a signal into its port dot instead and it follows that signal
         (per sample -- see Macro::signal); MIDI works the same way via the
         text format.
-      - Arm a macro of the *parent* graph ("Link" in the toolbar) and drag
-        the knob to put it under that macro, sweeping the full 0..1 range;
-        right-click to unassign.
+      - Arm a macro of the *parent* graph ("Link" in the toolbar) and
+        click the knob, or right-click it, to put it under that macro,
+        sweeping the full 0..1 range.
     While driven by anything but its own constant, the knob shows the live
     value and can't be turned.
 */
@@ -39,6 +39,9 @@ public:
     void mouseUp (const juce::MouseEvent& e) override;
     void paint (juce::Graphics& g) override;
 
+    /** This knob's input for the macro menu, pointing at `area` on `owner`: the knob itself or its socket's node. */
+    static macrolinks::Target getMacroTarget (gallium::InputPort& port, juce::Component& owner, juce::Rectangle<int> area);
+
     /** The inner macro's colour, or a neutral one if it's gone. */
     juce::Colour getMacroColour() const;
 
@@ -50,14 +53,13 @@ private:
     const int inputIndex;
     MacroLinkController& linkController;
 
-    bool awaitingArmDrag = false;
+    bool justLinked = false; // by this press, so it does nothing else
 
     // What the ring around the knob was last drawn for, so the timer only
     // repaints when it changes (see timerCallback()).
     gallium::InputSourceMode shownMode = gallium::InputSourceMode::constant;
     const gallium::Macro* shownParent = nullptr;
     juce::Colour shownParentColour;
-    juce::Point<float> armStart;
 };
 
 /**
@@ -78,6 +80,7 @@ public:
     juce::Point<float> getInputPortCenter (int index) const override;
     int getVisibleInputCount() const override { return subgraph.getNumSignalInputs(); }
     int getConnectableInputCount() const override { return (int) subgraph.inputs.size(); }
+    macrolinks::Target getMacroTarget (int inputIndex) override;
 
     void paint (juce::Graphics& g) override;
 

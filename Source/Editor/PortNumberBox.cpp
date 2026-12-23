@@ -1,5 +1,4 @@
 #include "PortNumberBox.h"
-#include "MenuPlacement.h"
 #include "Skin.h"
 
 #include <cmath>
@@ -23,20 +22,108 @@ namespace
     }
 }
 
-juce::String PortNumberBox::shortText (double value) { return withDigits (value, 4); }
-
-PortNumberBox::PortNumberBox (gallium::InputPort& portToShow) : port (portToShow)
+NumberBox::NumberBox()
 {
-    setFont (juce::Font (juce::FontOptions (13.0f)));
     setMinimumHorizontalScale (0.7f);
     setBorderSize ({ 0, 4, 0, 2 });
     setJustificationType (juce::Justification::centredLeft);
     setKeyboardType (juce::TextInputTarget::decimalKeyboard);
-    refresh();
+    setEditable (true, true, false);
+}
+
+juce::String NumberBox::shortText (double value)              { return withDigits (value, 4); }
+juce::String NumberBox::textToEdit (double number) const      { return withDigits (number, 7); }
+double NumberBox::numberFrom (const juce::String& text) const { return text.replaceCharacter (',', '.').getDoubleValue(); }
+
+void NumberBox::editorShown (juce::TextEditor* editor)
+{
+    textWhenOpened = textToEdit (getNumber());
+    if (editor != nullptr)
+    {
+        editor->setText (textWhenOpened, juce::dontSendNotification);
+        editor->selectAll();
+    }
+}
+
+void NumberBox::textWasEdited()
+{
+    const auto typed = getText().trim();
+    if (typed != textWhenOpened && typed.containsAnyOf ("0123456789"))
+        setNumber (numberFrom (typed));
+    showNumber();
+}
+
+void NumberBox::mouseDown (const juce::MouseEvent& e)
+{
+    // One pixel is about a hundredth of the number, in a round step.
+    dragValue = getNumber();
+    const double size = std::abs (dragValue);
+    dragStep = size < 1.0 ? 0.01 : std::pow (10.0, std::floor (std::log10 (size))) * 0.01;
+    lastDragY = e.getPosition().y;
+    juce::Label::mouseDown (e);
+}
+
+void NumberBox::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu() || isBeingEdited() || ! e.mouseWasDraggedSinceMouseDown())
+        return;
+
+    const double grid = dragStep * (e.mods.isShiftDown() ? 0.1 : 1.0);
+    dragValue += (lastDragY - e.getPosition().y) * grid;
+    lastDragY = e.getPosition().y;
+
+    setNumber (std::round (dragValue / grid) * grid);
+}
+
+void NumberBox::mouseUp (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu())
+        juce::Label::mouseUp (e); // a click that didn't drag opens the editor
+}
+
+// ------------------------------------------------------------------------
+
+PortNumberBox::PortNumberBox (gallium::InputPort& portToShow, MacroLinkController& controller)
+    : port (portToShow), linkController (controller)
+{
+    setFont (juce::Font (juce::FontOptions (13.0f)));
+    showNumber();
     startTimerHz (10);
 }
 
-void PortNumberBox::refresh()
+macrolinks::Target PortNumberBox::target()
+{
+    return { *this, getLocalBounds(), port, macrolinks::rangeAround (port) };
+}
+
+double PortNumberBox::getNumber() const
+{
+    if (port.mode.load() == gallium::InputSourceMode::macro)
+        if (const auto* macro = port.macroSource.load())
+        {
+            const float lo = port.macroRangeMin.load(), hi = port.macroRangeMax.load();
+            return lo + macro->value.load() * (hi - lo);
+        }
+    return port.constantValue.load();
+}
+
+void PortNumberBox::setNumber (double newValue)
+{
+    if (port.mode.load() == gallium::InputSourceMode::macro)
+    {
+        // Moves the whole range, so the macro, where it is now, lands on the number.
+        const float by = (float) (newValue - getNumber());
+        port.macroRangeMin = port.macroRangeMin.load() + by;
+        port.macroRangeMax = port.macroRangeMax.load() + by;
+    }
+    else
+    {
+        port.constantValue = (float) newValue;
+    }
+    showNumber();
+}
+
+void PortNumberBox::showNumber()
 {
     const auto mode = port.mode.load();
     const auto* macro = mode == gallium::InputSourceMode::macro ? port.macroSource.load() : nullptr;
@@ -48,99 +135,71 @@ void PortNumberBox::refresh()
     if (isBeingEdited())
         return;
 
-    setEditable (isNumber, isNumber, false);
+    if (isEditable() != isNumber)
+        setEditable (isNumber, isNumber, false);
+    setText (textFor (getNumber()), juce::dontSendNotification);
 
     // Every time, not once: the skin can change while the node is open.
     const auto& c = gallium::skin::get().colours;
+    const auto* armed = linkController.getArmedMacro();
     setColour (juce::Label::backgroundColourId, c.field);
-    setColour (juce::Label::outlineColourId, c.fieldBorder);
-    if (macro != nullptr)
-    {
-        const float lo = port.macroRangeMin.load(), hi = port.macroRangeMax.load();
-        setText (shortText (lo + macro->value.load() * (hi - lo)), juce::dontSendNotification);
-        setColour (juce::Label::textColourId, macro->colour);
-        setTooltip ("Turned by the macro " + macro->name + ", from " + shortText (lo) + " to " + shortText (hi)
-                    + ". Right-click to unassign it.");
-    }
-    else
-    {
-        setText (shortText (port.constantValue.load()), juce::dontSendNotification);
-        setColour (juce::Label::textColourId, c.text);
-        setTooltip ("The number " + port.name + " uses while nothing is wired into it. Click to type, or drag up and down.");
-    }
+    setColour (juce::Label::outlineColourId, armed != nullptr && macrolinks::canLink (port) ? armed->colour : c.fieldBorder);
+    setColour (juce::Label::textColourId, macro != nullptr ? macro->colour : c.text);
+}
+
+juce::String PortNumberBox::getTooltip()
+{
+    if (const auto* armed = linkController.getArmedMacro(); armed != nullptr && macrolinks::canLink (port))
+        return "Click to link " + port.name + " to " + armed->name;
+    if (port.mode.load() == gallium::InputSourceMode::macro)
+        if (const auto* macro = port.macroSource.load())
+            return "Turned by " + macro->name + ", from " + shortText (port.macroRangeMin.load()) + " to " + shortText (port.macroRangeMax.load())
+                 + ". Click to set that range, or drag up and down to move it.";
+    return "The number " + port.name + " uses while nothing is wired into it. Click to type, or drag up and down. Right-click to link a macro.";
 }
 
 void PortNumberBox::timerCallback()
 {
     if (! isMouseButtonDown())
-        refresh();
-}
-
-void PortNumberBox::editorShown (juce::TextEditor* editor)
-{
-    // Every digit it has, not the shortened number the box shows.
-    textWhenOpened = withDigits (port.constantValue.load(), 7);
-    if (editor != nullptr)
-    {
-        editor->setText (textWhenOpened, juce::dontSendNotification);
-        editor->selectAll();
-    }
-}
-
-void PortNumberBox::textWasEdited()
-{
-    const auto typed = getText().trim();
-    if (typed != textWhenOpened && typed.containsAnyOf ("0123456789"))
-        port.constantValue = (float) typed.replaceCharacter (',', '.').getDoubleValue();
-    refresh();
+        showNumber();
 }
 
 void PortNumberBox::mouseDown (const juce::MouseEvent& e)
 {
+    justLinked = false;
     if (e.mods.isPopupMenu())
     {
-        if (port.mode.load() != gallium::InputSourceMode::macro)
-            return;
-
-        juce::PopupMenu menu;
-        menu.addItem (1, "Unassign from macro");
-        menu.showMenuAsync (menuAtMouse (*this), [safeThis = juce::Component::SafePointer<PortNumberBox> (this)] (int result)
-        {
-            if (safeThis == nullptr || result != 1)
-                return;
-            safeThis->port.macroSource = nullptr;
-            safeThis->port.mode = gallium::InputSourceMode::constant;
-            safeThis->refresh();
-        });
+        macrolinks::showMenu (target(), linkController);
         return;
     }
 
-    // One pixel is about a hundredth of the number, in a round step.
-    dragValue = port.constantValue.load();
-    const double size = std::abs (dragValue);
-    dragStep = size < 1.0 ? 0.01 : std::pow (10.0, std::floor (std::log10 (size))) * 0.01;
-    lastDragY = e.getPosition().y;
-    juce::Label::mouseDown (e);
+    if (auto* macro = linkController.getArmedMacro(); macro != nullptr && macrolinks::canLink (port))
+    {
+        justLinked = true;
+        macrolinks::link (port, *macro, macrolinks::rangeAround (port));
+        linkController.setArmedMacro (nullptr);
+        showNumber();
+        return;
+    }
+
+    NumberBox::mouseDown (e);
 }
 
 void PortNumberBox::mouseDrag (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || port.mode.load() != gallium::InputSourceMode::constant
-        || isBeingEdited() || ! e.mouseWasDraggedSinceMouseDown())
-        return;
-
-    dragValue += (lastDragY - e.getPosition().y) * dragStep * (e.mods.isShiftDown() ? 0.1 : 1.0);
-    lastDragY = e.getPosition().y;
-
-    const double grid = dragStep * (e.mods.isShiftDown() ? 0.1 : 1.0);
-    port.constantValue = (float) (std::round (dragValue / grid) * grid);
-    refresh();
+    if (! justLinked)
+        NumberBox::mouseDrag (e);
 }
 
 void PortNumberBox::mouseUp (const juce::MouseEvent& e)
 {
-    if (! e.mods.isPopupMenu())
-        juce::Label::mouseUp (e); // a click that didn't drag opens the editor
+    if (e.mods.isPopupMenu())
+        return;
+
+    if (port.mode.load() != gallium::InputSourceMode::macro)
+        NumberBox::mouseUp (e);
+    else if (justLinked || ! e.mouseWasDraggedSinceMouseDown())
+        macrolinks::showRangeBox (target());
 }
 
 } // namespace gallium::editor

@@ -103,6 +103,7 @@ public:
 protected:
     int getExtraContentHeight() const override;
     void layoutExtraContent (juce::Rectangle<int> area) override;
+    macrolinks::Target getMacroTarget (int inputIndex) override;
 
 private:
     void setUpTimeSlider (MacroLinkableSlider& slider, gallium::InputPort& port, const juce::String& caption);

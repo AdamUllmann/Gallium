@@ -7,7 +7,7 @@ namespace gallium
 
 FilterNode::FilterNode (juce::String nodeId)
     : Node (std::move (nodeId), "Filter"),
-      audioInput (addInput ("Audio In")),
+      audioInput (addSignalInput ("Audio In")),
       cutoffInput (addInput ("Cutoff")),
       resonanceInput (addInput ("Resonance")),
       audioOutput (addOutput ("Out", SignalKind::audio))

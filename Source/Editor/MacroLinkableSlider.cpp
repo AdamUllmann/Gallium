@@ -1,9 +1,9 @@
 #include "MacroLinkableSlider.h"
 #include "NodeComponent.h"
 #include "ValueFormat.h"
-#include "MenuPlacement.h"
 
 #include <cmath>
+#include <utility>
 
 namespace gallium::editor
 {
@@ -21,11 +21,7 @@ MacroLinkableSlider::~MacroLinkableSlider()
 
 void MacroLinkableSlider::forceDetach()
 {
-    if (! isAttached())
-        return;
-
-    port.macroSource = nullptr;
-    port.mode = gallium::InputSourceMode::constant;
+    port.releaseMacro();
     repaint();
 }
 
@@ -85,21 +81,27 @@ void MacroLinkableSlider::attachToArmedMacro()
     if (macro == nullptr)
         return;
 
-    // A sensible starting range: a spread either side of whatever value
-    // this slider was actually showing at the moment it was claimed,
-    // rather than always defaulting to a flat 0..1 that might not suit
-    // this specific parameter at all -- same reasoning the old port-click
-    // based version of this feature used for its own starting range.
-    const float current = (float) getValue();
-    const float spread = juce::jmax (1.0f, std::abs (current) * 0.5f);
-
-    port.macroSource = macro;
-    port.macroRangeMin = current - spread;
-    port.macroRangeMax = current + spread;
-    port.mode = gallium::InputSourceMode::macro;
-
+    macrolinks::link (port, *macro, getStartingRange());
     linkController.setArmedMacro (nullptr); // only one slider can ever claim a single arm gesture
     repaint();
+}
+
+juce::Range<float> MacroLinkableSlider::getStartingRange() const
+{
+    // Some way either side of the value, but within the slider, so both
+    // ends of the bar are there to drag.
+    const float current = (float) getValue();
+    const float spread = juce::jmax (1.0f, std::abs (current) * 0.5f);
+    return { juce::jmax ((float) getMinimum(), current - spread), juce::jmin ((float) getMaximum(), current + spread) };
+}
+
+macrolinks::Target MacroLinkableSlider::getMacroTarget (juce::Component& owner, juce::Rectangle<int> area)
+{
+    return { owner, area, port, getStartingRange(),
+             { [this] (double value) { return getTextFromValue (value); },
+               [this] (const juce::String& text) { return getValueFromText (text); },
+               [this] (double value) { return juce::jlimit (getMinimum(), getMaximum(), value); } },
+             false }; // the slider shows the range
 }
 
 bool MacroLinkableSlider::canBeEdited() const noexcept
@@ -110,7 +112,7 @@ bool MacroLinkableSlider::canBeEdited() const noexcept
 
 void MacroLinkableSlider::beginExternalDrag()
 {
-    if (! isAttached() && macroLinkingAllowed && linkController.getArmedMacro() != nullptr)
+    if (canTakeMacro() && linkController.getArmedMacro() != nullptr)
         attachToArmedMacro();
 }
 
@@ -176,25 +178,6 @@ void MacroLinkableSlider::moveRangeToValue (double targetValue)
     repaint();
 }
 
-void MacroLinkableSlider::showUnassignMenu()
-{
-    juce::PopupMenu menu;
-    menu.addItem (1, "Unassign from macro");
-
-    // SafePointer guards against this slider (its node deleted, the graph
-    // refreshed) being destroyed while the async menu is still open.
-    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
-        [safeThis = juce::Component::SafePointer<MacroLinkableSlider> (this)] (int result)
-        {
-            if (safeThis == nullptr || result != 1)
-                return;
-
-            safeThis->port.macroSource = nullptr;
-            safeThis->port.mode = gallium::InputSourceMode::constant;
-            safeThis->repaint();
-        });
-}
-
 void MacroLinkableSlider::paint (juce::Graphics& g)
 {
     juce::Slider::paint (g);
@@ -227,8 +210,15 @@ void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
     {
-        if (isAttached())
-            showUnassignMenu();
+        if (isAttached() || canTakeMacro())
+            macrolinks::showMenu (getMacroTarget (*this, trackArea().toNearestInt()), linkController);
+        return;
+    }
+
+    if (canTakeMacro() && linkController.getArmedMacro() != nullptr)
+    {
+        justLinked = true;
+        attachToArmedMacro();
         return;
     }
 
@@ -241,13 +231,6 @@ void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
             moveRangeToValueAtX (e.position.x); // snap immediately, same as clicking anywhere on an ordinary slider's own track
         }
         return;
-    }
-
-    if (macroLinkingAllowed && linkController.getArmedMacro() != nullptr)
-    {
-        awaitingArmDrag = true;
-        armGestureStartPos = e.position;
-        return; // wait for real movement (see mouseDrag) before treating this as "pick me"
     }
 
     relativeDrag = false;
@@ -273,17 +256,7 @@ void MacroLinkableSlider::mouseDrag (const juce::MouseEvent& e)
         return;
     }
 
-    if (awaitingArmDrag)
-    {
-        if (e.position.getDistanceFrom (armGestureStartPos) >= armDragThreshold)
-        {
-            awaitingArmDrag = false;
-            attachToArmedMacro();
-        }
-        return;
-    }
-
-    if (isAttached())
+    if (justLinked || isAttached())
         return;
 
     if (e.mods.isShiftDown() || relativeDrag)
@@ -344,13 +317,7 @@ void MacroLinkableSlider::mouseUp (const juce::MouseEvent& e)
         return;
     }
 
-    if (awaitingArmDrag)
-    {
-        awaitingArmDrag = false; // released without enough movement to count as "pick me"
-        return;
-    }
-
-    if (isAttached())
+    if (std::exchange (justLinked, false) || isAttached())
         return;
 
     juce::Slider::mouseUp (e);
@@ -384,6 +351,7 @@ void MacroLinkableSlider::timerCallback()
         // distinguishes this from a plain, freely-draggable slider, not a
         // greyed-out disabled look, since one's still genuinely needed here.
         setEnabled (true);
+        wasAttached = true;
 
         if (draggingEdge == RangeEdge::none && ! draggingBody && ! isMouseButtonDown())
         {
@@ -397,6 +365,10 @@ void MacroLinkableSlider::timerCallback()
         }
         return;
     }
+
+    // Its macro let go of it: show the number it was left with.
+    if (std::exchange (wasAttached, false) && mode == gallium::InputSourceMode::constant && macroLinkingAllowed)
+        setValue (port.constantValue.load(), juce::dontSendNotification);
 
     // connection/midi: nothing for the user to interact with here, the
     // signal already takes precedence at the DSP level regardless --

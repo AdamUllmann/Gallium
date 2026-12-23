@@ -39,7 +39,9 @@ normal build in `build/` isn't changed), then:
 8. loads patches while another plays, and checks the macros
    (`--switch-check`, under "Effects");
 9. checks which notes an Arpeggiator plays, and when (`--arp-check`);
-10. on Linux, checks the audio thread never allocates, frees or locks
+10. checks a macro can turn every input of every node, and lets go of it
+    without a jump (`--macros-check`, under "Macros");
+11. on Linux, checks the audio thread never allocates, frees or locks
     (`--rt`).
 
 The first run takes a few minutes; after that, a run takes about a minute
@@ -211,6 +213,14 @@ swing and gate, at several tempos, sample rates and block sizes; chords struck
 early, late and one key at a time; a host that stops, starts, jumps and loops,
 splitting its blocks at the loop or not; one arpeggiator into another; and a
 voice box following one.
+
+## Macros
+
+`gallium-render --macros-check` (the CTest case `macros`, and no patch needed)
+links a macro to every input of every node: the input must follow it, and
+still be linked after saving and reopening. Taken off the macro, or left
+behind by a deleted one, the input must stay at the value it had; one that's
+only for a signal, like a Gate, must go back to what it was.
 
 ## Real-time safety
 

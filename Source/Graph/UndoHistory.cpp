@@ -287,6 +287,26 @@ namespace
             if (countAfter > countBefore) return "Added a macro";
             if (countAfter < countBefore) return "Deleted a macro";
 
+            // An input linked to a macro, or taken off one.
+            const auto extraLink = [] (const juce::var& has, const juce::var& hasNot) -> juce::String
+            {
+                std::set<juce::String> others;
+                const auto key = [] (const juce::var& target) { return target["node"].toString() + "." + target["input"].toString(); };
+                const auto targets = has["targets"], otherTargets = hasNot["targets"];
+                for (int i = 0; i < otherTargets.size(); ++i)
+                    others.insert (key (otherTargets[i]));
+                for (int i = 0; i < targets.size(); ++i)
+                    if (others.count (key (targets[i])) == 0)
+                        return targets[i]["input"].toString();
+                return {};
+            };
+            for (int i = 0; i < countAfter; ++i)
+                if (const auto input = extraLink (macrosAfter[i], macrosBefore[i]); input.isNotEmpty())
+                    return "Linked " + input + " to " + macrosAfter[i]["name"].toString();
+            for (int i = 0; i < countAfter; ++i)
+                if (const auto input = extraLink (macrosBefore[i], macrosAfter[i]); input.isNotEmpty())
+                    return "Took " + input + " off " + macrosAfter[i]["name"].toString();
+
             for (int i = 0; i < countAfter; ++i)
             {
                 auto a = macrosAfter[i], b = macrosBefore[i];

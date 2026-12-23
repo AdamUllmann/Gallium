@@ -319,6 +319,7 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
         handleGraphEdited();
     };
     macroToolbar->onPreferredHeightChanged = [this] { resized(); };
+    nodeEditor->getLinkController().addMacro = [this] { return macroToolbar != nullptr ? macroToolbar->addMacro() : nullptr; };
     macroToolbar->onRequestDeleteConfirmation = [this] (const juce::String& macroId, const juce::String& macroName)
     {
         requestDeleteMacro (macroId, macroName);
@@ -644,8 +645,8 @@ void GraphEditorPanel::requestDeleteMacro (const juce::String& macroId, const ju
     confirmOverlay.show (
         "Delete macro \"" + macroName + "\"?",
         isInSubgraph()
-            ? "Every parameter attached to it reverts to its own plain value, and its knob disappears from this graph's Subgraph node (along with anything wired into it). " + undoHint
-            : "Every parameter currently attached to this macro reverts to its own plain constant value and default colour. " + undoHint,
+            ? "Every parameter it turns keeps the value it has now, and its knob disappears from this graph's Subgraph node (along with anything wired into it). " + undoHint
+            : "Every parameter it turns keeps the value it has now. " + undoHint,
         "Delete",
         deleteIt);
 }

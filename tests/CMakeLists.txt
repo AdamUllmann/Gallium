@@ -49,6 +49,10 @@ add_test(NAME packs
 add_test(NAME arpeggiator
          COMMAND $<TARGET_FILE:GalliumRender> --arp-check)
 
+# A macro turns every input of every node, and lets go of it without a jump (InputPort::releaseMacro()).
+add_test(NAME macros
+         COMMAND $<TARGET_FILE:GalliumRender> --macros-check)
+
 # The tail each case reports to hosts lasts until its sound has died away.
 add_test(NAME tail-length
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py

@@ -143,16 +143,13 @@ public:
     Macro& addMacro (std::shared_ptr<Macro> macro);
 
     /**
-        Removes the macro and, first, reverts every InputPort currently
-        attached to it (mode == InputSourceMode::macro, macroSource ==
-        this macro) back to a plain constant -- a linear scan over every
+        Removes the macro and, first, takes every InputPort attached to it
+        off it (InputPort::releaseMacro()) -- a linear scan over every
         node's every input, not a reverse-lookup Macro itself maintains,
         because attachment/removal is a rare, message-thread-only UI
         action rather than anything audio-rate, so there's no real cost to
         keeping the simpler, harder-to-get-wrong approach. This is what
-        guarantees macroSource can never dangle, and is also literally the
-        feature this method exists to provide: "delete a macro, every
-        parameter it was driving reverts to its own default colour/value".
+        guarantees macroSource can never dangle.
     */
     void removeMacro (const juce::String& macroId);
 

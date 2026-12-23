@@ -48,5 +48,7 @@ if "%~1"=="" (
     if errorlevel 1 exit /b 1
     "%RENDER%" --arp-check
     if errorlevel 1 exit /b 1
+    "%RENDER%" --macros-check
+    if errorlevel 1 exit /b 1
 )
 exit /b 0

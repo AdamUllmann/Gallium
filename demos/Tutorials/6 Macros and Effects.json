@@ -12,7 +12,7 @@
         "x": 25000.0,
         "y": 24889.0,
         "properties": {
-          "text": "Macros are the knobs at the top. Each one can move any number of sockets, and your DAW can automate it. To link one: click its Link button, then drag a knob or slider on a node.\nTape Delay and Reverb are built-in effects. Add more with right-click \u2192 Add Effect Before Output, or line them up in the Board view."
+          "text": "Macros are the knobs at the top. Each one can move any number of sockets, and your DAW can automate it. To link one: click its Link button, then click a knob, a slider or a socket on a node.\nTape Delay and Reverb are built-in effects. Add more with right-click \u2192 Add Effect Before Output, or line them up in the Board view."
         },
         "editorwidth": 1490,
         "editorheight": 85

@@ -219,7 +219,7 @@ void SubgraphNode::buildFromInterface (const Interface& iface)
 
     for (auto& in : iface.inputs)
     {
-        auto& port = in.midi ? addMidiInput (in.name) : addInput (in.name);
+        auto& port = in.midi ? addMidiInput (in.name) : in.target.graphInput != nullptr ? addSignalInput (in.name) : addInput (in.name);
         port.constantValue = in.defaultValue;
         inputKeys.add (in.key);
         targets.push_back (in.target);

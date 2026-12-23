@@ -55,7 +55,7 @@ std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLi
         return std::make_unique<FeedbackNodeComponent> (*fb, linkController);
 
     if (auto* math = dynamic_cast<gallium::MathNode*> (&node))
-        return std::make_unique<MathNodeComponent> (*math);
+        return std::make_unique<MathNodeComponent> (*math, linkController);
 
     if (auto* note = dynamic_cast<gallium::CommentNode*> (&node))
         return std::make_unique<CommentNodeComponent> (*note);

@@ -100,6 +100,10 @@ jobs:
       - name: Arpeggiator
         run: ctest --test-dir build -C Release --output-on-failure -R arpeggiator
 
+      # A macro turns every input of every node (docs/dev/TESTING.md, "Macros").
+      - name: Macros
+        run: ctest --test-dir build -C Release --output-on-failure -R macros
+
       - name: Tail length
         run: ctest --test-dir build -C Release --output-on-failure -R tail-length
 

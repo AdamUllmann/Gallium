@@ -10,7 +10,7 @@ namespace gallium
 EnvelopeNode::EnvelopeNode (juce::String nodeId)
     : Node (std::move (nodeId), "Envelope"),
       midiInput (addMidiInput()),
-      gateInput (addInput ("Gate")),
+      gateInput (addSignalInput ("Gate")),
       attackInput (addInput ("Attack")),
       decayInput (addInput ("Decay")),
       sustainInput (addInput ("Sustain")),

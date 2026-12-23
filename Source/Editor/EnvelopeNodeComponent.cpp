@@ -608,6 +608,14 @@ int EnvelopeNodeComponent::getExtraContentHeight() const
          + 26;
 }
 
+macrolinks::Target EnvelopeNodeComponent::getMacroTarget (int inputIndex)
+{
+    auto target = NodeComponent::getMacroTarget (inputIndex);
+    if (&target.port == &envelope.gateInput)
+        target.range = { 0.0f, 1.0f }; // off to on
+    return target;
+}
+
 void EnvelopeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
     area.reduce (8, 6);

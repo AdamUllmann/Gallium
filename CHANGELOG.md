@@ -24,6 +24,9 @@ release workflow puts that version's section on the release page.
 
 **Improved**
 
+- A macro can turn any input, not just a slider: click **Link**, then a number
+  such as Math's A or B, a knob or a socket. Or right-click any input to link
+  it, type the range, or take it off its macro.
 - Patches use about a fifth less CPU, some of them 40% less. Nodes no longer
   redo work when nothing has moved, and notes that aren't sounding cost next
   to nothing.
@@ -36,6 +39,8 @@ release workflow puts that version's section on the release page.
 
 **Fixed**
 
+- A slider taken off its macro showed one value but used another. It now keeps
+  the value it had, and so does everything a deleted macro turned.
 - Zooming far out on a big patch made the canvas lag, even with simplified
   nodes. It redrew all the time; now it redraws only what changes, about ten
   times faster. The editor also works far less while you aren't touching it.
