@@ -7,6 +7,7 @@
 # - The tail each case reports to hosts must cover its decay, on all three.
 # - A project holding a patch from a newer Gallium must be kept intact.
 # - The built-in effects must load, chain and bypass cleanly, on all three.
+# - Patch packs must be added, listed and saved correctly, on all three.
 # - On Linux: the audio thread must never allocate, free or lock, and no
 #   case may cost more than 15% more instructions than its baseline.
 # - pluginval (strictness 10) must pass on the built VST3 on all three.
@@ -90,6 +91,10 @@ jobs:
       # The built-in effects and the chain before Audio Out (docs/dev/TESTING.md, "Effects").
       - name: Built-in effects
         run: ctest --test-dir build -C Release --output-on-failure -R effects
+
+      # Adding, listing and saving packs, with each system's own paths and file rules (docs/dev/TESTING.md, "Packs").
+      - name: Patch packs
+        run: ctest --test-dir build -C Release --output-on-failure -R packs
 
       - name: Tail length
         run: ctest --test-dir build -C Release --output-on-failure -R tail-length
