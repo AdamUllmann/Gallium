@@ -121,7 +121,12 @@ private:
 class PatchBrowser::List : public juce::Component
 {
 public:
-    explicit List (PatchBrowser& b) : browser (b) {}
+    explicit List (PatchBrowser& b) : browser (b)
+    {
+        website.setFont (juce::Font (juce::FontOptions (12.5f)), false, juce::Justification::centredLeft);
+        website.setMouseClickGrabsKeyboardFocus (false); // the arrow keys stay with the list
+        addChildComponent (website);
+    }
 
     void update()
     {
@@ -147,9 +152,24 @@ public:
             text.append (pack->describe(), juce::Font (juce::FontOptions (14.5f, juce::Font::bold)), s.colours.text);
             if (pack->description.isNotEmpty())
                 text.append ("\n" + pack->description, juce::Font (juce::FontOptions (12.5f)), s.colours.textSecondary);
-            about.createLayout (text, (float) juce::jmax (50, getWidth() - 24));
-            addRow (juce::roundToInt (about.getHeight()) + 14, -1, {});
+            const int width = juce::jmax (50, getWidth() - 24);
+            about.createLayout (text, (float) width);
+            const int height = juce::roundToInt (about.getHeight());
+            if (pack->website.isNotEmpty())
+            {
+                // Always the address itself, so it's clear where it goes.
+                const auto address = pack->website.fromFirstOccurrenceOf ("://", false, false);
+                website.setButtonText ("More at " + (address.startsWith ("www.") ? address.substring (4) : address).trimCharactersAtEnd ("/"));
+                website.setURL (juce::URL (pack->website));
+                website.setTooltip (pack->website);
+                website.setColour (juce::HyperlinkButton::textColourId, s.colours.accent);
+                website.setBounds (11, height + 5, width, 20);
+                website.changeWidthToFitText();
+                website.setSize (juce::jmin (width, website.getWidth()), 20);
+            }
+            addRow (height + 14 + (pack->website.isNotEmpty() ? 20 : 0), -1, {});
         }
+        website.setVisible (showingPack && pack->website.isNotEmpty());
 
         for (int i = 0; i < (int) patches.size(); ++i)
         {
@@ -264,6 +284,7 @@ private:
     PatchBrowser& browser;
     std::vector<Row> rows;
     juce::TextLayout about;
+    juce::HyperlinkButton website; // the pack maker's, below that
     int hovered = -1;
 };
 

@@ -149,12 +149,25 @@ bool checkPacks (const juce::String& patchText)
         "description": "For working late.", "packversion": "1.2", "somethingelse": 7, "patches": [
         { "file": "Pads/Two.json", "category": "Pads", "description": "A wide one" }, { "file": "Pads/Gone.json" },
         { "file": "../../outside.json" }, { "file": "Bass/One.json", "name": "The One", "category": "Low" } ] })"));
+    const auto manifestBefore = bytes (made.getChildFile ("pack.json"));
     put ("Bass/Three.json", patch);
     temp.getChildFile ("outside.json").replaceWithText (patchText);
     list = packs::installed();
     const juce::String expected = "Pads/Two=A wide one, Low/The One, Bass/Three";
     expect (listing (list[0]) == expected, "with a pack.json it lists as: " + listing (list[0]));
     expect (list[0].describe() == "Night Shift 1.2 by Someone", "it's described as \"" + list[0].describe() + "\"");
+
+    // -- Its maker's website, if it's a plain https address: the pack is somebody else's file, and it's opened in the browser.
+    for (const auto& [address, isFine] : std::initializer_list<std::pair<const char*, bool>> {
+             { "https://example.com/someone?a=1&b=2#packs", true }, { "http://example.com", false }, { "file:///etc/passwd", false }, { "javascript:alert(1)", false },
+             { "https://example.com/$HOME", false }, { "https://example.com/`x`", false }, { "https://example.com/\\\"x", false }, { "https://example.com@elsewhere.org/", false },
+             { "https://ex\xd0\xb0mple.com", false }, { "https://", false }, { "", false } })
+    {
+        put ("pack.json", bytes (juce::String (R"({ "format": "gallium-pack", "version": 1, "website": ")") + juce::String::fromUTF8 (address) + "\" }"));
+        const auto shown = packs::installed()[0].website;
+        expect (shown == (isFine ? juce::String (address) : juce::String()), "the website \"" + juce::String::fromUTF8 (address) + "\" is shown as \"" + shown + "\"");
+    }
+    put ("pack.json", manifestBefore);
 
     // -- Saved as a file, taken away, and added back: the same pack.
     const auto file = files.getChildFile ("Night Shift.galliumpack");
