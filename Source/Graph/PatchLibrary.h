@@ -9,7 +9,8 @@ namespace gallium::patches
 
 /**
     The patches the patch browser lists: the demos built into Gallium, and
-    the patches you've saved in your patches folder.
+    the patches you've saved in your patches folder. (And the packs you've
+    added: PackLibrary.h.)
 
     The demos are the files in the repo's demos/ folder, compiled into the
     plugin (the GalliumDemos binary data), so they're there in every
@@ -24,7 +25,8 @@ namespace gallium::patches
 struct Patch
 {
     juce::String name;
-    juce::String category;     // "Instruments", "Effects", or "Your patches"
+    juce::String category;     // the list it's in: "Instruments", "Effects", "Tutorials", "Your patches", or its pack's name
+    juce::String group;        // within a pack: "Bass", "Pads" (see PackLibrary.h)
     juce::String description;  // one line
     juce::String builtInText;  // a demo's project text
     juce::File file;           // or a saved patch's file
@@ -49,5 +51,8 @@ void setUserFolder (const juce::File& folder);
 
 /** The patches in userFolder(), alphabetically. */
 std::vector<Patch> userPatches();
+
+/** Whether a .json file is something Load would take: a project, a single graph, or an older patch. Reads the whole file. */
+bool looksLikePatch (const juce::File& file);
 
 } // namespace gallium::patches

@@ -9,6 +9,16 @@ namespace
 {
     constexpr int rowHeight = 46;
     constexpr int headerHeight = 30;
+
+    /** Every word typed has to appear in the effect's name, description or kind. */
+    bool matches (const effects::Effect& fx, const juce::StringArray& words)
+    {
+        const auto haystack = (fx.name + " " + fx.description + " " + fx.category).toLowerCase();
+        for (const auto& w : words)
+            if (w.isNotEmpty() && ! haystack.contains (w))
+                return false;
+        return true;
+    }
 }
 
 // -- The list: a heading for each kind, then its effects -----------------------------------
@@ -16,16 +26,40 @@ namespace
 class EffectBrowser::List : public juce::Component
 {
 public:
-    explicit List (EffectBrowser& b) : browser (b)
+    explicit List (EffectBrowser& b) : browser (b) { setFilter ({}); }
+
+    /** Shows the effects matching `search` (all of them when it's empty), under their kinds' headings. */
+    void setFilter (const juce::String& search)
     {
+        const auto words = juce::StringArray::fromTokens (search.toLowerCase(), " ", "");
         const auto& all = effects::builtIn();
+
+        rows.clear();
         for (auto& category : effects::categories())
         {
-            rows.push_back ({ -1, category });
+            bool headed = false;
             for (size_t i = 0; i < all.size(); ++i)
-                if (all[i].category == category)
-                    rows.push_back ({ (int) i, {} });
+            {
+                if (all[i].category != category || ! matches (all[i], words))
+                    continue;
+                if (! headed)
+                    rows.push_back ({ -1, category });
+                headed = true;
+                rows.push_back ({ (int) i, {} });
+            }
         }
+
+        highlighted = search.trim().isNotEmpty() ? nextEffectRow (-1, true) : -1; // while searching, Return adds the first match
+        setSize (getWidth(), juce::jmax (1, totalHeight()));
+        repaint();
+    }
+
+    bool isEmpty() const noexcept { return rows.empty(); }
+
+    /** The whole list's height, every effect shown: the card is sized for this, so it doesn't jump about while searching. */
+    static int fullHeight()
+    {
+        return (int) effects::categories().size() * headerHeight + (int) effects::builtIn().size() * rowHeight;
     }
 
     int totalHeight() const
@@ -34,6 +68,33 @@ public:
         for (auto& r : rows)
             h += r.effect < 0 ? headerHeight : rowHeight;
         return h;
+    }
+
+    /** Up and Down: the next effect row (skipping headings), kept in view. */
+    void step (bool down)
+    {
+        const int next = nextEffectRow (highlighted, down);
+        if (next >= 0)
+        {
+            highlighted = next;
+            repaint();
+            const int top = topOf (next);
+            if (auto* viewport = findParentComponentOfClass<juce::Viewport>())
+            {
+                auto pos = viewport->getViewPosition();
+                if (top < pos.y)
+                    pos.y = top - (next > 0 && rows[(size_t) next - 1].effect < 0 ? headerHeight : 0);
+                else if (top + rowHeight > pos.y + viewport->getMaximumVisibleHeight())
+                    pos.y = top + rowHeight - viewport->getMaximumVisibleHeight();
+                viewport->setViewPosition (pos);
+            }
+        }
+    }
+
+    /** The highlighted effect, or -1. */
+    int highlightedEffect() const
+    {
+        return juce::isPositiveAndBelow (highlighted, (int) rows.size()) ? rows[(size_t) highlighted].effect : -1;
     }
 
     void paint (juce::Graphics& g) override
@@ -57,7 +118,7 @@ public:
             }
 
             auto area = juce::Rectangle<int> (0, y, getWidth(), rowHeight).reduced (0, 2);
-            if (i == hovered)
+            if (i == highlighted)
             {
                 g.setColour (s.colours.menuHighlight);
                 g.fillRoundedRectangle (area.toFloat(), corner);
@@ -75,22 +136,34 @@ public:
         }
     }
 
-    void mouseMove (const juce::MouseEvent& e) override { setHovered (rowAt (e.y)); }
-    void mouseExit (const juce::MouseEvent&) override   { setHovered (-1); }
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const int row = rowAt (e.y);
+        setMouseCursor (row >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        if (row >= 0 && row != highlighted)
+        {
+            highlighted = row;
+            repaint();
+        }
+    }
+
     void mouseUp (const juce::MouseEvent& e) override
     {
         const int row = rowAt (e.y);
         if (row >= 0 && getLocalBounds().contains (e.getPosition()))
-        {
-            const int effect = rows[(size_t) row].effect;
-            browser.hide();
-            if (browser.onChoose)
-                browser.onChoose (effect);
-        }
+            browser.choose (rows[(size_t) row].effect);
     }
 
 private:
     struct Row { int effect; juce::String category; };
+
+    int topOf (int row) const
+    {
+        int top = 0;
+        for (int i = 0; i < row; ++i)
+            top += rows[(size_t) i].effect < 0 ? headerHeight : rowHeight;
+        return top;
+    }
 
     int rowAt (int y) const
     {
@@ -105,19 +178,57 @@ private:
         return -1;
     }
 
-    void setHovered (int row)
+    int nextEffectRow (int from, bool down) const
     {
-        if (row != hovered)
-        {
-            hovered = row;
-            setMouseCursor (row >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
-            repaint();
-        }
+        const int n = (int) rows.size();
+        if (from < 0)
+            from = down ? -1 : n;
+        for (int i = from + (down ? 1 : -1); i >= 0 && i < n; i += down ? 1 : -1)
+            if (rows[(size_t) i].effect >= 0)
+                return i;
+        return -1;
     }
 
     EffectBrowser& browser;
     std::vector<Row> rows;
-    int hovered = -1;
+    int highlighted = -1;
+};
+
+// -- The search box ----------------------------------------------------------------------
+
+// Up and Down still move through the list while typing here, Return adds the
+// highlighted effect, and Escape clears the search before it closes the browser.
+class EffectBrowser::SearchField : public juce::TextEditor
+{
+public:
+    explicit SearchField (EffectBrowser& b) : browser (b)
+    {
+        setTextToShowWhenEmpty ("Search effects", skin::get().colours.textDim);
+        setFont (juce::Font (juce::FontOptions (13.5f)));
+        setIndents (8, 5);
+        onTextChange = [this] { browser.updateSearch(); };
+        onReturnKey = [this] { browser.choose (browser.list->highlightedEffect()); };
+        onEscapeKey = [this]
+        {
+            if (getText().isNotEmpty())
+                clear(), browser.updateSearch();
+            else
+                browser.hide();
+        };
+    }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey)
+        {
+            browser.list->step (key == juce::KeyPress::downKey);
+            return true;
+        }
+        return juce::TextEditor::keyPressed (key);
+    }
+
+private:
+    EffectBrowser& browser;
 };
 
 // -- The card ------------------------------------------------------------------------------
@@ -135,8 +246,16 @@ EffectBrowser::EffectBrowser()
     whereLabel.setMinimumHorizontalScale (0.8f);
     addAndMakeVisible (whereLabel);
 
+    emptyLabel.setFont (juce::Font (juce::FontOptions (13.0f)));
+    emptyLabel.getProperties().set ("skinColour", "textDim");
+    emptyLabel.setJustificationType (juce::Justification::centredTop);
+    addChildComponent (emptyLabel);
+
     cancelButton.onClick = [this] { hide(); };
     addAndMakeVisible (cancelButton);
+
+    searchField = std::make_unique<SearchField> (*this);
+    addAndMakeVisible (*searchField);
 
     list = std::make_unique<List> (*this);
     viewport.setViewedComponent (list.get(), false);
@@ -149,10 +268,11 @@ EffectBrowser::~EffectBrowser() = default;
 void EffectBrowser::show (const juce::String& whereText)
 {
     whereLabel.setText (whereText, juce::dontSendNotification);
-    viewport.setViewPosition (0, 0);
+    searchField->clear();
+    updateSearch();
     setVisible (true);
     toFront (true);
-    grabKeyboardFocus();
+    searchField->grabKeyboardFocus(); // type straight away
 }
 
 void EffectBrowser::hide()
@@ -160,17 +280,38 @@ void EffectBrowser::hide()
     setVisible (false);
 }
 
+void EffectBrowser::choose (int effectIndex)
+{
+    if (effectIndex < 0)
+        return;
+
+    hide();
+    if (onChoose)
+        onChoose (effectIndex);
+}
+
+void EffectBrowser::updateSearch()
+{
+    const auto text = searchField->getText().trim();
+    list->setFilter (text);
+    emptyLabel.setText ("No effects match \"" + text + "\".", juce::dontSendNotification);
+    emptyLabel.setVisible (list->isEmpty());
+    viewport.setViewPosition (0, 0);
+}
+
 juce::Rectangle<int> EffectBrowser::cardBounds() const
 {
     const int width = juce::jmin (520, getWidth() - 48);
-    const int height = juce::jmin (list->totalHeight() + 32 + 22 + 14 + 14 + 28 + 32 + 8, getHeight() - 48);
+    const int height = juce::jmin (List::fullHeight() + 32 + 22 + 6 + 12 + 28 + 32, getHeight() - 48);
     return getLocalBounds().withSizeKeepingCentre (width, height);
 }
 
 void EffectBrowser::resized()
 {
     auto area = cardBounds().reduced (22, 16);
-    titleLabel.setBounds (area.removeFromTop (32));
+    auto titleRow = area.removeFromTop (32);
+    searchField->setBounds (titleRow.removeFromRight (220).withSizeKeepingCentre (220, 28));
+    titleLabel.setBounds (titleRow);
     whereLabel.setBounds (area.removeFromTop (22));
     area.removeFromTop (6);
 
@@ -179,7 +320,8 @@ void EffectBrowser::resized()
     area.removeFromBottom (12);
 
     viewport.setBounds (area);
-    list->setSize (area.getWidth() - viewport.getScrollBarThickness() - 2, list->totalHeight());
+    list->setSize (area.getWidth() - viewport.getScrollBarThickness() - 2, juce::jmax (1, list->totalHeight()));
+    emptyLabel.setBounds (area.reduced (8, 24));
 }
 
 void EffectBrowser::paint (juce::Graphics& g)
@@ -210,6 +352,27 @@ bool EffectBrowser::keyPressed (const juce::KeyPress& key)
         hide();
         return true;
     }
+
+    if (key == juce::KeyPress::downKey || key == juce::KeyPress::upKey)
+    {
+        list->step (key == juce::KeyPress::downKey);
+        return true;
+    }
+
+    if (key == juce::KeyPress::returnKey)
+    {
+        choose (list->highlightedEffect());
+        return true;
+    }
+
+    // Typing anything else starts a search.
+    if (const auto c = key.getTextCharacter(); c > ' ' && ! key.getModifiers().isCommandDown() && ! key.getModifiers().isCtrlDown())
+    {
+        searchField->grabKeyboardFocus();
+        searchField->insertTextAtCaret (juce::String::charToString (c));
+        return true;
+    }
+
     return false;
 }
 

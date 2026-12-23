@@ -11,6 +11,8 @@ set(GALLIUM_SOURCES
         MacroParameterPool.cpp
         MacroParameterPool.h
 
+        Editor/CommentNodeComponent.cpp
+        Editor/CommentNodeComponent.h
         Editor/ConfirmationOverlay.cpp
         Editor/ConfirmationOverlay.h
         Editor/ConstantNodeComponent.cpp
@@ -62,6 +64,10 @@ set(GALLIUM_SOURCES
         Editor/NodeGraphCanvas.h
         Editor/NodeGraphEditor.cpp
         Editor/NodeGraphEditor.h
+        Editor/NodeResizeGrip.cpp
+        Editor/NodeResizeGrip.h
+        Editor/PortNumberBox.cpp
+        Editor/PortNumberBox.h
         Editor/WaveformEditor.cpp
         Editor/WaveformEditor.h
         Editor/OscillatorNodeComponent.cpp
@@ -128,11 +134,15 @@ set(GALLIUM_SOURCES
         Graph/NodeTypes.h
         Graph/Project.cpp
         Graph/UndoHistory.cpp
+        Graph/PackLibrary.cpp
+        Graph/PackLibrary.h
         Graph/PatchLibrary.cpp
         Graph/PatchLibrary.h
         Graph/UndoHistory.h
         Graph/Project.h
         Graph/RenderSequence.h
+        Graph/SampleLibrary.cpp
+        Graph/SampleLibrary.h
         Graph/TempoSync.cpp
         Graph/TempoSync.h
         Graph/TransportState.h
@@ -143,6 +153,7 @@ set(GALLIUM_SOURCES
         Nodes/AudioInputNode.h
         Nodes/AudioOutputNode.cpp
         Nodes/AudioOutputNode.h
+        Nodes/CommentNode.h
         Nodes/ConstantNode.cpp
         Nodes/ConstantNode.h
         Nodes/DelayNode.cpp

@@ -2,6 +2,7 @@
 #include "GraphState.h"
 #include "NodeTypes.h"
 #include "CanvasGeometry.h"
+#include "PackLibrary.h"
 
 #include <algorithm>
 #include <optional>
@@ -11,6 +12,7 @@
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/ConstantNode.h"
+#include "../Nodes/CommentNode.h"
 #include "../Nodes/DelayNode.h"
 #include "../Nodes/FeedbackNode.h"
 #include "../Nodes/FilterNode.h"
@@ -91,6 +93,7 @@ namespace
     {
         if (dynamic_cast<const OscillatorNode*> (&node) != nullptr)  return NodeType::oscillator;
         if (dynamic_cast<const ConstantNode*> (&node) != nullptr)    return NodeType::constant;
+        if (dynamic_cast<const CommentNode*> (&node) != nullptr)     return NodeType::comment;
         if (dynamic_cast<const AudioOutputNode*> (&node) != nullptr) return NodeType::audioOutput;
         if (dynamic_cast<const AudioInputNode*> (&node) != nullptr)  return NodeType::audioInput;
         if (dynamic_cast<const MathNode*> (&node) != nullptr)        return NodeType::math;
@@ -265,6 +268,12 @@ namespace
                 return false;
             }
 
+            if (key == "notelength") // after "freqmode", which starts it afresh
+            {
+                if (const double length = (double) value; length > 0.0) osc->chooseNoteLength (length);
+                return true;
+            }
+
             if (key == "syncstraight") { osc->setSyncStraight ((bool) value); return true; }
             if (key == "synctriplet")  { osc->setSyncTriplet ((bool) value);  return true; }
             if (key == "syncdotted")   { osc->setSyncDotted ((bool) value);   return true; }
@@ -281,6 +290,12 @@ namespace
                 if (m == "samples")                   { delayNode->setTimeMode (DelayNode::TimeMode::samples);      return true; }
                 error = context + ": unknown timemode \"" + value.toString() + "\" (try ms, bpm, or samples).";
                 return false;
+            }
+
+            if (key == "notelength") // after "timemode", which starts it afresh
+            {
+                if (const double length = (double) value; length > 0.0) delayNode->chooseNoteLength (length);
+                return true;
             }
 
             if (key == "syncstraight") { delayNode->setSyncStraight ((bool) value); return true; }
@@ -386,6 +401,10 @@ namespace
                 return true;
             }
         }
+        else if (auto* note = dynamic_cast<CommentNode*> (&node))
+        {
+            if (key == "text") { note->text = value.toString(); return true; }
+        }
         else if (auto* sampler = dynamic_cast<SamplerNode*> (&node))
         {
             // "speed" itself isn't handled here -- it's an ordinary
@@ -393,11 +412,14 @@ namespace
             // the generic port-name loop above this function, the same
             // as any other node's modulatable input.
             if (key == "loop") { sampler->loop = (bool) value; return true; }
+            if (key == "playonload") { sampler->playOnLoad = (bool) value; return true; }
             if (key == "gate") { sampler->playOnlyWhileMidiHeld = (bool) value; return true; }
             if (key == "midi") { sampler->followMidiPitch = (bool) value; return true; }
             if (key == "poly") { sampler->polyMode = (bool) value; return true; }
             if (key == "retrigger") { sampler->retriggerOnMidi = (bool) value; return true; }
             if (key == "file") { sampler->loadFile (juce::File (value.toString())); return true; }
+            if (key == "packsample") { sampler->loadFile (packs::fileFor (value.toString())); return true; }
+            if (key == "sample") { sampler->loadBuiltIn (value.toString()); return true; }
         }
         else if (auto* gin = dynamic_cast<GraphInputNode*> (&node))
         {
@@ -421,6 +443,7 @@ namespace
             auto* sub = dynamic_cast<SubgraphNode*> (&node);
             if (key == "pernote") { sub->perNote = (bool) value; return true; }
             if (key == "voices")  { sub->voices = juce::jlimit (1, 64, (int) value); return true; }
+            if (key == "restrike") { sub->restrike = (bool) value; return true; }
             if (key == "bypass")  { sub->bypassed = (bool) value; return true; }
         }
         else if (auto* viz = dynamic_cast<VisualizerNode*> (&node))
@@ -985,9 +1008,11 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
                     return result;
                 }
 
-                node = instantiateSubgraph (id, graphId, context, result.error);
-                if (node == nullptr)
+                auto subgraph = instantiateSubgraph (id, graphId, context, result.error);
+                if (subgraph == nullptr)
                     return result;
+                subgraph->restrike = false; // unless the text says otherwise: see NodeGraph::VoiceBox
+                node = subgraph;
             }
             else
             {
@@ -1043,6 +1068,7 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
             box.bounds = { (float) (double) b.getProperty ("x", 0.0), (float) (double) b.getProperty ("y", 0.0),
                            (float) (double) b.getProperty ("w", 600.0), (float) (double) b.getProperty ("h", 400.0) };
             box.voices = juce::jlimit (1, 64, (int) b.getProperty ("voices", 8));
+            box.restrike = (bool) b.getProperty ("restrike", false);
             graph->voiceBoxes.push_back (box);
         }
     }
@@ -1117,6 +1143,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             propsObj->setProperty ("wave", points);
         }
         propsObj->setProperty ("freqmode", osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm ? "bpm" : "hz");
+        if (osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm && osc->isNoteLengthChosen())
+            propsObj->setProperty ("notelength", osc->getAnchoredLength());
         propsObj->setProperty ("syncstraight", osc->getSyncStraight());
         propsObj->setProperty ("synctriplet", osc->getSyncTriplet());
         propsObj->setProperty ("syncdotted", osc->getSyncDotted());
@@ -1134,6 +1162,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             case DelayNode::TimeMode::samples:       m = "samples"; break;
         }
         propsObj->setProperty ("timemode", juce::String (m));
+        if (delayNode->getTimeMode() == DelayNode::TimeMode::bpm && delayNode->isNoteLengthChosen())
+            propsObj->setProperty ("notelength", delayNode->getAnchoredLength());
         propsObj->setProperty ("syncstraight", delayNode->getSyncStraight());
         propsObj->setProperty ("synctriplet", delayNode->getSyncTriplet());
         propsObj->setProperty ("syncdotted", delayNode->getSyncDotted());
@@ -1240,9 +1270,15 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("log", range->getLogMode());
         hasProps = true;
     }
+    else if (auto* note = dynamic_cast<CommentNode*> (n))
+    {
+        propsObj->setProperty ("text", note->text);
+        hasProps = true;
+    }
     else if (auto* sampler = dynamic_cast<SamplerNode*> (n))
     {
         propsObj->setProperty ("loop", sampler->loop.load());
+        propsObj->setProperty ("playonload", sampler->playOnLoad.load());
         propsObj->setProperty ("gate", sampler->playOnlyWhileMidiHeld.load());
         propsObj->setProperty ("poly", sampler->polyMode.load());
         propsObj->setProperty ("retrigger", sampler->retriggerOnMidi.load());
@@ -1253,9 +1289,15 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         // exact path simply outputs silence from this node (see
         // SamplerNode::loadFile()'s own comment) rather than failing
         // the whole parse. Only written at all once a file has
-        // actually been set -- a fresh Sampler has none yet.
-        if (sampler->getFile() != juce::File())
+        // actually been set -- a fresh Sampler has none yet. A sample
+        // that came with a pack is written by where it is in the packs
+        // folder instead, so it's found wherever the pack is installed.
+        if (const auto inPack = packs::referenceTo (sampler->getFile()); inPack.isNotEmpty())
+            propsObj->setProperty ("packsample", inPack);
+        else if (sampler->getFile() != juce::File())
             propsObj->setProperty ("file", sampler->getFile().getFullPathName());
+        else if (sampler->getBuiltInName().isNotEmpty())
+            propsObj->setProperty ("sample", sampler->getBuiltInName()); // a built-in sample: its name, not the audio
 
         hasProps = true;
     }
@@ -1307,6 +1349,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         {
             propsObj->setProperty ("pernote", true);
             propsObj->setProperty ("voices", sub->voices.load());
+            if (sub->restrike.load())
+                propsObj->setProperty ("restrike", true);
         }
         if (sub->bypassed.load())
             propsObj->setProperty ("bypass", true);
@@ -1337,7 +1381,7 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
         return nullptr;
 
     juce::String ignored;
-    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file" });
+    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file", "packsample", "sample" });
 
     if (auto* s = dynamic_cast<SamplerNode*> (clone.get()))
         s->shareSampleFrom (dynamic_cast<const SamplerNode&> (master)); // one decoded copy, not one per voice
@@ -1404,6 +1448,8 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
             o->setProperty ("w", (double) box.bounds.getWidth());
             o->setProperty ("h", (double) box.bounds.getHeight());
             o->setProperty ("voices", box.voices);
+            if (box.restrike)
+                o->setProperty ("restrike", true);
             boxes.add (juce::var (o.get()));
         }
         root->setProperty ("voiceboxes", boxes);

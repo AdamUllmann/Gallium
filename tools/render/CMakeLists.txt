@@ -6,7 +6,7 @@ juce_add_console_app(GalliumRender PRODUCT_NAME "gallium-render")
 set_target_properties(GalliumRender PROPERTIES OUTPUT_NAME "gallium-render")
 juce_generate_juce_header(GalliumRender)
 
-target_sources(GalliumRender PRIVATE main.cpp RealtimeCheck.cpp ${GALLIUM_SOURCES})
+target_sources(GalliumRender PRIVATE main.cpp PackCheck.cpp RealtimeCheck.cpp ${GALLIUM_SOURCES})
 
 # --rt-check (RealtimeCheck.cpp): replaces malloc & co. on Linux, and names
 # the functions in its stack traces.
@@ -30,6 +30,7 @@ target_link_libraries(GalliumRender
         GalliumBinaryData
         GalliumDemos
         GalliumEffects
+        GalliumSamples
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC

@@ -115,7 +115,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     };
     addAndMakeVisible (explorerButton);
 
-    patchesButton.setTooltip ("Browse the demo patches and your own");
+    patchesButton.setTooltip ("Browse the demo patches, your own and your packs");
     patchesButton.onClick = [this] { patchBrowser.show(); };
     addAndMakeVisible (patchesButton);
 
@@ -207,12 +207,20 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
 
     patchBrowser.onLoad = [this] (const gallium::patches::Patch& patch)
     {
+        // A tutorial is its nodes and the comments beside them, and the board
+        // shows neither: go to the graph.
+        if (patch.category == "Tutorials" && view != ModeToggle::View::graph)
+            setView (ModeToggle::View::graph, true);
+
         if (patch.isBuiltIn())
             performLoadText (patch.name, patch.builtInText);
         else
-            performLoad (patch.file);
+            performLoad (patch.file, gallium::packs::referenceTo (patch.file).isEmpty()); // a pack's patches stay as they came
         markLoaded (patch.key());
     };
+    patchBrowser.onAddPack = [this] { showAddPackChooser(); };
+    patchBrowser.onSavePackFile = [this] (const gallium::packs::Pack& pack) { requestSavePackFile (pack); };
+    patchBrowser.onRemovePack = [this] (const gallium::packs::Pack& pack) { requestRemovePack (pack); };
     addChildComponent (patchBrowser);
     addChildComponent (effectBrowser);
 
@@ -1170,7 +1178,7 @@ void GraphEditorPanel::showLoadFileChooser()
     });
 }
 
-void GraphEditorPanel::performLoad (const juce::File& file)
+void GraphEditorPanel::performLoad (const juce::File& file, bool saveBackThere)
 {
     auto loaded = gallium::Project::loadFile (file);
 
@@ -1185,7 +1193,7 @@ void GraphEditorPanel::performLoad (const juce::File& file)
 
     replaceGraphContents (project.getRoot(), *loaded.root, true);
     project.adopt (loaded);
-    lastProjectFile = file;
+    lastProjectFile = saveBackThere ? file : juce::File();
 
     if (notifyEngine)
         notifyEngine();
@@ -1193,7 +1201,7 @@ void GraphEditorPanel::performLoad (const juce::File& file)
     viewStates.clear();
     currentPath.clear();
     showGraph ({});
-    setStatus ("Loaded " + file.getFileName());
+    setStatus ("Loaded " + (saveBackThere ? file.getFileName() : file.getFileNameWithoutExtension()));
     markLoaded ("file:" + file.getFullPathName());
 }
 
@@ -1228,6 +1236,196 @@ void GraphEditorPanel::markLoaded (const juce::String& key)
     if (key.isNotEmpty())
         loadedKeysByName[project.getRootName()] = key;
     patchBrowser.setLoadedKey (key);
+}
+
+// -- Packs ------------------------------------------------------------------------
+
+bool GraphEditorPanel::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    if (confirmOverlay.isVisible())
+        return false; // it's waiting for an answer
+    return std::any_of (files.begin(), files.end(), [] (const juce::String& f) { return gallium::packs::mightHoldPacks (juce::File (f)); });
+}
+
+void GraphEditorPanel::fileDragEnter (const juce::StringArray&, int, int)
+{
+    packOverWindow = true;
+    repaint();
+}
+
+void GraphEditorPanel::fileDragExit (const juce::StringArray&)
+{
+    packOverWindow = false;
+    repaint();
+}
+
+void GraphEditorPanel::filesDropped (const juce::StringArray& files, int, int)
+{
+    packOverWindow = false;
+    repaint();
+
+    juce::Array<juce::File> packFiles;
+    for (const auto& f : files)
+        if (gallium::packs::mightHoldPacks (juce::File (f)))
+            packFiles.add (juce::File (f));
+
+    // Once the drop itself is over: some systems wait for it to return.
+    juce::MessageManager::callAsync ([safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), packFiles]
+    {
+        if (safeThis != nullptr)
+            safeThis->addPacks (packFiles);
+    });
+}
+
+void GraphEditorPanel::paintOverChildren (juce::Graphics& g)
+{
+    if (! packOverWindow)
+        return;
+
+    const auto& s = gallium::skin::get();
+    g.setColour (s.colours.overlay);
+    g.fillRect (getLocalBounds());
+
+    const auto card = getLocalBounds().withSizeKeepingCentre (juce::jmin (380, getWidth() - 40), 110).toFloat();
+    const float corner = juce::jmax (s.shape.controlCorner, s.shape.nodeCorner);
+    g.setColour (s.colours.dialog);
+    g.fillRoundedRectangle (card, corner);
+    g.setColour (s.colours.accent);
+    g.drawRoundedRectangle (card.reduced (1.0f), corner, 2.0f);
+    g.setColour (s.colours.text);
+    g.setFont (juce::Font (juce::FontOptions (17.0f, juce::Font::bold)));
+    g.drawText ("Drop to add this pack", card, juce::Justification::centred);
+}
+
+void GraphEditorPanel::showAddPackChooser()
+{
+    fileChooser = std::make_unique<juce::FileChooser> ("Add a pack...", juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"),
+                                                       "*" + gallium::packs::fileExtension + ";*.zip");
+    const int chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                               | juce::FileBrowserComponent::canSelectMultipleItems;
+    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
+
+    fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
+    {
+        if (safeThis != nullptr && ! fc.getResults().isEmpty())
+            safeThis->addPacks (fc.getResults());
+    });
+}
+
+void GraphEditorPanel::addPacks (const juce::Array<juce::File>& files)
+{
+    // Unpack everything first; it's moved into place once we know what to
+    // do about packs that are already there.
+    struct Found { std::shared_ptr<gallium::packs::Unpacked> from; size_t index; };
+    std::vector<Found> found;
+    juce::StringArray problems, alreadyThere;
+
+    juce::MouseCursor::showWaitCursor();
+    for (const auto& file : files)
+    {
+        auto unpacked = std::make_shared<gallium::packs::Unpacked> (file);
+        if (unpacked->getError().isNotEmpty())
+            problems.addIfNotAlreadyThere (unpacked->getError());
+        for (size_t i = 0; i < unpacked->getPacks().size(); ++i)
+        {
+            found.push_back ({ unpacked, i });
+            if (const auto old = unpacked->installedVersionOf (i))
+            {
+                const auto was = old->describe(), is = unpacked->getPacks()[i].describe();
+                alreadyThere.add (was == is ? was : was + " (the new one is " + is + ")");
+            }
+        }
+    }
+    juce::MouseCursor::hideWaitCursor();
+
+    auto add = [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), found, problems] (bool replaceOld) mutable
+    {
+        if (safeThis == nullptr)
+            return;
+
+        juce::StringArray added;
+        juce::String first;
+        int numPatches = 0;
+        for (const auto& f : found)
+        {
+            if (! replaceOld && f.from->installedVersionOf (f.index).has_value())
+                continue;
+            if (const auto result = f.from->install (f.index); result.failed())
+            {
+                problems.add (result.getErrorMessage());
+                continue;
+            }
+            const auto& pack = f.from->getPacks()[f.index];
+            if (added.isEmpty())
+                first = pack.name;
+            added.add (pack.name);
+            numPatches += (int) pack.patches.size();
+        }
+
+        if (! added.isEmpty())
+            safeThis->patchBrowser.showPack (first, "Added " + added.joinIntoString (", ") + ": " + juce::String (numPatches)
+                                                        + (numPatches == 1 ? " patch." : " patches."));
+        if (! problems.isEmpty())
+            safeThis->showError (added.isEmpty() ? "Couldn't add the pack" : "Couldn't add everything", problems.joinIntoString ("\n\n"));
+    };
+
+    if (alreadyThere.isEmpty())
+    {
+        add (true);
+        return;
+    }
+
+    const bool one = alreadyThere.size() == 1;
+    confirmOverlay.show (
+        one ? "You already have this pack" : "You already have these packs",
+        alreadyThere.joinIntoString ("\n") + "\n\nReplace " + (one ? "it" : "them") + "? What you have now goes to the "
+            + gallium::packs::trashName + ", along with any changes you've made to " + (one ? "its" : "their") + " patches.",
+        "Replace",
+        [add] (bool replaceOld) mutable { add (replaceOld); },
+        one ? "Keep mine" : "Keep what I have");
+}
+
+void GraphEditorPanel::requestSavePackFile (const gallium::packs::Pack& pack)
+{
+    fileChooser = std::make_unique<juce::FileChooser> (
+        "Save the pack as...",
+        juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile (pack.name + gallium::packs::fileExtension),
+        "*" + gallium::packs::fileExtension);
+    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting;
+    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
+
+    fileChooser->launchAsync (chooserFlags, [safeThis, pack] (const juce::FileChooser& fc)
+    {
+        auto file = fc.getResult();
+        if (safeThis == nullptr || file == juce::File())
+            return; // dialog cancelled
+
+        if (! file.hasFileExtension (gallium::packs::fileExtension))
+            file = file.getSiblingFile (file.getFileName() + gallium::packs::fileExtension);
+
+        if (const auto result = gallium::packs::exportTo (pack, file); result.failed())
+            safeThis->showError ("Couldn't save the pack", result.getErrorMessage());
+        else
+            safeThis->patchBrowser.refresh ("Saved " + file.getFileName() + ".");
+    });
+}
+
+void GraphEditorPanel::requestRemovePack (const gallium::packs::Pack& pack)
+{
+    confirmOverlay.show (
+        "Remove " + pack.name + "?",
+        "Its folder goes to the " + gallium::packs::trashName + ", with every patch in it. Projects and patches you've made from them keep working, "
+        "except for any samples that came with the pack.",
+        "Remove",
+        [this, pack] (bool confirmed)
+        {
+            if (! confirmed)
+                return;
+            if (const auto result = gallium::packs::remove (pack); result.failed())
+                showError ("Couldn't remove " + pack.name, result.getErrorMessage());
+            else
+                patchBrowser.refresh ("Removed " + pack.name + ".");
+        });
 }
 
 // -- Save menu & graph actions --------------------------------------------------

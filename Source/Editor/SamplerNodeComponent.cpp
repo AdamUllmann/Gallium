@@ -1,4 +1,5 @@
 #include "SamplerNodeComponent.h"
+#include "../Graph/SampleLibrary.h"
 
 namespace gallium::editor
 {
@@ -8,49 +9,42 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
       startSlider (sampler.startInput, linkController),
       endSlider (sampler.endInput, linkController),
       waveformDisplay (samplerNode, startSlider, endSlider),
-      speedSlider (sampler.speedInput, linkController)
+      speedSlider (sampler.speedInput, linkController),
+      volumeSlider (sampler.volumeInput, linkController)
 {
     // Wider than the 190px default -- the waveform display and the
     // side-by-side Start/End sliders both want more breathing room than
     // this node's earlier, simpler control set did.
     nodeWidth = 220;
 
-    loadButton.setTooltip ("Load an audio file from your computer");
+    loadButton.setTooltip ("Load an audio file from your computer, or one of the samples built into Gallium");
     loadButton.onClick = [this]
     {
-        fileChooser = std::make_unique<juce::FileChooser> (
-            "Load audio file...", juce::File(),
-            "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.wma");
-
-        const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
-
-        // A named local, not `this` captured directly inside the async
-        // callback's own init-capture below -- MSVC doesn't reliably
-        // resolve `this` used inside a lambda's init-capture when that
-        // lambda is itself nested inside another lambda that already
-        // captured [this] (as loadButton.onClick's own outer lambda
-        // does here), even though the same *shape* of pattern
-        // (MacroToolbar::showColourPicker()'s own async popup) compiles
-        // fine, since that one isn't nested inside a second lambda.
-        // Constructing this here, as an ordinary statement in a scope
-        // where `this` is completely unambiguous, then capturing this
-        // named variable by value below like any other local, sidesteps
-        // the issue entirely.
-        const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
-
-        fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+        const auto builtIn = gallium::samples::names();
+        if (builtIn.isEmpty())
         {
-            if (safeThis == nullptr)
+            chooseFile();
+            return;
+        }
+
+        juce::PopupMenu menu;
+        menu.addItem (1, "Audio file...");
+        menu.addSectionHeader ("Built in");
+        for (int i = 0; i < builtIn.size(); ++i)
+            menu.addItem (100 + i, builtIn[i], true, builtIn[i] == sampler.getBuiltInName());
+
+        const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&loadButton),
+                            [safeThis, builtIn] (int result)
+        {
+            if (safeThis == nullptr || result == 0)
                 return;
-
-            const auto file = fc.getResult();
-            if (file == juce::File())
-                return; // dialog cancelled
-
-            // Message-thread decode -- see SamplerNode::loadFile()'s
-            // own comment on why that's an accepted trade-off here
-            // rather than a background-thread loader.
-            safeThis->sampler.loadFile (file);
+            if (result == 1)
+            {
+                safeThis->chooseFile();
+                return;
+            }
+            safeThis->sampler.loadBuiltIn (builtIn[result - 100]);
             safeThis->refreshFileLabel();
             safeThis->waveformDisplay.refreshSample();
         });
@@ -112,10 +106,25 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // comment and this class's own.
     addAndMakeVisible (speedSlider);
 
+    volumeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    volumeSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 52, 20);
+    setSliderCaption (volumeSlider, "Volume");
+    volumeSlider.setRange (0.0, 2.0, 0.01);
+    volumeSlider.setValue ((double) sampler.volumeInput.constantValue.load(), juce::dontSendNotification);
+    volumeSlider.onValueChange = [this] { sampler.volumeInput.constantValue = (float) volumeSlider.getValue(); };
+    volumeSlider.setTooltip ("The sample's level: 1 plays it as recorded");
+    addAndMakeVisible (volumeSlider);
+
     loopToggle.setButtonText ("Loop");
     loopToggle.setToggleState (sampler.loop.load(), juce::dontSendNotification);
     loopToggle.onClick = [this] { sampler.loop = loopToggle.getToggleState(); };
     addAndMakeVisible (loopToggle);
+
+    playOnLoadToggle.setButtonText ("Play on load");
+    playOnLoadToggle.setTooltip ("Start playing by itself when the patch is opened, as if you'd pressed Play");
+    playOnLoadToggle.setToggleState (sampler.playOnLoad.load(), juce::dontSendNotification);
+    playOnLoadToggle.onClick = [this] { sampler.playOnLoad = playOnLoadToggle.getToggleState(); };
+    addAndMakeVisible (playOnLoadToggle);
 
     // The note options show while its MIDI socket is wired; that changes
     // on the canvas, so watch for it.
@@ -161,11 +170,45 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     waveformDisplay.refreshSample();
 }
 
+void SamplerNodeComponent::chooseFile()
+{
+    fileChooser = std::make_unique<juce::FileChooser> (
+        "Load audio file...", juce::File(),
+        "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.wma");
+
+    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+
+    // The node may be gone by the time the dialog closes.
+    const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
+
+    fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        const auto file = fc.getResult();
+        if (file == juce::File())
+            return; // dialog cancelled
+
+        // Message-thread decode -- see SamplerNode::loadFile()'s
+        // own comment on why that's an accepted trade-off here
+        // rather than a background-thread loader.
+        safeThis->sampler.loadFile (file);
+        safeThis->refreshFileLabel();
+        safeThis->waveformDisplay.refreshSample();
+    });
+}
+
 void SamplerNodeComponent::refreshFileLabel()
 {
     const auto& file = sampler.getFile();
 
-    if (file == juce::File())
+    if (sampler.getBuiltInName().isNotEmpty())
+    {
+        fileLabel.setText (sampler.getBuiltInName(), juce::dontSendNotification);
+        fileLabel.setTooltip ("A sample built into Gallium");
+    }
+    else if (file == juce::File())
     {
         fileLabel.setText ("No file loaded", juce::dontSendNotification);
         fileLabel.setTooltip ({});
@@ -183,7 +226,8 @@ int SamplerNodeComponent::getExtraContentHeight() const
                 + 56 + 6      // waveform display
                 + sliderRowHeight + 6 // start/end crop slider row
                 + sliderRowHeight + 6 // speed slider
-                + 20 + 6;     // loop toggle
+                + sliderRowHeight + 6 // volume slider
+                + 20 + 6;     // loop and play-on-load toggles
 
     if (isPlayingMidi())
         height += (20 + 6) * 3; // poly, only-while-held, retrigger toggles
@@ -230,7 +274,12 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     speedSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
-    loopToggle.setBounds (area.removeFromTop (20));
+    volumeSlider.setBounds (area.removeFromTop (sliderRowHeight));
+    area.removeFromTop (6);
+
+    auto loopRow = area.removeFromTop (20);
+    loopToggle.setBounds (loopRow.removeFromLeft (70));
+    playOnLoadToggle.setBounds (loopRow);
 
     const bool midiMode = isPlayingMidi();
     polyToggle.setVisible (midiMode);

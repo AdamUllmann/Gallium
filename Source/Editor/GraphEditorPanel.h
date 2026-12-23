@@ -61,8 +61,12 @@ namespace gallium::editor
     Load accepts any of those files, or a patch from before subgraphs.
 
     Text mode, New and Load keep the confirmations they always had.
+
+    PACKS of patches (Graph/PackLibrary.h) are added by dropping one
+    anywhere here, or with the patch browser's button.
 */
 class GraphEditorPanel : public juce::Component,
+                         public juce::FileDragAndDropTarget,
                          private juce::Timer
 {
 public:
@@ -71,6 +75,13 @@ public:
 
     void resized() override;
     void paint (juce::Graphics& g) override;
+    void paintOverChildren (juce::Graphics& g) override;
+
+    // Dropping a pack (or several) adds it.
+    bool isInterestedInFileDrag (const juce::StringArray& files) override;
+    void fileDragEnter (const juce::StringArray& files, int x, int y) override;
+    void fileDragExit (const juce::StringArray& files) override;
+    void filesDropped (const juce::StringArray& files, int x, int y) override;
 
     /** Rebuilds everything from the project (staying in the same graph if it still exists) and switches to Node mode -- for any change this panel didn't make itself (a host state restore -- see PluginProcessor::setStateInformation()). */
     void refreshFromGraph();
@@ -162,7 +173,8 @@ private:
 
     void requestLoad();
     void showLoadFileChooser();
-    void performLoad (const juce::File& file);
+    /** `saveBackThere` false: Save starts a new file in your patches folder, rather than offering to write over this one. */
+    void performLoad (const juce::File& file, bool saveBackThere = true);
 
     /** Loads a project from text -- a built-in demo, from the patch browser. */
     void performLoadText (const juce::String& name, const juce::String& text);
@@ -172,6 +184,15 @@ private:
     // puts the mark back on it (and anything else clears it).
     void markLoaded (const juce::String& key);
     std::map<juce::String, juce::String> loadedKeysByName;
+
+    // -- Packs --
+
+    void showAddPackChooser();
+    /** Adds the packs in `files`, asking first about any that would replace one already there. */
+    void addPacks (const juce::Array<juce::File>& files);
+    void requestSavePackFile (const gallium::packs::Pack& pack);
+    void requestRemovePack (const gallium::packs::Pack& pack);
+    bool packOverWindow = false; // one is being dragged over: say what dropping it does
 
     void showSaveMenu();
     void requestNewSkin();

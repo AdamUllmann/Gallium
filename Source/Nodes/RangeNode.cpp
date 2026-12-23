@@ -47,7 +47,12 @@ void RangeNode::process (const BlockContext& ctx)
     const bool useLog = getLogMode();
 
     for (int i = 0; i < ctx.numSamples; ++i)
-        out[i] = map (in[i], minVal[i], maxVal[i], midVal[i], useLog);
+    {
+        // The log curve is costly, and often nothing has moved since the last sample.
+        const auto still = [i] (const float* x) { return juce::exactlyEqual (x[i], x[i - 1]); };
+        const bool same = i > 0 && still (in) && still (minVal) && still (maxVal) && still (midVal);
+        out[i] = same ? out[i - 1] : map (in[i], minVal[i], maxVal[i], midVal[i], useLog);
+    }
 
     if (ctx.numSamples > 0)
     {

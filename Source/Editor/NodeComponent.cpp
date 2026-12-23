@@ -36,6 +36,9 @@ juce::Rectangle<int> NodeComponent::getPortRowArea (int row) const
 
 int NodeComponent::portAreaHeight() const
 {
+    if (getVisibleInputCount() == 0 && getVisibleOutputCount() == 0)
+        return titleHeight + 2; // no sockets (a Comment): the content starts right under the title
+
     const int rows = juce::jmax (getVisibleInputCount(), getVisibleOutputCount(), 1);
     return titleHeight + rowsTopMargin + rows * rowHeight + 8;
 }
@@ -79,7 +82,7 @@ void NodeComponent::updateSize()
 void NodeComponent::setEditorSize (int width, int height)
 {
     node.editorWidth = (float) juce::jmax (minCustomWidth, width);
-    node.editorHeight = (float) juce::jmax (minCustomHeight, height);
+    node.editorHeight = (float) juce::jmax (minHeight, height);
     updateSize(); // sees the size just written above and applies it directly
 }
 

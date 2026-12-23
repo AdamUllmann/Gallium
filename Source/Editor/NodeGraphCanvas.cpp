@@ -4,6 +4,7 @@
 #include "Skin.h"
 #include "Settings.h"
 #include "NodeComponentFactory.h"
+#include "CommentNodeComponent.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Graph/GraphText.h"
 #include "../Graph/Project.h"
@@ -124,6 +125,7 @@ private:
         juce::PopupMenu menu;
         menu.addSectionHeader ("Nodes in this box play once per note");
         menu.addSubMenu ("Voices", voices);
+        menu.addItem (1001, "A repeated note gets a new voice", box.voices > 1, box.restrike);
         menu.addSeparator();
         menu.addItem (1000, "Delete voice box (keeps its nodes)");
 
@@ -148,7 +150,10 @@ private:
 
                 if (auto* b = safe->findVoiceBox (boxId))
                 {
-                    b->voices = result;
+                    if (result == 1001)
+                        b->restrike = ! b->restrike;
+                    else
+                        b->voices = result;
                     safe->voiceBoxEdited();
                 }
             });
@@ -162,7 +167,10 @@ private:
     std::vector<juce::Point<float>> startPositions;
 };
 
-NodeGraphCanvas::~NodeGraphCanvas() = default;
+NodeGraphCanvas::~NodeGraphCanvas()
+{
+    --gallium::OutputPort::watchers;
+}
 
 
 NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::function<void()> onGraphChangedCallback,
@@ -170,6 +178,8 @@ NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::funct
     : graph (graphToDisplay), onGraphChanged (std::move (onGraphChangedCallback)),
       componentContext (std::move (context)), subgraphView (isSubgraphView)
 {
+    ++gallium::OutputPort::watchers;   // the cables show what's running through them
+
     // Let clicks/drags/scrolls on empty background fall through to the
     // pan/zoom viewport (our parent); nodes remain independently clickable
     // since they opt back in individually.
@@ -207,7 +217,7 @@ void NodeGraphCanvas::refreshFromGraph()
         auto comp = createNodeComponent (*n, linkController, componentContext);
         comp->setTopLeftPosition ((int) n->editorPosition.x, (int) n->editorPosition.y);
         comp->setListener (this);
-        comp->setOverview (viewZoom < overviewBelow, viewZoom);
+        comp->setOverview (isOverview(), viewZoom);
         addAndMakeVisible (*comp);
         nodeComponents.push_back (std::move (comp));
     }
@@ -267,6 +277,12 @@ void NodeGraphCanvas::addNodeAt (gallium::NodeType type, juce::Point<float> worl
 
     if (onGraphChanged)
         onGraphChanged();
+
+    // A new comment is ready to type in (unless it's zoomed out to a block).
+    if (type == gallium::NodeType::comment && ! isOverview())
+        for (auto& c : nodeComponents)
+            if (auto* comment = dynamic_cast<CommentNodeComponent*> (c.get()); comment != nullptr && &c->getNode() == node.get())
+                comment->startTyping();
 }
 
 gallium::Node* NodeGraphCanvas::soleMidiIn() const
@@ -483,6 +499,9 @@ void NodeGraphCanvas::drawBackgroundGrid (juce::Graphics& g) const
         else
             g.fillEllipse (x, y, d, d);
     };
+
+    if (viewZoom < gridFrom)
+        return;
 
     const auto clip = g.getClipBounds();
     const int startX = (clip.getX() / spacing - 1) * spacing;
@@ -770,6 +789,10 @@ void NodeGraphCanvas::timerCallback()
             repaint (graph.voiceBoxes[i].bounds.withHeight (34.0f).getSmallestIntegerContainer());
         }
     }
+
+    // The overview setting changed: nodes switch at once.
+    if (gallium::settings::get().simplifyZoomedOut != shownOverviewSetting)
+        setViewZoom (viewZoom);
 
     // Cables are drawn at the thickness in Settings; redraw them all when it changes.
     const double thickness = gallium::settings::get().cableThickness;
@@ -1132,8 +1155,14 @@ void NodeGraphCanvas::deleteNodeRequested (NodeComponent& source)
 void NodeGraphCanvas::setViewZoom (float zoom)
 {
     viewZoom = zoom;
+    shownOverviewSetting = gallium::settings::get().simplifyZoomedOut;
     for (auto& comp : nodeComponents)
-        comp->setOverview (zoom < overviewBelow, zoom);
+        comp->setOverview (isOverview(), zoom);
+}
+
+bool NodeGraphCanvas::isOverview() const
+{
+    return viewZoom < overviewBelow && gallium::settings::get().simplifyZoomedOut;
 }
 
 void NodeGraphCanvas::deleteNodeConfirmed (const juce::String& nodeId)

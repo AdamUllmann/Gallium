@@ -1,18 +1,206 @@
 {
   "format": "gallium-demo-index",
-  "about": "The demo patches built into Gallium's patch browser, in the order it lists them. Adding a demo: put its .json in Instruments or Effects and add it here.",
+  "about": "The demo patches built into Gallium's patch browser, in the order it lists them. Adding a demo: put its .json in Instruments, Effects or Tutorials and add it here.",
   "demos": [
-    { "file": "Gallium Bloom.json",       "category": "Instruments", "description": "Hold a key: twenty drifting voices gather, then sweep down into a huge chord." },
-    { "file": "Hyper Supersaw.json",      "category": "Instruments", "description": "Seven detuned saws per note, wide and bright: the trance and EDM lead." },
-    { "file": "Aurora Pad.json",          "category": "Instruments", "description": "A slow, breathing pad of glassy custom waveforms, each note with its own filter." },
-    { "file": "Tearing Growl.json",       "category": "Instruments", "description": "A talking bass: folded saw and square through tempo-locked vowel filters." },
-    { "file": "Nylon Pluck.json",         "category": "Instruments", "description": "A plucked string, modelled from a burst of noise ringing in a tuned delay." },
-    { "file": "Drum Kit.json",            "category": "Instruments", "description": "A full General MIDI drum kit, every drum synthesised: play it from any drum pads." },
-    { "file": "Circuit Drums.json",       "category": "Instruments", "description": "A synthesised drum machine that plays itself in time with your DAW." },
-    { "file": "Robot Choir Vocoder.json", "category": "Effects",     "description": "Sing into Gallium and play chords: the chords speak your words." },
-    { "file": "Glass Hall Reverb.json",   "category": "Effects",     "description": "A stereo hall reverb built from scratch out of comb and allpass subgraphs." },
-    { "file": "Tape Ping-Pong.json",      "category": "Effects",     "description": "A tempo-synced echo that bounces left and right, darker and warmer each repeat." },
-    { "file": "Jet Flanger.json",         "category": "Effects",     "description": "The classic jet-plane sweep, with the two sides sweeping in opposite directions." },
-    { "file": "Bit Mangler.json",         "category": "Effects",     "description": "Destruction in stages: a wavefolder, a bitcrusher and a ring modulator." }
+    {
+      "file": "Gallium Bloom.json",
+      "category": "Instruments",
+      "description": "Hold a key: twenty drifting voices gather, then sweep down into a huge chord."
+    },
+    {
+      "file": "One Key Song.json",
+      "category": "Instruments",
+      "description": "Hold one key and a whole track plays in it: pads, drums, bass, a build and a drop."
+    },
+    {
+      "file": "Dark Matter.json",
+      "category": "Instruments",
+      "description": "Hold a chord: a mass of drifting voices falls together, groans and never settles."
+    },
+    {
+      "file": "Hyper Supersaw.json",
+      "category": "Instruments",
+      "description": "Seven detuned saws per note, wide and bright: the trance and EDM lead."
+    },
+    {
+      "file": "Aurora Pad.json",
+      "category": "Instruments",
+      "description": "A slow, breathing pad of glassy custom waveforms, each note with its own filter."
+    },
+    {
+      "file": "Tearing Growl.json",
+      "category": "Instruments",
+      "description": "A talking bass: folded saw and square through tempo-locked vowel filters."
+    },
+    {
+      "file": "Nylon Pluck.json",
+      "category": "Instruments",
+      "description": "A plucked string, modelled from a burst of noise ringing in a tuned delay."
+    },
+    {
+      "file": "Concert Grand.json",
+      "category": "Instruments",
+      "description": "A grand piano from real recordings. Play softer and it gets darker."
+    },
+    {
+      "file": "Suitcase Keys.json",
+      "category": "Instruments",
+      "description": "A 70s tine piano, modelled on the real thing: its pickup barks when you play hard."
+    },
+    {
+      "file": "80s FM Piano.json",
+      "category": "Instruments",
+      "description": "The glassy electric piano of 80s ballads: a metallic \"ding\", then a warm body."
+    },
+    {
+      "file": "Tine Keys.json",
+      "category": "Instruments",
+      "description": "A bell-toned electric piano that barks when you dig in, with auto-pan and chorus."
+    },
+    {
+      "file": "Tonewheel Organ.json",
+      "category": "Instruments",
+      "description": "A drawbar organ through a rotating speaker. The mod wheel speeds it up."
+    },
+    {
+      "file": "Tape Flute.json",
+      "category": "Instruments",
+      "description": "The tape keyboard flute, from real recordings, with wow, flutter and hiss."
+    },
+    {
+      "file": "Velvet Strings.json",
+      "category": "Instruments",
+      "description": "A lush string machine: detuned saws, a deep chorus, vibrato on the mod wheel."
+    },
+    {
+      "file": "Synth Brass.json",
+      "category": "Instruments",
+      "description": "Big 80s synth brass that swells open, with vibrato on the mod wheel."
+    },
+    {
+      "file": "Cathedral Choir.json",
+      "category": "Instruments",
+      "description": "Voices singing \"ah\", built from saws and vowel formants; the Vowel knob turns it to \"oo\"."
+    },
+    {
+      "file": "Crystal Bells.json",
+      "category": "Instruments",
+      "description": "FM bells that strike bright and ring pure, with a shimmering partial and a long hall."
+    },
+    {
+      "file": "Kalimba.json",
+      "category": "Instruments",
+      "description": "A thumb piano: a ringing tine, a glassy tink, a soft thump and an echo."
+    },
+    {
+      "file": "Neon Pluck.json",
+      "category": "Instruments",
+      "description": "The future-bass chord pluck: detuned saws snapping shut, with ping-pong echoes."
+    },
+    {
+      "file": "Acid Line.json",
+      "category": "Instruments",
+      "description": "A squelchy acid bass: accents when you play hard, slides when you play legato."
+    },
+    {
+      "file": "Ladder Bass.json",
+      "category": "Instruments",
+      "description": "A classic analog bass: saws and a sub through a snappy filter. Dig in for bite."
+    },
+    {
+      "file": "Meltdown.json",
+      "category": "Instruments",
+      "description": "An analog bass that overheats as you hold it: drifting, growling, coming apart."
+    },
+    {
+      "file": "Chainsaw.json",
+      "category": "Instruments",
+      "description": "Distorted riffs through two amps: soft notes are palm mutes, hard ones ring out."
+    },
+    {
+      "file": "Steelworks.json",
+      "category": "Instruments",
+      "description": "Hold a key: an industrial machine pounds out a beat, in time with your DAW."
+    },
+    {
+      "file": "Boom 808.json",
+      "category": "Instruments",
+      "description": "The trap 808: a punchy pitch drop, a long sub, a click and drive so it cuts through."
+    },
+    {
+      "file": "Drum Kit.json",
+      "category": "Instruments",
+      "description": "A full General MIDI drum kit, every drum synthesised: play it from any drum pads."
+    },
+    {
+      "file": "Circuit Drums.json",
+      "category": "Instruments",
+      "description": "A synthesised drum machine that plays itself in time with your DAW."
+    },
+    {
+      "file": "1 First Sound.json",
+      "category": "Tutorials",
+      "description": "Start here: notes in, an oscillator with an envelope, sound out."
+    },
+    {
+      "file": "2 Math Mixer.json",
+      "category": "Tutorials",
+      "description": "Two loops, two volumes, one output, made with Multiply and Add."
+    },
+    {
+      "file": "3 Filter Envelope.json",
+      "category": "Tutorials",
+      "description": "An envelope opens a filter on every note: a cable turning a knob."
+    },
+    {
+      "file": "4 Modulation.json",
+      "category": "Tutorials",
+      "description": "A tempo-synced Random node moves a filter: any signal can move any knob."
+    },
+    {
+      "file": "5 Voice Box.json",
+      "category": "Tutorials",
+      "description": "Part of a patch played once per note, so each note gets its own filter."
+    },
+    {
+      "file": "6 Macros and Effects.json",
+      "category": "Tutorials",
+      "description": "Macro knobs your DAW can automate, and the built-in Tape Delay and Reverb."
+    },
+    {
+      "file": "7 Subgraph.json",
+      "category": "Tutorials",
+      "description": "Two filters packed into one node with one knob: look inside it, then make your own."
+    },
+    {
+      "file": "8 Sampler.json",
+      "category": "Tutorials",
+      "description": "Playing a sample from the keyboard: Start and End, Only while held, Volume."
+    },
+    {
+      "file": "Robot Choir Vocoder.json",
+      "category": "Effects",
+      "description": "Sing into Gallium and play chords: the chords speak your words."
+    },
+    {
+      "file": "Glass Hall Reverb.json",
+      "category": "Effects",
+      "description": "A stereo hall reverb built from scratch out of comb and allpass subgraphs."
+    },
+    {
+      "file": "Tape Ping-Pong.json",
+      "category": "Effects",
+      "description": "A tempo-synced echo that bounces left and right, darker and warmer each repeat."
+    },
+    {
+      "file": "Jet Flanger.json",
+      "category": "Effects",
+      "description": "The classic jet-plane sweep, with the two sides sweeping in opposite directions."
+    },
+    {
+      "file": "Bit Mangler.json",
+      "category": "Effects",
+      "description": "Destruction in stages: a wavefolder, a bitcrusher and a ring modulator."
+    }
   ]
 }

@@ -10,7 +10,7 @@
         "id": "in-l",
         "type": "GraphInput",
         "x": 25030.0,
-        "y": 25030.0,
+        "y": 28031.0,
         "properties": {
           "name": "Left",
           "order": 0,
@@ -21,7 +21,7 @@
         "id": "in-r",
         "type": "GraphInput",
         "x": 25030.0,
-        "y": 25190.0,
+        "y": 27881.0,
         "properties": {
           "name": "Right",
           "order": 1,
@@ -32,7 +32,7 @@
         "id": "ll",
         "type": "Math",
         "x": 25290.0,
-        "y": 25330.0,
+        "y": 27944.0,
         "properties": {
           "operation": "multiply"
         }
@@ -41,7 +41,7 @@
         "id": "rr",
         "type": "Math",
         "x": 25290.0,
-        "y": 25470.0,
+        "y": 27792.0,
         "properties": {
           "operation": "multiply"
         }
@@ -50,7 +50,7 @@
         "id": "pw",
         "type": "Math",
         "x": 25530.0,
-        "y": 25390.0,
+        "y": 27767.0,
         "properties": {
           "operation": "add"
         }
@@ -59,7 +59,7 @@
         "id": "half",
         "type": "Math",
         "x": 25770.0,
-        "y": 25390.0,
+        "y": 27718.0,
         "properties": {
           "operation": "multiply",
           "b": 0.5
@@ -69,7 +69,7 @@
         "id": "smooth",
         "type": "Filter",
         "x": 26010.0,
-        "y": 25390.0,
+        "y": 27718.0,
         "properties": {
           "filtertype": "lowpass",
           "slope": 6,
@@ -80,7 +80,7 @@
         "id": "rms",
         "type": "Math",
         "x": 26250.0,
-        "y": 25390.0,
+        "y": 27779.0,
         "properties": {
           "operation": "power",
           "b": 0.5
@@ -90,7 +90,7 @@
         "id": "over",
         "type": "Math",
         "x": 26490.0,
-        "y": 25390.0,
+        "y": 27800.0,
         "properties": {
           "operation": "divide"
         }
@@ -99,7 +99,7 @@
         "id": "knee",
         "type": "Math",
         "x": 26730.0,
-        "y": 25390.0,
+        "y": 27810.0,
         "properties": {
           "operation": "add",
           "b": 1.0
@@ -109,7 +109,7 @@
         "id": "inv",
         "type": "Math",
         "x": 25290.0,
-        "y": 25710.0,
+        "y": 28094.0,
         "properties": {
           "operation": "divide",
           "a": 1.0
@@ -119,7 +119,7 @@
         "id": "expo",
         "type": "Math",
         "x": 25530.0,
-        "y": 25710.0,
+        "y": 28091.0,
         "properties": {
           "operation": "subtract",
           "b": 1.0
@@ -129,7 +129,7 @@
         "id": "gain",
         "type": "Math",
         "x": 26970.0,
-        "y": 25390.0,
+        "y": 28004.0,
         "properties": {
           "operation": "power"
         }
@@ -138,7 +138,7 @@
         "id": "gl",
         "type": "Math",
         "x": 27210.0,
-        "y": 25030.0,
+        "y": 27944.0,
         "properties": {
           "operation": "multiply"
         }
@@ -147,7 +147,7 @@
         "id": "gr",
         "type": "Math",
         "x": 27210.0,
-        "y": 25190.0,
+        "y": 28094.0,
         "properties": {
           "operation": "multiply"
         }
@@ -156,7 +156,7 @@
         "id": "mk-l",
         "type": "Math",
         "x": 27450.0,
-        "y": 25030.0,
+        "y": 27944.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -166,7 +166,7 @@
         "id": "mk-r",
         "type": "Math",
         "x": 27450.0,
-        "y": 25190.0,
+        "y": 28094.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -176,7 +176,7 @@
         "id": "out-l",
         "type": "GraphOutput",
         "x": 27690.0,
-        "y": 25030.0,
+        "y": 27946.0,
         "properties": {
           "name": "Left",
           "order": 0
@@ -186,7 +186,7 @@
         "id": "out-r",
         "type": "GraphOutput",
         "x": 27690.0,
-        "y": 25190.0,
+        "y": 28093.0,
         "properties": {
           "name": "Right",
           "order": 1

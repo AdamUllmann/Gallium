@@ -130,6 +130,7 @@ public:
         `voices` at a time -- see NodeGraph::collectVoiceGroups(). */
     std::atomic<bool> perNote { false };
     std::atomic<int> voices { 8 };
+    std::atomic<bool> restrike { true }; // see NodeGraph::VoiceBox
     std::shared_ptr<std::atomic<int>> playing = std::make_shared<std::atomic<int>> (0);
 
     /** Bypass: each output gives the input in the same position (Left in

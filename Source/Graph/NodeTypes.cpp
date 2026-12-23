@@ -5,6 +5,7 @@
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/ConstantNode.h"
+#include "../Nodes/CommentNode.h"
 #include "../Nodes/DelayNode.h"
 #include "../Nodes/EnvelopeNode.h"
 #include "../Nodes/MidiInNode.h"
@@ -36,6 +37,7 @@ juce::String nodeTypeToString (NodeType type)
         case NodeType::feedback:    return "Feedback";
         case NodeType::sampler:     return "Sampler";
         case NodeType::visualizer:  return "Visualizer";
+        case NodeType::comment:     return "Comment";
         case NodeType::random:      return "Random";
         case NodeType::envelope:    return "Envelope";
         case NodeType::midiIn:      return "MIDI In";
@@ -63,6 +65,7 @@ juce::String nodeTypeToIdentifier (NodeType type)
         case NodeType::feedback:    return "Feedback";
         case NodeType::sampler:     return "Sampler";
         case NodeType::visualizer:  return "Visualizer";
+        case NodeType::comment:     return "Comment";
         case NodeType::random:      return "Random";
         case NodeType::envelope:    return "Envelope";
         case NodeType::midiIn:      return "MidiIn";
@@ -89,6 +92,7 @@ std::optional<NodeType> nodeTypeFromIdentifier (const juce::String& identifier)
     if (id.equalsIgnoreCase ("Delay"))                                            return NodeType::delay;
     if (id.equalsIgnoreCase ("Feedback"))                                         return NodeType::feedback;
     if (id.equalsIgnoreCase ("Sampler"))                                          return NodeType::sampler;
+    if (id.equalsIgnoreCase ("Comment"))                                          return NodeType::comment;
     if (id.equalsIgnoreCase ("Visualizer"))                                       return NodeType::visualizer;
     if (id.equalsIgnoreCase ("Random"))                                           return NodeType::random;
     if (id.equalsIgnoreCase ("Envelope") || id.equalsIgnoreCase ("ADSR"))         return NodeType::envelope;
@@ -115,6 +119,7 @@ std::shared_ptr<Node> createNode (NodeType type, const juce::String& id)
         case NodeType::feedback:    return std::make_shared<FeedbackNode> (id);
         case NodeType::sampler:     return std::make_shared<SamplerNode> (id);
         case NodeType::visualizer:  return std::make_shared<VisualizerNode> (id);
+        case NodeType::comment:     return std::make_shared<CommentNode> (id);
         case NodeType::random:      return std::make_shared<RandomNode> (id);
         case NodeType::envelope:    return std::make_shared<EnvelopeNode> (id);
         case NodeType::midiIn:      return std::make_shared<MidiInNode> (id);

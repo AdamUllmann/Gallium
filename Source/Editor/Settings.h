@@ -23,7 +23,7 @@ enum class ZoomCurve    { easeOut, linear, easeInOut };
 enum class ScrollAction { automatic, zoom, pan };
 enum class CableActivity { flow, light, off };
 enum class StartWith    { starter, empty, patchFile };
-enum class Folder       { patches, skins, backups };
+enum class Folder       { patches, packs, skins, backups };
 
 struct Settings
 {
@@ -43,6 +43,7 @@ struct Settings
     double zoomSmoothness = 0.75;             // 0 - 1: 0 jumps straight to the new zoom; 1 settles over 0.6 s
     ZoomCurve zoomCurve = ZoomCurve::easeInOut; // how the zoom moves toward where you've scrolled to
     bool invertZoom = false;
+    bool simplifyZoomedOut = true;            // zoomed out below 45%, nodes draw as blocks with their names (NodeGraphCanvas::isOverview())
 
     // -- Editing ---------------------------------------------------------------
     StartWith startWith = StartWith::starter; // what New, and Gallium newly added to a track, start with
@@ -55,7 +56,7 @@ struct Settings
     // -- Files -----------------------------------------------------------------
     // Folders chosen instead of the defaults (full paths); empty for the
     // default. Read them through folder() below.
-    juce::String patchesFolder, skinsFolder, backupsFolder;
+    juce::String patchesFolder, packsFolder, skinsFolder, backupsFolder;
 };
 
 /** Ranges for the numeric settings, shared by the settings panel and loading. */
@@ -68,7 +69,7 @@ double nearestInterfaceScale (double scale);
 /** The closest of backups::intervals (Backups.h) to `minutes`. */
 int nearestBackupInterval (int minutes);
 
-/** Where `which` is kept by default: Documents/Gallium/Patches, .../Skins, .../Autosave. */
+/** Where `which` is kept by default: Documents/Gallium/Patches, .../Packs, .../Skins, .../Autosave. */
 juce::File defaultFolder (Folder which);
 
 /** Where `which` is kept: the folder chosen in Settings > Files, or the

@@ -1,0 +1,923 @@
+{
+  "format": "gallium-project",
+  "version": 2,
+  "name": "Ladder Bass",
+  "root": {
+    "id": "main",
+    "name": "Ladder Bass",
+    "nodes": [
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 24517.0,
+        "properties": {
+          "values": true
+        }
+      },
+      {
+        "id": "aenv",
+        "type": "Envelope",
+        "x": 25620.0,
+        "y": 24613.0,
+        "properties": {
+          "attack": 2,
+          "decay": 0,
+          "sustain": 1.0,
+          "release": 110
+        }
+      },
+      {
+        "id": "fenv",
+        "type": "Envelope",
+        "x": 25300.0,
+        "y": 23660.0,
+        "properties": {
+          "attack": 1,
+          "decay": 260,
+          "sustain": 0.12,
+          "release": 160,
+          "decaycurve": -0.4
+        }
+      },
+      {
+        "id": "saw1",
+        "type": "Oscillator",
+        "x": 25940.0,
+        "y": 23794.0,
+        "properties": {
+          "waveform": "saw",
+          "detune": -4.0
+        }
+      },
+      {
+        "id": "saw2",
+        "type": "Oscillator",
+        "x": 25940.0,
+        "y": 24173.0,
+        "properties": {
+          "waveform": "saw",
+          "detune": 5.0
+        }
+      },
+      {
+        "id": "sub",
+        "type": "Oscillator",
+        "x": 25940.0,
+        "y": 24553.0,
+        "properties": {
+          "waveform": "square",
+          "detune": -1200.0
+        }
+      },
+      {
+        "id": "subl",
+        "type": "Math",
+        "x": 26210.0,
+        "y": 24126.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.6
+        }
+      },
+      {
+        "id": "m1",
+        "type": "Math",
+        "x": 26210.0,
+        "y": 23819.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "m2",
+        "type": "Math",
+        "x": 26480.0,
+        "y": 24045.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "cut",
+        "type": "Range",
+        "x": 26210.0,
+        "y": 24299.0,
+        "properties": {
+          "min": 60.0,
+          "max": 6000.0,
+          "mid": 420.0,
+          "log": true,
+          "input": 0.0
+        }
+      },
+      {
+        "id": "vel",
+        "type": "Math",
+        "x": 25300.0,
+        "y": 24771.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.6
+        }
+      },
+      {
+        "id": "vel0",
+        "type": "Math",
+        "x": 25620.0,
+        "y": 24404.0,
+        "properties": {
+          "operation": "add",
+          "b": 0.4
+        }
+      },
+      {
+        "id": "famt",
+        "type": "Math",
+        "x": 25620.0,
+        "y": 23677.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 6.0
+        }
+      },
+      {
+        "id": "famtv",
+        "type": "Math",
+        "x": 25940.0,
+        "y": 23643.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "fplus",
+        "type": "Math",
+        "x": 26210.0,
+        "y": 23666.0,
+        "properties": {
+          "operation": "add",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "fcut",
+        "type": "Math",
+        "x": 26480.0,
+        "y": 24199.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "ladder",
+        "type": "Filter",
+        "x": 26750.0,
+        "y": 24120.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 1.6
+        }
+      },
+      {
+        "id": "lowcut",
+        "type": "Filter",
+        "x": 27020.0,
+        "y": 24596.0,
+        "properties": {
+          "filtertype": "highpass",
+          "slope": 12,
+          "cutoff": 28.0,
+          "resonance": 0.707
+        }
+      },
+      {
+        "id": "drive",
+        "type": "Subgraph",
+        "x": 27560.0,
+        "y": 24666.0,
+        "properties": {
+          "graph": "drive",
+          "drive": 0.33593750000000006,
+          "tone": 0.55,
+          "output": 0.32,
+          "mix": 0.7
+        }
+      },
+      {
+        "id": "level",
+        "type": "Math",
+        "x": 27290.0,
+        "y": 24745.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.64
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 27830.0,
+        "y": 24664.0
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "aenv.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "fenv.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "saw1.MIDI"
+      },
+      {
+        "from": "aenv.Out",
+        "to": "saw1.Volume"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "saw2.MIDI"
+      },
+      {
+        "from": "aenv.Out",
+        "to": "saw2.Volume"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "sub.MIDI"
+      },
+      {
+        "from": "aenv.Out",
+        "to": "sub.Volume"
+      },
+      {
+        "from": "sub.Out",
+        "to": "subl.A"
+      },
+      {
+        "from": "saw1.Out",
+        "to": "m1.A"
+      },
+      {
+        "from": "saw2.Out",
+        "to": "m1.B"
+      },
+      {
+        "from": "m1.Result",
+        "to": "m2.A"
+      },
+      {
+        "from": "subl.Result",
+        "to": "m2.B"
+      },
+      {
+        "from": "midi.Velocity",
+        "to": "vel.A"
+      },
+      {
+        "from": "vel.Result",
+        "to": "vel0.A"
+      },
+      {
+        "from": "fenv.Out",
+        "to": "famt.A"
+      },
+      {
+        "from": "famt.Result",
+        "to": "famtv.A"
+      },
+      {
+        "from": "vel0.Result",
+        "to": "famtv.B"
+      },
+      {
+        "from": "famtv.Result",
+        "to": "fplus.A"
+      },
+      {
+        "from": "cut.Out",
+        "to": "fcut.A"
+      },
+      {
+        "from": "fplus.Result",
+        "to": "fcut.B"
+      },
+      {
+        "from": "m2.Result",
+        "to": "ladder.Audio In"
+      },
+      {
+        "from": "fcut.Result",
+        "to": "ladder.Cutoff"
+      },
+      {
+        "from": "ladder.Out",
+        "to": "lowcut.Audio In"
+      },
+      {
+        "from": "lowcut.Out",
+        "to": "level.A"
+      },
+      {
+        "from": "level.Result",
+        "to": "drive.Left"
+      },
+      {
+        "from": "level.Result",
+        "to": "drive.Right"
+      },
+      {
+        "from": "drive.Left",
+        "to": "out.Left"
+      },
+      {
+        "from": "drive.Right",
+        "to": "out.Right"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Cutoff",
+        "color": "#4fa3e0",
+        "value": 0.45,
+        "targets": [
+          {
+            "node": "cut",
+            "input": "Input",
+            "min": -1.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Punch",
+        "color": "#e0a030",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "famt",
+            "input": "B",
+            "min": 0.0,
+            "max": 12.0
+          }
+        ]
+      },
+      {
+        "id": "macro-3",
+        "name": "Decay",
+        "color": "#e5534b",
+        "value": 0.3,
+        "targets": [
+          {
+            "node": "fenv",
+            "input": "Decay",
+            "min": 60.0,
+            "max": 1200.0
+          }
+        ]
+      },
+      {
+        "id": "macro-4",
+        "name": "Resonance",
+        "color": "#3ecf8e",
+        "value": 0.25,
+        "targets": [
+          {
+            "node": "ladder",
+            "input": "Resonance",
+            "min": 0.7,
+            "max": 6.0
+          }
+        ]
+      },
+      {
+        "id": "macro-5",
+        "name": "Drive",
+        "color": "#b48cff",
+        "value": 0.32000000000000006,
+        "targets": [
+          {
+            "node": "drive",
+            "input": "Drive",
+            "min": 0.0234375,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-6",
+        "name": "Sub",
+        "color": "#ff7ab6",
+        "value": 0.6,
+        "targets": [
+          {
+            "node": "subl",
+            "input": "B",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      }
+    ]
+  },
+  "graphs": {
+    "drive": {
+      "id": "drive",
+      "name": "Drive",
+      "nodes": [
+        {
+          "id": "in-l",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25338.0,
+          "properties": {
+            "name": "Left",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-r",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25189.0,
+          "properties": {
+            "name": "Right",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "out-l",
+          "type": "GraphOutput",
+          "x": 27450.0,
+          "y": 25357.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "out-r",
+          "type": "GraphOutput",
+          "x": 27450.0,
+          "y": 25035.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        },
+        {
+          "id": "preL",
+          "type": "Math",
+          "x": 25240.0,
+          "y": 25403.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 4.0
+          }
+        },
+        {
+          "id": "sqL",
+          "type": "Math",
+          "x": 25480.0,
+          "y": 25461.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "q4L",
+          "type": "Math",
+          "x": 25720.0,
+          "y": 25465.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "oneL",
+          "type": "Math",
+          "x": 25960.0,
+          "y": 25524.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "rootL",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 25548.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "clipL",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 25398.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "toneL",
+          "type": "Filter",
+          "x": 26440.0,
+          "y": 25398.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 12,
+            "cutoff": 9000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "levelL",
+          "type": "Math",
+          "x": 26680.0,
+          "y": 25456.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.6
+          }
+        },
+        {
+          "id": "dryL",
+          "type": "Math",
+          "x": 26920.0,
+          "y": 25339.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "wetL",
+          "type": "Math",
+          "x": 26920.0,
+          "y": 25491.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mixL",
+          "type": "Math",
+          "x": 27160.0,
+          "y": 25359.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "preR",
+          "type": "Math",
+          "x": 25240.0,
+          "y": 25043.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 4.0
+          }
+        },
+        {
+          "id": "sqR",
+          "type": "Math",
+          "x": 25480.0,
+          "y": 25101.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "q4R",
+          "type": "Math",
+          "x": 25720.0,
+          "y": 25098.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "oneR",
+          "type": "Math",
+          "x": 25960.0,
+          "y": 25100.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "rootR",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 25105.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "clipR",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 24955.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "toneR",
+          "type": "Filter",
+          "x": 26440.0,
+          "y": 24955.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 12,
+            "cutoff": 9000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "levelR",
+          "type": "Math",
+          "x": 26680.0,
+          "y": 24957.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.6
+          }
+        },
+        {
+          "id": "dryR",
+          "type": "Math",
+          "x": 26920.0,
+          "y": 25189.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "wetR",
+          "type": "Math",
+          "x": 26920.0,
+          "y": 24965.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mixR",
+          "type": "Math",
+          "x": 27160.0,
+          "y": 25035.0,
+          "properties": {
+            "operation": "add"
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-l.Out",
+          "to": "preL.A"
+        },
+        {
+          "from": "preL.Result",
+          "to": "sqL.A"
+        },
+        {
+          "from": "preL.Result",
+          "to": "sqL.B"
+        },
+        {
+          "from": "sqL.Result",
+          "to": "q4L.A"
+        },
+        {
+          "from": "sqL.Result",
+          "to": "q4L.B"
+        },
+        {
+          "from": "q4L.Result",
+          "to": "oneL.A"
+        },
+        {
+          "from": "oneL.Result",
+          "to": "rootL.A"
+        },
+        {
+          "from": "preL.Result",
+          "to": "clipL.A"
+        },
+        {
+          "from": "rootL.Result",
+          "to": "clipL.B"
+        },
+        {
+          "from": "clipL.Result",
+          "to": "toneL.Audio In"
+        },
+        {
+          "from": "toneL.Out",
+          "to": "levelL.A"
+        },
+        {
+          "from": "in-l.Out",
+          "to": "dryL.A"
+        },
+        {
+          "from": "levelL.Result",
+          "to": "wetL.A"
+        },
+        {
+          "from": "wetL.Result",
+          "to": "mixL.A"
+        },
+        {
+          "from": "dryL.Result",
+          "to": "mixL.B"
+        },
+        {
+          "from": "mixL.Result",
+          "to": "out-l.In"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "preR.A"
+        },
+        {
+          "from": "preR.Result",
+          "to": "sqR.A"
+        },
+        {
+          "from": "preR.Result",
+          "to": "sqR.B"
+        },
+        {
+          "from": "sqR.Result",
+          "to": "q4R.A"
+        },
+        {
+          "from": "sqR.Result",
+          "to": "q4R.B"
+        },
+        {
+          "from": "q4R.Result",
+          "to": "oneR.A"
+        },
+        {
+          "from": "oneR.Result",
+          "to": "rootR.A"
+        },
+        {
+          "from": "preR.Result",
+          "to": "clipR.A"
+        },
+        {
+          "from": "rootR.Result",
+          "to": "clipR.B"
+        },
+        {
+          "from": "clipR.Result",
+          "to": "toneR.Audio In"
+        },
+        {
+          "from": "toneR.Out",
+          "to": "levelR.A"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "dryR.A"
+        },
+        {
+          "from": "levelR.Result",
+          "to": "wetR.A"
+        },
+        {
+          "from": "wetR.Result",
+          "to": "mixR.A"
+        },
+        {
+          "from": "dryR.Result",
+          "to": "mixR.B"
+        },
+        {
+          "from": "mixR.Result",
+          "to": "out-r.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Drive",
+          "color": "#4fa3e0",
+          "value": 0.25,
+          "targets": [
+            {
+              "node": "preL",
+              "input": "B",
+              "min": 1.0,
+              "max": 25.0
+            },
+            {
+              "node": "preR",
+              "input": "B",
+              "min": 1.0,
+              "max": 25.0
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Tone",
+          "color": "#e0a030",
+          "value": 0.6,
+          "targets": [
+            {
+              "node": "toneL",
+              "input": "Cutoff",
+              "min": 1200.0,
+              "max": 16000.0
+            },
+            {
+              "node": "toneR",
+              "input": "Cutoff",
+              "min": 1200.0,
+              "max": 16000.0
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Output",
+          "color": "#e5534b",
+          "value": 0.4,
+          "targets": [
+            {
+              "node": "levelL",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "levelR",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-4",
+          "name": "Mix",
+          "color": "#3ecf8e",
+          "value": 1.0,
+          "targets": [
+            {
+              "node": "wetL",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "wetR",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "dryL",
+              "input": "B",
+              "min": 1.0,
+              "max": 0.0
+            },
+            {
+              "node": "dryR",
+              "input": "B",
+              "min": 1.0,
+              "max": 0.0
+            }
+          ]
+        }
+      ],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    }
+  }
+}

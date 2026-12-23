@@ -20,7 +20,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'rc-staging-*']
   pull_request:
   workflow_dispatch:
 
@@ -132,8 +132,12 @@ jobs:
           esac
           curl -sSfL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/$asset"
           $extract pluginval.zip
-          $exe --strictness-level 10 --skip-gui-tests --repeat 3 --randomise --timeout-ms 600000 \
-               --validate build/Gallium_artefacts/Release/VST3/Gallium.vst3
+          # Three runs in three random orders. Separate runs, not --repeat 3:
+          # see docs/dev/TESTING.md, "pluginval".
+          for run in 1 2 3; do
+            $exe --strictness-level 10 --skip-gui-tests --randomise --timeout-ms 600000 \
+                 --validate build/Gallium_artefacts/Release/VST3/Gallium.vst3
+          done
 
       - name: Upload rendered audio
         if: failure()

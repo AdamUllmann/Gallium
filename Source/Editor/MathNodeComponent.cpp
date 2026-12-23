@@ -4,7 +4,7 @@ namespace gallium::editor
 {
 
 MathNodeComponent::MathNodeComponent (gallium::MathNode& mathNode)
-    : NodeComponent (mathNode), math (mathNode)
+    : NodeComponent (mathNode), math (mathNode), numberA (mathNode.inputA), numberB (mathNode.inputB)
 {
     opBox.addItem ("Add", 1);
     opBox.addItem ("Subtract", 2);
@@ -18,6 +18,8 @@ MathNodeComponent::MathNodeComponent (gallium::MathNode& mathNode)
         math.setOperation (static_cast<gallium::MathNode::Operation> (opBox.getSelectedId() - 1));
     };
     addAndMakeVisible (opBox);
+    addChildComponent (numberA); // these show themselves
+    addChildComponent (numberB);
 
     updateSize();
 }
@@ -29,6 +31,10 @@ int MathNodeComponent::getExtraContentHeight() const
 
 void MathNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
+    for (auto* box : { &numberA, &numberB })
+        box->setBounds (getPortRowArea (box == &numberA ? 0 : 1).withX (31).withWidth (64)
+                            .withSizeKeepingCentre (64, PortNumberBox::height));
+
     area.reduce (8, 6);
     opBox.setBounds (area.removeFromTop (22));
 }

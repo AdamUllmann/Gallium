@@ -1,0 +1,140 @@
+{
+  "format": "gallium-project",
+  "version": 4,
+  "name": "4 Modulation",
+  "root": {
+    "id": "main",
+    "name": "4 Modulation",
+    "nodes": [
+      {
+        "id": "intro",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24873.0,
+        "properties": {
+          "text": "Anything that puts out a signal can turn any knob. Hold a chord to hear it.\nHere a Random node picks a new value on every 16th note, in time with your DAW, and a Range turns it into a cutoff.\nAn Envelope, a slow Oscillator (an LFO) or the mod wheel from MIDI In could drive it the same way."
+        },
+        "editorwidth": 1080,
+        "editorheight": 101
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25310.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true
+        }
+      },
+      {
+        "id": "lp",
+        "type": "Filter",
+        "x": 25620.0,
+        "y": 25000.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 3.0
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 25890.0,
+        "y": 25000.0
+      },
+      {
+        "id": "rnd",
+        "type": "Random",
+        "x": 25000.0,
+        "y": 25260.0,
+        "properties": {
+          "timemode": "bpm",
+          "notelength": 0.25,
+          "time": 125.0,
+          "smooth": 0.0
+        }
+      },
+      {
+        "id": "range",
+        "type": "Range",
+        "x": 25310.0,
+        "y": 25380.0,
+        "properties": {
+          "min": 300.0,
+          "mid": 1200.0,
+          "max": 5000.0,
+          "log": true
+        }
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 25580.0,
+        "properties": {
+          "text": "Random: a new value from -1 to 1 every 1/16. Turn Smooth up to glide between them."
+        },
+        "editorwidth": 260,
+        "editorheight": 101
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25310.0,
+        "y": 25664.0,
+        "properties": {
+          "text": "Range: maps -1 to 1 onto Min to Max, here 300 to 5000 Hz."
+        },
+        "editorwidth": 260,
+        "editorheight": 85
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 25620.0,
+        "y": 25288.0,
+        "properties": {
+          "text": "Filter: the cable turns its Cutoff. Turn Resonance up to make each step ring."
+        },
+        "editorwidth": 240,
+        "editorheight": 101
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "osc.MIDI"
+      },
+      {
+        "from": "osc.Out",
+        "to": "lp.Audio In"
+      },
+      {
+        "from": "rnd.Out",
+        "to": "range.Input"
+      },
+      {
+        "from": "range.Out",
+        "to": "lp.Cutoff"
+      },
+      {
+        "from": "lp.Out",
+        "to": "out.Left"
+      },
+      {
+        "from": "lp.Out",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

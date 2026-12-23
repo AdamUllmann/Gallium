@@ -53,6 +53,7 @@ protected:
     void layoutExtraContent (juce::Rectangle<int> area) override;
 
 private:
+    void chooseFile();
     void refreshFileLabel();
 
     gallium::SamplerNode& sampler;
@@ -69,8 +70,10 @@ private:
     SampleWaveformDisplay waveformDisplay;
 
     MacroLinkableSlider speedSlider;
+    MacroLinkableSlider volumeSlider;
 
     juce::ToggleButton loopToggle;
+    juce::ToggleButton playOnLoadToggle;
     // Whether its MIDI socket is wired (so the note options apply),
     // checked a few times a second since that changes on the canvas.
     bool isPlayingMidi() const;

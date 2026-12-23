@@ -6,78 +6,92 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
-- The percentage beside each macro knob now changes as the macro does
-  (turning it, automation, a pedal's knob on the board), instead of only
-  when the view was redrawn.
-- Envelope: the Attack, Decay and Release sliders give most of their
-  length to 0 to 2 s, where most envelopes are, so a small move no longer
-  jumps to several seconds. Existing patches sound the same.
-- Hold Shift while dragging any slider on a node for fine steps.
-- Trackpads: two fingers move around the canvas and a mouse wheel still
-  zooms (Settings > Navigation > Scroll wheel), and pinching zooms.
-- Built-in effects: Drive, Bit Mangler, Filter, Chorus, Flanger, Tremolo,
-  Tape Delay, Reverb, Compressor, Master Chain and Stereo Width. Each is a
-  subgraph with Left and Right in and out and its controls as knobs, so
-  you can open it and see how it works. Adding one copies it into the
-  patch; adding it again links to that copy.
-- Add Effect Before Output (right-click the canvas): puts an effect just
-  before Audio Out with no patching, after any effects already there.
-  Subgraphs > Built-in effects places one where you clicked instead.
-- Board view, beside Graph and Text: the effects before Audio Out as a
-  row of pedals, each with its knobs and a footswitch. Add, remove,
-  bypass and drag them into a new order; right-click a knob to add it to
-  the macro bar, where your DAW can automate it. It's a view of the
-  graph, so every change shows in the Graph view and undoes in one step.
-- Bypass on subgraph nodes: the sound passes straight through, with a
-  short crossfade. Saved with the patch, so patches saved by this version
-  open in this version or later (0.1.0 says to update).
-- Gallium FX opens on the board, and its new patches start as Audio In
-  wired to Audio Out instead of the starter synth.
-- Importing a graph file that's already in the patch links to it instead
-  of adding a second copy.
-- Hyper Supersaw: the Attack macro now slows the filter's sweep as well
-  as the volume, so a long attack swells in everywhere instead of starting
-  with a bright blip.
-- Settings are now grouped into tabs: Appearance, Navigation, Editing,
-  Files and About. Reset puts back just the open tab.
-- About shows which version of Gallium you have and what it's running in,
-  with a button to copy that for a bug report, and links to the manual,
-  what's new, the latest version and reporting a bug.
-- Interface size (Appearance): draw everything from 75% to 200%. The
-  window grows or shrinks with it.
-- New patches start with (Editing): the starter synth, an empty patch, or
-  a patch of your own, for New and for Gallium newly added to a track.
-- Back up your work (Editing): every few minutes, a changed patch is
-  backed up to Documents/Gallium/Autosave, where Load can open it.
-- Files: choose other folders for your patches, skins and backups, and
-  move your files there.
-- Patches open with the whole graph in view, and the canvas has zoom
-  controls at the bottom right: zoom out and in, the zoom (click for
-  100%), and Fit (or press F).
-- Clearer wording throughout: menus and buttons in sentence case, plain
-  explanations in tooltips, and messages that read as sentences. The text
-  view's switch says Text, the Audio Input node is now called Audio In,
-  and status messages are easier to see and fade after a few seconds.
-- Easier-to-read nodes: one text size for drop-downs and checkboxes,
-  larger names above knobs, and values with as many digits as matter
-  (440 Hz, 1.20 kHz, 12.5 ms, 1.50 s). Type values in either unit, such as
-  1.2k or 1.5 s.
-- Less clutter: the x on nodes and macros appears when you point at them
-  (or select the node), and Delete or Backspace deletes the selected nodes.
-  With no macros, the macro bar is a slim "Add macro" row; each macro shows
-  its value beside its knob. Dialogs fit what they say.
-- Undo and redo buttons in the toolbar, and an output meter with a clip
-  light and a CPU readout.
-- Search in the patch browser: type to find a patch in any list.
-- Zoomed far out, nodes show as blocks with their names, so a big patch
-  reads as a map.
-- Fixed: the Visualizer's resize corner didn't follow the mouse while the
-  canvas was zoomed.
-- Gallium has a logo: an input and an output joined by a cable. It's the
-  app and plugin icon, sits at the left of the toolbar (click it for
-  About), and heads the About tab.
-- The logo can show very faintly behind the canvas: Logo behind canvas
-  (Appearance), from Off (the default) to 10%.
+**New**
+
+- Packs: drop a `.galliumpack` file onto Gallium to add a whole set of patches,
+  which get their own list in the patch browser. Any folder of patches can be
+  saved as one, samples included.
+- Tempo-synced Oscillators, Delays and Randoms can run at any length, not only
+  the ones on the slider: type 5/16 or 7/8 into the box for rhythms that don't
+  fit the bar.
+
+**Improved**
+
+- Patches use about a fifth less CPU, some of them 40% less. Nodes no longer
+  redo work when nothing has moved, and notes that aren't sounding cost next
+  to nothing.
+
+**Fixed**
+
+- Clicks when a note is repeated while it still sounds, or when more notes
+  play than there are voices. For a voice box in a patch you've already made,
+  tick "A repeated note gets a new voice" in the box's menu.
+- A Sampler on Poly with Loop off repeated a short sample for as long as you
+  held the key.
+- Number boxes and comments kept their old colours after a skin change.
+- Dark Matter's chords played only the newest note's voices; now every note has
+  its own.
+
+## 0.1.1
+
+**New**
+
+- 20 new instrument patches, including a sampled grand piano, an organ with
+  a rotating speaker, and one that plays a whole song from a single held key.
+- Built-in effects (Drive, Chorus, Reverb, Tape Delay and more), added
+  from the canvas or the new Board view, where the effects before Audio Out
+  sit in a row like pedals. Subgraph nodes can be bypassed. Gallium FX
+  opens on the board.
+- Comment nodes: notes on the canvas, to explain what a part does or why.
+- Tutorials: eight small patches in their own section of the patch browser,
+  explained step by step with comments.
+- The Sampler can play samples built into Gallium, so patches using them
+  work on any computer.
+- Search in the patch and effect browsers.
+- Settings in tabs, with interface size (75 to 200%), what new patches
+  start with, automatic backups, folder choices, and an About tab.
+- Undo and redo buttons, an output meter with a clip light, and CPU use in
+  the toolbar.
+- A logo, used as the app and plugin icon.
+
+**Improved**
+
+- Trackpads: two fingers pan, pinch zooms; a mouse wheel still zooms.
+- Envelope times are easier to set in the 0 to 2 second range, and Shift
+  gives fine steps on any node slider.
+- The Sampler has a Volume socket and slider, and can start playing when the
+  patch opens (Play on load).
+- The Constant's slider fits its value (0 to 1 to start with), so small
+  numbers can be dragged.
+- The canvas opens patches framed, has zoom controls, and simplifies nodes
+  when zoomed far out (can be turned off in Settings).
+- Math nodes, and the Oscillator's Volume, show the number an input uses when
+  nothing is wired into it, and you can change it there.
+- The demo patches and built-in effects are easier to follow: no nodes that do
+  nothing, and cables no longer run behind nodes.
+- Clearer wording, easier-to-read nodes, and less clutter.
+
+**Fixed**
+
+- Macro percentages now follow the macro as it changes.
+- A sound multiplied by a Constant node could be cut off by the host as soon
+  as its input stopped.
+- A Delay could play up to one buffer late, depending on the host's buffer
+  size, when the patch had a feedback loop somewhere else.
+- The Visualizer's resize corner now follows the mouse.
+- Loading a patch while one with macros was playing could crash, or set the
+  new patch's macros to 0.
+- A Sampler playing per note now shows a moving playhead for each note.
+- A tempo-synced Oscillator or Delay could switch to a different note length
+  when a project was opened at another tempo.
+
+Known issues:
+
+- The canvas can lag when zoomed far out on big patches.
+- The Poly switches still show inside a voice box, where they do nothing.
+- A new voice box can land under nodes and hide its header.
+- Changing what's in a voice box or a per-note subgraph restarts notes that
+  are playing.
 
 ## 0.1.0
 

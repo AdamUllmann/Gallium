@@ -3,6 +3,7 @@
 #include "NodeComponent.h"
 #include "SegmentedModeToggle.h"
 #include "MacroLinkableSlider.h"
+#include "PortNumberBox.h"
 #include "WaveformEditor.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Graph/TempoSync.h"
@@ -86,6 +87,7 @@ private:
     // The waveform's picture, in the empty space beside the input sockets;
     // click it for the waveform editor.
     WavePreview wavePreview;
+    PortNumberBox volumeBox; // beside its Volume socket
     void openWaveEditor();
 
     // Whether its MIDI socket is wired (so the note sets the frequency),
@@ -119,6 +121,7 @@ private:
     // BPM mode -- rebuilt whenever BPM, or which sync families are
     // enabled, changes. Empty in Hz mode (unused there).
     std::vector<gallium::TempoSync::Step> currentSteps;
+    double typedLength = 0.0; // a length just typed into the box, until the slider has taken it in
 };
 
 } // namespace gallium::editor

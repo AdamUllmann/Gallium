@@ -23,7 +23,8 @@ namespace gallium::editor
     arm gesture (see MacroLinkableSlider), never through the port dot at
     all.
 */
-class ConstantNodeComponent : public NodeComponent
+class ConstantNodeComponent : public NodeComponent,
+                              private juce::Timer
 {
 public:
     ConstantNodeComponent (gallium::ConstantNode& constantNode, MacroLinkController& linkController);
@@ -34,6 +35,16 @@ protected:
     int getVisibleInputCount() const override { return 0; }
 
 private:
+    /**
+        Widens the slider's range to include `value`: 0 to 1, 10, 100...,
+        and the same below 0 once anything is negative. A Constant can be
+        any number, but one range wide enough for all of them would make a
+        volume of 0.7 impossible to drag (and very loud to try). Never
+        narrows while the node is on screen.
+    */
+    void makeRoomFor (double value);
+    void timerCallback() override; // keeps room for a macro's range
+
     gallium::ConstantNode& constant;
 
     MacroLinkableSlider valueSlider;

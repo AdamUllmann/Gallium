@@ -36,7 +36,9 @@ normal build in `build/` isn't changed), then:
    (`--newer-state-check`, under "Saving and reopening");
 7. checks the built-in effects and the effect chain (`--effects-check`,
    under "Effects");
-8. on Linux, checks the audio thread never allocates, frees or locks
+8. loads patches while another plays, and checks the macros
+   (`--switch-check`, under "Effects");
+9. on Linux, checks the audio thread never allocates, frees or locks
    (`--rt`).
 
 The first run takes a few minutes; after that, a run takes about a minute
@@ -162,6 +164,10 @@ CI runs it on one demo patch.
 
 ## Effects
 
+`gallium-render PATCH --switch-check` loads PATCH and every demo in turn for
+20 seconds while an audio thread keeps playing. Nothing may crash, and every
+macro must keep the value its patch saved.
+
 `gallium-render PATCH --effects-check` checks the built-in effects
 (`Resources/Effects`) and the effect chain before Audio Out, with PATCH as
 the source. Every effect must load, have Left and Right in and out, and go
@@ -183,6 +189,16 @@ reported tail -- and fails if the sound is still within 60 dB of its peak
 there (DC ignored). A patch that plays by itself (Circuit Drums) reports an
 unlimited tail, which passes. `gallium-render --tail-check` prints what
 each node adds to the estimate.
+
+## Packs
+
+`gallium-render PATCH --packs-check` (the CTest case `packs`) works through
+`Source/Graph/PackLibrary` in temporary folders: adding a pack, one that's
+already there, and one file holding several; listing them, with and without a
+`pack.json`; saving a pack back to a file; samples that travel with a pack;
+moving the packs folder; and damaged files, files that aren't packs, and zips
+that try to write outside their folder. It never touches the packs of whoever
+runs it.
 
 ## Real-time safety
 
@@ -230,9 +246,16 @@ strictest level (10) on all three platforms, three times in a random order
 tests. To run it yourself, download it from its releases page and:
 
 ```sh
-pluginval --strictness-level 10 --skip-gui-tests --repeat 3 --randomise \
+pluginval --strictness-level 10 --skip-gui-tests --randomise \
           --validate build/Gallium_artefacts/Release/VST3/Gallium.vst3
 ```
+
+Run it a few times rather than with `--repeat`. Every repeat reuses the same
+random numbers, so "Fuzz parameters" leaves Macro 1 at the same value each
+time. JUCE's VST3 wrapper drops a change to the value it last passed on, even
+if "Automation" has moved the parameter since, so now and then a repeat fails
+with "Macro 1 not restored on setStateInformation" though nothing is wrong
+with the plugin.
 
 ## Adding a case
 

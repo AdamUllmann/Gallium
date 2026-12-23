@@ -9,6 +9,7 @@ namespace gallium
 {
 
 class MidiInNode;
+class SamplerNode;
 
 /**
     A set of nodes that plays once per note.
@@ -31,7 +32,15 @@ class MidiInNode;
       - a value output: the newest voice's value.
 
     Voices: each held key gets a voice (the oldest is stolen past
-    numVoices). A released voice keeps sounding while any node in it is
+    numVoices). With `restrike` (see NodeGraph::VoiceBox) every note starts
+    clean: a key struck again while its note still sounds gets a new voice
+    and the old one dies away by itself, and a stolen voice first fades out
+    what it was playing, over stolenFadeSeconds. Without it (a patch from
+    before 0.1.2), and with only one voice, the voice moves on to the new
+    note from wherever it is: right for a one-voice synth's legato, a click
+    on anything percussive.
+
+    A released voice keeps sounding while any node in it is
     still sounding (Node::isStillSounding(): an Envelope releasing, or an
     Oscillator's own Volume envelope); otherwise it stops when the key is
     let go. A voice starting from silence resets its copies first
@@ -58,7 +67,7 @@ public:
 class VoiceGroup
 {
 public:
-    VoiceGroup (std::vector<std::shared_ptr<Node>> members, int numVoices,
+    VoiceGroup (std::vector<std::shared_ptr<Node>> members, int numVoices, bool restrike,
                 std::shared_ptr<std::atomic<int>> playingCounter = nullptr);
 
     struct Member
@@ -66,6 +75,8 @@ public:
         std::shared_ptr<Node> master;
         std::vector<std::shared_ptr<Node>> clones; // one per voice
         juce::String lastSettings;
+        SamplerNode* sampler = nullptr; // the master, if it's a Sampler (its playheads show the voices')
+        int silentSamples = 0;          // how much of the master's outputs is already silent, with no voice playing
     };
 
     /** The node whose MIDI output decides the notes, or nullptr (then one voice plays all the time). */
@@ -100,7 +111,16 @@ private:
         float velocity = 0.0f;
         juce::uint64 startedAt = 0;
         int releasedSamples = 0;   // how long since the key was let go
+        bool leftBehind = false;   // its key was struck again: another voice plays that now, this one dies away
+        int nextNote = -1;         // stolen: the note it plays once it has faded out
+        float nextVelocity = 0.0f;
+        int fadeStart = 0;         // samples into that fade, at the start of this piece
     };
+
+    static constexpr double stolenFadeSeconds = 0.0025;
+    static float fadeGain (int sample, int length) noexcept;
+    int fadeLength = 128;          // stolenFadeSeconds, in whole control intervals
+    int lastPieceLength = 0;
 
     void beginBlock (const BlockContext& ctx);
     static void copyPortState (const InputPort& from, InputPort& to) noexcept;
@@ -112,9 +132,11 @@ private:
     Node* midiSourceNode = nullptr;
     int midiSourceOutput = 0;
     MidiInNode* midiSourceIn = nullptr;
+    const bool restrikes;
     juce::uint64 lastBlock = ~(juce::uint64) 0;
     juce::uint64 noteCounter = 0;
     int newestVoice = 0;
+    int voicesPlaying = 0;   // audio thread's own copy of activeVoices
 };
 
 /** Stands in for one member of a VoiceGroup in the RenderSequence. */

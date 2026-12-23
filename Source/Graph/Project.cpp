@@ -1,6 +1,7 @@
 #include "Project.h"
 #include "GraphState.h"
 #include "CanvasGeometry.h"
+#include "TempoSync.h"
 #include "../Nodes/GraphIONodes.h"
 #include "../Nodes/SubgraphNode.h"
 
@@ -18,12 +19,51 @@ namespace gallium
 
 namespace
 {
-    // The version of the file format this Gallium writes, and the newest
-    // it can read. Raise it when a file uses anything an older Gallium would
-    // misread or silently drop, so that older versions refuse it instead
-    // (see docs/dev/COMPATIBILITY.md); files from every earlier version must
-    // keep loading.
-    constexpr int projectFormatVersion = 3; // 3: a Subgraph node's "bypass"
+    // The newest version of the file format this Gallium can read, and the
+    // newest it writes. Raise it when a file uses anything an older Gallium
+    // would misread or silently drop, so that older versions refuse it
+    // instead (see docs/dev/COMPATIBILITY.md); files from every earlier
+    // version must keep loading.
+    // 3: a Subgraph node's "bypass"
+    // 4: a Sampler's built-in "sample", Volume and "playonload"; Comment nodes
+    // 5: a "notelength" that isn't straight, triplet or dotted (5/16), which
+    //    older versions' editors change to the nearest that is; a Sampler's
+    //    "packsample"; "restrike" on a voice box or a Subgraph that plays
+    //    per note
+    constexpr int projectFormatVersion = 5;
+
+    /** Whether a node uses anything from version 5 (and nothing newer exists yet). */
+    bool needsVersion5 (const juce::var& node)
+    {
+        const auto p = node.getProperty ("properties", juce::var());
+        return p.hasProperty ("packsample")
+            || (bool) p.getProperty ("restrike", false)
+            || (p.hasProperty ("notelength") && TempoSync::isOwnLength ((double) p.getProperty ("notelength", 1.0)));
+    }
+
+    /** The version to write for a graph, and the ones it uses: the oldest
+        that can hold them, so an older Gallium still opens whatever it can. */
+    int versionFor (const juce::var& graph, const juce::DynamicObject* otherGraphs = nullptr)
+    {
+        const auto needsIt = [] (const juce::var& g)
+        {
+            const auto any = [&g] (const char* list, auto&& needs)
+            {
+                const auto* items = g.getProperty (list, juce::var()).getArray();
+                return items != nullptr && std::any_of (items->begin(), items->end(), needs);
+            };
+            return any ("nodes", needsVersion5)
+                || any ("voiceboxes", [] (const juce::var& box) { return (bool) box.getProperty ("restrike", false); });
+        };
+
+        if (needsIt (graph))
+            return projectFormatVersion;
+        if (otherGraphs != nullptr)
+            for (const auto& g : otherGraphs->getProperties())
+                if (needsIt (g.value))
+                    return projectFormatVersion;
+        return 4;
+    }
 
     // Stamped next to "version" on every save: which Gallium wrote the file,
     // for messages and for working out where a file came from. Never read
@@ -609,7 +649,7 @@ juce::var Project::makeGraphFileVar (const GraphDefinition& def) const
 {
     juce::DynamicObject::Ptr obj = new juce::DynamicObject();
     obj->setProperty ("format", "gallium-graph");
-    obj->setProperty ("version", projectFormatVersion);
+    obj->setProperty ("version", versionFor (def.content));
     obj->setProperty ("savedby", savedBy);
     obj->setProperty ("id", def.id);
     obj->setProperty ("name", def.name);
@@ -635,12 +675,14 @@ juce::var Project::toBundleVar()
     for (auto& [id, def] : library.getAll())
         graphs->setProperty (id, makeGraphFileVar (def));
 
+    const auto rootVar = withMeta (graphStateToVar (root), "main", rootName);
+
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
-    bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("version", versionFor (rootVar, graphs.get()));
     bundle->setProperty ("savedby", savedBy);
     bundle->setProperty ("name", rootName);
-    bundle->setProperty ("root", withMeta (graphStateToVar (root), "main", rootName));
+    bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
     return juce::var (bundle.get());
 }
@@ -670,12 +712,14 @@ juce::String Project::toUndoSnapshotText() const
         }
     }
 
+    const auto rootVar = withMeta (graphStateToVar (root), "main", rootName);
+
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
-    bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("version", versionFor (rootVar, graphs.get()));
     bundle->setProperty ("savedby", savedBy);
     bundle->setProperty ("name", rootName);
-    bundle->setProperty ("root", withMeta (graphStateToVar (root), "main", rootName));
+    bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
     return juce::JSON::toString (juce::var (bundle.get()), true);
 }
@@ -741,7 +785,7 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
 
     juce::DynamicObject::Ptr manifest = new juce::DynamicObject();
     manifest->setProperty ("format", "gallium-project");
-    manifest->setProperty ("version", projectFormatVersion);
+    manifest->setProperty ("version", bundle.getProperty ("version", projectFormatVersion));
     manifest->setProperty ("savedby", savedBy);
     manifest->setProperty ("name", rootName);
     manifest->setProperty ("root", bundle.getProperty ("root", juce::var()));
@@ -779,13 +823,14 @@ bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::
             graphs->setProperty (id, makeGraphFileVar (*def));
 
     const auto name = getDisplayName (path);
+    const auto rootVar = withMeta (graphStateToVar (*graph), "main", name);
 
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
-    bundle->setProperty ("version", projectFormatVersion);
+    bundle->setProperty ("version", versionFor (rootVar, graphs.get()));
     bundle->setProperty ("savedby", savedBy);
     bundle->setProperty ("name", name);
-    bundle->setProperty ("root", withMeta (graphStateToVar (*graph), "main", name));
+    bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
 
     if (! file.replaceWithText (juce::JSON::toString (juce::var (bundle.get()))))

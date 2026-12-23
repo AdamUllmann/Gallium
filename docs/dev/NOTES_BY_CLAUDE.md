@@ -21,11 +21,9 @@ work remains around the edges — see [Roadmap](#roadmap).
 
 - A commit that resolves a GitHub issue ends with `Closes #N` (one line
   per issue), so GitHub closes the issue when the commit is pushed.
-- Until 0.1.1 is released, everything goes straight onto `main`.
-- From the start of 0.1.2: each feature or fix gets its own branch,
-  merged into a staging branch for the release, `rc-staging-0.1.2`, which
-  is merged into `main` when the release is ready. The same for every
-  release after it.
+- Each feature or fix gets its own branch, merged into a staging branch for
+  the release, such as `rc-staging-0.1.2`, which is merged into `main` when
+  the release is ready. CI runs on staging branches as it does on `main`.
 
 ## Building
 
@@ -418,6 +416,28 @@ that, and as a bonus gives every port a stable address for the lifetime of
 its node, so a subclass can safely hold a `InputPort&`/`OutputPort&`
 reference (see `OscillatorNode::frequencyInput`) without worrying that a
 later `addOutput()` call in the same constructor invalidates it.
+
+### Doing less
+
+A patch is a lot of nodes that mostly hold still, run 32 samples at a time, so
+what a node costs when nothing is happening matters more than what it costs
+when something is. What keeps that down:
+
+- `InputPort::steady()`: a constant, a macro or a MIDI value fills its buffer
+  once and leaves it, until the value or the length changes.
+- `FilterNode` works out `tan()` again only when Cutoff has moved, `RangeNode`
+  its log curve only when an input has, and `MathNode` treats the exponents
+  2, 0.5 and -0.5 without `std::pow`. Math's add, subtract and multiply are
+  whole-buffer operations, with one pass over the bits to find anything that
+  isn't finite.
+- A voice group with no voice playing writes silence once and then does
+  nothing (`Member::silentSamples`). With voices playing, the first is copied
+  and the rest added, rather than all added to a cleared buffer.
+- Cable levels are measured only while a canvas is open
+  (`OutputPort::watchers`).
+
+None of it changes the sound: `run.py` finds no difference in any case, and
+`--cpu` is how to check that a change here is worth having.
 
 ## The node canvas
 
@@ -1023,6 +1043,16 @@ empty step list would leave the slider with nothing to show:
   counterpart (a dot adds half the value again — longer, so lower
   frequency for Oscillator).
 
+**A length that isn't any of these** (5/16, 7/8) can be typed into the box, or
+set with `notelength`. The DSP has always taken any length; it's the slider
+that only knows its steps, so it sits on the nearest one while the text says
+what the length really is (`TempoSync::isOwnLength()`, `lengthToText()`,
+`lengthFromText()`), and moving the slider goes back to a step. Up to 0.1.1 the
+editor changed such a length to the nearest step as soon as it showed the node,
+so files using one are written as format version 5 and those versions ask for an
+update instead (`versionFor()` in `Project.cpp`; everything else is still
+written as version 4, which 0.1.1 opens).
+
 With all three on, that's up to 30 distinct steps, sorted by actual length
 rather than grouped by family (a fast triplet can land between two
 straight lengths). `Graph/TempoSync.h`'s `Step` stores each one as a
@@ -1252,7 +1282,8 @@ narrower one well: "I want to hear a chord out of my oscillator."
   audibly unfinished or, if immediately reassigned, cut it off outright,
   both being exactly the discontinuity this mechanism exists to remove.
 - Holding more than 8 notes at once steals whichever voice was assigned
-  longest ago — verified directly (a dedicated allocation/stealing test,
+  longest ago. The note that loses its voice fades out over 4 ms on a copy of
+  it (`stolen`) rather than stopping dead, which clicked. Verified directly (a dedicated allocation/stealing test,
   not just reasoned about) against a full scripted sequence: a chord held
   and partly released, a released note re-pressed into a *different* free
   voice after its old one has genuinely finished releasing, and a 9-note
@@ -1270,6 +1301,27 @@ narrower one well: "I want to hear a chord out of my oscillator."
 `"Oscillator"` node's own `"properties"` — a plain on/off setting, not an
 `InputPort`, for the same reason `Filter`'s `Slope` isn't one either (see
 [Status](#status)): there's no meaningful value "between" off and on.
+
+## Repeated notes, and more notes than voices
+
+Two things used to click on anything percussive, a piano above all:
+
+- **Losing a voice.** With more notes than voices, the oldest gives up its
+  voice, and what it was playing now fades out instead of being cut. An
+  Oscillator and a Sampler fade a copy while the new note starts at once. A
+  voice box's voice is a whole patch, too much to copy, so it fades for 2.5 ms
+  and then starts the new note.
+- **Striking a key again** while its last note still sounds. In a voice box the
+  new strike gets its own voice and the old one dies away through its own
+  release (`Voice::leftBehind`). Starting the same voice again, the old way,
+  jumps the velocity, the sample position and the envelopes of a voice at full
+  level.
+
+The voice box side of both is `"restrike"`, on a voice box or a per-note
+Subgraph: on for new ones, and off for a saved patch that doesn't have it,
+which plays exactly as it did (a kick that restarts its own voice every beat is
+part of how that song sounds). A box with one voice never does either: moving on
+from wherever the voice is, is what makes it a one-voice synth.
 
 ## Visualizer
 
@@ -1796,6 +1848,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
 | `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. |
+| `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
 | `"GraphInput"` | `name`: the socket's name on the Subgraph node using this graph. `default`: what it outputs when nothing feeds it (and a new Subgraph node's starting socket value). `order`: socket order (lower first). See [Subgraphs](#subgraphs). |
 | `"GraphOutput"` | `name`, `order`: as for `GraphInput`. Its one input is `In`. |
 | `"Subgraph"` | `graph`: the id of the graph it uses (from the project's `graphs`). Every other property sets a socket by name — Graph Input sockets and macro knobs alike. Needs a project file (see [Subgraphs](#subgraphs)); a plain graph pasted without one fails with a clear error. |
@@ -2099,6 +2152,37 @@ for the first time anywhere in this codebase on a feature where getting
 an unfamiliar system-dialog API wrong would block the whole thing --
 see `ConfirmationOverlay.h`'s own comment on why that reasoning already
 applied to the confirm/cancel case it was originally built for.
+
+## Packs
+
+A pack is a folder of patches in the packs folder, and a `.galliumpack` is
+that folder zipped (`Graph/PackLibrary.h`, which describes `pack.json` too).
+Nothing else about a pack is special, on purpose: adding, editing and sharing
+one needs no tool but Gallium, or a file manager. There is no copy
+protection. The patches are readable JSON like every other, and a pack that
+can be opened on any computer in ten years is worth more to its buyer than
+one that phones home.
+
+- **Adding one** goes through `packs::Unpacked`: everything is unpacked into
+  a temporary folder on the same drive first and looked at there, so a
+  damaged or half-copied file changes nothing, and installing is a rename.
+  Only patches, samples, pictures and text come out of a zip, never anything
+  whose path leads outside the pack, and never more than a fixed number of
+  files and bytes. The file is somebody else's, so treat it that way when
+  changing this.
+- **Replacing one** sends the old folder to the Recycle Bin rather than
+  deleting it, since its owner may have edited the patches in it.
+- **Samples** are saved by their place in the packs folder (`packsample`, see
+  `SamplerNode`), not by path. It's a separate key from `file` and `sample`,
+  so an older Gallium says the patch is newer than it is instead of loading
+  it silent: that key makes the patch file format 5 (COMPATIBILITY.md).
+- **In the editor**, `GraphEditorPanel` takes the drop (a pack anywhere on
+  the window; a sound still goes to the Sampler under the mouse) and asks
+  about replacing, and `PatchBrowser` lists each pack as a tab of its own.
+  Loading a patch from a pack leaves the patch without a file to save back
+  to, so Save can't change the pack.
+- `gallium-render --packs-check` (`tools/render/PackCheck.cpp`) covers all of
+  this but the editor, in temporary folders.
 
 ## Adding a new node type
 

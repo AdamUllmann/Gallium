@@ -45,6 +45,7 @@ enum class NodeType
     midiIn,
     graphInput,
     graphOutput,
+    comment,
     subgraph // never created by createNode() -- a Subgraph node needs a graph definition; see Graph/Project.h
 };
 

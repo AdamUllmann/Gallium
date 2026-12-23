@@ -1,4 +1,5 @@
 #include "SamplerNode.h"
+#include "../Graph/SampleLibrary.h"
 
 #include <cmath>
 
@@ -19,12 +20,14 @@ SamplerNode::SamplerNode (juce::String nodeId)
       speedInput (addInput ("Speed")),
       startInput (addInput ("Start")),
       endInput (addInput ("End")),
+      volumeInput (addInput ("Volume")),
       audioOutputLeft (addOutput ("Left", SignalKind::audio)),
       audioOutputRight (addOutput ("Right", SignalKind::audio))
 {
     speedInput.constantValue = 1.0f; // 1.0 == the file's own natural speed
     startInput.constantValue = 0.0f; // the whole file, unmodified, until cropped
     endInput.constantValue = 1.0f;
+    volumeInput.constantValue = 1.0f; // as recorded
 
     for (auto& p : playheads)
         p.store (-1.0f); // nothing playing yet
@@ -40,12 +43,29 @@ void SamplerNode::shareSampleFrom (const SamplerNode& other)
 {
     auto shared = other.getCurrentSample();
     sampleFile = other.sampleFile;
+    builtInName = other.builtInName;
     currentSample.publish (std::move (shared));
+}
+
+void SamplerNode::loadBuiltIn (const juce::String& name)
+{
+    auto loaded = samples::load (name);
+    if (loaded == nullptr)
+    {
+        lastLoadSucceeded = false;
+        return; // like a file that won't load: whatever was there stays
+    }
+
+    builtInName = name;
+    sampleFile = juce::File();
+    currentSample.publish (std::move (loaded));
+    lastLoadSucceeded = true;
 }
 
 void SamplerNode::loadFile (const juce::File& file)
 {
     sampleFile = file;
+    builtInName = {};
 
     std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
     if (reader == nullptr)
@@ -95,8 +115,11 @@ void SamplerNode::reset()
     midiVoice = Voice();
     for (auto& v : polyVoices)
         v = Voice();
+    for (auto& v : stolenVoices)
+        v = Voice();
     previousMidiNote = -1;
     lastCropStartFrame = -1;
+    firstBlockPlayed = false; // "Play on load" starts again
 }
 
 float SamplerNode::noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) noexcept
@@ -199,6 +222,20 @@ void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double
         voice.active = false; // fully faded out and not wanted -- genuinely idle now
 }
 
+void SamplerNode::fadeOutStolen (const Voice& voice) noexcept
+{
+    if (! voice.active || voice.gateEnvelope <= 0.0)
+        return;
+
+    auto* slot = &stolenVoices[0]; // a free one, or the one nearest its end
+    for (auto& v : stolenVoices)
+        if (! v.active || (slot->active && v.gateEnvelope < slot->gateEnvelope))
+            slot = &v;
+    *slot = voice;
+    slot->held = false; // so it fades
+    slot->pendingSeek = -1.0;
+}
+
 void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept
 {
     const auto& heldNotes = midi != nullptr ? midi->getHeldNotes() : noHeldNotes();
@@ -238,6 +275,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
             // pressed again plays it again from the start, on the same voice.
             if (! existing->keyWasDown || (midi != nullptr && midi->wasPressed (note)))
             {
+                fadeOutStolen (*existing);
                 existing->held = true;
                 existing->active = true;
                 existing->readPosition = 0.0;
@@ -246,6 +284,12 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
             }
             continue;
         }
+
+        // A key gets a voice only as it goes down, as in OscillatorNode: one
+        // whose sample has ended, or whose voice went to a newer key, stays
+        // silent until it's pressed again.
+        if (midi == nullptr || ! midi->wasPressed (note))
+            continue;
 
         Voice* target = nullptr;
         for (auto& v : polyVoices)
@@ -268,6 +312,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
                     target = &v;
         }
 
+        fadeOutStolen (*target);
         target->noteNumber = note;
         target->held = true;
         target->keyDown = true;
@@ -299,6 +344,7 @@ void SamplerNode::process (const BlockContext& ctx)
     }
 
     const float* speedValues = speedInput.resolve (ctx);
+    const float* volumeValues = volumeInput.resolve (ctx);
     const double gateIncrement = 1.0 / (gateRampSeconds * ctx.sampleRate);
 
     // Start/End, like MIDI pitch below, resolved once a block rather
@@ -366,7 +412,11 @@ void SamplerNode::process (const BlockContext& ctx)
     const bool retrigger = retriggerOnMidi.load();
 
     // -- Manual voice: always processed, MIDI-oblivious ("as is") --
-    if (doManualPlay)
+    // "Play on load" starts it in the first block with a sample loaded, and
+    // only then: ticking it later doesn't start a sample that's already open.
+    const bool startNow = ! firstBlockPlayed && playOnLoad.load (std::memory_order_relaxed);
+    firstBlockPlayed = true;
+    if (doManualPlay || startNow)
     {
         manualVoice.active = true;
         manualVoice.held = true;
@@ -405,6 +455,8 @@ void SamplerNode::process (const BlockContext& ctx)
 
         if (noteChanged)
         {
+            if (retrigger)
+                fadeOutStolen (midiVoice);
             midiVoice.noteNumber = currentNote;
             if (retrigger || ! midiVoice.active)
                 midiVoice.readPosition = 0.0;
@@ -453,6 +505,16 @@ void SamplerNode::process (const BlockContext& ctx)
     float* outL = audioOutputLeft.buffer.getWritePointer (0);
     float* outR = audioOutputRight.buffer.getWritePointer (0);
 
+    bool anyStolen = false;
+    std::array<float, (size_t) maxPolyVoices> stolenSpeedRatio {};
+    for (size_t v = 0; v < stolenVoices.size(); ++v)
+        if (stolenVoices[v].active)
+        {
+            anyStolen = true;
+            stolenSpeedRatio[v] = noteNumberToSpeedRatio (stolenVoices[v].noteNumber, midiPitchBend);
+        }
+    const double stolenIncrement = 1.0 / (stolenFadeSeconds * ctx.sampleRate);
+
     for (int i = 0; i < ctx.numSamples; ++i)
     {
         float l = 0.0f, r = 0.0f;
@@ -473,8 +535,14 @@ void SamplerNode::process (const BlockContext& ctx)
                                juce::jlimit (minSpeed, maxSpeed, baseSpeed * polyVoiceSpeedRatio[(size_t) v]),
                                loopNow, gateIncrement, cropStartFrame, cropLengthFrames, holding, l, r);
 
-        outL[i] = l;
-        outR[i] = r;
+        if (anyStolen)
+            for (size_t v = 0; v < stolenVoices.size(); ++v)
+                advanceVoice (stolenVoices[v], *sample, ctx.sampleRate,
+                               juce::jlimit (minSpeed, maxSpeed, baseSpeed * stolenSpeedRatio[v]),
+                               loopNow, stolenIncrement, cropStartFrame, cropLengthFrames, false, l, r);
+
+        outL[i] = l * volumeValues[i];
+        outR[i] = r * volumeValues[i];
     }
 
     // Publish where each voice is for the waveform's playheads (-1: not playing).

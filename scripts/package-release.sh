@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Packs built plugins into one release download for this system, with its
-# install steps (docs/manual/install/<system>.txt), Gallium's LICENSE, and the
-# licences of the fonts and of the third-party code in the build.
+# install steps (docs/manual/install/<system>.txt), Gallium's LICENSE, the
+# licences of the fonts and of the third-party code in the build, and the
+# credits for the built-in samples.
 # Used by .github/workflows/release.yml; see docs/dev/RELEASING.md.
 #
 #   scripts/package-release.sh VERSION INSTRUMENT_BUILD FX_BUILD OUT_DIR
@@ -13,7 +14,7 @@
 set -euo pipefail
 
 if [ $# -ne 4 ]; then
-    sed -n '2,12p' "$0"
+    sed -n '2,13p' "$0"
     exit 2
 fi
 
@@ -48,6 +49,9 @@ esac
 sed "s#/blob/main/#/blob/v$version/#g" "$root/docs/manual/install/$os.txt" > "$stage/INSTALL.txt"
 cp "$root/LICENSE" "$stage/LICENSE.txt"
 cp "$root"/Resources/Fonts/*-LICENSE.txt "$stage/Licenses/"
+# Who recorded the built-in samples, and their licences: the piano's (CC BY)
+# asks for its credit to go with every copy.
+cp "$root/Resources/Samples/CREDITS.md" "$stage/Licenses/Samples-CREDITS.txt"
 
 # The licences of the code JUCE builds into Gallium, taken from the JUCE it
 # was built with (its list: LICENSE.md in JUCE). Each requires its notice to

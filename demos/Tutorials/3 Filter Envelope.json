@@ -1,0 +1,148 @@
+{
+  "format": "gallium-project",
+  "version": 4,
+  "name": "3 Filter Envelope",
+  "root": {
+    "id": "main",
+    "name": "3 Filter Envelope",
+    "nodes": [
+      {
+        "id": "intro",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24889.0,
+        "properties": {
+          "text": "Tutorial 1 again, now through a low-pass filter that opens on every note: the classic pluck.\nIn Gallium you can turn any socket with its knob, or plug a cable into it and let another node turn it. Here the Envelope turns two: the Oscillator's Volume and, through a Range, the Filter's Cutoff."
+        },
+        "editorwidth": 1390,
+        "editorheight": 85
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25290.0,
+        "y": 25080.0,
+        "properties": {
+          "attack": 2,
+          "decay": 450,
+          "sustain": 0.0,
+          "release": 300
+        }
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25640.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true
+        }
+      },
+      {
+        "id": "range",
+        "type": "Range",
+        "x": 25640.0,
+        "y": 25380.0,
+        "properties": {
+          "min": 20.0,
+          "mid": 200.0,
+          "max": 6000.0,
+          "log": true
+        }
+      },
+      {
+        "id": "lp",
+        "type": "Filter",
+        "x": 25950.0,
+        "y": 25000.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 2.0
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26200.0,
+        "y": 25000.0
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25290.0,
+        "y": 25572.0,
+        "properties": {
+          "text": "Envelope: one output can feed as many sockets as you like. For a filter that moves differently from the volume, give it an Envelope of its own."
+        },
+        "editorwidth": 300,
+        "editorheight": 117
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25640.0,
+        "y": 25664.0,
+        "properties": {
+          "text": "Range: turns the Envelope's 0 to 1 into a frequency. 0 lands on Mid (200 Hz) and 1 on Max (6000 Hz)."
+        },
+        "editorwidth": 300,
+        "editorheight": 101
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 25950.0,
+        "y": 25288.0,
+        "properties": {
+          "text": "Filter: turn Resonance up for more squelch, or raise the Range's Max for a brighter pluck."
+        },
+        "editorwidth": 260,
+        "editorheight": 101
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "osc.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "env.Out",
+        "to": "osc.Volume"
+      },
+      {
+        "from": "env.Out",
+        "to": "range.Input"
+      },
+      {
+        "from": "range.Out",
+        "to": "lp.Cutoff"
+      },
+      {
+        "from": "osc.Out",
+        "to": "lp.Audio In"
+      },
+      {
+        "from": "lp.Out",
+        "to": "out.Left"
+      },
+      {
+        "from": "lp.Out",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

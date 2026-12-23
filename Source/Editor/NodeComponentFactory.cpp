@@ -5,6 +5,7 @@
 #include "FeedbackNodeComponent.h"
 #include "MathNodeComponent.h"
 #include "ConstantNodeComponent.h"
+#include "CommentNodeComponent.h"
 #include "FilterNodeComponent.h"
 #include "RangeNodeComponent.h"
 #include "VisualizerNodeComponent.h"
@@ -54,6 +55,9 @@ std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLi
 
     if (auto* math = dynamic_cast<gallium::MathNode*> (&node))
         return std::make_unique<MathNodeComponent> (*math);
+
+    if (auto* note = dynamic_cast<gallium::CommentNode*> (&node))
+        return std::make_unique<CommentNodeComponent> (*note);
 
     if (auto* constant = dynamic_cast<gallium::ConstantNode*> (&node))
         return std::make_unique<ConstantNodeComponent> (*constant, linkController);

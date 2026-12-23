@@ -18,6 +18,8 @@ DelayNodeComponent::DelayNodeComponent (gallium::DelayNode& delayNode, MacroLink
         timeSlider.forceDetach();
         delay.setTimeMode (static_cast<gallium::DelayNode::TimeMode> (newIndex));
         applyTimeModeToSlider();
+        if (delay.getTimeMode() == gallium::DelayNode::TimeMode::bpm)
+            delay.chooseNoteLength (delay.getAnchoredLength()); // the user's choice from here on, so it's saved
         updateSize();
     };
     addAndMakeVisible (timeModeToggle);
@@ -100,6 +102,10 @@ void DelayNodeComponent::timerCallback()
     if (timeSlider.isMouseButtonDown())
         return; // don't fight an active drag gesture
 
+    // Its own length: that's what the slider already shows.
+    if (delay.timeInput.mode.load (std::memory_order_relaxed) == gallium::InputSourceMode::constant && ! delay.getFollowLiveTempo())
+        return;
+
     const double targetLength = gallium::TempoSync::lengthInQuarterNotesFromDurationSeconds (
         delay.getLastKnownBpm(), (double) delay.getLastEffectiveDelayMs() * 0.001);
     const int nearest = gallium::TempoSync::findNearestStepIndex (currentSteps, targetLength);
@@ -126,7 +132,7 @@ void DelayNodeComponent::rebuildSteps (bool deriveAnchorFromConstantValue)
     // actually driving the sound by then; the constant ms value isn't
     // kept in sync with it -- see DelayNode.h) -- not a raw index clamp,
     // so the display and the DSP's own anchor always agree.
-    const double targetLength = deriveAnchorFromConstantValue
+    const double targetLength = deriveAnchorFromConstantValue && ! delay.isNoteLengthChosen()
         ? gallium::TempoSync::lengthInQuarterNotesFromDurationSeconds (
               delay.getLastKnownBpm(), (double) delay.timeInput.constantValue.load() * 0.001)
         : delay.getAnchoredLength();
@@ -135,7 +141,9 @@ void DelayNodeComponent::rebuildSteps (bool deriveAnchorFromConstantValue)
     const int chosen = nearest >= 0 ? nearest : 0;
 
     timeSlider.setValue ((double) chosen, juce::dontSendNotification);
-    delay.setAnchoredLength (currentSteps[(size_t) chosen].lengthInQuarterNotes);
+    if (! (delay.isNoteLengthChosen() && gallium::TempoSync::isOwnLength (targetLength))) // a length of its own stays as it is
+        delay.setAnchoredLength (currentSteps[(size_t) chosen].lengthInQuarterNotes);
+    timeSlider.updateText();
 }
 
 void DelayNodeComponent::applyTimeModeToSlider()
@@ -149,6 +157,8 @@ void DelayNodeComponent::applyTimeModeToSlider()
     // bottom of the constructor) can't destroy anything.
     timeSlider.setMacroLinkingAllowed (mode != gallium::DelayNode::TimeMode::bpm);
 
+    timeSlider.setTooltip (mode == gallium::DelayNode::TimeMode::bpm ? "How long the delay is. You can also type any length into the box, like 5/16 or 7/8."
+                                                                     : juce::String());
     if (mode != gallium::DelayNode::TimeMode::bpm)
         stopTimer();
 
@@ -187,14 +197,24 @@ void DelayNodeComponent::applyTimeModeToSlider()
     timeSlider.textFromValueFunction = [this] (double v) -> juce::String
     {
         const int idx = (int) v;
+        if (const double own = delay.getAnchoredLength(); gallium::TempoSync::isOwnLength (own)
+                                                         && idx == gallium::TempoSync::findNearestStepIndex (currentSteps, own))
+            return gallium::TempoSync::lengthToText (own); // typed in: "5/16"
         return (idx >= 0 && idx < (int) currentSteps.size()) ? currentSteps[(size_t) idx].label : juce::String();
     };
     timeSlider.valueFromTextFunction = [this] (const juce::String& text) -> double
     {
-        for (int i = 0; i < (int) currentSteps.size(); ++i)
-            if (currentSteps[(size_t) i].label.equalsIgnoreCase (text.trim()))
-                return (double) i;
-        return timeSlider.getValue(); // unrecognised typed text -- leave unchanged
+        // Any length at all: one that isn't a step ("5/16") is kept as it is,
+        // with the slider on the step nearest it.
+        const double typed = gallium::TempoSync::lengthFromText (text);
+        if (typed <= 0.0)
+            return timeSlider.getValue(); // not a length: leave it unchanged
+        if (gallium::TempoSync::isOwnLength (typed))
+        {
+            typedLength = typed;
+            delay.chooseNoteLength (typed);
+        }
+        return (double) juce::jmax (0, gallium::TempoSync::findNearestStepIndex (currentSteps, typed));
     };
 
     rebuildSteps (true); // fresh anchor derived from whatever ms value is currently in the input
@@ -216,8 +236,11 @@ void DelayNodeComponent::applySliderValueToNode()
     if (idx < 0 || idx >= (int) currentSteps.size())
         return;
 
-    const double length = currentSteps[(size_t) idx].lengthInQuarterNotes;
-    delay.setAnchoredLength (length); // the authoritative state driving BPM mode's direct (Live tempo off) computation
+    // The step the slider is on -- unless that's only where a length just typed in put it.
+    const bool justTyped = typedLength > 0.0 && idx == gallium::TempoSync::findNearestStepIndex (currentSteps, typedLength);
+    const double length = justTyped ? typedLength : currentSteps[(size_t) idx].lengthInQuarterNotes;
+    typedLength = 0.0;
+    delay.chooseNoteLength (length); // the authoritative state driving BPM mode's direct (Live tempo off) computation
 
     // Also keep the plain constant ms value in a sensible state -- used
     // as a starting point if the user switches to ms/Samples mode, and as

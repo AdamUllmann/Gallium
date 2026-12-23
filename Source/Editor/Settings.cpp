@@ -1,5 +1,6 @@
 #include "Settings.h"
 #include "Backups.h"
+#include "../Graph/PackLibrary.h"
 #include "../Graph/PatchLibrary.h"
 
 namespace gallium::settings
@@ -45,6 +46,8 @@ juce::File defaultFolder (Folder which)
 {
     if (which == Folder::patches)
         return patches::defaultUserFolder();
+    if (which == Folder::packs)
+        return packs::defaultFolder();
 
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                .getChildFile ("Gallium").getChildFile (which == Folder::skins ? "Skins" : "Autosave");
@@ -54,6 +57,7 @@ juce::String& chosenFolder (Settings& s, Folder which)
 {
     switch (which)
     {
+        case Folder::packs:   return s.packsFolder;
         case Folder::skins:   return s.skinsFolder;
         case Folder::backups: return s.backupsFolder;
         case Folder::patches: break;
@@ -65,6 +69,7 @@ const juce::String& chosenFolder (const Settings& s, Folder which)
 {
     switch (which)
     {
+        case Folder::packs:   return s.packsFolder;
         case Folder::skins:   return s.skinsFolder;
         case Folder::backups: return s.backupsFolder;
         case Folder::patches: break;
@@ -133,6 +138,7 @@ void SettingsManager::load()
     current.zoomSmoothness = juce::jlimit (0.0, 1.0, f.getDoubleValue ("zoomSmoothness", d.zoomSmoothness));
     current.zoomCurve      = readChoice (f, "zoomCurve", zoomCurveKeys, d.zoomCurve);
     current.invertZoom     = f.getBoolValue ("invertZoom", d.invertZoom);
+    current.simplifyZoomedOut = f.getBoolValue ("simplifyZoomedOut", d.simplifyZoomedOut);
     current.snapToGrid     = f.getBoolValue ("snapToGrid", d.snapToGrid);
     current.startWith      = readChoice (f, "newPatch", startWithKeys, d.startWith);
     current.startPatchFile = f.getValue ("newPatchFile", d.startPatchFile);
@@ -143,6 +149,7 @@ void SettingsManager::load()
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
     current.showExplorer   = f.getBoolValue ("showExplorer", d.showExplorer);
     current.patchesFolder  = f.getValue ("patchesFolder", d.patchesFolder);
+    current.packsFolder    = f.getValue ("packsFolder", d.packsFolder);
     current.skinsFolder    = f.getValue ("skinsFolder", d.skinsFolder);
     current.backupsFolder  = f.getValue ("backupsFolder", d.backupsFolder);
     applyFolders();
@@ -150,9 +157,10 @@ void SettingsManager::load()
 
 void SettingsManager::applyFolders()
 {
-    // The patch library is below the editor and doesn't read settings: tell it.
-    patches::setUserFolder (juce::File::isAbsolutePath (current.patchesFolder) ? juce::File (current.patchesFolder)
-                                                                               : juce::File());
+    // The patch and pack libraries are below the editor and don't read settings: tell them.
+    const auto fileOrDefault = [] (const juce::String& path) { return juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File(); };
+    patches::setUserFolder (fileOrDefault (current.patchesFolder));
+    packs::setFolder (fileOrDefault (current.packsFolder));
 }
 
 void SettingsManager::save()
@@ -167,6 +175,7 @@ void SettingsManager::save()
     f.setValue ("zoomSmoothness", current.zoomSmoothness);
     f.setValue ("zoomCurve", zoomCurveKeys[(int) current.zoomCurve]);
     f.setValue ("invertZoom", current.invertZoom);
+    f.setValue ("simplifyZoomedOut", current.simplifyZoomedOut);
     f.setValue ("snapToGrid", current.snapToGrid);
     f.setValue ("newPatch", startWithKeys[(int) current.startWith]);
     f.setValue ("newPatchFile", current.startPatchFile);
@@ -177,6 +186,7 @@ void SettingsManager::save()
     f.setValue ("confirmDeletes", current.confirmDeletes);
     f.setValue ("showExplorer", current.showExplorer);
     f.setValue ("patchesFolder", current.patchesFolder);
+    f.setValue ("packsFolder", current.packsFolder);
     f.setValue ("skinsFolder", current.skinsFolder);
     f.setValue ("backupsFolder", current.backupsFolder);
     // Written to disk a moment later by PropertiesFile itself (and on

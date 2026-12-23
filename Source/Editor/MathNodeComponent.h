@@ -1,12 +1,13 @@
 #pragma once
 
 #include "NodeComponent.h"
+#include "PortNumberBox.h"
 #include "../Nodes/MathNode.h"
 
 namespace gallium::editor
 {
 
-/** Inline operation selector, live on the Math node itself. */
+/** The operation, and the number each input uses while nothing is wired into it. */
 class MathNodeComponent : public NodeComponent
 {
 public:
@@ -20,6 +21,7 @@ private:
     gallium::MathNode& math;
 
     juce::ComboBox opBox;
+    PortNumberBox numberA, numberB;
 };
 
 } // namespace gallium::editor

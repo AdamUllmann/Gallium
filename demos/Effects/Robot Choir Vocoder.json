@@ -1,1191 +1,1191 @@
 {
- "format": "gallium-project",
- "version": 2,
- "name": "Robot Choir Vocoder",
- "root": {
-  "id": "main",
+  "format": "gallium-project",
+  "version": 2,
   "name": "Robot Choir Vocoder",
-  "nodes": [
-   {
-    "id": "midi",
-    "type": "MidiIn",
-    "x": 25030.0,
-    "y": 25350.0
-   },
-   {
-    "id": "osc0",
-    "type": "Oscillator",
-    "x": 25310.0,
-    "y": 25030.0,
-    "properties": {
-     "waveform": "saw",
-     "poly": true,
-     "detune": -14
-    }
-   },
-   {
-    "id": "osc1",
-    "type": "Oscillator",
-    "x": 25550.0,
-    "y": 25030.0,
-    "properties": {
-     "waveform": "saw",
-     "poly": true,
-     "detune": 0
-    }
-   },
-   {
-    "id": "osc2",
-    "type": "Oscillator",
-    "x": 25310.0,
-    "y": 25430.0,
-    "properties": {
-     "waveform": "saw",
-     "poly": true,
-     "detune": 14
-    }
-   },
-   {
-    "id": "osc3",
-    "type": "Oscillator",
-    "x": 25550.0,
-    "y": 25430.0,
-    "properties": {
-     "waveform": "square",
-     "poly": true,
-     "detune": -1200
-    }
-   },
-   {
-    "id": "c01",
-    "type": "Math",
-    "x": 25790.0,
-    "y": 25090.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "c23",
-    "type": "Math",
-    "x": 25790.0,
-    "y": 25490.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "carrier",
-    "type": "Math",
-    "x": 26030.0,
-    "y": 25290.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "noise",
-    "type": "Random",
-    "x": 25310.0,
-    "y": 25870.0
-   },
-   {
-    "id": "hiss",
-    "type": "Filter",
-    "x": 25550.0,
-    "y": 25870.0,
-    "properties": {
-     "filtertype": "highpass",
-     "slope": 12,
-     "cutoff": 4000
-    }
-   },
-   {
-    "id": "air",
-    "type": "Math",
-    "x": 26030.0,
-    "y": 25870.0,
-    "properties": {
-     "operation": "multiply",
-     "b": 0.06
-    }
-   },
-   {
-    "id": "carrier2",
-    "type": "Math",
-    "x": 26270.0,
-    "y": 25490.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "in",
-    "type": "AudioInput",
-    "x": 25030.0,
-    "y": 26250.0
-   },
-   {
-    "id": "voice",
-    "type": "Math",
-    "x": 25310.0,
-    "y": 26250.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "band0",
-    "type": "Subgraph",
-    "x": 26530.0,
-    "y": 25030.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 160
-    }
-   },
-   {
-    "id": "band1",
-    "type": "Subgraph",
-    "x": 26790.0,
-    "y": 25030.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 230
-    }
-   },
-   {
-    "id": "band2",
-    "type": "Subgraph",
-    "x": 26530.0,
-    "y": 25330.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 330
-    }
-   },
-   {
-    "id": "band3",
-    "type": "Subgraph",
-    "x": 26790.0,
-    "y": 25330.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 470
-    }
-   },
-   {
-    "id": "band4",
-    "type": "Subgraph",
-    "x": 26530.0,
-    "y": 25630.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 670
-    }
-   },
-   {
-    "id": "band5",
-    "type": "Subgraph",
-    "x": 26790.0,
-    "y": 25630.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 950
-    }
-   },
-   {
-    "id": "band6",
-    "type": "Subgraph",
-    "x": 26530.0,
-    "y": 25930.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 1350
-    }
-   },
-   {
-    "id": "band7",
-    "type": "Subgraph",
-    "x": 26790.0,
-    "y": 25930.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 1900
-    }
-   },
-   {
-    "id": "band8",
-    "type": "Subgraph",
-    "x": 26530.0,
-    "y": 26230.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 2700
-    }
-   },
-   {
-    "id": "band9",
-    "type": "Subgraph",
-    "x": 26790.0,
-    "y": 26230.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 3800
-    }
-   },
-   {
-    "id": "band10",
-    "type": "Subgraph",
-    "x": 26530.0,
-    "y": 26530.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 5400
-    }
-   },
-   {
-    "id": "band11",
-    "type": "Subgraph",
-    "x": 26790.0,
-    "y": 26530.0,
-    "properties": {
-     "graph": "vocoder-band",
-     "frequency": 7600
-    }
-   },
-   {
-    "id": "mix0",
-    "type": "Math",
-    "x": 27090.0,
-    "y": 25030.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix1",
-    "type": "Math",
-    "x": 27090.0,
-    "y": 25330.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix2",
-    "type": "Math",
-    "x": 27090.0,
-    "y": 25630.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix3",
-    "type": "Math",
-    "x": 27090.0,
-    "y": 25930.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix4",
-    "type": "Math",
-    "x": 27090.0,
-    "y": 26230.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix5",
-    "type": "Math",
-    "x": 27090.0,
-    "y": 26530.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix6",
-    "type": "Math",
-    "x": 27320.0,
-    "y": 25030.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix7",
-    "type": "Math",
-    "x": 27320.0,
-    "y": 25330.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix8",
-    "type": "Math",
-    "x": 27320.0,
-    "y": 25630.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix9",
-    "type": "Math",
-    "x": 27550.0,
-    "y": 25030.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "mix10",
-    "type": "Math",
-    "x": 27780.0,
-    "y": 25030.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "qcomp",
-    "type": "Math",
-    "x": 28010.0,
-    "y": 25390.0,
-    "properties": {
-     "operation": "multiply",
-     "b": 1.0
-    }
-   },
-   {
-    "id": "makeup",
-    "type": "Math",
-    "x": 28010.0,
-    "y": 25550.0,
-    "properties": {
-     "operation": "multiply",
-     "b": 2.5
-    }
-   },
-   {
-    "id": "dry",
-    "type": "Math",
-    "x": 28010.0,
-    "y": 25710.0,
-    "properties": {
-     "operation": "multiply",
-     "b": 0.0
-    }
-   },
-   {
-    "id": "final",
-    "type": "Math",
-    "x": 28250.0,
-    "y": 25610.0,
-    "properties": {
-     "operation": "add"
-    }
-   },
-   {
-    "id": "out",
-    "type": "AudioOutput",
-    "x": 28490.0,
-    "y": 25610.0
-   }
-  ],
-  "connections": [
-   {
-    "from": "midi.MIDI",
-    "to": "osc0.MIDI"
-   },
-   {
-    "from": "midi.MIDI",
-    "to": "osc1.MIDI"
-   },
-   {
-    "from": "midi.MIDI",
-    "to": "osc2.MIDI"
-   },
-   {
-    "from": "midi.MIDI",
-    "to": "osc3.MIDI"
-   },
-   {
-    "from": "osc0.Out",
-    "to": "c01.A"
-   },
-   {
-    "from": "osc1.Out",
-    "to": "c01.B"
-   },
-   {
-    "from": "osc2.Out",
-    "to": "c23.A"
-   },
-   {
-    "from": "osc3.Out",
-    "to": "c23.B"
-   },
-   {
-    "from": "c01.Result",
-    "to": "carrier.A"
-   },
-   {
-    "from": "c23.Result",
-    "to": "carrier.B"
-   },
-   {
-    "from": "noise.Out",
-    "to": "hiss.Audio In"
-   },
-   {
-    "from": "hiss.Out",
-    "to": "air.A"
-   },
-   {
-    "from": "carrier.Result",
-    "to": "carrier2.A"
-   },
-   {
-    "from": "air.Result",
-    "to": "carrier2.B"
-   },
-   {
-    "from": "in.Left",
-    "to": "voice.A"
-   },
-   {
-    "from": "in.Right",
-    "to": "voice.B"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band0.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band0.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band1.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band1.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band2.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band2.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band3.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band3.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band4.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band4.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band5.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band5.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band6.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band6.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band7.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band7.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band8.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band8.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band9.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band9.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band10.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band10.Voice"
-   },
-   {
-    "from": "carrier2.Result",
-    "to": "band11.Carrier"
-   },
-   {
-    "from": "voice.Result",
-    "to": "band11.Voice"
-   },
-   {
-    "from": "band0.Out",
-    "to": "mix0.A"
-   },
-   {
-    "from": "band1.Out",
-    "to": "mix0.B"
-   },
-   {
-    "from": "band2.Out",
-    "to": "mix1.A"
-   },
-   {
-    "from": "band3.Out",
-    "to": "mix1.B"
-   },
-   {
-    "from": "band4.Out",
-    "to": "mix2.A"
-   },
-   {
-    "from": "band5.Out",
-    "to": "mix2.B"
-   },
-   {
-    "from": "band6.Out",
-    "to": "mix3.A"
-   },
-   {
-    "from": "band7.Out",
-    "to": "mix3.B"
-   },
-   {
-    "from": "band8.Out",
-    "to": "mix4.A"
-   },
-   {
-    "from": "band9.Out",
-    "to": "mix4.B"
-   },
-   {
-    "from": "band10.Out",
-    "to": "mix5.A"
-   },
-   {
-    "from": "band11.Out",
-    "to": "mix5.B"
-   },
-   {
-    "from": "mix0.Result",
-    "to": "mix6.A"
-   },
-   {
-    "from": "mix1.Result",
-    "to": "mix6.B"
-   },
-   {
-    "from": "mix2.Result",
-    "to": "mix7.A"
-   },
-   {
-    "from": "mix3.Result",
-    "to": "mix7.B"
-   },
-   {
-    "from": "mix4.Result",
-    "to": "mix8.A"
-   },
-   {
-    "from": "mix5.Result",
-    "to": "mix8.B"
-   },
-   {
-    "from": "mix6.Result",
-    "to": "mix9.A"
-   },
-   {
-    "from": "mix7.Result",
-    "to": "mix9.B"
-   },
-   {
-    "from": "mix9.Result",
-    "to": "mix10.A"
-   },
-   {
-    "from": "mix8.Result",
-    "to": "mix10.B"
-   },
-   {
-    "from": "mix10.Result",
-    "to": "qcomp.A"
-   },
-   {
-    "from": "qcomp.Result",
-    "to": "makeup.A"
-   },
-   {
-    "from": "voice.Result",
-    "to": "dry.A"
-   },
-   {
-    "from": "makeup.Result",
-    "to": "final.A"
-   },
-   {
-    "from": "dry.Result",
-    "to": "final.B"
-   },
-   {
-    "from": "final.Result",
-    "to": "out.Left"
-   },
-   {
-    "from": "final.Result",
-    "to": "out.Right"
-   }
-  ],
-  "macros": [
-   {
-    "id": "macro-1",
-    "name": "Formant",
-    "color": "#4fa3e0",
-    "value": 0.45,
-    "targets": [
-     {
-      "node": "band0",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band1",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band2",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band3",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band4",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band5",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band6",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band7",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band8",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band9",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band10",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     },
-     {
-      "node": "band11",
-      "input": "Formant",
-      "min": 0.5,
-      "max": 1.9
-     }
+  "root": {
+    "id": "main",
+    "name": "Robot Choir Vocoder",
+    "nodes": [
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25030.0,
+        "y": 26261.0
+      },
+      {
+        "id": "osc0",
+        "type": "Oscillator",
+        "x": 25310.0,
+        "y": 25040.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true,
+          "detune": -14
+        }
+      },
+      {
+        "id": "osc1",
+        "type": "Oscillator",
+        "x": 25550.0,
+        "y": 26276.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true,
+          "detune": 0
+        }
+      },
+      {
+        "id": "osc2",
+        "type": "Oscillator",
+        "x": 25310.0,
+        "y": 25419.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true,
+          "detune": 14
+        }
+      },
+      {
+        "id": "osc3",
+        "type": "Oscillator",
+        "x": 25550.0,
+        "y": 26676.0,
+        "properties": {
+          "waveform": "square",
+          "poly": true,
+          "detune": -1200
+        }
+      },
+      {
+        "id": "c01",
+        "type": "Math",
+        "x": 25790.0,
+        "y": 25083.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "c23",
+        "type": "Math",
+        "x": 25790.0,
+        "y": 25419.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "carrier",
+        "type": "Math",
+        "x": 26030.0,
+        "y": 25082.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "noise",
+        "type": "Random",
+        "x": 25310.0,
+        "y": 25797.0
+      },
+      {
+        "id": "hiss",
+        "type": "Filter",
+        "x": 25550.0,
+        "y": 25786.0,
+        "properties": {
+          "filtertype": "highpass",
+          "slope": 12,
+          "cutoff": 4000
+        }
+      },
+      {
+        "id": "air",
+        "type": "Math",
+        "x": 26030.0,
+        "y": 26964.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.06
+        }
+      },
+      {
+        "id": "carrier2",
+        "type": "Math",
+        "x": 26270.0,
+        "y": 25891.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "in",
+        "type": "AudioInput",
+        "x": 25030.0,
+        "y": 26131.0
+      },
+      {
+        "id": "voice",
+        "type": "Math",
+        "x": 25310.0,
+        "y": 26130.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "band0",
+        "type": "Subgraph",
+        "x": 26530.0,
+        "y": 25262.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 160
+        }
+      },
+      {
+        "id": "band1",
+        "type": "Subgraph",
+        "x": 26790.0,
+        "y": 25427.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 230
+        }
+      },
+      {
+        "id": "band2",
+        "type": "Subgraph",
+        "x": 26530.0,
+        "y": 24949.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 330
+        }
+      },
+      {
+        "id": "band3",
+        "type": "Subgraph",
+        "x": 26790.0,
+        "y": 25113.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 470
+        }
+      },
+      {
+        "id": "band4",
+        "type": "Subgraph",
+        "x": 26530.0,
+        "y": 26791.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 670
+        }
+      },
+      {
+        "id": "band5",
+        "type": "Subgraph",
+        "x": 26790.0,
+        "y": 26460.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 950
+        }
+      },
+      {
+        "id": "band6",
+        "type": "Subgraph",
+        "x": 26530.0,
+        "y": 26537.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 1350
+        }
+      },
+      {
+        "id": "band7",
+        "type": "Subgraph",
+        "x": 26790.0,
+        "y": 25681.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 1900
+        }
+      },
+      {
+        "id": "band8",
+        "type": "Subgraph",
+        "x": 26530.0,
+        "y": 26267.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 2700
+        }
+      },
+      {
+        "id": "band9",
+        "type": "Subgraph",
+        "x": 26790.0,
+        "y": 26189.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 3800
+        }
+      },
+      {
+        "id": "band10",
+        "type": "Subgraph",
+        "x": 26530.0,
+        "y": 27045.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 5400
+        }
+      },
+      {
+        "id": "band11",
+        "type": "Subgraph",
+        "x": 26790.0,
+        "y": 25935.0,
+        "properties": {
+          "graph": "vocoder-band",
+          "frequency": 7600
+        }
+      },
+      {
+        "id": "mix0",
+        "type": "Math",
+        "x": 27090.0,
+        "y": 25379.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix1",
+        "type": "Math",
+        "x": 27090.0,
+        "y": 25066.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix2",
+        "type": "Math",
+        "x": 27090.0,
+        "y": 26782.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix3",
+        "type": "Math",
+        "x": 27090.0,
+        "y": 27091.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix4",
+        "type": "Math",
+        "x": 27090.0,
+        "y": 26417.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix5",
+        "type": "Math",
+        "x": 27090.0,
+        "y": 26596.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix6",
+        "type": "Math",
+        "x": 27320.0,
+        "y": 25382.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix7",
+        "type": "Math",
+        "x": 27320.0,
+        "y": 26772.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix8",
+        "type": "Math",
+        "x": 27320.0,
+        "y": 26459.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix9",
+        "type": "Math",
+        "x": 27550.0,
+        "y": 26373.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mix10",
+        "type": "Math",
+        "x": 27780.0,
+        "y": 26437.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "qcomp",
+        "type": "Math",
+        "x": 28010.0,
+        "y": 26429.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "makeup",
+        "type": "Math",
+        "x": 28010.0,
+        "y": 26279.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 2.5
+        }
+      },
+      {
+        "id": "dry",
+        "type": "Math",
+        "x": 28010.0,
+        "y": 26128.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.0
+        }
+      },
+      {
+        "id": "final",
+        "type": "Math",
+        "x": 28250.0,
+        "y": 26215.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 28490.0,
+        "y": 26200.0
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "osc0.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "osc1.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "osc2.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "osc3.MIDI"
+      },
+      {
+        "from": "osc0.Out",
+        "to": "c01.A"
+      },
+      {
+        "from": "osc1.Out",
+        "to": "c01.B"
+      },
+      {
+        "from": "osc2.Out",
+        "to": "c23.A"
+      },
+      {
+        "from": "osc3.Out",
+        "to": "c23.B"
+      },
+      {
+        "from": "c01.Result",
+        "to": "carrier.A"
+      },
+      {
+        "from": "c23.Result",
+        "to": "carrier.B"
+      },
+      {
+        "from": "noise.Out",
+        "to": "hiss.Audio In"
+      },
+      {
+        "from": "hiss.Out",
+        "to": "air.A"
+      },
+      {
+        "from": "carrier.Result",
+        "to": "carrier2.A"
+      },
+      {
+        "from": "air.Result",
+        "to": "carrier2.B"
+      },
+      {
+        "from": "in.Left",
+        "to": "voice.A"
+      },
+      {
+        "from": "in.Right",
+        "to": "voice.B"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band0.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band0.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band1.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band1.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band2.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band2.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band3.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band3.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band4.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band4.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band5.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band5.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band6.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band6.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band7.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band7.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band8.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band8.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band9.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band9.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band10.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band10.Voice"
+      },
+      {
+        "from": "carrier2.Result",
+        "to": "band11.Carrier"
+      },
+      {
+        "from": "voice.Result",
+        "to": "band11.Voice"
+      },
+      {
+        "from": "band0.Out",
+        "to": "mix0.A"
+      },
+      {
+        "from": "band1.Out",
+        "to": "mix0.B"
+      },
+      {
+        "from": "band2.Out",
+        "to": "mix1.A"
+      },
+      {
+        "from": "band3.Out",
+        "to": "mix1.B"
+      },
+      {
+        "from": "band4.Out",
+        "to": "mix2.A"
+      },
+      {
+        "from": "band5.Out",
+        "to": "mix2.B"
+      },
+      {
+        "from": "band6.Out",
+        "to": "mix3.A"
+      },
+      {
+        "from": "band7.Out",
+        "to": "mix3.B"
+      },
+      {
+        "from": "band8.Out",
+        "to": "mix4.A"
+      },
+      {
+        "from": "band9.Out",
+        "to": "mix4.B"
+      },
+      {
+        "from": "band10.Out",
+        "to": "mix5.A"
+      },
+      {
+        "from": "band11.Out",
+        "to": "mix5.B"
+      },
+      {
+        "from": "mix0.Result",
+        "to": "mix6.A"
+      },
+      {
+        "from": "mix1.Result",
+        "to": "mix6.B"
+      },
+      {
+        "from": "mix2.Result",
+        "to": "mix7.A"
+      },
+      {
+        "from": "mix3.Result",
+        "to": "mix7.B"
+      },
+      {
+        "from": "mix4.Result",
+        "to": "mix8.A"
+      },
+      {
+        "from": "mix5.Result",
+        "to": "mix8.B"
+      },
+      {
+        "from": "mix6.Result",
+        "to": "mix9.A"
+      },
+      {
+        "from": "mix7.Result",
+        "to": "mix9.B"
+      },
+      {
+        "from": "mix9.Result",
+        "to": "mix10.A"
+      },
+      {
+        "from": "mix8.Result",
+        "to": "mix10.B"
+      },
+      {
+        "from": "mix10.Result",
+        "to": "qcomp.A"
+      },
+      {
+        "from": "qcomp.Result",
+        "to": "makeup.A"
+      },
+      {
+        "from": "voice.Result",
+        "to": "dry.A"
+      },
+      {
+        "from": "makeup.Result",
+        "to": "final.A"
+      },
+      {
+        "from": "dry.Result",
+        "to": "final.B"
+      },
+      {
+        "from": "final.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "final.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Formant",
+        "color": "#4fa3e0",
+        "value": 0.45,
+        "targets": [
+          {
+            "node": "band0",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band1",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band2",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band3",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band4",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band5",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band6",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band7",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band8",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band9",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band10",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          },
+          {
+            "node": "band11",
+            "input": "Formant",
+            "min": 0.5,
+            "max": 1.9
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Sharpness",
+        "color": "#e0a030",
+        "value": 0.3,
+        "targets": [
+          {
+            "node": "band0",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band1",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band2",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band3",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band4",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band5",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band6",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band7",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band8",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band9",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band10",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "band11",
+            "input": "Sharpness",
+            "min": 3.0,
+            "max": 14.0
+          },
+          {
+            "node": "qcomp",
+            "input": "B",
+            "min": 0.4,
+            "max": 2.4
+          }
+        ]
+      },
+      {
+        "id": "macro-3",
+        "name": "Smooth",
+        "color": "#e5534b",
+        "value": 0.3,
+        "targets": [
+          {
+            "node": "band0",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band1",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band2",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band3",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band4",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band5",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band6",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band7",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band8",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band9",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band10",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          },
+          {
+            "node": "band11",
+            "input": "Smooth",
+            "min": 60.0,
+            "max": 6.0
+          }
+        ]
+      },
+      {
+        "id": "macro-4",
+        "name": "Air",
+        "color": "#3ecf8e",
+        "value": 0.4,
+        "targets": [
+          {
+            "node": "air",
+            "input": "B",
+            "min": 0.0,
+            "max": 0.15
+          }
+        ]
+      },
+      {
+        "id": "macro-5",
+        "name": "Voice",
+        "color": "#b48cff",
+        "value": 0.0,
+        "targets": [
+          {
+            "node": "dry",
+            "input": "B",
+            "min": 0.0,
+            "max": 0.5
+          }
+        ]
+      },
+      {
+        "id": "macro-6",
+        "name": "Output",
+        "color": "#ff7ab6",
+        "value": 0.62,
+        "targets": [
+          {
+            "node": "makeup",
+            "input": "B",
+            "min": 0.0,
+            "max": 4.0
+          }
+        ]
+      }
     ]
-   },
-   {
-    "id": "macro-2",
-    "name": "Sharpness",
-    "color": "#e0a030",
-    "value": 0.3,
-    "targets": [
-     {
-      "node": "band0",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band1",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band2",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band3",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band4",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band5",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band6",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band7",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band8",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band9",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band10",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "band11",
-      "input": "Sharpness",
-      "min": 3.0,
-      "max": 14.0
-     },
-     {
-      "node": "qcomp",
-      "input": "B",
-      "min": 0.4,
-      "max": 2.4
-     }
-    ]
-   },
-   {
-    "id": "macro-3",
-    "name": "Smooth",
-    "color": "#e5534b",
-    "value": 0.3,
-    "targets": [
-     {
-      "node": "band0",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band1",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band2",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band3",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band4",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band5",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band6",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band7",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band8",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band9",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band10",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     },
-     {
-      "node": "band11",
-      "input": "Smooth",
-      "min": 60.0,
-      "max": 6.0
-     }
-    ]
-   },
-   {
-    "id": "macro-4",
-    "name": "Air",
-    "color": "#3ecf8e",
-    "value": 0.4,
-    "targets": [
-     {
-      "node": "air",
-      "input": "B",
-      "min": 0.0,
-      "max": 0.15
-     }
-    ]
-   },
-   {
-    "id": "macro-5",
-    "name": "Voice",
-    "color": "#b48cff",
-    "value": 0.0,
-    "targets": [
-     {
-      "node": "dry",
-      "input": "B",
-      "min": 0.0,
-      "max": 0.5
-     }
-    ]
-   },
-   {
-    "id": "macro-6",
-    "name": "Output",
-    "color": "#ff7ab6",
-    "value": 0.62,
-    "targets": [
-     {
-      "node": "makeup",
-      "input": "B",
-      "min": 0.0,
-      "max": 4.0
-     }
-    ]
-   }
-  ]
- },
- "graphs": {
-  "vocoder-band": {
-   "id": "vocoder-band",
-   "name": "Vocoder Band",
-   "nodes": [
-    {
-     "id": "carrier",
-     "type": "GraphInput",
-     "x": 25030.0,
-     "y": 25030.0,
-     "properties": {
-      "name": "Carrier",
-      "order": 0
-     }
-    },
-    {
-     "id": "voice",
-     "type": "GraphInput",
-     "x": 25030.0,
-     "y": 25170.0,
-     "properties": {
-      "name": "Voice",
-      "order": 1
-     }
-    },
-    {
-     "id": "freq",
-     "type": "GraphInput",
-     "x": 25030.0,
-     "y": 25310.0,
-     "properties": {
-      "name": "Frequency",
-      "order": 2,
-      "default": 1000.0
-     }
-    },
-    {
-     "id": "q",
-     "type": "GraphInput",
-     "x": 25030.0,
-     "y": 25450.0,
-     "properties": {
-      "name": "Sharpness",
-      "order": 3,
-      "default": 6.0
-     }
-    },
-    {
-     "id": "shift",
-     "type": "GraphInput",
-     "x": 25030.0,
-     "y": 25590.0,
-     "properties": {
-      "name": "Formant",
-      "order": 4,
-      "default": 1.0
-     }
-    },
-    {
-     "id": "smooth",
-     "type": "GraphInput",
-     "x": 25030.0,
-     "y": 25730.0,
-     "properties": {
-      "name": "Smooth",
-      "order": 5,
-      "default": 25.0
-     }
-    },
-    {
-     "id": "bpv",
-     "type": "Filter",
-     "x": 25290.0,
-     "y": 25150.0,
-     "properties": {
-      "filtertype": "bandpass",
-      "slope": 12
-     }
-    },
-    {
-     "id": "sq",
-     "type": "Math",
-     "x": 25530.0,
-     "y": 25150.0,
-     "properties": {
-      "operation": "multiply"
-     }
-    },
-    {
-     "id": "follow",
-     "type": "Filter",
-     "x": 25770.0,
-     "y": 25150.0,
-     "properties": {
-      "filtertype": "lowpass",
-      "slope": 12,
-      "resonance": 0.6
-     }
-    },
-    {
-     "id": "amp",
-     "type": "Math",
-     "x": 26010.0,
-     "y": 25150.0,
-     "properties": {
-      "operation": "power",
-      "b": 0.5
-     }
-    },
-    {
-     "id": "cfreq",
-     "type": "Math",
-     "x": 25290.0,
-     "y": 25510.0,
-     "properties": {
-      "operation": "multiply"
-     }
-    },
-    {
-     "id": "bpc",
-     "type": "Filter",
-     "x": 25530.0,
-     "y": 25450.0,
-     "properties": {
-      "filtertype": "bandpass",
-      "slope": 12
-     }
-    },
-    {
-     "id": "vca",
-     "type": "Math",
-     "x": 26250.0,
-     "y": 25290.0,
-     "properties": {
-      "operation": "multiply"
-     }
-    },
-    {
-     "id": "out",
-     "type": "GraphOutput",
-     "x": 26490.0,
-     "y": 25290.0,
-     "properties": {
-      "name": "Out",
-      "order": 0
-     }
+  },
+  "graphs": {
+    "vocoder-band": {
+      "id": "vocoder-band",
+      "name": "Vocoder Band",
+      "nodes": [
+        {
+          "id": "carrier",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25569.0,
+          "properties": {
+            "name": "Carrier",
+            "order": 0
+          }
+        },
+        {
+          "id": "voice",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25209.0,
+          "properties": {
+            "name": "Voice",
+            "order": 1
+          }
+        },
+        {
+          "id": "freq",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25324.0,
+          "properties": {
+            "name": "Frequency",
+            "order": 2,
+            "default": 1000.0
+          }
+        },
+        {
+          "id": "q",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25445.0,
+          "properties": {
+            "name": "Sharpness",
+            "order": 3,
+            "default": 6.0
+          }
+        },
+        {
+          "id": "shift",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25687.0,
+          "properties": {
+            "name": "Formant",
+            "order": 4,
+            "default": 1.0
+          }
+        },
+        {
+          "id": "smooth",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25094.0,
+          "properties": {
+            "name": "Smooth",
+            "order": 5,
+            "default": 25.0
+          }
+        },
+        {
+          "id": "bpv",
+          "type": "Filter",
+          "x": 25290.0,
+          "y": 25212.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12
+          }
+        },
+        {
+          "id": "sq",
+          "type": "Math",
+          "x": 25530.0,
+          "y": 25199.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "follow",
+          "type": "Filter",
+          "x": 25770.0,
+          "y": 25105.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 12,
+            "resonance": 0.6
+          }
+        },
+        {
+          "id": "amp",
+          "type": "Math",
+          "x": 26010.0,
+          "y": 25327.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "cfreq",
+          "type": "Math",
+          "x": 25290.0,
+          "y": 25624.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "bpc",
+          "type": "Filter",
+          "x": 25530.0,
+          "y": 25480.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12
+          }
+        },
+        {
+          "id": "vca",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 25410.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out",
+          "type": "GraphOutput",
+          "x": 26490.0,
+          "y": 25322.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "voice.Out",
+          "to": "bpv.Audio In"
+        },
+        {
+          "from": "freq.Out",
+          "to": "bpv.Cutoff"
+        },
+        {
+          "from": "q.Out",
+          "to": "bpv.Resonance"
+        },
+        {
+          "from": "bpv.Out",
+          "to": "sq.A"
+        },
+        {
+          "from": "bpv.Out",
+          "to": "sq.B"
+        },
+        {
+          "from": "sq.Result",
+          "to": "follow.Audio In"
+        },
+        {
+          "from": "smooth.Out",
+          "to": "follow.Cutoff"
+        },
+        {
+          "from": "follow.Out",
+          "to": "amp.A"
+        },
+        {
+          "from": "freq.Out",
+          "to": "cfreq.A"
+        },
+        {
+          "from": "shift.Out",
+          "to": "cfreq.B"
+        },
+        {
+          "from": "carrier.Out",
+          "to": "bpc.Audio In"
+        },
+        {
+          "from": "cfreq.Result",
+          "to": "bpc.Cutoff"
+        },
+        {
+          "from": "q.Out",
+          "to": "bpc.Resonance"
+        },
+        {
+          "from": "bpc.Out",
+          "to": "vca.A"
+        },
+        {
+          "from": "amp.Result",
+          "to": "vca.B"
+        },
+        {
+          "from": "vca.Result",
+          "to": "out.In"
+        }
+      ],
+      "macros": [],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
     }
-   ],
-   "connections": [
-    {
-     "from": "voice.Out",
-     "to": "bpv.Audio In"
-    },
-    {
-     "from": "freq.Out",
-     "to": "bpv.Cutoff"
-    },
-    {
-     "from": "q.Out",
-     "to": "bpv.Resonance"
-    },
-    {
-     "from": "bpv.Out",
-     "to": "sq.A"
-    },
-    {
-     "from": "bpv.Out",
-     "to": "sq.B"
-    },
-    {
-     "from": "sq.Result",
-     "to": "follow.Audio In"
-    },
-    {
-     "from": "smooth.Out",
-     "to": "follow.Cutoff"
-    },
-    {
-     "from": "follow.Out",
-     "to": "amp.A"
-    },
-    {
-     "from": "freq.Out",
-     "to": "cfreq.A"
-    },
-    {
-     "from": "shift.Out",
-     "to": "cfreq.B"
-    },
-    {
-     "from": "carrier.Out",
-     "to": "bpc.Audio In"
-    },
-    {
-     "from": "cfreq.Result",
-     "to": "bpc.Cutoff"
-    },
-    {
-     "from": "q.Out",
-     "to": "bpc.Resonance"
-    },
-    {
-     "from": "bpc.Out",
-     "to": "vca.A"
-    },
-    {
-     "from": "amp.Result",
-     "to": "vca.B"
-    },
-    {
-     "from": "vca.Result",
-     "to": "out.In"
-    }
-   ],
-   "macros": [],
-   "format": "gallium-graph",
-   "version": 2,
-   "draft": false
   }
- }
 }

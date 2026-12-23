@@ -1,7 +1,7 @@
 # Demo patches
 
-Twelve patches that show what Gallium can do: five effects and seven
-instruments. They're built into Gallium: click **Patches** in the toolbar
+Thirty-two patches that show what Gallium can do: five effects and
+twenty-seven instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
 
@@ -330,3 +330,261 @@ velocity), it plucks harder.
 *Shows:* physical modelling with a Feedback node, the MIDI In's **Pitch** and
 **Velocity** inside a voice box (each note its own), a comb filter for pick
 position.
+
+### Tine Keys
+
+![Tine Keys](images/tine-keys.png)
+
+An electric piano made with FM: per note, a sine wave bends the pitch of
+another sine at the same pitch. The bending fades fast, so each note starts
+with a bright bark and settles to a round, bell-like tone, and the harder
+you play, the more it barks. A short ping two octaves up is the tine; then
+the classic auto-pan, a little chorus and a room.
+
+| Macro | Does |
+|---|---|
+| **Bark** | How much harder playing brightens the attack |
+| **Tine** | The ping on top of each note |
+| **Decay** | How long a held note rings (1.5 to 9 s) |
+| **Tremolo** | How far the sound pans side to side |
+| **Chorus** | A gentle chorus |
+| **Space** | The room |
+
+*Shows:* FM built from two Oscillators and Math (the MIDI In's **Pitch** and
+**Velocity** per note, inside a voice box), envelopes shaping tone as well
+as volume, the built-in Tremolo, Chorus and Reverb as subgraphs.
+
+### Velvet Strings
+
+![Velvet Strings](images/velvet-strings.png)
+
+A string machine in the spirit of the 70s ensembles: per note, two saws
+tuned a few cents apart (one on each side) and one an octave down for body,
+swelling in and fading out on their own. A deep ensemble chorus and a hall
+make a section of it; vibrato breathes underneath, and the mod wheel adds
+more.
+
+| Macro | Does |
+|---|---|
+| **Swell** | How slowly the notes fade in |
+| **Release** | How long they fade out after you let go |
+| **Brightness** | How bright the section is |
+| **Ensemble** | The chorus that turns a few saws into many players |
+| **Vibrato** | The vibrato always there (the mod wheel adds up to 18 cents more) |
+| **Space** | The hall |
+
+*Shows:* an Envelope wired straight into Oscillators' **Volume** (each note
+its own), one vibrato LFO added to fixed detunes with Math, the **Mod
+Wheel** output, the built-in Chorus and Reverb.
+
+### Cathedral Choir
+
+![Cathedral Choir](images/cathedral-choir.png)
+
+Voices singing "ah", made from scratch the way a voice is: saws for the
+vocal cords, a breath of noise, and three resonant band-pass filters at the
+formants of the vowel, as the throat and mouth would shape them. The
+**Vowel** knob moves all three, from "ah" through "oh" to "oo".
+
+| Macro | Does |
+|---|---|
+| **Vowel** | From "ah" (left) to "oo" (right) |
+| **Breath** | The air in the voices |
+| **Swell** | How slowly the choir comes in |
+| **Vibrato** | How much the voices waver |
+| **Ensemble** | The chorus that makes a few voices a choir |
+| **Space** | The cathedral |
+
+*Shows:* formant synthesis with parallel band-pass Filters, one macro moving
+three filters along different ranges, a shared Envelope (with **Restart on
+each note** off) for the breath, noise from a Random node.
+
+### Crystal Bells
+
+![Crystal Bells](images/crystal-bells.png)
+
+Bells from FM: per note, a modulator at 3.5 times the note's pitch, not a
+whole number, gives the clangorous, inharmonic partials of struck metal.
+The modulation dies away more slowly than the strike, so each bell strikes
+bright and then rings pure. A second partial at 2.76 times the pitch, a few
+cents apart on each side, shimmers across the stereo field.
+
+| Macro | Does |
+|---|---|
+| **Hardness** | How hard the mallet is, and how much harder playing hits |
+| **Metal** | The modulator's ratio: from glassy (left) to gong-like (right) |
+| **Ring** | How long the bells ring, held and after you let go |
+| **Shimmer** | The beating partial on top |
+| **Echo** | A tempo-synced echo |
+| **Space** | The hall |
+
+*Shows:* FM with an inharmonic ratio, two outputs from one voice box (left
+and right), the built-in Tape Delay and Reverb.
+
+### Neon Pluck
+
+![Neon Pluck](images/neon-pluck.png)
+
+The future-bass chord pluck: per note, three saws spread apart, through a
+low-pass filter whose envelope snaps shut, so each chord stab sparkles and
+then tucks away. Left and right each have their own filter. A ping-pong
+echo in time with the song and a short hall fill the gaps.
+
+| Macro | Does |
+|---|---|
+| **Pluck** | How long the filter stays open: a click to a soft "pew" |
+| **Brightness** | Where the filter rests |
+| **Spread** | How far apart the saws are tuned |
+| **Length** | How long the notes ring |
+| **Echo** | The ping-pong echo |
+| **Space** | The hall |
+
+*Shows:* a per-note filter envelope (a voice box), velocity opening the
+filter, one macro moving two detunes in opposite directions.
+
+### Ladder Bass
+
+![Ladder Bass](images/ladder-bass.png)
+
+A classic analog bass, one note at a time: two saws a few cents apart and a
+square an octave down, through a 24 dB low-pass whose envelope snaps shut on
+every note, harder the harder you play. A touch of drive makes it speak on
+small speakers.
+
+| Macro | Does |
+|---|---|
+| **Cutoff** | Where the filter rests |
+| **Punch** | How far the envelope opens it |
+| **Decay** | How quickly it closes again |
+| **Resonance** | The squelch |
+| **Drive** | How hard it's driven |
+| **Sub** | The square an octave down |
+
+*Shows:* the filter envelope pattern (cutoff × (1 + envelope × amount)) with
+velocity in the amount, a Range for a knob that sweeps like a frequency,
+the built-in Drive.
+
+### Boom 808
+
+![Boom 808](images/boom-808.png)
+
+The trap and hip-hop 808: a sine, one note at a time, that starts high and
+drops to the note in a few tens of milliseconds (the punch), then rings for
+as long as **Length** says. A click on top and some drive bring it through
+on a phone.
+
+| Macro | Does |
+|---|---|
+| **Punch** | How far above the note it starts (up to two and a half octaves) |
+| **Length** | How long it rings |
+| **Drive** | How hard it's driven |
+| **Tone** | How bright the drive is |
+| **Click** | The click at the start |
+| **Dirt** | How much of the driven sound is mixed in |
+
+*Shows:* an Envelope into an Oscillator's **Detune** for a pitch drop, noise
+through an Envelope for a click, the built-in Drive.
+
+### One Key Song
+
+Hold one key and a whole track plays in its minor key: pads and an arpeggio, then kick, hats, claps and bass at bar 5, a build with a rising sweep at bar 13, and the drop with a lead melody at bar 17, which carries on while you hold. Let go and it fades out. It follows your DAW's tempo; at 120 BPM the sections change on the bar.
+
+Macros: **Drums**, **Bass**, **Pads**, **Arp**, **Lead**, **Pump**, **Echo**, **Space**.
+
+*Shows:* every rhythm and note sequence drawn as a custom waveform on a tempo-synced Oscillator, Envelopes chained as timers for the arrangement, a whole song in a one-voice box.
+
+### Concert Grand
+
+A grand piano from real recordings. The built-in **Grand Piano** sample holds 15 notes, A0 to A7, one after another; each key picks the nearest with the Sampler's **Start** and **End** and plays it at its own pitch. Softer playing is quieter and darker.
+
+Macros: **Dynamics**, **Brightness**, **Release**, **Width**, **Hall**, **Hall Size**.
+
+*Shows:* a built-in sample, multisampling with Math nodes setting Start, End and Speed per note, velocity into a filter.
+
+### Suitcase Keys
+
+A tine electric piano modelled on the real thing: a sine-like tine through a pickup that isn't linear, so harder playing adds the bark. Low notes ring longer. Then the amp's stereo vibrato, a little grit and a room.
+
+Macros: **Bark**, **Tine**, **Decay**, **Vibrato**, **Speed**, **Grit**, **Space**.
+
+*Shows:* a waveshaper built from Math (x + bark x² + x³), key-tracked decay with Math power, the built-in Tremolo.
+
+### 80s FM Piano
+
+The glassy FM electric piano of 80s ballads: a sine frequency-modulated by the note (the body), a second one a few cents sharp, and a ring-modulated partial at 14 times the pitch for the metallic "ding", all answering to velocity, then chorus and hall.
+
+Macros: **Tine**, **Body**, **Decay**, **Chorus**, **Width**, **Space**.
+
+*Shows:* FM and ring modulation from Oscillators and Math in a voice box.
+
+### Tonewheel Organ
+
+A drawbar organ: nine sine tonewheels per note in five drawbar groups, single-trigger percussion, key click, tube drive when you want it (the **Drive** knob starts at 0), and a rotating speaker whose horn and drum speed up and slow down gradually. **Rotary** or the mod wheel switches slow and fast.
+
+Macros: **Bass**, **Body**, **Octaves**, **Fifth**, **Top**, **Percussion**, **Drive**, **Rotary**.
+
+*Shows:* a rotating speaker from Delays (pitch wobble), Math (level), a crossover, and Feedback nodes as a slow lag on the rotor speed.
+
+### Tape Flute
+
+The tape-replay keyboard's flute, from real flute recordings (the built-in **Tape Flute** sample): eight seconds per note like the tape strips, a soft start, shared wow and flutter, a little hiss, and the machine's narrow, warm tone.
+
+Macros: **Wobble**, **Tone**, **Attack**, **Release**, **Hiss**, **Space**.
+
+*Shows:* a built-in sample, Start and End picking a note, a shared Speed wobble for every voice.
+
+### Synth Brass
+
+Big 80s polysynth brass: two saws per note through a low-pass that swells open and settles back, harder the harder you play, a scoop into each note, and vibrato on the mod wheel.
+
+Macros: **Brightness**, **Bite**, **Swell**, **Release**, **Ensemble**, **Space**.
+
+*Shows:* a filter envelope with velocity, a pitch envelope into Detune.
+
+### Kalimba
+
+A thumb piano from its physics: a ringing tine with two brief inharmonic overtones, a soft thump in a wooden box resonance, then a dotted echo and a room.
+
+Macros: **Tink**, **Ring**, **Thump**, **Echo**, **Space**.
+
+*Shows:* modal synthesis with sines at inharmonic ratios, key-tracked decay.
+
+### Acid Line
+
+The squelchy acid bass line: a saw (or square) through a resonant low-pass that snaps shut, accents on hard-played notes, and slides only between notes you play legato. Then drive, a compressor and a dotted echo.
+
+Macros: **Cutoff**, **Resonance**, **Env Mod**, **Decay**, **Accent**, **Glide**, **Wave**, **Drive**.
+
+*Shows:* slide as a low-pass filter on the Pitch value whose speed changes when a key is already held (a Delay on Gate), envelopes that a legato note doesn't restart.
+
+### Meltdown
+
+An analog bass that overheats. Cold, it's a tight three-oscillator bass. Hold a note and it heats up over a few seconds: the oscillators drift apart, the mixer overloads, the filter opens and starts to ring, and the sub oscillator shakes it into a growl. **Temperature** sets how far it goes, **Heat Time** how quickly.
+
+Macros: **Temperature**, **Heat Time**, **Cutoff**, **Ring**, **Punch**, **Sub**, **Echo**, **Space**.
+
+*Shows:* one Envelope driving pitch drift, overload, filter and growl at once; a filter modulated at audio rate.
+
+### Dark Matter
+
+A slow, dark mass for drones and scenes. Six voices per note start scattered, fall into place, and then never quite hold still, through an overloaded filter that rises and sinks on its own. **Gravity** pulls the voices together; turn it down and they wander into a cluster.
+
+Macros: **Gravity**, **Unrest**, **Depth**, **Rumble**, **Scrape**, **Swell**, **Echo**, **Void**.
+
+*Shows:* a subgraph that plays once per note, Oscillators set to the note through their MIDI sockets, slow Random nodes as drift.
+
+### Chainsaw
+
+Heavy, distorted riffs. Two takes of the same part, detuned differently, each through its own amp, left and right, with the low end clean in the middle. How hard you play is the picking hand: soft notes are short palm mutes, hard ones ring out. **Rust** makes it rougher.
+
+Macros: **Gain**, **Tight**, **Tone**, **Thump**, **Mute**, **Pick**, **Rust**, **Room**.
+
+*Shows:* a guitar amp built as a subgraph (tighten, two overloaded stages, a cabinet), velocity into an Envelope's Decay and Sustain.
+
+### Steelworks
+
+Hold one key and an industrial machine starts up: a press, a chain on the note you hold, a hammer, struck metal and steam, all through one distorted amp. The two-bar pattern follows your DAW's tempo.
+
+Macros: **Press**, **Chain**, **Hammer**, **Metal**, **Steam**, **Cutoff**, **Gain**, **Room**.
+
+*Shows:* rhythms drawn as custom waveforms on tempo-synced Oscillators, Envelopes started from their Gate.

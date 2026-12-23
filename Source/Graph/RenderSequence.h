@@ -23,6 +23,11 @@ namespace gallium
 struct RenderSequence
 {
     std::vector<std::shared_ptr<Node>> order;
+
+    // Every macro a port in this sequence may read (InputPort::macroSource is
+    // a raw pointer): kept alive with the sequence, so replacing or clearing
+    // the graph's macros can't free one the audio thread is still reading.
+    std::vector<std::shared_ptr<const void>> macrosInUse;
     // Parallel to `order`: true for a node that closes a feedback loop and
     // runs before what feeds it -- GraphEngine runs it as
     // processBeforeInput(), then finishDeferredInput() after everything else.

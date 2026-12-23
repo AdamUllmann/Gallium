@@ -64,7 +64,7 @@ the board, ready for effects.
 | Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
 | Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS), or the arrows beside Save. |
-| Pan / zoom | Drag empty canvas, or scroll with two fingers on a trackpad / scroll the mouse wheel, or pinch on a trackpad. (A trackpad that pans when you'd rather it zoomed, or the other way round: see **Scroll wheel** in [Settings](#settings).) The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names, so a big patch still reads as a map. |
+| Pan / zoom | Drag empty canvas, or scroll with two fingers on a trackpad / scroll the mouse wheel, or pinch on a trackpad. (A trackpad that pans when you'd rather it zoomed, or the other way round: see **Scroll wheel** in [Settings](#settings).) The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names, so a big patch still reads as a map (turn this off with **Simplify nodes when zoomed out** in [Settings](#settings)). |
 
 Undo covers every change to the patch: nodes added, moved or deleted, cables,
 knobs and settings, macros, waveforms, voice boxes, edits inside subgraphs, and
@@ -132,7 +132,7 @@ Every input on every node can be driven in one of four ways:
 - **A macro** — see [Macros](#macros-and-daw-automation).
 
 A slider or knob whose range runs from negative to positive (Feedback, Detune,
-a Sampler's Speed, a Constant) fills outward from zero, with a small tick
+a Sampler's Speed, a negative Constant) fills outward from zero, with a small tick
 marking zero, so you can see at a glance which side of zero it's on.
 
 Signals are just numbers, so a cable can carry audio or a slow control value
@@ -145,9 +145,9 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start. Wire its **MIDI** socket to play notes. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
-| **Constant** | Outputs one value. Useful for feeding the same number into several inputs. |
-| **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. |
+| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start; **Volume** is its level, a number in the box beside the socket until you wire something in. Wire its **MIDI** socket to play notes. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
+| **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its slider goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
+| **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. An input with no cable uses the number in the box beside it: click it to type, or drag it up and down (Shift for fine steps). So a Multiply with only **A** wired and 0.5 in **B** halves its input. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph on the node shows its response. |
 | **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**. Its graph shows the mapping (Input across, output up) with a dot where the Input is now: drag the Min, Max and Mid handles up or down to set them (Shift for fine steps, double-click to reset). |
 | **Delay** | A clean delay line up to 2 seconds, in ms, samples or tempo-synced. |
@@ -158,6 +158,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
 | **Audio In** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
 | **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
+| **Comment** | A note on the canvas: type what a part of the patch does, or why you chose a value. Drag its corner to resize it. Makes no sound. |
 | **Audio Out** | Where the patch reaches your speakers. One per patch. |
 | **Graph Input / Graph Output** | The sockets of a subgraph. See [Subgraphs](#subgraphs). |
 
@@ -289,7 +290,10 @@ let go.
 Around Selection**). Drag nodes in or out by their top-left corner. Drag the
 header to move the box with its nodes, and the bottom-right corner to resize
 it. Click the voice count in its header ("16 voices ▾"), or right-click the
-header, to set how many notes it plays at once, or to delete it.
+header, to set how many notes it plays at once, or to delete it. With **A
+repeated note gets a new voice** ticked there, striking a key again leaves the
+last strike to die away by itself, as a piano does. Without it, the same voice
+starts again from wherever it is, which can click on short, percussive sounds.
 
 **Per-note subgraphs**: tick **Once per note** on a Subgraph node and pick how
 many voices. Give it a MIDI Graph Input inside, and wire your MIDI In to it.
@@ -322,8 +326,9 @@ Some patches to try:
   Oscillator's and Sampler's **Poly** switches don't matter there.
 
 In the [text view](#text-view), voice boxes are listed under `voiceboxes`
-(each with its position, size and `voices`), and a per-note Subgraph node has
-`pernote` and `voices`.
+(each with its position, size, `voices` and `restrike`, true if a repeated
+note gets a new voice), and a per-note Subgraph node has `pernote`, `voices`
+and `restrike`.
 
 ## Getting audio in
 
@@ -378,7 +383,8 @@ as a row of pedals:
   was either side of it.
 - **Drag a pedal's name** to move it along the chain.
 - **+** between pedals adds an effect there; **Add effect** adds one at the
-  end. Both open the effect list.
+  end. Both open the effect list: type to search it by name, description or
+  kind, and press Return to add the highlighted one.
 - **Right-click a knob** and choose **Add to Macro Bar** to make a macro
   that turns it: macros are what your DAW can automate (see
   [Macros and DAW automation](#macros-and-daw-automation)). The pedal's
@@ -438,6 +444,12 @@ lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 A slow BPM-synced oscillator makes a tempo-locked LFO: wire it through a
 **Range** node into a filter's Cutoff for a rhythmic wobble.
 
+**Any length:** type one into the slider's box as a fraction of a whole note.
+5/16 or 7/8 makes a cycle that doesn't fit a 4/4 bar, so it falls in a
+different place each time round: a 5/16 pattern over a 4/4 beat takes five
+bars to come back to where it started. It stays in time with the song just the
+same. Moving the slider goes back to the lengths it steps through.
+
 ## Random
 
 ![Random as noise, eased steps, and a smooth tempo-synced drift](images/random.png)
@@ -479,10 +491,11 @@ Some ways to use it:
 
 1. Click **Load…** and pick a WAV, AIFF, FLAC, OGG or MP3 file.
 2. Click **Play** to hear it, **Stop** to silence it. Tick **Loop** to repeat it.
+   Tick **Play on load** to have it start by itself when the patch opens.
 3. **Start** and **End** crop the file; the waveform dims the parts that are cut
    off. Set them with their sliders, or drag the two markers on the waveform
    itself. **Speed** changes playback rate — 2 is an octave up, negative plays it
-   backwards.
+   backwards. **Volume** sets its level (1 plays it as recorded).
 
 A marker drag does exactly what dragging its slider would. While a macro
 controls Start or End, its marker takes the macro's colour, a band along the
@@ -512,6 +525,9 @@ Play/Stop and MIDI work independently and can sound at the same time.
 
 Patches store the sample's file path, not the audio itself, so on another
 computer you'll need to load the file again.
+
+**Load…** also lists the samples **built in** to Gallium. A patch stores a
+built-in sample by name, so it plays on any computer.
 
 ## Envelope
 
@@ -654,21 +670,70 @@ version of Gallium. **New** clears everything back to an empty patch.
 
 **Patches** in the toolbar opens the patch browser:
 
-- **Instruments** and **Effects** are the twelve demo patches, built into
-  Gallium: five effects (a vocoder, a hall reverb, a tape echo, a flanger, a
-  bit mangler) and seven instruments (Gallium Bloom, a supersaw, a pad, a growl
-  bass, a plucked string, a drum kit to play from MIDI, and a drum machine
-  that plays itself), each with its own macros. See
+- **Instruments** and **Effects** are the demo patches built into Gallium, from
+  a grand piano, an organ and an acid bass to a drum machine that plays itself
+  and a vocoder, each with its own macros. See
   [the demos' guide](../../demos/README.md) for what each one shows.
+- **Tutorials** are eight small patches to learn from, each explained by
+  comments on the canvas. Start with **1 First Sound** and work down.
 - **Your patches** are the patches saved in your patches folder. **Open
   folder** shows it, so you can add or tidy patches there.
+- **Packs** are sets of patches you've added, each with its own name. See
+  [Packs](#packs) below.
 
 Click a patch to load it. The browser stays open, so you can play one, click
 the next and play that; the up and down arrow keys step through the list too.
 To find one, type into **Search patches** (or just start typing): it looks
-through all three lists, by name and description, and shows which list each
+through every list and pack, by name and description, and shows which one each
 match is from. Enter loads the first match; Escape clears the search.
 Loading is undoable like any edit, so Ctrl+Z brings back what you had.
+
+### Packs
+
+A pack is a set of patches in one file, ending in `.galliumpack`. To add one,
+drop the file anywhere on Gallium's window, or click **Add a pack…** at the
+bottom of the patch browser and pick it. A file can hold several packs, and
+adds them all. If you already have the pack, Gallium says which version you
+have and asks before replacing it; the old copy goes to the Recycle Bin (the
+Trash on macOS), so changes you made in it aren't lost.
+
+Each pack then has its own list in the patch browser, sorted into groups the
+way its maker arranged them. Loading a patch from a pack never changes the
+pack: **Save** makes a new file in your own patches folder.
+
+With a pack's list open, **This pack…** can:
+
+- **Open its folder**: a pack is an ordinary folder in `Documents/Gallium/Packs`,
+  so you can add, replace, rename or delete patches in it.
+- **Save as a pack file…**: writes the pack, with any changes, to a new
+  `.galliumpack` file to share or back up.
+- **Remove this pack…**: moves the pack's folder to the Recycle Bin (or Trash).
+
+**Making your own.** Put patches in a folder in `Documents/Gallium/Packs` and
+it's a pack, named after the folder; patches in folders inside it are listed
+under those folders' names. **Save as a pack file…** turns it into a file.
+Samples can go in the folder too: a Sampler that uses one saves its place in
+the pack, so the patch works on any computer the pack is added to.
+
+To add an author, descriptions and an order, put a text file called
+`pack.json` in the folder:
+
+```json
+{
+  "format": "gallium-pack",
+  "version": 1,
+  "name": "Night Bus",
+  "author": "Your name",
+  "description": "Slow, foggy patches for the way home.",
+  "packversion": "1.0",
+  "patches": [
+    { "file": "Bass/Last Stop.json", "category": "Bass", "description": "A low hum that opens as you hold it." }
+  ]
+}
+```
+
+Everything but `format` and `version` can be left out, and patches it doesn't
+mention are still listed.
 
 ## Subgraphs
 
@@ -762,6 +827,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | **Zoom smoothness** | 75% | 0% jumps straight to the new zoom; 100% glides there over 0.6 seconds. Whatever the setting, the point under the cursor stays under it. |
 | **Zoom curve** | Ease in and out | How the zoom moves toward where you've scrolled: **Ease in and out** starts and stops gently, **Ease out** starts quickly and settles gently, **Linear** moves at a steady rate. |
 | **Invert zoom direction** | Off | Scrolling up zooms out instead of in. |
+| **Simplify nodes when zoomed out** | On | Zoomed out below 45%, each node is drawn as a block with its name, so a big patch reads as a map. Off: nodes keep all their controls at every zoom. |
 
 **Editing**
 
@@ -774,7 +840,7 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | **Show the graph explorer when Gallium opens** | On | Whether the explorer starts open. **Graphs** still shows or hides it. |
 
 **Files** shows where Gallium keeps your files, with a button to open
-each. **Change…** keeps your patches, skins or backups in another folder
+each. **Change…** keeps your patches, packs, skins or backups in another folder
 instead (one that's synced or backed up, say) or goes back to the
 default. Gallium then offers to move what's in the old folder across;
 if you leave them, they stay where they are, and Gallium won't list
@@ -783,6 +849,7 @@ them.
 | What | Where, unless you change it |
 |---|---|
 | Your patches | `Documents/Gallium/Patches` |
+| Your packs | `Documents/Gallium/Packs` |
 | Your skins | `Documents/Gallium/Skins` |
 | Backups | `Documents/Gallium/Autosave` |
 | Settings | `Gallium.settings`, in `%APPDATA%\Gallium` on Windows, `~/Library/Application Support/Gallium` on macOS, and `~/.config/Gallium` on Linux |

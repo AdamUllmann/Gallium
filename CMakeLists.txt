@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest macOS version Gallium runs on")
 
 # The version hosts are shown; a release is tagged v<this> (docs/dev/RELEASING.md).
-project(Gallium VERSION 0.1.0 LANGUAGES C CXX)
+project(Gallium VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -186,12 +186,13 @@ juce_add_binary_data(GalliumBinaryData
 set_target_properties(GalliumBinaryData PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 # The demo patches, built in for the patch browser (Graph/PatchLibrary.h):
-# every .json in demos/Instruments and demos/Effects, plus demos/index.json,
+# every .json in demos/Instruments, demos/Effects and demos/Tutorials, plus demos/index.json,
 # which lists them. Kept apart from GalliumBinaryData, whose .json files
 # are all taken to be skins.
 file(GLOB GALLIUM_DEMOS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/demos/Instruments/*.json"
-    "${CMAKE_CURRENT_SOURCE_DIR}/demos/Effects/*.json")
+    "${CMAKE_CURRENT_SOURCE_DIR}/demos/Effects/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/demos/Tutorials/*.json")
 juce_add_binary_data(GalliumDemos
     HEADER_NAME GalliumDemos.h
     NAMESPACE   GalliumDemos
@@ -214,6 +215,19 @@ juce_add_binary_data(GalliumEffects
         ${GALLIUM_EFFECTS}
 )
 set_target_properties(GalliumEffects PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+
+# The built-in samples (Graph/SampleLibrary.h): every .ogg in Resources/Samples,
+# loaded by name from a Sampler ("sample" in a patch) and used by the sampled
+# demo patches. Where each recording comes from, and its licence, is in
+# Resources/Samples/CREDITS.md.
+file(GLOB GALLIUM_SAMPLES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Samples/*.ogg")
+juce_add_binary_data(GalliumSamples
+    HEADER_NAME GalliumSamples.h
+    NAMESPACE   GalliumSamples
+    SOURCES
+        ${GALLIUM_SAMPLES}
+)
+set_target_properties(GalliumSamples PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 add_subdirectory(Source)
 
@@ -245,6 +259,7 @@ target_link_libraries(Gallium
         GalliumBinaryData
         GalliumDemos
         GalliumEffects
+        GalliumSamples
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC

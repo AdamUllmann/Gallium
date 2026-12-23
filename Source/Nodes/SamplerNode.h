@@ -123,6 +123,18 @@ public:
     */
     void loadFile (const juce::File& file);
 
+    /**
+        Plays one of the samples built into Gallium (Graph/SampleLibrary.h)
+        instead of a file: `name` is the sample's name, "Grand Piano". A
+        patch stores the name, not the audio, so it works on any computer.
+        Leaves the current sample in place if there's no such sample, the
+        same as a file that won't load. Message thread.
+    */
+    void loadBuiltIn (const juce::String& name);
+
+    /** The built-in sample playing, or empty when it's a file (or nothing). */
+    const juce::String& getBuiltInName() const noexcept { return builtInName; }
+
     /** Uses `other`'s already-decoded sample (and file) -- for a voice's copy of this node. Message thread. */
     void shareSampleFrom (const SamplerNode& other);
 
@@ -158,7 +170,36 @@ public:
         released they carry on from wherever they were moved to. */
     void holdPlayheads (bool shouldHold) noexcept { playheadsHeld.store (shouldHold); }
 
+    /** Playing per note (in a voice box), the copies play and this one
+        doesn't: show where each playing copy is. VoiceGroup calls it once a
+        piece with the copies that are sounding. Audio thread. */
+    void showPlayheadsOf (const SamplerNode* const* playingCopies, size_t count) noexcept
+    {
+        std::array<float, (size_t) maxPlayheads> shown;
+        shown.fill (-1.0f);
+        size_t slot = 0;
+        for (size_t c = 0; c < count; ++c)
+        {
+            const auto* copy = playingCopies[c];
+            if (copy == nullptr || slot >= shown.size())
+                continue;
+            for (const auto& p : copy->playheads)
+            {
+                const float at = p.load (std::memory_order_relaxed);
+                if (at >= 0.0f && slot < shown.size())
+                    shown[slot++] = at;
+            }
+        }
+        for (size_t i = 0; i < shown.size(); ++i)
+            playheads[i].store (shown[i], std::memory_order_relaxed);
+    }
+
     std::atomic<bool> loop { false };
+
+    // Starts playing by itself, as if Play had been pressed, when the patch
+    // is opened (and again after the host resets the plugin). Stop still
+    // stops it. Not used by a voice's copy: those play notes.
+    std::atomic<bool> playOnLoad { false };
 
     // Patches saved before MIDI sockets turned MIDI on with this switch
     // (the text format's "midi": true). Loading one wires the MIDI socket
@@ -216,6 +257,10 @@ public:
     // transition here instead.
     static constexpr double gateRampSeconds = 0.001;
 
+    // How long a note takes to fade when a newer one takes its voice, or
+    // its own key starts it again (see OscillatorNode's).
+    static constexpr double stolenFadeSeconds = 0.004;
+
     // Plays, transposes and (with Poly) layers the notes of whatever MIDI
     // In it's wired to -- what "MIDI" means everywhere in this class's
     // comment. Unwired, the Sampler ignores MIDI and plays only from its
@@ -238,6 +283,9 @@ public:
     // entire file, unmodified, until a user explicitly crops it.
     InputPort& startInput;
     InputPort& endInput;
+
+    // The output level: 1 plays the file as recorded. Scales every voice.
+    InputPort& volumeInput;
 
     OutputPort& audioOutputLeft;
     OutputPort& audioOutputRight;
@@ -353,6 +401,7 @@ private:
 
     juce::AudioFormatManager formatManager; // message-thread only -- constructs/uses AudioFormatReaders during loadFile()
     juce::File sampleFile;                  // message-thread bookkeeping -- see getFile()
+    juce::String builtInName;               // message-thread bookkeeping -- see getBuiltInName()
     std::atomic<bool> lastLoadSucceeded { false };
 
     // The decoded sample, handed to the audio thread without a lock -- see
@@ -364,6 +413,11 @@ private:
     std::array<Voice, (size_t) maxPolyVoices> polyVoices;
     uint64_t voiceAssignCounter = 0;
 
+    // Notes cut off by a newer one, or by their own key starting them
+    // again: copies that play on while they fade out, so it doesn't click.
+    std::array<Voice, (size_t) maxPolyVoices> stolenVoices;
+    void fadeOutStolen (const Voice& voice) noexcept;
+
     int previousMidiNote = -1; // edge detection for the single MIDI voice's own retrigger -- see process()
 
     // Where Start was last block, and in which file, so playing voices keep
@@ -371,6 +425,7 @@ private:
     const LoadedSample* lastCropSample = nullptr;
     int lastCropStartFrame = -1;
 
+    bool firstBlockPlayed = false; // audio thread: playOnLoad has had its one chance to start it -- see process()
     std::atomic<bool> manualPlayRequested { false };
     std::atomic<bool> manualStopRequested { false };
 
