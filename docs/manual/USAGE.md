@@ -723,7 +723,7 @@ under those folders' names. **Save as a pack file…** turns it into a file.
 Samples can go in the folder too: a Sampler that uses one saves its place in
 the pack, so the patch works on any computer the pack is added to.
 
-To add an author, descriptions and an order, put a text file called
+To add an author, a link, descriptions and an order, put a text file called
 `pack.json` in the folder:
 
 ```json
@@ -732,6 +732,7 @@ To add an author, descriptions and an order, put a text file called
   "version": 1,
   "name": "Night Bus",
   "author": "Your name",
+  "website": "https://example.com/you",
   "description": "Slow, foggy patches for the way home.",
   "packversion": "1.0",
   "patches": [
@@ -741,7 +742,8 @@ To add an author, descriptions and an order, put a text file called
 ```
 
 Everything but `format` and `version` can be left out, and patches it doesn't
-mention are still listed.
+mention are still listed. `website` is shown as a link above the patches; it
+has to start with `https://`.
 
 ## Subgraphs
 

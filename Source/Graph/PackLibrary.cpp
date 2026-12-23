@@ -68,6 +68,17 @@ namespace
         return v.getProperty (key, juce::var()).toString().trim();
     }
 
+    /** A web address somebody else wrote, if it's one to show and open: plain
+        https. No $ or quotes, since on Linux JUCE opens it through a shell,
+        and nothing before an @, which looks like the site it goes to but isn't. */
+    juce::String safeWebsite (const juce::String& address)
+    {
+        const juce::String start { "https://" };
+        const auto site = address.substring (start.length()).initialSectionNotContaining ("/?#");
+        const bool plain = address.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~:/?#[]@!&()*+,;=%");
+        return address.startsWith (start) && plain && site.containsChar ('.') && ! site.containsChar ('@') ? address : juce::String();
+    }
+
     juce::String relativePath (const juce::File& file, const juce::File& dir)
     {
         return file.getRelativePathFrom (dir).replaceCharacter ('\\', '/');
@@ -107,6 +118,7 @@ namespace
         pack.author = text (manifest, "author");
         pack.description = text (manifest, "description");
         pack.packVersion = text (manifest, "packversion");
+        pack.website = safeWebsite (text (manifest, "website"));
 
         std::set<juce::String> listed;
         if (const auto* entries = manifest.getProperty ("patches", juce::var()).getArray())

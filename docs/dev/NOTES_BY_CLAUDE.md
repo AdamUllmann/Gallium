@@ -2195,6 +2195,11 @@ one that phones home.
   folder" is right there. The browser looks when it opens, and every second
   and a half while it's open. A file is then moved to "Added pack files", so
   that removing the pack doesn't bring it straight back.
+- **Its maker's website** (`"website"` in `pack.json`) is a link above the
+  patches, so a copy that gets passed around still leads back to whoever made
+  it. It comes from somebody else's file, so only a plain https address counts
+  (`safeWebsite()`: JUCE opens it through a shell on Linux), and the link
+  shows the address itself.
 - **Samples** are saved by their place in the packs folder (`packsample`, see
   `SamplerNode`), not by path. It's a separate key from `file` and `sample`,
   so an older Gallium says the patch is newer than it is instead of loading

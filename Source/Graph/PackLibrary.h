@@ -22,8 +22,10 @@ namespace gallium::packs
         {
           "format": "gallium-pack",
           "version": 1,
+          "id": "someone.night-shift",
           "name": "Night Shift",
           "author": "Someone",
+          "website": "https://example.com/someone",
           "description": "Thirty sounds for working late.",
           "packversion": "1.0",
           "patches": [
@@ -36,6 +38,9 @@ namespace gallium::packs
     but missing is skipped, and one that's there but not listed goes after
     the listed ones. "version" is the format's, raised only if a later
     Gallium changes what an existing key means; "packversion" is the pack's.
+    "website" is the maker's page or shop, shown as a link above the patches.
+    "id" isn't used yet: it never changes, so that a later Gallium can tell
+    it's the same pack whatever it's called by then.
 
     A .galliumpack FILE is that folder, zipped. One can hold several packs:
     any zip with .galliumpack files (or pack folders) inside adds them all.
@@ -52,6 +57,7 @@ struct Pack
 {
     juce::String name;          // its folder's name, once installed
     juce::String author, description, packVersion;
+    juce::String website;       // an address that's safe to show and open, or empty
     juce::File folder;
     std::vector<patches::Patch> patches; // in order, each category's together
 
