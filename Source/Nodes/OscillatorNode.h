@@ -230,6 +230,11 @@ public:
     // downstream to pick up on.
     static constexpr double gateRampSeconds = 0.001;
 
+    // How long a note takes to fade when a newer one takes its voice.
+    // Longer than gateRampSeconds because it can be at full level, with
+    // several cut at once by a chord.
+    static constexpr double stolenFadeSeconds = 0.004;
+
     // A fixed, uniform gain applied to every waveform's raw output,
     // regardless of shape -- this node's own renderSample() otherwise
     // produces a full-scale +-1.0 waveform (0dBFS peak; -3dBFS RMS for a
@@ -467,6 +472,16 @@ private:
     };
     std::array<Voice, (size_t) maxPolyVoices> voices;
     uint64_t voiceAssignCounter = 0; // monotonically increasing; see updatePolyVoices()
+
+    // Notes whose voice went to a newer one: copies that play on while
+    // they fade out (stolenFadeSeconds), so losing a voice doesn't click.
+    struct StolenVoice
+    {
+        Voice voice;
+        float fade = 0.0f; // 1 as it's taken, 0 when it's done
+    };
+    std::array<StolenVoice, (size_t) maxPolyVoices> stolen;
+    void fadeOutStolen (const Voice& voice) noexcept;
 };
 
 } // namespace gallium

@@ -48,6 +48,8 @@ void OscillatorNode::reset()
         v.gateEnvelope = 0.0;
         v.env = {};
     }
+    for (auto& s : stolen)
+        s.fade = 0.0f;
 }
 
 float OscillatorNode::renderSample (Waveform w, double phase01, double increment, double sampleRate) noexcept
@@ -324,6 +326,19 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     }
 }
 
+void OscillatorNode::fadeOutStolen (const Voice& voice) noexcept
+{
+    if (voice.noteNumber < 0 || voice.gateEnvelope <= 0.0)
+        return;
+
+    auto* slot = &stolen[0]; // a free one, or the one nearest its end
+    for (auto& s : stolen)
+        if (s.fade < slot->fade)
+            slot = &s;
+    slot->voice = voice;
+    slot->fade = 1.0f;
+}
+
 void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase) noexcept
 {
     for (auto& v : voices)
@@ -399,6 +414,7 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
                     target = &v;
         }
 
+        fadeOutStolen (*target);
         target->noteNumber = note;
         target->held = true;
 
@@ -453,6 +469,10 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
             break;
         }
     }
+    bool anyStolen = false;
+    for (auto& s : stolen)
+        anyStolen = anyStolen || s.fade > 0.0f;
+    anyVoiceActive = anyVoiceActive || anyStolen;
 
     if (! anyVoiceActive)
     {
@@ -477,6 +497,12 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
         const int note = voices[(size_t) v].noteNumber;
         voiceFreqHz[(size_t) v] = note >= 0 ? MidiState::noteNumberToFrequencyHz (note, pitchBendSemitones) : 0.0f;
     }
+
+    float stolenFreqHz[maxPolyVoices] {};
+    if (anyStolen)
+        for (size_t v = 0; v < stolen.size(); ++v)
+            stolenFreqHz[v] = MidiState::noteNumberToFrequencyHz (stolen[v].voice.noteNumber, pitchBendSemitones);
+    const float fadeStep = (float) (1.0 / (stolenFadeSeconds * ctx.sampleRate));
 
     for (int i = 0; i < ctx.numSamples; ++i)
     {
@@ -512,6 +538,21 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
             voice.phase += increment;
             voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)
         }
+
+        if (anyStolen)
+            for (size_t v = 0; v < stolen.size(); ++v)
+            {
+                auto& [voice, fade] = stolen[v];
+                if (fade <= 0.0f)
+                    continue;
+
+                fade -= fadeStep;
+                const float gain = juce::jmax (0.0f, fade) * (voiceEnvelope != nullptr ? voice.env.level : 1.0f);
+                const double increment = (double) juce::jlimit (minHz, maxHz, stolenFreqHz[v] * ratio) / ctx.sampleRate;
+                sum += sampleWave (w, wave, voice.phase, increment, ctx.sampleRate) * (float) voice.gateEnvelope * gain;
+                voice.phase += increment;
+                voice.phase -= std::floor (voice.phase);
+            }
 
         out[i] = sum * (volume != nullptr ? volume[i] : 1.0f); // unscaled by voice count -- see this class's own header comment
     }

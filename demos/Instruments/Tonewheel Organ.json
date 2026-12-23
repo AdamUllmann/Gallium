@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 5,
   "name": "Tonewheel Organ",
   "root": {
     "id": "main",
@@ -1387,7 +1387,8 @@
         "y": 23887.0,
         "w": 3660.0,
         "h": 1560.0,
-        "voices": 16
+        "voices": 16,
+        "restrike": true
       }
     ]
   },

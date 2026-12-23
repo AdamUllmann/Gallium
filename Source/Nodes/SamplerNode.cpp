@@ -115,6 +115,8 @@ void SamplerNode::reset()
     midiVoice = Voice();
     for (auto& v : polyVoices)
         v = Voice();
+    for (auto& v : stolenVoices)
+        v = Voice();
     previousMidiNote = -1;
     lastCropStartFrame = -1;
     firstBlockPlayed = false; // "Play on load" starts again
@@ -220,6 +222,20 @@ void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double
         voice.active = false; // fully faded out and not wanted -- genuinely idle now
 }
 
+void SamplerNode::fadeOutStolen (const Voice& voice) noexcept
+{
+    if (! voice.active || voice.gateEnvelope <= 0.0)
+        return;
+
+    auto* slot = &stolenVoices[0]; // a free one, or the one nearest its end
+    for (auto& v : stolenVoices)
+        if (! v.active || (slot->active && v.gateEnvelope < slot->gateEnvelope))
+            slot = &v;
+    *slot = voice;
+    slot->held = false; // so it fades
+    slot->pendingSeek = -1.0;
+}
+
 void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept
 {
     const auto& heldNotes = midi != nullptr ? midi->getHeldNotes() : noHeldNotes();
@@ -259,6 +275,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
             // pressed again plays it again from the start, on the same voice.
             if (! existing->keyWasDown || (midi != nullptr && midi->wasPressed (note)))
             {
+                fadeOutStolen (*existing);
                 existing->held = true;
                 existing->active = true;
                 existing->readPosition = 0.0;
@@ -267,6 +284,12 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
             }
             continue;
         }
+
+        // A key gets a voice only as it goes down, as in OscillatorNode: one
+        // whose sample has ended, or whose voice went to a newer key, stays
+        // silent until it's pressed again.
+        if (midi == nullptr || ! midi->wasPressed (note))
+            continue;
 
         Voice* target = nullptr;
         for (auto& v : polyVoices)
@@ -289,6 +312,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
                     target = &v;
         }
 
+        fadeOutStolen (*target);
         target->noteNumber = note;
         target->held = true;
         target->keyDown = true;
@@ -431,6 +455,8 @@ void SamplerNode::process (const BlockContext& ctx)
 
         if (noteChanged)
         {
+            if (retrigger)
+                fadeOutStolen (midiVoice);
             midiVoice.noteNumber = currentNote;
             if (retrigger || ! midiVoice.active)
                 midiVoice.readPosition = 0.0;
@@ -479,6 +505,16 @@ void SamplerNode::process (const BlockContext& ctx)
     float* outL = audioOutputLeft.buffer.getWritePointer (0);
     float* outR = audioOutputRight.buffer.getWritePointer (0);
 
+    bool anyStolen = false;
+    std::array<float, (size_t) maxPolyVoices> stolenSpeedRatio {};
+    for (size_t v = 0; v < stolenVoices.size(); ++v)
+        if (stolenVoices[v].active)
+        {
+            anyStolen = true;
+            stolenSpeedRatio[v] = noteNumberToSpeedRatio (stolenVoices[v].noteNumber, midiPitchBend);
+        }
+    const double stolenIncrement = 1.0 / (stolenFadeSeconds * ctx.sampleRate);
+
     for (int i = 0; i < ctx.numSamples; ++i)
     {
         float l = 0.0f, r = 0.0f;
@@ -498,6 +534,12 @@ void SamplerNode::process (const BlockContext& ctx)
                 advanceVoice (polyVoices[(size_t) v], *sample, ctx.sampleRate,
                                juce::jlimit (minSpeed, maxSpeed, baseSpeed * polyVoiceSpeedRatio[(size_t) v]),
                                loopNow, gateIncrement, cropStartFrame, cropLengthFrames, holding, l, r);
+
+        if (anyStolen)
+            for (size_t v = 0; v < stolenVoices.size(); ++v)
+                advanceVoice (stolenVoices[v], *sample, ctx.sampleRate,
+                               juce::jlimit (minSpeed, maxSpeed, baseSpeed * stolenSpeedRatio[v]),
+                               loopNow, stolenIncrement, cropStartFrame, cropLengthFrames, false, l, r);
 
         outL[i] = l * volumeValues[i];
         outR[i] = r * volumeValues[i];

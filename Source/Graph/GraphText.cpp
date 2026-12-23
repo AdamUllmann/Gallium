@@ -443,6 +443,7 @@ namespace
             auto* sub = dynamic_cast<SubgraphNode*> (&node);
             if (key == "pernote") { sub->perNote = (bool) value; return true; }
             if (key == "voices")  { sub->voices = juce::jlimit (1, 64, (int) value); return true; }
+            if (key == "restrike") { sub->restrike = (bool) value; return true; }
             if (key == "bypass")  { sub->bypassed = (bool) value; return true; }
         }
         else if (auto* viz = dynamic_cast<VisualizerNode*> (&node))
@@ -1007,9 +1008,11 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
                     return result;
                 }
 
-                node = instantiateSubgraph (id, graphId, context, result.error);
-                if (node == nullptr)
+                auto subgraph = instantiateSubgraph (id, graphId, context, result.error);
+                if (subgraph == nullptr)
                     return result;
+                subgraph->restrike = false; // unless the text says otherwise: see NodeGraph::VoiceBox
+                node = subgraph;
             }
             else
             {
@@ -1065,6 +1068,7 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
             box.bounds = { (float) (double) b.getProperty ("x", 0.0), (float) (double) b.getProperty ("y", 0.0),
                            (float) (double) b.getProperty ("w", 600.0), (float) (double) b.getProperty ("h", 400.0) };
             box.voices = juce::jlimit (1, 64, (int) b.getProperty ("voices", 8));
+            box.restrike = (bool) b.getProperty ("restrike", false);
             graph->voiceBoxes.push_back (box);
         }
     }
@@ -1345,6 +1349,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         {
             propsObj->setProperty ("pernote", true);
             propsObj->setProperty ("voices", sub->voices.load());
+            if (sub->restrike.load())
+                propsObj->setProperty ("restrike", true);
         }
         if (sub->bypassed.load())
             propsObj->setProperty ("bypass", true);
@@ -1442,6 +1448,8 @@ juce::var serializeGraphToVar (const NodeGraph& graph)
             o->setProperty ("w", (double) box.bounds.getWidth());
             o->setProperty ("h", (double) box.bounds.getHeight());
             o->setProperty ("voices", box.voices);
+            if (box.restrike)
+                o->setProperty ("restrike", true);
             boxes.add (juce::var (o.get()));
         }
         root->setProperty ("voiceboxes", boxes);

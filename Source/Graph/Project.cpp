@@ -28,7 +28,8 @@ namespace
     // 4: a Sampler's built-in "sample", Volume and "playonload"; Comment nodes
     // 5: a "notelength" that isn't straight, triplet or dotted (5/16), which
     //    older versions' editors change to the nearest that is; a Sampler's
-    //    "packsample"
+    //    "packsample"; "restrike" on a voice box or a Subgraph that plays
+    //    per note
     constexpr int projectFormatVersion = 5;
 
     /** Whether a node uses anything from version 5 (and nothing newer exists yet). */
@@ -36,6 +37,7 @@ namespace
     {
         const auto p = node.getProperty ("properties", juce::var());
         return p.hasProperty ("packsample")
+            || (bool) p.getProperty ("restrike", false)
             || (p.hasProperty ("notelength") && TempoSync::isOwnLength ((double) p.getProperty ("notelength", 1.0)));
     }
 
@@ -45,8 +47,13 @@ namespace
     {
         const auto needsIt = [] (const juce::var& g)
         {
-            const auto* nodes = g.getProperty ("nodes", juce::var()).getArray();
-            return nodes != nullptr && std::any_of (nodes->begin(), nodes->end(), needsVersion5);
+            const auto any = [&g] (const char* list, auto&& needs)
+            {
+                const auto* items = g.getProperty (list, juce::var()).getArray();
+                return items != nullptr && std::any_of (items->begin(), items->end(), needs);
+            };
+            return any ("nodes", needsVersion5)
+                || any ("voiceboxes", [] (const juce::var& box) { return (bool) box.getProperty ("restrike", false); });
         };
 
         if (needsIt (graph))

@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 5,
   "name": "Aurora Pad",
   "root": {
     "id": "main",
@@ -1306,7 +1306,8 @@
         "y": 25443.0,
         "w": 1470.0,
         "h": 1644.0,
-        "voices": 16
+        "voices": 16,
+        "restrike": true
       }
     ]
   },

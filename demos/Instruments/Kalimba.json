@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 5,
   "name": "Kalimba",
   "root": {
     "id": "main",
@@ -662,7 +662,8 @@
         "y": 24497.0,
         "w": 2580.0,
         "h": 2389.0,
-        "voices": 16
+        "voices": 16,
+        "restrike": true
       }
     ]
   },

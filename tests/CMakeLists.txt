@@ -42,8 +42,9 @@ add_test(NAME patch-switching
          COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Drum Kit.json" --switch-check)
 
 # Patch packs: adding, listing, saving, their samples, and damaged or hostile files (Graph/PackLibrary.h).
+# The patch must use nothing newer than file version 4, so the check can see a pack's sample raise it.
 add_test(NAME packs
-         COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Nylon Pluck.json" --packs-check)
+         COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Circuit Drums.json" --packs-check)
 
 add_test(NAME tail-length
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py

@@ -1,0 +1,157 @@
+{
+  "format": "gallium-project",
+  "version": 5,
+  "name": "Repeated Notes",
+  "root": {
+    "id": "main",
+    "name": "Repeated Notes",
+    "nodes": [
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000,
+        "y": 25320
+      },
+      {
+        "id": "poly",
+        "type": "Oscillator",
+        "x": 25400,
+        "y": 24700,
+        "properties": {
+          "waveform": "triangle",
+          "poly": true,
+          "volume": 0.25
+        }
+      },
+      {
+        "id": "flute",
+        "type": "Sampler",
+        "x": 25400,
+        "y": 25080,
+        "properties": {
+          "sample": "Tape Flute",
+          "poly": true,
+          "gate": true,
+          "retrigger": true,
+          "volume": 0.5
+        }
+      },
+      {
+        "id": "bell",
+        "type": "Oscillator",
+        "x": 25440,
+        "y": 25760,
+        "properties": {
+          "waveform": "sine"
+        }
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25440,
+        "y": 26060,
+        "properties": {
+          "attack": 2,
+          "decay": 1500,
+          "sustain": 0.2,
+          "release": 250
+        }
+      },
+      {
+        "id": "mul",
+        "type": "Math",
+        "x": 25760,
+        "y": 25800,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "left",
+        "type": "Math",
+        "x": 26100,
+        "y": 24900,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "right",
+        "type": "Math",
+        "x": 26100,
+        "y": 25300,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26400,
+        "y": 25100
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "poly.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "flute.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "bell.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "bell.Out",
+        "to": "mul.A"
+      },
+      {
+        "from": "env.Out",
+        "to": "mul.B"
+      },
+      {
+        "from": "poly.Out",
+        "to": "left.A"
+      },
+      {
+        "from": "mul.Result",
+        "to": "left.B"
+      },
+      {
+        "from": "flute.Right",
+        "to": "right.A"
+      },
+      {
+        "from": "mul.Result",
+        "to": "right.B"
+      },
+      {
+        "from": "left.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "right.Result",
+        "to": "out.Right"
+      }
+    ],
+    "voiceboxes": [
+      {
+        "id": "voicebox-1",
+        "x": 25380,
+        "y": 25680,
+        "w": 660,
+        "h": 760,
+        "voices": 6,
+        "restrike": true
+      }
+    ]
+  },
+  "graphs": {}
+}

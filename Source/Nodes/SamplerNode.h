@@ -257,6 +257,10 @@ public:
     // transition here instead.
     static constexpr double gateRampSeconds = 0.001;
 
+    // How long a note takes to fade when a newer one takes its voice, or
+    // its own key starts it again (see OscillatorNode's).
+    static constexpr double stolenFadeSeconds = 0.004;
+
     // Plays, transposes and (with Poly) layers the notes of whatever MIDI
     // In it's wired to -- what "MIDI" means everywhere in this class's
     // comment. Unwired, the Sampler ignores MIDI and plays only from its
@@ -408,6 +412,11 @@ private:
     Voice midiVoice; // the single, non-Poly MIDI-tracked voice
     std::array<Voice, (size_t) maxPolyVoices> polyVoices;
     uint64_t voiceAssignCounter = 0;
+
+    // Notes cut off by a newer one, or by their own key starting them
+    // again: copies that play on while they fade out, so it doesn't click.
+    std::array<Voice, (size_t) maxPolyVoices> stolenVoices;
+    void fadeOutStolen (const Voice& voice) noexcept;
 
     int previousMidiNote = -1; // edge detection for the single MIDI voice's own retrigger -- see process()
 

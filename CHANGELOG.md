@@ -23,6 +23,11 @@ release workflow puts that version's section on the release page.
 
 **Fixed**
 
+- Clicks when a note is repeated while it still sounds, or when more notes
+  play than there are voices. For a voice box in a patch you've already made,
+  tick "A repeated note gets a new voice" in the box's menu.
+- A Sampler on Poly with Loop off repeated a short sample for as long as you
+  held the key.
 - Number boxes and comments kept their old colours after a skin change.
 - Dark Matter's chords played only the newest note's voices; now every note has
   its own.

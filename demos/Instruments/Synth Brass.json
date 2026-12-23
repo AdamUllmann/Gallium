@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 2,
+  "version": 5,
   "name": "Synth Brass",
   "root": {
     "id": "main",
@@ -620,7 +620,8 @@
         "y": 27669.0,
         "w": 2310.0,
         "h": 1344.0,
-        "voices": 12
+        "voices": 12,
+        "restrike": true
       }
     ]
   },

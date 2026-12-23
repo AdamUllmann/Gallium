@@ -125,6 +125,7 @@ private:
         juce::PopupMenu menu;
         menu.addSectionHeader ("Nodes in this box play once per note");
         menu.addSubMenu ("Voices", voices);
+        menu.addItem (1001, "A repeated note gets a new voice", box.voices > 1, box.restrike);
         menu.addSeparator();
         menu.addItem (1000, "Delete voice box (keeps its nodes)");
 
@@ -149,7 +150,10 @@ private:
 
                 if (auto* b = safe->findVoiceBox (boxId))
                 {
-                    b->voices = result;
+                    if (result == 1001)
+                        b->restrike = ! b->restrike;
+                    else
+                        b->voices = result;
                     safe->voiceBoxEdited();
                 }
             });

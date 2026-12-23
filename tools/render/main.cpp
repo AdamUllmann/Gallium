@@ -787,13 +787,15 @@ int main (int argc, char* argv[])
                     block.copyFrom (c, 0, input, c, start, juce::jmin (n, input.getNumSamples() - start));
 
             juce::MidiBuffer events;
-            const double blockEnd = (start + n) / (double) args.sampleRate;
             while (nextEvent < midi.getNumEvents())
             {
+                // The sample decides the block, not the time: rounding could
+                // otherwise put an event on a block's edge a sample early.
                 const auto& m = midi.getEventPointer (nextEvent)->message;
-                if (m.getTimeStamp() >= blockEnd) break;
+                const int position = (int) std::floor (m.getTimeStamp() * args.sampleRate) - start;
+                if (position >= n) break;
                 if (! m.isMetaEvent())
-                    events.addEvent (m, juce::jlimit (0, n - 1, (int) std::floor (m.getTimeStamp() * args.sampleRate) - start));
+                    events.addEvent (m, juce::jmax (0, position));
                 ++nextEvent;
             }
 

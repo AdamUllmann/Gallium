@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 4,
+  "version": 5,
   "name": "Tape Flute",
   "root": {
     "id": "main",
@@ -567,7 +567,8 @@
         "y": 24691.0,
         "w": 3320.0,
         "h": 881.0,
-        "voices": 16
+        "voices": 16,
+        "restrike": true
       }
     ]
   },
