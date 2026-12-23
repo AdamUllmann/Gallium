@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest macOS version Gallium runs on")
 
 # The version hosts are shown; a release is tagged v<this> (docs/dev/RELEASING.md).
-project(Gallium VERSION 0.1.1 LANGUAGES C CXX)
+project(Gallium VERSION 0.1.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

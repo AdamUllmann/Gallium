@@ -6,6 +6,8 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+## 0.1.2
+
 **New**
 
 - Arpeggiator: a node that plays the chord you hold as a pattern, in time with
