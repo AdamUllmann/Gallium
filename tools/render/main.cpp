@@ -14,6 +14,7 @@
                        [--roundtrip] [--tail-check] [--rt-check] [--newer-state-check]
                        [--effects-check] [--switch-check] [--packs-check]
        gallium-render --build-info
+       gallium-render --arp-check
 
     This is a developer tool: its options and the fingerprint format may
     change as Gallium does (the fingerprint carries a version number).
@@ -31,6 +32,7 @@
 #include "Nodes/OscillatorNode.h"
 #include "Nodes/RandomNode.h"
 #include "Nodes/SamplerNode.h"
+#include "ArpCheck.h"
 #include "PackCheck.h"
 #include "RealtimeCheck.h"
 
@@ -117,6 +119,10 @@ Options:
                            patch in them: adding, listing and saving one,
                            several in a file, samples that come with one, and
                            damaged or hostile files.
+  --arp-check              Check which notes an Arpeggiator plays and exactly
+                           when: its shapes, patterns, rates, swing and gate,
+                           with a host that plays, stops, loops and jumps, at
+                           several tempos and block sizes. Needs no patch.
   --build-info             Print the compiler and platform this was built with
                            (what tests/audio/run.py --cpu checks before
                            comparing instruction counts) and exit.
@@ -128,7 +134,7 @@ loaded, 3 the output contains NaN or infinity, 4 --roundtrip found a
 difference, 5 --rt-check found the audio thread allocating, freeing or
 locking, 6 --tail-check found the reported tail too short, 7
 --newer-state-check failed, 8 --effects-check failed, 9 --switch-check
-failed, 10 --packs-check failed.
+failed, 10 --packs-check failed, 11 --arp-check failed.
 )";
 }
 
@@ -139,7 +145,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, arpCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -185,6 +191,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         };
         if (k == "-h" || k == "--help")            { printUsage(); std::exit (0); }
         else if (k == "--build-info")              { std::cout << buildInfo() << std::endl; std::exit (0); }
+        else if (k == "--arp-check")               args.arpCheck = true;
         else if (k == "-o" || k == "--out")        args.out = file (value());
         else if (k == "--midi")                    args.midi = file (value());
         else if (k == "--input")                   args.input = file (value());
@@ -209,6 +216,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
+    if (args.arpCheck) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -348,6 +356,14 @@ int main (int argc, char* argv[])
     auto say = [&] (const juce::String& s) { if (! args.quiet) std::cout << s << std::endl; };
     if (args.fixedSeed)
         gallium::RandomNode::useFixedSeeds (args.seed);   // before any node is made
+
+    if (args.arpCheck)
+    {
+        if (! checkArpeggiator())
+            return 11;
+        say ("OK: an Arpeggiator plays the right notes at the right moments");
+        return 0;
+    }
 
     juce::String bundle, error;
     if (! bundleFromFile (args.patch, bundle, error))

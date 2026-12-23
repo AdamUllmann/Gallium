@@ -70,6 +70,15 @@ public:
     int   getCurrentNote() const noexcept       { return currentNote; }
     float getCurrentNoteFrequencyHz() const noexcept;
     float getVelocity() const noexcept          { return currentVelocity; }
+
+    /** How hard a held note's own key was struck, 0 - 127 (getVelocity() is
+        the newest note's). */
+    int   getVelocityOf (int note) const noexcept { return juce::isPositiveAndBelow (note, 128) ? noteVelocities[(size_t) note] : 0; }
+
+    /** Takes on another state's pitch bend, pressure and controllers, but
+        none of its notes: for a node that plays notes of its own. */
+    void copyControllersFrom (const MidiState& source) noexcept;
+
     float getPitchBendSemitones() const noexcept;
     float getModWheel() const noexcept          { return getCC (1); }
     float getChannelPressure() const noexcept   { return (float) channelPressure / 127.0f; }
@@ -116,6 +125,7 @@ private:
     float pitchBendRangeSemitones = 2.0f;
     int   channelPressure = 0;
     std::array<int, 128> ccValues {};
+    std::array<juce::uint8, 128> noteVelocities {};
     std::bitset<128> pressed;     // note-ons this block
     std::bitset<128> releaseNext; // pressed and let go this block: released at the start of the next
 

@@ -150,6 +150,14 @@ juce::String lengthToText (double lengthInQuarterNotes)
     return juce::String (lengthInQuarterNotes, 3) + "/4";
 }
 
+juce::String nameOfLength (double lengthInQuarterNotes)
+{
+    for (const auto& step : collectLabeledSteps (true, true, true))
+        if (std::abs (lengthInQuarterNotes / step.lengthInQuarterNotes - 1.0) < 1.0e-4)
+            return step.label;
+    return lengthToText (lengthInQuarterNotes);
+}
+
 double lengthFromText (const juce::String& text)
 {
     auto t = text.trim().toLowerCase();
@@ -163,7 +171,7 @@ double lengthFromText (const juce::String& text)
     const double numerator = t.upToFirstOccurrenceOf ("/", false, false).getDoubleValue();
     const double denominator = t.containsChar ('/') ? t.fromFirstOccurrenceOf ("/", false, false).getDoubleValue() : 1.0;
     const double length = denominator > 0.0 ? scale * numerator / denominator : 0.0;
-    return length >= 1.0 / 32.0 && length <= 256.0 ? length : 0.0; // 1/128 note to 64 bars
+    return length > 0.02 && length <= 256.0 ? length : 0.0; // 1/128 triplet to 64 bars
 }
 
 double lengthInQuarterNotesFromFrequencyHz (double bpm, double frequencyHz) noexcept

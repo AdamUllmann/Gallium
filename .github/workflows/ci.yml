@@ -96,6 +96,10 @@ jobs:
       - name: Patch packs
         run: ctest --test-dir build -C Release --output-on-failure -R packs
 
+      # Which notes an Arpeggiator plays, and exactly when (docs/dev/TESTING.md, "Arpeggiator").
+      - name: Arpeggiator
+        run: ctest --test-dir build -C Release --output-on-failure -R arpeggiator
+
       - name: Tail length
         run: ctest --test-dir build -C Release --output-on-failure -R tail-length
 

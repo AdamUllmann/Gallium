@@ -3,12 +3,14 @@
 #include "NodeTypes.h"
 #include "CanvasGeometry.h"
 #include "PackLibrary.h"
+#include "TempoSync.h"
 
 #include <algorithm>
 #include <optional>
 #include <unordered_map>
 #include <utility>
 
+#include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/ConstantNode.h"
@@ -106,6 +108,7 @@ namespace
         if (dynamic_cast<const RandomNode*> (&node) != nullptr)      return NodeType::random;
         if (dynamic_cast<const EnvelopeNode*> (&node) != nullptr)    return NodeType::envelope;
         if (dynamic_cast<const MidiInNode*> (&node) != nullptr)      return NodeType::midiIn;
+        if (dynamic_cast<const ArpeggiatorNode*> (&node) != nullptr) return NodeType::arpeggiator;
         if (dynamic_cast<const GraphInputNode*> (&node) != nullptr)  return NodeType::graphInput;
         if (dynamic_cast<const GraphOutputNode*> (&node) != nullptr) return NodeType::graphOutput;
         if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)    return NodeType::subgraph;
@@ -194,6 +197,15 @@ namespace
     {
         const juce::String key = normaliseKey (rawKey);
         const juce::String context = "Node \"" + node.id + "\" property \"" + rawKey + "\"";
+
+        // An Arpeggiator's Rate is written as the note length it is ("1/16").
+        if (auto* arp = dynamic_cast<ArpeggiatorNode*> (&node); arp != nullptr && key == "rate" && value.isString())
+            if (const double length = TempoSync::lengthFromText (value.toString()); length > 0.0)
+            {
+                arp->rateInput.mode = InputSourceMode::constant;
+                arp->rateInput.constantValue = (float) ArpeggiatorNode::rateForLength (length);
+                return true;
+            }
 
         // Generic: does this key match one of the node's own input port names?
         // (Not a MIDI socket: it only ever takes a connection, and "midi"
@@ -384,6 +396,36 @@ namespace
             if (key == "transpose") { midiIn->transpose = juce::jlimit (MidiInNode::minTranspose, MidiInNode::maxTranspose, (int) value); return true; }
             if (key == "cc")        { midiIn->ccNumber = juce::jlimit (0, 127, (int) value); return true; }
             if (key == "values")    { midiIn->showValues = (bool) value; return true; }
+        }
+        else if (auto* arp = dynamic_cast<ArpeggiatorNode*> (&node))
+        {
+            if (key == "shape")
+            {
+                ArpeggiatorNode::Shape shape;
+                if (ArpeggiatorNode::shapeFromText (value.toString(), shape)) { arp->setShape (shape); return true; }
+                error = context + ": unknown shape \"" + value.toString() + "\" (try up, down, updown, asplayed, random, or pattern).";
+                return false;
+            }
+            if (key == "pattern")
+            {
+                if (arp->patternFromText (value.toString())) return true;
+                error = context + ": should be a word for each step, up to " + juce::String (ArpeggiatorNode::maxSteps)
+                      + ": the rows it plays, 1 to " + juce::String (ArpeggiatorNode::numRows)
+                      + ", joined with \"+\", each with \":n\" if it lasts n steps, or \"-\" for none (\"1 2 3:2 - 1+2+3\").";
+                return false;
+            }
+            if (key == "velocities")
+            {
+                if (arp->velocitiesFromText (value.toString())) return true;
+                error = context + ": should be a number from 0 to 100 for each step (\"100 60 80 60\").";
+                return false;
+            }
+            if (key == "steps")   { arp->setSteps ((int) value); return true; } // after "pattern", which sets it too
+            if (key == "restart") { arp->restartOnChord = (bool) value; return true; }
+            if (key == "syncstraight") { arp->syncStraight = (bool) value; return true; }
+            if (key == "synctriplet")  { arp->syncTriplet = (bool) value;  return true; }
+            if (key == "syncdotted")   { arp->syncDotted = (bool) value;   return true; }
+            if (key == "values")  { arp->showValues = (bool) value; return true; }
         }
         else if (auto* env = dynamic_cast<EnvelopeNode*> (&node))
         {
@@ -1243,6 +1285,28 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("transpose", midiIn->transpose.load());
         propsObj->setProperty ("cc", midiIn->ccNumber.load());
         propsObj->setProperty ("values", midiIn->showValues);
+        hasProps = true;
+    }
+    else if (auto* arp = dynamic_cast<ArpeggiatorNode*> (n))
+    {
+        if (arp->rateInput.mode.load() == InputSourceMode::constant)
+        {
+            // By name, as long as that says exactly the same.
+            const double length = ArpeggiatorNode::lengthForRate (arp->rateInput.constantValue.load());
+            const auto name = TempoSync::nameOfLength (length);
+            if (std::abs (TempoSync::lengthFromText (name) / length - 1.0) < 1.0e-5)
+                propsObj->setProperty ("rate", name);
+        }
+        propsObj->setProperty ("shape", ArpeggiatorNode::shapeToText (arp->getShape()));
+        if (arp->hasPattern() || arp->getShape() == ArpeggiatorNode::Shape::pattern)
+            propsObj->setProperty ("pattern", arp->patternToText());
+        propsObj->setProperty ("steps", arp->getSteps());
+        propsObj->setProperty ("velocities", arp->velocitiesToText());
+        propsObj->setProperty ("restart", arp->restartOnChord.load());
+        propsObj->setProperty ("syncstraight", arp->syncStraight.load());
+        propsObj->setProperty ("synctriplet", arp->syncTriplet.load());
+        propsObj->setProperty ("syncdotted", arp->syncDotted.load());
+        propsObj->setProperty ("values", arp->showValues);
         hasProps = true;
     }
     else if (auto* env = dynamic_cast<EnvelopeNode*> (n))

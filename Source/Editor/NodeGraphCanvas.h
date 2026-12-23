@@ -272,7 +272,8 @@ private:
     // MIDI (see midiSocketClicked() and addNodeAt())
     void midiSocketClicked (NodeComponent& source, int inputPortIndex) override;
     gallium::Node* soleMidiIn() const;                    // the graph's only MIDI In, or nullptr (none, or several)
-    static juce::String describeMidiIn (const gallium::Node&); // "MIDI In (channel 2, C3 to G8)"
+    bool hasArpeggiator() const;
+    static juce::String describeNoteSource (const gallium::Node&); // "MIDI In (channel 2, C3 to G8)", "Arpeggiator (up)"
 
     // While a cable is dragged: what kind it is, and fading what can't take it.
     NodeComponent::DragKind pendingKind() const;

@@ -1,5 +1,6 @@
 #include "NodeGraphCanvas.h"
 #include "MenuPlacement.h"
+#include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/MidiInNode.h"
 #include "Skin.h"
 #include "Settings.h"
@@ -259,19 +260,29 @@ void NodeGraphCanvas::addNodeAt (gallium::NodeType type, juce::Point<float> worl
     if (node == nullptr)
         return;
 
+    const bool hadArpeggiator = hasArpeggiator();
     node->editorPosition = worldPos;
     graph.addNode (node);
 
     // A node that plays notes, added to a patch with one MIDI In: plug it
     // in, so it plays straight away. With several, it's left for you to
     // choose (click its MIDI socket), rather than guessing which.
+    // An Arpeggiator goes in front of everything that MIDI In plays, or
+    // there'd be nothing to hear it on. If there's one already, this is for
+    // another part, and what that plays is left for you to choose too.
     if (auto* midiIn = soleMidiIn())
-        for (int i = 0; i < (int) node->inputs.size(); ++i)
-            if (node->inputs[(size_t) i]->acceptsMidi)
-            {
-                graph.connect (midiIn->id, 0, node->id, i);
-                break;
-            }
+    {
+        const bool isArpeggiator = type == gallium::NodeType::arpeggiator;
+        if (isArpeggiator && ! hadArpeggiator)
+            graph.insertArpeggiator (node->id, midiIn->id);
+        else if (isArpeggiator || ! hadArpeggiator)
+            for (int i = 0; i < (int) node->inputs.size(); ++i)
+                if (node->inputs[(size_t) i]->acceptsMidi)
+                {
+                    graph.connect (midiIn->id, 0, node->id, i);
+                    break;
+                }
+    }
 
     refreshFromGraph();
 
@@ -298,20 +309,41 @@ gallium::Node* NodeGraphCanvas::soleMidiIn() const
     return found;
 }
 
+bool NodeGraphCanvas::hasArpeggiator() const
+{
+    for (auto& n : graph.getNodes())
+        if (dynamic_cast<const gallium::ArpeggiatorNode*> (n.get()) != nullptr)
+            return true;
+    return false;
+}
+
 void NodeGraphCanvas::midiSocketClicked (NodeComponent& source, int inputPortIndex)
 {
     auto* target = &source.getNode();
     if (! juce::isPositiveAndBelow (inputPortIndex, (int) target->inputs.size()))
         return;
 
-    // Every MIDI In in this graph, described by what it listens to.
+    // Every MIDI In in this graph, described by what it listens to, and
+    // every Arpeggiator that isn't itself played by this node.
+    const auto isPlayedByTarget = [target] (const gallium::Node* n)
+    {
+        for (int i = 0; n != nullptr && i < 64; ++i)
+        {
+            if (n == target)
+                return true;
+            const auto* arp = dynamic_cast<const gallium::ArpeggiatorNode*> (n);
+            n = arp != nullptr ? arp->midiInput.sourceNode.load() : nullptr;
+        }
+        return false;
+    };
     juce::PopupMenu menu;
     std::vector<gallium::Node*> midiIns;
     for (auto& n : graph.getNodes())
-        if (dynamic_cast<const gallium::MidiInNode*> (n.get()) != nullptr)
+        if (dynamic_cast<const gallium::MidiInNode*> (n.get()) != nullptr
+            || (dynamic_cast<const gallium::ArpeggiatorNode*> (n.get()) != nullptr && ! isPlayedByTarget (n.get())))
         {
             midiIns.push_back (n.get());
-            menu.addItem ((int) midiIns.size(), "Connect to " + describeMidiIn (*n));
+            menu.addItem ((int) midiIns.size(), "Connect to " + describeNoteSource (*n));
         }
     if (! midiIns.empty())
         menu.addSeparator();
@@ -354,8 +386,13 @@ void NodeGraphCanvas::midiSocketClicked (NodeComponent& source, int inputPortInd
         });
 }
 
-juce::String NodeGraphCanvas::describeMidiIn (const gallium::Node& node)
+juce::String NodeGraphCanvas::describeNoteSource (const gallium::Node& node)
 {
+    if (const auto* arp = dynamic_cast<const gallium::ArpeggiatorNode*> (&node))
+        return arp->getShape() == gallium::ArpeggiatorNode::Shape::pattern
+                 ? "Arpeggiator (" + juce::String (arp->getSteps()) + " steps)"
+                 : "Arpeggiator (" + gallium::ArpeggiatorNode::shapeName (arp->getShape()).toLowerCase() + ")";
+
     const auto* midiIn = dynamic_cast<const gallium::MidiInNode*> (&node);
     if (midiIn == nullptr)
         return node.displayName;
@@ -1205,6 +1242,7 @@ void NodeGraphCanvas::deleteNodesConfirmed (const juce::StringArray& nodeIds)
         if (auto* n = graph.findNode (nodeId))
             removeFromSelection (n);
 
+        graph.takeOutArpeggiator (nodeId); // so what it played still plays
         graph.removeNode (nodeId);
     }
 

@@ -117,6 +117,15 @@ public:
     };
     std::vector<VoiceBox> voiceBoxes;
 
+    /** Puts an Arpeggiator between a MIDI In and everything that plays from
+        it: the notes, and the note values (Pitch, Gate, Velocity, Note), now
+        come from the Arpeggiator, and it's fed by the MIDI In. */
+    void insertArpeggiator (const juce::String& arpId, const juce::String& midiInId);
+
+    /** The other way round, before one is deleted: what it played goes back
+        to what it was fed by. Does nothing to any other kind of node. */
+    void takeOutArpeggiator (const juce::String& nodeId);
+
     /** Whether `node` can play per note at all (see VoiceBox). */
     static bool canPlayPerNote (const Node& node);
 

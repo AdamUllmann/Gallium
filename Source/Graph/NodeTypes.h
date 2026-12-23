@@ -43,6 +43,7 @@ enum class NodeType
     random,
     envelope,
     midiIn,
+    arpeggiator,
     graphInput,
     graphOutput,
     comment,

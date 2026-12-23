@@ -178,6 +178,11 @@
       "description": "Playing a sample from the keyboard: Start and End, Only while held, Volume."
     },
     {
+      "file": "9 Arpeggiator.json",
+      "category": "Tutorials",
+      "description": "Hold a chord and a drawn pattern plays it: steps, rows, long notes, velocity."
+    },
+    {
       "file": "Robot Choir Vocoder.json",
       "category": "Effects",
       "description": "Sing into Gallium and play chords: the chords speak your words."

@@ -31,7 +31,6 @@ add_test(NAME state-roundtrip
 add_test(NAME newer-state
          COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Gallium Bloom.json" --newer-state-check)
 
-# The tail each case reports to hosts lasts until its sound has died away.
 # The built-in effects and the effect chain before Audio Out (Graph/EffectChain.h).
 add_test(NAME effects
          COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Nylon Pluck.json" --effects-check --seed 1)
@@ -46,6 +45,11 @@ add_test(NAME patch-switching
 add_test(NAME packs
          COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Instruments/Circuit Drums.json" --packs-check)
 
+# Which notes an Arpeggiator plays, and exactly when (Nodes/ArpeggiatorNode.h).
+add_test(NAME arpeggiator
+         COMMAND $<TARGET_FILE:GalliumRender> --arp-check)
+
+# The tail each case reports to hosts lasts until its sound has died away.
 add_test(NAME tail-length
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py
                  --renderer $<TARGET_FILE:GalliumRender> --tail)

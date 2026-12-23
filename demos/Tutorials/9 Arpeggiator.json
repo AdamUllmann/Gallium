@@ -1,0 +1,163 @@
+{
+  "format": "gallium-project",
+  "version": 5,
+  "name": "9 Arpeggiator",
+  "root": {
+    "id": "main",
+    "name": "9 Arpeggiator",
+    "nodes": [
+      {
+        "id": "intro",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24839.0,
+        "properties": {
+          "text": "Hold a chord, and the Arpeggiator plays its notes one at a time, a step every 1/16 (that's its Rate), in time with your DAW.\nIt takes MIDI in and puts MIDI out, so it goes between MIDI In and whatever should play the pattern: here, a voice box with an oscillator and its envelope."
+        },
+        "editorwidth": 1700,
+        "editorheight": 85
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0
+      },
+      {
+        "id": "arp",
+        "type": "Arpeggiator",
+        "x": 25290.0,
+        "y": 25000.0,
+        "properties": {
+          "rate": "1/16",
+          "gate": 0.8,
+          "swing": 0.0,
+          "octaves": 1,
+          "shape": "pattern",
+          "pattern": "1 3 4 2 3 5 4 3 1 3 4 6 5:2 - 4 2",
+          "steps": 16,
+          "velocities": "100 50 70 50 85 50 70 50 100 50 70 60 100 60 70 50",
+          "restart": true,
+          "values": true
+        }
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25710.0,
+        "y": 25160.0,
+        "properties": {
+          "attack": 2,
+          "decay": 350,
+          "sustain": 0.2,
+          "release": 250
+        }
+      },
+      {
+        "id": "mul",
+        "type": "Math",
+        "x": 26030.0,
+        "y": 25060.0,
+        "properties": {
+          "operation": "multiply"
+        }
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 26270.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "triangle"
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26510.0,
+        "y": 25000.0,
+        "properties": {}
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 25234.0,
+        "properties": {
+          "text": "Try another chord, or add a note to this one: the pattern stays, on the new notes."
+        },
+        "editorwidth": 240,
+        "editorheight": 101
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25290.0,
+        "y": 25452.0,
+        "properties": {
+          "text": "Each column is a step and each row a note of your chord, the lowest at the bottom. Rows past the end of it are the same notes an octave up.\n\nDrag to draw: along a row for one long note, onto another row for the next. Click a note to take it out.\n\nUp, Random and the rest of the menu are ready-made. Draw on one to change it."
+        },
+        "editorwidth": 340,
+        "editorheight": 229
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 26030.0,
+        "y": 25370.0,
+        "properties": {
+          "text": "The bars under the pattern are how hard each step plays. Show values (ticked) gives that as an output, Velocity. Multiplied with the Envelope, it makes harder steps louder."
+        },
+        "editorwidth": 410,
+        "editorheight": 101
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "arp.MIDI"
+      },
+      {
+        "from": "arp.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "arp.MIDI",
+        "to": "osc.MIDI"
+      },
+      {
+        "from": "arp.Velocity",
+        "to": "mul.A"
+      },
+      {
+        "from": "env.Out",
+        "to": "mul.B"
+      },
+      {
+        "from": "mul.Result",
+        "to": "osc.Volume"
+      },
+      {
+        "from": "osc.Out",
+        "to": "out.Left"
+      },
+      {
+        "from": "osc.Out",
+        "to": "out.Right"
+      }
+    ],
+    "macros": [],
+    "voiceboxes": [
+      {
+        "id": "voicebox-1",
+        "x": 25680.0,
+        "y": 24950.0,
+        "w": 800,
+        "h": 700,
+        "voices": 8,
+        "restrike": true
+      }
+    ]
+  },
+  "graphs": {}
+}

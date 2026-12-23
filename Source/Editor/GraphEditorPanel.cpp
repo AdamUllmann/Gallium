@@ -6,6 +6,7 @@
 #include "../Graph/GraphState.h"
 #include "../Graph/DefaultPatch.h"
 #include "../Graph/PatchLibrary.h"
+#include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "../Graph/EffectChain.h"
@@ -664,6 +665,12 @@ void GraphEditorPanel::requestDeleteNode (const juce::String& nodeId, const juce
             detail = "This graph isn't saved, so its contents are deleted along with the node. Every connection to or from it is removed too. " + undoHint;
         else
             detail = "The saved graph stays in the project (Saved Graphs in the explorer); only this node and its connections are removed.";
+    }
+    else if (auto* arp = dynamic_cast<gallium::ArpeggiatorNode*> (currentGraph().findNode (nodeId));
+             arp != nullptr && arp->midiInput.mode.load() == gallium::InputSourceMode::connection)
+    {
+        // See NodeGraph::takeOutArpeggiator().
+        detail = "Whatever it plays is connected to the notes going into it instead. " + undoHint;
     }
 
     auto deleteIt = [this] (bool confirmed)

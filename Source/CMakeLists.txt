@@ -11,6 +11,8 @@ set(GALLIUM_SOURCES
         MacroParameterPool.cpp
         MacroParameterPool.h
 
+        Editor/ArpeggiatorNodeComponent.cpp
+        Editor/ArpeggiatorNodeComponent.h
         Editor/CommentNodeComponent.cpp
         Editor/CommentNodeComponent.h
         Editor/ConfirmationOverlay.cpp
@@ -150,6 +152,8 @@ set(GALLIUM_SOURCES
         Graph/VoiceGroup.cpp
         Graph/VoiceGroup.h
 
+        Nodes/ArpeggiatorNode.cpp
+        Nodes/ArpeggiatorNode.h
         Nodes/AudioInputNode.cpp
         Nodes/AudioInputNode.h
         Nodes/AudioOutputNode.cpp

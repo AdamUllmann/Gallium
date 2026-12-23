@@ -1,4 +1,5 @@
 #include "TailLength.h"
+#include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/DelayNode.h"
@@ -151,6 +152,7 @@ namespace
             if (n == nullptr || ! visiting.insert (n).second)
                 return false;
             if (dynamic_cast<const AudioInputNode*> (n) != nullptr || dynamic_cast<const MidiInNode*> (n) != nullptr
+                || dynamic_cast<const ArpeggiatorNode*> (n) != nullptr // plays only while the host holds keys
                 || dynamic_cast<const VoiceMidiNode*> (n) != nullptr)
                 return true;
             if (auto it = outerInputFor.find (n); it != outerInputFor.end())
@@ -315,7 +317,8 @@ namespace
             if (dynamic_cast<const AudioInputNode*> (n) != nullptr)
                 return 0.0; // stops when the host stops
 
-            if (dynamic_cast<const MidiInNode*> (n) != nullptr || dynamic_cast<const VoiceMidiNode*> (n) != nullptr)
+            if (dynamic_cast<const MidiInNode*> (n) != nullptr || dynamic_cast<const ArpeggiatorNode*> (n) != nullptr
+                || dynamic_cast<const VoiceMidiNode*> (n) != nullptr)
                 return constant; // pitch, velocity, CCs hold their last value (only Gate drops; counting it as held errs long)
 
             if (auto it = a.outerInputFor.find (n); it != a.outerInputFor.end())
