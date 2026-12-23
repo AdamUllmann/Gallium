@@ -495,11 +495,11 @@ Macros: **Drums**, **Bass**, **Pads**, **Arp**, **Lead**, **Pump**, **Echo**, **
 
 ### Concert Grand
 
-A grand piano from real recordings. The built-in **Grand Piano** sample holds 15 notes, A0 to A7, one after another; each key picks the nearest with the Sampler's **Start** and **End** and plays it at its own pitch. Softer playing is quieter and darker.
+A grand piano from real recordings, soft and hard strikes both. Play harder and it gets louder and brighter, as the real one does; bass notes take longer to stop when you let go, and the highest ones ring on.
 
 Macros: **Dynamics**, **Brightness**, **Release**, **Width**, **Hall**, **Hall Size**.
 
-*Shows:* a built-in sample, multisampling with Math nodes setting Start, End and Speed per note, velocity into a filter.
+*Shows:* a whole piano voice in one Subgraph that plays **Once per note**. Open **Piano** to see how: Math nodes find the nearest of the 22 recorded notes and set the Samplers' **Start**, **End** and **Speed**, and velocity fades between two samples. The recordings are in the public domain, so what you make with them is yours, with nobody to credit.
 
 ### Suitcase Keys
 

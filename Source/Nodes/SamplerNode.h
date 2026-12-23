@@ -125,7 +125,7 @@ public:
 
     /**
         Plays one of the samples built into Gallium (Graph/SampleLibrary.h)
-        instead of a file: `name` is the sample's name, "Grand Piano". A
+        instead of a file: `name` is the sample's name, "Tape Flute". A
         patch stores the name, not the audio, so it works on any computer.
         Leaves the current sample in place if there's no such sample, the
         same as a file that won't load. Message thread.

@@ -3,318 +3,40 @@
   "version": 5,
   "name": "Concert Grand",
   "root": {
-    "id": "main",
+    "id": "root",
     "name": "Concert Grand",
     "nodes": [
       {
-        "id": "midi",
-        "type": "MidiIn",
-        "x": 25000.0,
-        "y": 25672.0,
-        "properties": {
-          "values": true
-        }
-      },
-      {
-        "id": "nc",
-        "type": "Math",
-        "x": 25300.0,
-        "y": 25854.0,
-        "properties": {
-          "operation": "subtract",
-          "b": 62.5
-        }
-      },
-      {
-        "id": "nn",
-        "type": "Math",
-        "x": 25570.0,
-        "y": 26024.0,
-        "properties": {
-          "operation": "divide",
-          "b": 44.5
-        }
-      },
-      {
-        "id": "clamp",
-        "type": "Range",
-        "x": 25840.0,
-        "y": 26044.0,
-        "properties": {
-          "min": 18.0,
-          "max": 107.0
-        }
-      },
-      {
-        "id": "m",
-        "type": "Math",
-        "x": 26110.0,
-        "y": 26073.0,
-        "properties": {
-          "operation": "subtract",
-          "b": 18.0
-        }
-      },
-      {
-        "id": "mm",
-        "type": "Math",
-        "x": 26380.0,
-        "y": 26131.0,
-        "properties": {
-          "operation": "modulo",
-          "b": 6.0
-        }
-      },
-      {
-        "id": "k6",
-        "type": "Math",
-        "x": 26650.0,
-        "y": 26068.0,
-        "properties": {
-          "operation": "subtract"
-        }
-      },
-      {
-        "id": "k",
-        "type": "Math",
-        "x": 26920.0,
-        "y": 26103.0,
-        "properties": {
-          "operation": "divide",
-          "b": 6.0
-        }
-      },
-      {
-        "id": "rk",
-        "type": "Math",
-        "x": 27190.0,
-        "y": 26026.0,
-        "properties": {
-          "operation": "power",
-          "a": 0.9
-        }
-      },
-      {
-        "id": "s1",
-        "type": "Math",
-        "x": 27730.0,
-        "y": 26064.0,
-        "properties": {
-          "operation": "subtract",
-          "a": 1.0
-        }
-      },
-      {
-        "id": "start",
-        "type": "Math",
-        "x": 28000.0,
-        "y": 26063.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 1.2592731808142823
-        }
-      },
-      {
-        "id": "rk1",
-        "type": "Math",
-        "x": 27460.0,
-        "y": 25883.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.9
-        }
-      },
-      {
-        "id": "e1",
-        "type": "Math",
-        "x": 27730.0,
-        "y": 25887.0,
-        "properties": {
-          "operation": "subtract",
-          "a": 1.0
-        }
-      },
-      {
-        "id": "end",
-        "type": "Math",
-        "x": 28000.0,
-        "y": 25900.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 1.2592731808142823
-        }
-      },
-      {
-        "id": "ek",
-        "type": "Math",
-        "x": 27460.0,
-        "y": 26181.0,
-        "properties": {
-          "operation": "multiply",
-          "b": -0.5
-        }
-      },
-      {
-        "id": "e",
-        "type": "Math",
-        "x": 27730.0,
-        "y": 26230.0,
-        "properties": {
-          "operation": "add",
-          "b": 3.25
-        }
-      },
-      {
-        "id": "speed",
-        "type": "Math",
-        "x": 28000.0,
-        "y": 26214.0,
-        "properties": {
-          "operation": "power",
-          "a": 2.0
-        }
-      },
-      {
         "id": "piano",
-        "type": "Sampler",
-        "x": 28270.0,
-        "y": 26006.0,
+        "type": "Subgraph",
+        "x": 25000.0,
+        "y": 25000.0,
         "properties": {
-          "sample": "Grand Piano",
-          "retrigger": true,
-          "gate": false,
-          "loop": false
-        }
-      },
-      {
-        "id": "vc",
-        "type": "Math",
-        "x": 28000.0,
-        "y": 25580.0,
-        "properties": {
-          "operation": "power",
-          "b": 1.7
-        }
-      },
-      {
-        "id": "vg",
-        "type": "Math",
-        "x": 28270.0,
-        "y": 25560.0,
-        "properties": {
-          "operation": "add",
-          "b": 0.015
-        }
-      },
-      {
-        "id": "v2",
-        "type": "Math",
-        "x": 27730.0,
-        "y": 25732.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 2.0
-        }
-      },
-      {
-        "id": "v21",
-        "type": "Math",
-        "x": 28000.0,
-        "y": 25732.0,
-        "properties": {
-          "operation": "subtract",
-          "b": 1.0
-        }
-      },
-      {
-        "id": "bright",
-        "type": "Range",
-        "x": 28270.0,
-        "y": 25710.0,
-        "properties": {
-          "min": 900.0,
-          "max": 20000.0,
-          "mid": 4200.0,
-          "log": true
-        }
-      },
-      {
-        "id": "damper",
-        "type": "Envelope",
-        "x": 28270.0,
-        "y": 25056.0,
-        "properties": {
-          "attack": 0,
-          "decay": 0,
-          "sustain": 1.0,
-          "release": 280
-        }
-      },
-      {
-        "id": "lvl",
-        "type": "Math",
-        "x": 28590.0,
-        "y": 25541.0,
-        "properties": {
-          "operation": "multiply"
-        }
-      },
-      {
-        "id": "toneL",
-        "type": "Filter",
-        "x": 28590.0,
-        "y": 25691.0,
-        "properties": {
-          "filtertype": "lowpass",
-          "slope": 12,
-          "resonance": 0.6
-        }
-      },
-      {
-        "id": "vL",
-        "type": "Math",
-        "x": 28860.0,
-        "y": 25560.0,
-        "properties": {
-          "operation": "multiply"
-        }
-      },
-      {
-        "id": "toneR",
-        "type": "Filter",
-        "x": 28590.0,
-        "y": 25994.0,
-        "properties": {
-          "filtertype": "lowpass",
-          "slope": 12,
-          "resonance": 0.6
-        }
-      },
-      {
-        "id": "vR",
-        "type": "Math",
-        "x": 28860.0,
-        "y": 25710.0,
-        "properties": {
-          "operation": "multiply"
+          "graph": "piano",
+          "dynamics": 0.5,
+          "brightness": 0.5,
+          "release": 0.3,
+          "pernote": true,
+          "voices": 16,
+          "restrike": true
         }
       },
       {
         "id": "width",
         "type": "Subgraph",
-        "x": 29130.0,
-        "y": 25665.0,
+        "x": 25350.0,
+        "y": 25000.0,
         "properties": {
           "graph": "stereo-width",
-          "width": 0.5,
-          "gain": 0.35
+          "width": 0.6,
+          "gain": 0.5
         }
       },
       {
         "id": "hall",
         "type": "Subgraph",
-        "x": 29400.0,
-        "y": 25666.0,
+        "x": 25700.0,
+        "y": 25000.0,
         "properties": {
           "graph": "reverb",
           "size": 0.7,
@@ -328,165 +50,17 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 29670.0,
-        "y": 25666.0
+        "x": 26050.0,
+        "y": 25000.0
       }
     ],
     "connections": [
       {
-        "from": "midi.Note",
-        "to": "nc.A"
-      },
-      {
-        "from": "nc.Result",
-        "to": "nn.A"
-      },
-      {
-        "from": "nn.Result",
-        "to": "clamp.Input"
-      },
-      {
-        "from": "clamp.Out",
-        "to": "m.A"
-      },
-      {
-        "from": "m.Result",
-        "to": "mm.A"
-      },
-      {
-        "from": "m.Result",
-        "to": "k6.A"
-      },
-      {
-        "from": "mm.Result",
-        "to": "k6.B"
-      },
-      {
-        "from": "k6.Result",
-        "to": "k.A"
-      },
-      {
-        "from": "k.Result",
-        "to": "rk.B"
-      },
-      {
-        "from": "rk.Result",
-        "to": "s1.B"
-      },
-      {
-        "from": "s1.Result",
-        "to": "start.A"
-      },
-      {
-        "from": "rk.Result",
-        "to": "rk1.A"
-      },
-      {
-        "from": "rk1.Result",
-        "to": "e1.B"
-      },
-      {
-        "from": "e1.Result",
-        "to": "end.A"
-      },
-      {
-        "from": "k.Result",
-        "to": "ek.A"
-      },
-      {
-        "from": "ek.Result",
-        "to": "e.A"
-      },
-      {
-        "from": "e.Result",
-        "to": "speed.B"
-      },
-      {
-        "from": "midi.MIDI",
-        "to": "piano.MIDI"
-      },
-      {
-        "from": "start.Result",
-        "to": "piano.Start"
-      },
-      {
-        "from": "end.Result",
-        "to": "piano.End"
-      },
-      {
-        "from": "speed.Result",
-        "to": "piano.Speed"
-      },
-      {
-        "from": "midi.Velocity",
-        "to": "vc.A"
-      },
-      {
-        "from": "vc.Result",
-        "to": "vg.A"
-      },
-      {
-        "from": "midi.Velocity",
-        "to": "v2.A"
-      },
-      {
-        "from": "v2.Result",
-        "to": "v21.A"
-      },
-      {
-        "from": "v21.Result",
-        "to": "bright.Input"
-      },
-      {
-        "from": "midi.MIDI",
-        "to": "damper.MIDI"
-      },
-      {
-        "from": "damper.Out",
-        "to": "lvl.A"
-      },
-      {
-        "from": "vg.Result",
-        "to": "lvl.B"
-      },
-      {
         "from": "piano.Left",
-        "to": "toneL.Audio In"
-      },
-      {
-        "from": "bright.Out",
-        "to": "toneL.Cutoff"
-      },
-      {
-        "from": "toneL.Out",
-        "to": "vL.A"
-      },
-      {
-        "from": "lvl.Result",
-        "to": "vL.B"
-      },
-      {
-        "from": "piano.Right",
-        "to": "toneR.Audio In"
-      },
-      {
-        "from": "bright.Out",
-        "to": "toneR.Cutoff"
-      },
-      {
-        "from": "toneR.Out",
-        "to": "vR.A"
-      },
-      {
-        "from": "lvl.Result",
-        "to": "vR.B"
-      },
-      {
-        "from": "vL.Result",
         "to": "width.Left"
       },
       {
-        "from": "vR.Result",
+        "from": "piano.Right",
         "to": "width.Right"
       },
       {
@@ -514,10 +88,10 @@
         "value": 0.5,
         "targets": [
           {
-            "node": "vc",
-            "input": "B",
-            "min": 0.6,
-            "max": 2.8
+            "node": "piano",
+            "input": "Dynamics",
+            "min": 0.0,
+            "max": 1.0
           }
         ]
       },
@@ -528,16 +102,10 @@
         "value": 0.5,
         "targets": [
           {
-            "node": "bright",
-            "input": "Max",
-            "min": 6000.0,
-            "max": 20000.0
-          },
-          {
-            "node": "bright",
-            "input": "Mid",
-            "min": 1800.0,
-            "max": 6600.0
+            "node": "piano",
+            "input": "Brightness",
+            "min": 0.0,
+            "max": 1.0
           }
         ]
       },
@@ -548,10 +116,10 @@
         "value": 0.3,
         "targets": [
           {
-            "node": "damper",
+            "node": "piano",
             "input": "Release",
-            "min": 80.0,
-            "max": 1200.0
+            "min": 0.0,
+            "max": 1.0
           }
         ]
       },
@@ -559,7 +127,7 @@
         "id": "macro-4",
         "name": "Width",
         "color": "#3ecf8e",
-        "value": 0.5,
+        "value": 0.6,
         "targets": [
           {
             "node": "width",
@@ -597,20 +165,530 @@
           }
         ]
       }
-    ],
-    "voiceboxes": [
-      {
-        "id": "voicebox-1",
-        "x": 25260.0,
-        "y": 24996.0,
-        "w": 3830.0,
-        "h": 1540.0,
-        "voices": 16,
-        "restrike": true
-      }
     ]
   },
   "graphs": {
+    "piano": {
+      "id": "piano",
+      "name": "Piano",
+      "nodes": [
+        {
+          "id": "midi",
+          "type": "MidiIn",
+          "x": 25000.0,
+          "y": 25500.0,
+          "properties": {
+            "values": true
+          }
+        },
+        {
+          "id": "n1",
+          "type": "Comment",
+          "x": 25330.0,
+          "y": 24440.0,
+          "properties": {
+            "text": "Letting go: a grand's dampers take longer to stop thick bass strings, and its highest strings have none. So the further a key is from the middle, the longer its Release: twice as long two and a half octaves away, four times or more at the ends."
+          },
+          "editorwidth": 994,
+          "editorheight": 93
+        },
+        {
+          "id": "away",
+          "type": "Math",
+          "x": 25330.0,
+          "y": 24580.0,
+          "properties": {
+            "operation": "subtract",
+            "b": 66.0
+          }
+        },
+        {
+          "id": "squared",
+          "type": "Math",
+          "x": 25600.0,
+          "y": 24580.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "times",
+          "type": "Math",
+          "x": 25870.0,
+          "y": 24580.0,
+          "properties": {
+            "operation": "power",
+            "a": 1.000770460186042
+          }
+        },
+        {
+          "id": "length",
+          "type": "Math",
+          "x": 26140.0,
+          "y": 24580.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 312.0
+          }
+        },
+        {
+          "id": "damper",
+          "type": "Envelope",
+          "x": 26410.0,
+          "y": 24740.0,
+          "properties": {
+            "attack": 0,
+            "decay": 0,
+            "sustain": 1.0,
+            "release": 312
+          }
+        },
+        {
+          "id": "n2",
+          "type": "Comment",
+          "x": 26760.0,
+          "y": 24800.0,
+          "properties": {
+            "text": "How hard: a harder strike isn't just louder, it's brighter. So as well as the level, this fades from the recording of a gentle strike to that of a hard one."
+          },
+          "editorwidth": 724,
+          "editorheight": 93
+        },
+        {
+          "id": "loudness",
+          "type": "Math",
+          "x": 26410.0,
+          "y": 25250.0,
+          "properties": {
+            "operation": "power",
+            "b": 1.7
+          }
+        },
+        {
+          "id": "touch",
+          "type": "Math",
+          "x": 26410.0,
+          "y": 25400.0,
+          "properties": {
+            "operation": "power",
+            "b": 1.5
+          }
+        },
+        {
+          "id": "level",
+          "type": "Math",
+          "x": 26760.0,
+          "y": 25100.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "hard",
+          "type": "Math",
+          "x": 27030.0,
+          "y": 25330.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "gentle",
+          "type": "Math",
+          "x": 27300.0,
+          "y": 25100.0,
+          "properties": {
+            "operation": "subtract"
+          }
+        },
+        {
+          "id": "n3",
+          "type": "Comment",
+          "x": 25330.0,
+          "y": 25884.0,
+          "properties": {
+            "text": "Which recording: each sample holds the same 22 notes, every fourth key, one after another, each 8% shorter than the last. This works out where the nearest one starts and ends, and the Speed that puts it in tune."
+          },
+          "editorwidth": 724,
+          "editorheight": 117
+        },
+        {
+          "id": "from0",
+          "type": "Math",
+          "x": 25330.0,
+          "y": 26080.0,
+          "properties": {
+            "operation": "subtract",
+            "b": 21.0
+          }
+        },
+        {
+          "id": "rest",
+          "type": "Math",
+          "x": 25600.0,
+          "y": 26160.0,
+          "properties": {
+            "operation": "modulo",
+            "b": 4.0
+          }
+        },
+        {
+          "id": "steps",
+          "type": "Math",
+          "x": 25870.0,
+          "y": 26080.0,
+          "properties": {
+            "operation": "subtract"
+          }
+        },
+        {
+          "id": "lower",
+          "type": "Math",
+          "x": 26140.0,
+          "y": 25900.0,
+          "properties": {
+            "operation": "power",
+            "a": 0.9438743126816935
+          }
+        },
+        {
+          "id": "speed",
+          "type": "Math",
+          "x": 26410.0,
+          "y": 25900.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 8.979696386474982
+          }
+        },
+        {
+          "id": "shrink",
+          "type": "Math",
+          "x": 26140.0,
+          "y": 26080.0,
+          "properties": {
+            "operation": "power",
+            "a": 0.9793703613355593
+          }
+        },
+        {
+          "id": "before",
+          "type": "Math",
+          "x": 26410.0,
+          "y": 26080.0,
+          "properties": {
+            "operation": "subtract",
+            "a": 1.0
+          }
+        },
+        {
+          "id": "start",
+          "type": "Math",
+          "x": 26680.0,
+          "y": 26080.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.1900653824611096
+          }
+        },
+        {
+          "id": "next",
+          "type": "Math",
+          "x": 26950.0,
+          "y": 26240.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.92
+          }
+        },
+        {
+          "id": "end",
+          "type": "Math",
+          "x": 27220.0,
+          "y": 26240.0,
+          "properties": {
+            "operation": "add",
+            "b": 0.09520523059688872
+          }
+        },
+        {
+          "id": "soft",
+          "type": "Sampler",
+          "x": 27630.0,
+          "y": 25500.0,
+          "properties": {
+            "sample": "Grand Piano Soft",
+            "retrigger": true,
+            "gate": false,
+            "loop": false
+          }
+        },
+        {
+          "id": "loud",
+          "type": "Sampler",
+          "x": 27630.0,
+          "y": 26040.0,
+          "properties": {
+            "sample": "Grand Piano Loud",
+            "retrigger": true,
+            "gate": false,
+            "loop": false
+          }
+        },
+        {
+          "id": "left",
+          "type": "Math",
+          "x": 27960.0,
+          "y": 25720.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "right",
+          "type": "Math",
+          "x": 27960.0,
+          "y": 25870.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-left",
+          "type": "GraphOutput",
+          "x": 28240.0,
+          "y": 25720.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "out-right",
+          "type": "GraphOutput",
+          "x": 28240.0,
+          "y": 25870.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "midi.Note",
+          "to": "away.A"
+        },
+        {
+          "from": "midi.Note",
+          "to": "from0.A"
+        },
+        {
+          "from": "midi.Velocity",
+          "to": "loudness.A"
+        },
+        {
+          "from": "midi.Velocity",
+          "to": "touch.A"
+        },
+        {
+          "from": "away.Result",
+          "to": "squared.A"
+        },
+        {
+          "from": "away.Result",
+          "to": "squared.B"
+        },
+        {
+          "from": "squared.Result",
+          "to": "times.B"
+        },
+        {
+          "from": "times.Result",
+          "to": "length.A"
+        },
+        {
+          "from": "length.Result",
+          "to": "damper.Release"
+        },
+        {
+          "from": "midi.MIDI",
+          "to": "damper.MIDI"
+        },
+        {
+          "from": "damper.Out",
+          "to": "level.A"
+        },
+        {
+          "from": "loudness.Result",
+          "to": "level.B"
+        },
+        {
+          "from": "level.Result",
+          "to": "hard.A"
+        },
+        {
+          "from": "touch.Result",
+          "to": "hard.B"
+        },
+        {
+          "from": "level.Result",
+          "to": "gentle.A"
+        },
+        {
+          "from": "hard.Result",
+          "to": "gentle.B"
+        },
+        {
+          "from": "gentle.Result",
+          "to": "soft.Volume"
+        },
+        {
+          "from": "hard.Result",
+          "to": "loud.Volume"
+        },
+        {
+          "from": "from0.Result",
+          "to": "rest.A"
+        },
+        {
+          "from": "from0.Result",
+          "to": "steps.A"
+        },
+        {
+          "from": "rest.Result",
+          "to": "steps.B"
+        },
+        {
+          "from": "steps.Result",
+          "to": "lower.B"
+        },
+        {
+          "from": "lower.Result",
+          "to": "speed.A"
+        },
+        {
+          "from": "steps.Result",
+          "to": "shrink.B"
+        },
+        {
+          "from": "shrink.Result",
+          "to": "before.B"
+        },
+        {
+          "from": "before.Result",
+          "to": "start.A"
+        },
+        {
+          "from": "start.Result",
+          "to": "next.A"
+        },
+        {
+          "from": "next.Result",
+          "to": "end.A"
+        },
+        {
+          "from": "midi.MIDI",
+          "to": "soft.MIDI"
+        },
+        {
+          "from": "midi.MIDI",
+          "to": "loud.MIDI"
+        },
+        {
+          "from": "speed.Result",
+          "to": "soft.Speed"
+        },
+        {
+          "from": "speed.Result",
+          "to": "loud.Speed"
+        },
+        {
+          "from": "start.Result",
+          "to": "soft.Start"
+        },
+        {
+          "from": "start.Result",
+          "to": "loud.Start"
+        },
+        {
+          "from": "end.Result",
+          "to": "soft.End"
+        },
+        {
+          "from": "end.Result",
+          "to": "loud.End"
+        },
+        {
+          "from": "soft.Left",
+          "to": "left.A"
+        },
+        {
+          "from": "loud.Left",
+          "to": "left.B"
+        },
+        {
+          "from": "soft.Right",
+          "to": "right.A"
+        },
+        {
+          "from": "loud.Right",
+          "to": "right.B"
+        },
+        {
+          "from": "left.Result",
+          "to": "out-left.In"
+        },
+        {
+          "from": "right.Result",
+          "to": "out-right.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Dynamics",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "loudness",
+              "input": "B",
+              "min": 0.6,
+              "max": 2.8
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Brightness",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "touch",
+              "input": "B",
+              "min": 2.7,
+              "max": 0.3
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Release",
+          "color": "#e5534b",
+          "value": 0.3,
+          "targets": [
+            {
+              "node": "length",
+              "input": "B",
+              "min": 60.0,
+              "max": 900.0
+            }
+          ]
+        }
+      ]
+    },
     "stereo-width": {
       "id": "stereo-width",
       "name": "Stereo Width",

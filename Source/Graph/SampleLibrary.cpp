@@ -23,6 +23,45 @@ namespace
         size = 0;
         return nullptr;
     }
+
+    const juce::String oldGrandPiano { "Grand Piano" };
+
+    /**
+        Before 0.1.2 there was one "Grand Piano", from recordings that asked
+        for a credit in all music made with them. Patches that use it get the
+        same notes at the same places from today's piano instead: 15 notes, A0
+        up in steps of 6 keys, note k lasting 14 s x 0.9^k. (Today's has 22,
+        A#0 up in steps of 4, lasting 11 s x 0.92^k: Resources/Samples/SOURCES.md.)
+    */
+    std::shared_ptr<SamplerNode::LoadedSample> makeOldGrandPiano (const SamplerNode::LoadedSample& piano)
+    {
+        const auto startOf = [&piano] (double first, double ratio, int k)
+        {
+            return juce::roundToInt (first * (1.0 - std::pow (ratio, k)) / (1.0 - ratio) * piano.sampleRate);
+        };
+
+        auto old = std::make_shared<SamplerNode::LoadedSample>();
+        old->sampleRate = piano.sampleRate;
+        old->numChannels = piano.numChannels;
+        old->numFrames = startOf (14.0, 0.9, 15);
+        old->buffer.setSize (old->numChannels, old->numFrames);
+        old->buffer.clear();
+
+        for (int k = 0; k < 15; ++k)
+        {
+            const int key = 21 + 6 * k;
+            const int nearest = juce::jlimit (0, 21, juce::roundToInt ((key - 22) / 4.0));
+            const double speed = std::exp2 ((key - (22 + 4 * nearest)) / 12.0);
+            const int delay = (int) juce::Interpolators::Lagrange::getBaseLatency(); // it's this many samples late
+            const int from = startOf (11.0, 0.92, nearest) + delay, available = juce::jmin (startOf (11.0, 0.92, nearest + 1), piano.numFrames) - from;
+            const int to = startOf (14.0, 0.9, k), length = juce::jmin (startOf (14.0, 0.9, k + 1) - to, (int) (available / speed) - 8);
+
+            for (int ch = 0; ch < old->numChannels; ++ch)
+                juce::Interpolators::Lagrange().process (speed, piano.buffer.getReadPointer (ch, from), old->buffer.getWritePointer (ch, to), length, available, 0);
+        }
+        old->buffer.applyGain (1.5f); // the old one was that much louder
+        return old;
+    }
 }
 
 juce::StringArray names()
@@ -37,19 +76,28 @@ juce::StringArray names()
 bool exists (const juce::String& name)
 {
     int size = 0;
-    return name.isNotEmpty() && resourceFor (name, size) != nullptr;
+    return name == oldGrandPiano || (name.isNotEmpty() && resourceFor (name, size) != nullptr);
 }
 
 std::shared_ptr<const SamplerNode::LoadedSample> load (const juce::String& name)
 {
     // Weak, so a sample nothing uses any more is freed. Locked in case a
     // host restores a project off the message thread.
-    static std::mutex lock;
+    static std::recursive_mutex lock;
     static std::map<juce::String, std::weak_ptr<const SamplerNode::LoadedSample>> decoded;
-    const std::lock_guard<std::mutex> guard (lock);
+    const std::lock_guard<std::recursive_mutex> guard (lock);
 
     if (auto cached = decoded[name].lock())
         return cached;
+
+    if (name == oldGrandPiano)
+    {
+        std::shared_ptr<const SamplerNode::LoadedSample> old;
+        if (const auto piano = load ("Grand Piano Loud"))
+            old = makeOldGrandPiano (*piano);
+        decoded[name] = old;
+        return old;
+    }
 
     int size = 0;
     const char* data = resourceFor (name, size);

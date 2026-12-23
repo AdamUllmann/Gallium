@@ -21,6 +21,12 @@ release workflow puts that version's section on the release page.
   redo work when nothing has moved, and notes that aren't sounding cost next
   to nothing.
 
+**Changed**
+
+- Concert Grand is a different piano, from recordings in the public domain, so
+  there's nobody to credit in your music. Projects that used the old one play
+  the same notes on the new one.
+
 **Fixed**
 
 - Zooming far out on a big patch made the canvas lag, even with simplified

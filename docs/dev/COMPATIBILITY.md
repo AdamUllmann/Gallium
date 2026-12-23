@@ -76,9 +76,12 @@ their own (`Source/Editor/Skin.cpp`).
   says "made with a newer version of Gallium, update to open it" instead.
 
 **Built-in samples** (`Resources/Samples`) are saved by name (`"sample":
-"Grand Piano"`), not copied into the file, so never change or remove one
+"Tape Flute"`), not copied into the file, so never change or remove one
 once it's released: a project using it would change or fall silent. A better
-recording goes in under a new name.
+recording goes in under a new name, and a patch that uses a new name needs a
+new file version. The one exception was 0.1.1's "Grand Piano", removed in 0.1.2
+because its licence asked for a credit in everybody's music. That name still
+plays the same notes, on the piano that replaced it (`SampleLibrary.cpp`).
 
 **Packs** (from 0.1.2) are sold and shared as files, so the format outlives
 any one release. A `.galliumpack` is a zip of one folder, or of several, each

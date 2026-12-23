@@ -218,8 +218,8 @@ set_target_properties(GalliumEffects PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 # The built-in samples (Graph/SampleLibrary.h): every .ogg in Resources/Samples,
 # loaded by name from a Sampler ("sample" in a patch) and used by the sampled
-# demo patches. Where each recording comes from, and its licence, is in
-# Resources/Samples/CREDITS.md.
+# demo patches. Where each recording comes from is in
+# Resources/Samples/SOURCES.md.
 file(GLOB GALLIUM_SAMPLES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Samples/*.ogg")
 juce_add_binary_data(GalliumSamples
     HEADER_NAME GalliumSamples.h
