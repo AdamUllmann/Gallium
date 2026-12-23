@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 #include "Editor/Settings.h"
 #include "Graph/PackLibrary.h"
+#include "Nodes/SamplerNode.h"
 
 #include <iostream>
 
@@ -111,7 +112,8 @@ bool checkPacks (const juce::String& patchText)
     const auto patch = bytes (patchText);
     const juce::SharedResourcePointer<gallium::settings::SettingsManager> settings; // read now, or the first patch opened would read them and put the folder back
     packs::setFolder (packsFolder);
-    const auto cleanUp = juce::ScopeGuard { [&] { packs::setFolder (juce::File()); temp.deleteRecursively(); } };
+    gallium::patches::setUserFolder (temp.getChildFile ("Patches"));
+    const auto cleanUp = juce::ScopeGuard { [&] { packs::setFolder (juce::File()); gallium::patches::setUserFolder (juce::File()); temp.deleteRecursively(); } };
 
     // Nothing there yet, and looking doesn't make the folder.
     expect (packs::installed().empty() && ! packsFolder.exists(), "an empty packs folder lists something, or was created just by looking");
@@ -169,6 +171,7 @@ bool checkPacks (const juce::String& patchText)
     {
         packs::Unpacked again (file);
         expect (again.getPacks().size() == 1 && again.installedVersionOf (0).has_value(), "adding it twice isn't noticed");
+        expect (! again.isInstalled (0), "a pack whose pack.json has changed counts as the same one");
     }
     expect (packsFolder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 1, "a pack that wasn't added left something behind");
     made.deleteRecursively();
@@ -182,6 +185,16 @@ bool checkPacks (const juce::String& patchText)
     list = packs::installed();
     expect (list.size() == 1 && listing (list[0]) == expected, "after saving and adding it lists as: " + (list.empty() ? juce::String ("nothing") : listing (list[0])));
     expect (packsFolder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 1, "adding it left something behind");
+    {
+        packs::Unpacked again (file);
+        expect (again.isInstalled (0), "the same pack again isn't recognised");
+        made.getChildFile ("Mine.json").replaceWithText (patchText);
+        expect (again.isInstalled (0), "with a patch of your own added to it, the same pack again isn't recognised");
+        made.getChildFile ("Bass/One.json").appendText (" ");
+        expect (! again.isInstalled (0), "a pack with a changed patch counts as the same one");
+        made.getChildFile ("Mine.json").deleteFile();
+        made.getChildFile ("Bass/One.json").replaceWithData (patch.getData(), patch.getSize());
+    }
 
     // -- A patch playing one of the pack's samples: it sounds, and is saved
     // by where the sample is in the packs folder, for a Gallium that knows
@@ -209,6 +222,31 @@ bool checkPacks (const juce::String& patchText)
         packs::setFolder (packsFolder);
 
         expect ((int) juce::JSON::parse (saved (*open (patchText)))["version"] == 4, "a patch without one isn't saved as format 4");
+    }
+
+    // -- A pack's folder can have another name here: its patches still find its samples, before anyone else's.
+    {
+        const auto renamed = packsFolder.getChildFile ("Late Shift");
+        const auto tone = made.getChildFile ("Tones/Tone.json");
+        tone.getParentDirectory().createDirectory();
+        tone.replaceWithText (samplerPatch);
+        expect (packs::moveFolder (made, renamed), "a pack's folder couldn't be renamed");
+        const auto sampleOf = [] (const juce::File& f)
+        {
+            const auto loaded = gallium::Project::loadFile (f);
+            if (loaded.root != nullptr)
+                for (const auto& n : loaded.root->getNodes())
+                    if (auto* sampler = dynamic_cast<gallium::SamplerNode*> (n.get()))
+                        return sampler->getFile();
+            return juce::File();
+        };
+        const auto own = renamed.getChildFile ("Samples/Tone.wav");
+        expect (sampleOf (renamed.getChildFile ("Tones/Tone.json")) == own, "in a renamed pack, a patch loses its sample");
+        writeTone (made.getChildFile ("Samples/Tone.wav")); // another pack with the old name, and a sample called the same
+        expect (sampleOf (renamed.getChildFile ("Tones/Tone.json")) == own, "a patch plays another pack's sample instead of its own");
+        made.deleteRecursively();
+        expect (packs::moveFolder (renamed, made), "a pack's folder couldn't be renamed back");
+        made.getChildFile ("Tones").deleteRecursively();
     }
 
     // -- Other files packs come in.
@@ -243,10 +281,69 @@ bool checkPacks (const juce::String& patchText)
         expect (packs::mightHoldPacks (folder) && packs::mightHoldPacks (both) && ! packs::mightHoldPacks (temp.getChildFile ("outside.json")),
                 "mightHoldPacks() is wrong");
         opens (folder, "Day Shift (1)", "a folder with a pack file in it");
+
+        const auto loose = files.getChildFile ("From a friend"); // plain patches, as macOS unzips them by itself
+        loose.getChildFile ("Keys").createDirectory();
+        loose.getChildFile ("Keys/B.json").replaceWithText (patchText);
+        expect (packs::mightHoldPacks (loose) && ! packs::mightHoldPacks (packsFolder.getChildFile ("Night Shift/Samples")), "mightHoldPacks() is wrong about folders");
+        loose.getChildFile ("A.json").replaceWithText (patchText);
+        opens (loose, "From a friend (2)", "a folder of plain patches");
     }
+
+    // -- Someone else's pack with the same name goes beside it; a new version from the same maker replaces it.
+    {
+        const auto by = [&] (const juce::String& author, const juce::String& version)
+        {
+            return bytes (writeZip (files.getChildFile ("by.galliumpack"), { { "pack.json", bytes (day.replace ("\"Day Shift\"", "\"Night Shift\", \"author\": \"" + author + "\", \"packversion\": \"" + version + "\"")) }, { "A.json", patch } }));
+        };
+        const auto adding = [&] (const juce::MemoryBlock& data, const juce::String& as)
+        {
+            const auto f = files.getChildFile ("add.galliumpack");
+            f.replaceWithData (data.getData(), data.getSize());
+            packs::Unpacked u (f);
+            auto got = names (u);
+            if (! u.getPacks().empty())
+                got << (u.installedVersionOf (0).has_value() ? " in place of the old one" : u.install (0).wasOk() ? "" : " failed");
+            expect (got == as, "with a pack of that name there, another opens as: " + got + ", not " + as);
+        };
+        adding (by ("Someone Else", "1.0"), "Night Shift (Someone Else) (1)");
+        adding (by ("Someone Else", "1.1"), "Night Shift (Someone Else) (1) in place of the old one");
+        adding (by ("someone", "2.0"), "Night Shift (1) in place of the old one");
+        opens (writeZip (files.getChildFile ("same name.zip"), { { "1.galliumpack", bytes (writeZip (files.getChildFile ("1.zip"), { { "pack.json", bytes (day.replace ("\"Day Shift\"", "\"New\", \"author\": \"A\"")) }, { "A.json", patch } })) },
+                                                                 { "2.galliumpack", bytes (writeZip (files.getChildFile ("2.zip"), { { "pack.json", bytes (day.replace ("\"Day Shift\"", "\"New\", \"author\": \"B\"")) }, { "A.json", patch } })) } }),
+               "New (1), New (B) (1)", "a file with two makers' packs of the same name");
+        packsFolder.getChildFile ("Night Shift (Someone Else)").deleteRecursively();
+    }
+
+    // -- A pack file put in the packs or patches folder by hand is waiting to be added, once it's all there; then it's out of the way.
+    for (const auto& dir : { packsFolder, gallium::patches::userFolder() })
+    {
+        const auto byHand = dir.getChildFile ("Day Shift.galliumpack");
+        const auto where = " in " + dir.getFileName();
+        const auto isWaiting = [&byHand] { return packs::waiting() == juce::Array<juce::File> { byHand }; };
+        const auto minutesOld = [&byHand] (int n) { byHand.setLastModificationTime (juce::Time::getCurrentTime() - juce::RelativeTime::minutes (n)); };
+
+        byHand.replaceWithData (dayFile.getData(), dayFile.getSize());
+        expect (packs::waiting().isEmpty(), "a pack file that may still be being copied is taken" + where);
+        minutesOld (5);
+        expect (isWaiting() && packs::installed().size() == 1, "a pack file isn't noticed" + where);
+        packs::putAway (byHand, false);
+        expect (byHand.existsAsFile() && packs::waiting().isEmpty(), "a file that couldn't be added is moved, or tried over and over" + where);
+        minutesOld (4);
+        expect (isWaiting(), "a new copy of a file that couldn't be added isn't noticed" + where);
+        packs::putAway (byHand, true);
+        const auto added = packsFolder.getChildFile ("Added pack files");
+        expect (! byHand.exists() && added.getChildFile ("Day Shift.galliumpack").existsAsFile() && packs::waiting().isEmpty(), "a file that was added isn't put away" + where);
+        expect (packs::installed().size() == 1, "the files that were added are listed as a pack");
+        added.deleteRecursively();
+    }
+    packs::putAway (file, true);
+    expect (file.existsAsFile(), "a pack file outside Gallium's folders was moved");
 
     // -- Files that can't be added say why, and nothing gets out of the pack's folder.
     opens (writeZip (files.getChildFile ("empty.zip"), { { "Read me.txt", bytes ("Hello") } }), " error: There are no Gallium patches in \"empty.zip\".", "a .zip without patches");
+    opens (writeZip (files.getChildFile ("drums.zip"), { { "Kick.wav", bytes (packsFolder.getChildFile ("Night Shift/Samples/Tone.wav")) }, { "info.json", bytes ("{ \"tempo\": 90 }") } }),
+           " error: There are no Gallium patches in \"drums.zip\".", "somebody's samples");
     files.getChildFile ("broken.galliumpack").replaceWithData (packFile.getData(), packFile.getSize() / 2);
     expect (names (packs::Unpacked (files.getChildFile ("broken.galliumpack"))).contains ("download"), "half a download isn't reported as one");
     opens (writeZip (files.getChildFile ("later.galliumpack"), { { "pack.json", bytes (day.replace ("\"version\": 1", "\"version\": 99")) }, { "A.json", patch } }),

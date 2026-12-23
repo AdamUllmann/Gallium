@@ -692,10 +692,18 @@ Loading is undoable like any edit, so Ctrl+Z brings back what you had.
 
 A pack is a set of patches in one file, ending in `.galliumpack`. To add one,
 drop the file anywhere on Gallium's window, or click **Add a pack…** at the
-bottom of the patch browser and pick it. A file can hold several packs, and
-adds them all. If you already have the pack, Gallium says which version you
-have and asks before replacing it; the old copy goes to the Recycle Bin (the
-Trash on macOS), so changes you made in it aren't lost.
+bottom of the patch browser and pick it. You don't need to unzip anything. A
+file can hold several packs, and adds them all.
+
+**Load** takes a pack too, and so does the packs folder itself: a pack file you
+put in there is added when you next open the patch browser, and then moved to
+**Added pack files** beside your packs. If your DAW won't let you drop files on
+plugins (on Windows, one that runs as administrator won't), use one of those.
+
+If you already have another version of the pack, or have changed its patches,
+Gallium asks before replacing it. The old copy goes to the Recycle Bin (the
+Trash on macOS), so your changes aren't lost. Two packs with the same name by
+different people can both stay: the second gets its maker's name in brackets.
 
 Each pack then has its own list in the patch browser, sorted into groups the
 way its maker arranged them. Loading a patch from a pack never changes the

@@ -112,6 +112,7 @@ private:
     // it covers everything else.
     gallium::editor::ConfirmationOverlay unopenedNotice;
     void showUnopenedNotice();
+    void addPacksOpenedWithApp();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GalliumAudioProcessorEditor)
 };

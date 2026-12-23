@@ -1,5 +1,6 @@
 #include "Project.h"
 #include "GraphState.h"
+#include "PackLibrary.h"
 #include "CanvasGeometry.h"
 #include "TempoSync.h"
 #include "../Nodes/GraphIONodes.h"
@@ -859,6 +860,7 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
     }
 
     const auto format = v.getProperty ("format", juce::var()).toString();
+    packs::useOwnSamples (v, baseDirectory);
     juce::var rootVar;
 
     if (format.isNotEmpty() && isFromNewerVersion (v, r.error))

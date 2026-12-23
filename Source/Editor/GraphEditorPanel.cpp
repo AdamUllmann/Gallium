@@ -116,14 +116,14 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     addAndMakeVisible (explorerButton);
 
     patchesButton.setTooltip ("Browse the demo patches, your own and your packs");
-    patchesButton.onClick = [this] { patchBrowser.show(); };
+    patchesButton.onClick = [this] { patchBrowser.show(); addWaitingPacks(); };
     addAndMakeVisible (patchesButton);
 
     newButton.setTooltip ("Start a new project: an empty graph with just an Audio Out node");
     newButton.onClick = [this] { requestNew(); };
     addAndMakeVisible (newButton);
 
-    loadFileButton.setTooltip ("Load a project, a graph, or a patch from a JSON file on disk");
+    loadFileButton.setTooltip ("Load a project, a graph or a patch from a file, or add a pack");
     loadFileButton.onClick = [this] { requestLoad(); };
     addAndMakeVisible (loadFileButton);
 
@@ -219,6 +219,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
         markLoaded (patch.key());
     };
     patchBrowser.onAddPack = [this] { showAddPackChooser(); };
+    patchBrowser.onLookForPacks = [this] { addWaitingPacks(); };
     patchBrowser.onSavePackFile = [this] (const gallium::packs::Pack& pack) { requestSavePackFile (pack); };
     patchBrowser.onRemovePack = [this] (const gallium::packs::Pack& pack) { requestRemovePack (pack); };
     addChildComponent (patchBrowser);
@@ -1146,7 +1147,7 @@ void GraphEditorPanel::requestLoad()
 {
     confirmOverlay.show (
         "Load a different project?",
-        "This replaces the entire project with whatever's in the file you pick: a project file, a project folder's project.json, a single graph, or an older patch. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
+        "This replaces the entire project with whatever's in the file you pick: a project file, a project folder's project.json, a single graph, or an older patch. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.\n\nA pack only adds its patches to the patch browser.",
         "Load",
         [this] (bool confirmed)
         {
@@ -1157,7 +1158,7 @@ void GraphEditorPanel::requestLoad()
 
 void GraphEditorPanel::showLoadFileChooser()
 {
-    fileChooser = std::make_unique<juce::FileChooser> ("Load project...", lastProjectFile, "*.json");
+    fileChooser = std::make_unique<juce::FileChooser> ("Load project...", lastProjectFile, "*.json;*" + gallium::packs::fileExtension + ";*.zip");
     const int chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
 
     // A named local, not `this` captured directly inside the async
@@ -1174,7 +1175,10 @@ void GraphEditorPanel::showLoadFileChooser()
         if (file == juce::File())
             return; // dialog cancelled
 
-        safeThis->performLoad (file);
+        if (gallium::packs::mightHoldPacks (file))
+            safeThis->addPacks ({ file });
+        else
+            safeThis->performLoad (file);
     });
 }
 
@@ -1312,13 +1316,21 @@ void GraphEditorPanel::showAddPackChooser()
     });
 }
 
+void GraphEditorPanel::addWaitingPacks()
+{
+    if (confirmOverlay.isVisible())
+        return; // it's waiting for an answer
+    if (const auto files = gallium::packs::waiting(); ! files.isEmpty())
+        addPacks (files);
+}
+
 void GraphEditorPanel::addPacks (const juce::Array<juce::File>& files)
 {
     // Unpack everything first; it's moved into place once we know what to
     // do about packs that are already there.
     struct Found { std::shared_ptr<gallium::packs::Unpacked> from; size_t index; };
     std::vector<Found> found;
-    juce::StringArray problems, alreadyThere;
+    juce::StringArray problems, toReplace, unchanged;
 
     juce::MouseCursor::showWaitCursor();
     for (const auto& file : files)
@@ -1328,57 +1340,65 @@ void GraphEditorPanel::addPacks (const juce::Array<juce::File>& files)
             problems.addIfNotAlreadyThere (unpacked->getError());
         for (size_t i = 0; i < unpacked->getPacks().size(); ++i)
         {
+            const auto& pack = unpacked->getPacks()[i];
+            if (unpacked->isInstalled (i))
+            {
+                unchanged.addIfNotAlreadyThere (pack.name);
+                continue;
+            }
             found.push_back ({ unpacked, i });
             if (const auto old = unpacked->installedVersionOf (i))
             {
-                const auto was = old->describe(), is = unpacked->getPacks()[i].describe();
-                alreadyThere.add (was == is ? was : was + " (the new one is " + is + ")");
+                const auto was = old->describe(), is = pack.describe();
+                toReplace.addIfNotAlreadyThere (was == is ? was : was + " (the new one is " + is + ")");
             }
         }
+        gallium::packs::putAway (file, unpacked->getError().isEmpty());
     }
     juce::MouseCursor::hideWaitCursor();
 
-    auto add = [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), found, problems] (bool replaceOld) mutable
+    auto add = [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), found, problems, unchanged] (bool replaceOld) mutable
     {
         if (safeThis == nullptr)
             return;
 
         juce::StringArray added;
-        juce::String first;
         int numPatches = 0;
         for (const auto& f : found)
         {
-            if (! replaceOld && f.from->installedVersionOf (f.index).has_value())
+            const auto& pack = f.from->getPacks()[f.index];
+            if (added.contains (pack.name) || (! replaceOld && f.from->installedVersionOf (f.index).has_value()))
                 continue;
             if (const auto result = f.from->install (f.index); result.failed())
             {
                 problems.add (result.getErrorMessage());
                 continue;
             }
-            const auto& pack = f.from->getPacks()[f.index];
-            if (added.isEmpty())
-                first = pack.name;
             added.add (pack.name);
             numPatches += (int) pack.patches.size();
         }
 
+        juce::StringArray message;
         if (! added.isEmpty())
-            safeThis->patchBrowser.showPack (first, "Added " + added.joinIntoString (", ") + ": " + juce::String (numPatches)
-                                                        + (numPatches == 1 ? " patch." : " patches."));
+            message.add ("Added " + added.joinIntoString (", ") + ": " + juce::String (numPatches) + (numPatches == 1 ? " patch." : " patches."));
+        if (! unchanged.isEmpty())
+            message.add ((added.isEmpty() ? "You already have " : "You already had ") + unchanged.joinIntoString (", ") + ".");
+        if (! message.isEmpty())
+            safeThis->patchBrowser.showPack ((added.isEmpty() ? unchanged : added)[0], message.joinIntoString (" "));
         if (! problems.isEmpty())
-            safeThis->showError (added.isEmpty() ? "Couldn't add the pack" : "Couldn't add everything", problems.joinIntoString ("\n\n"));
+            safeThis->showError (message.isEmpty() ? "Couldn't add the pack" : "Couldn't add everything", problems.joinIntoString ("\n\n"));
     };
 
-    if (alreadyThere.isEmpty())
+    if (toReplace.isEmpty())
     {
         add (true);
         return;
     }
 
-    const bool one = alreadyThere.size() == 1;
+    const bool one = toReplace.size() == 1;
     confirmOverlay.show (
         one ? "You already have this pack" : "You already have these packs",
-        alreadyThere.joinIntoString ("\n") + "\n\nReplace " + (one ? "it" : "them") + "? What you have now goes to the "
+        toReplace.joinIntoString ("\n") + "\n\n" + (one ? "This one is" : "These are") + " different from yours. Replace yours? What you have now goes to the "
             + gallium::packs::trashName + ", along with any changes you've made to " + (one ? "its" : "their") + " patches.",
         "Replace",
         [add] (bool replaceOld) mutable { add (replaceOld); },

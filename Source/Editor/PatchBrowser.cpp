@@ -402,8 +402,43 @@ void PatchBrowser::setLoadedKey (const juce::String& key)
     list->repaint();
 }
 
+namespace
+{
+    /** Changes whenever a file or folder is put in, or taken out of, the patches or packs folder. */
+    juce::String whatsInTheFolders()
+    {
+        juce::String s;
+        for (const auto& f : { gallium::patches::userFolder(), gallium::packs::folder() })
+            s << f.getFullPathName() << f.getLastModificationTime().toMilliseconds() << " "
+              << f.getNumberOfChildFiles (juce::File::findFilesAndDirectories) << "\n";
+        return s;
+    }
+}
+
+void PatchBrowser::visibilityChanged()
+{
+    if (isVisible())
+        startTimer (1500);
+    else
+        stopTimer();
+}
+
+void PatchBrowser::timerCallback()
+{
+    if (! isSearching() && whatsInTheFolders() != listedFolders)
+    {
+        const auto position = viewport.getViewPosition();
+        refreshPatches();
+        viewport.setViewPosition (position);
+    }
+    if (onLookForPacks)
+        onLookForPacks();
+}
+
 void PatchBrowser::refreshPatches()
 {
+    listedFolders = whatsInTheFolders();
+
     // Your patches and packs can change between visits (a new save, a file
     // dropped in). Stay on the same list, if it's still there.
     const auto chosen = sections[(size_t) section].name;
