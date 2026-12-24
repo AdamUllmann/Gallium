@@ -368,6 +368,23 @@ void fillShaded (juce::Graphics& g, const juce::Path& shape, juce::Rectangle<flo
     g.fillPath (shape);
 }
 
+void drawGraphHandle (juce::Graphics& g, juce::Point<float> centre, float radius, bool editable, bool active)
+{
+    const auto& c = get().colours;
+    if (active && editable)
+    {
+        radius += 1.5f;
+        g.setColour (c.accent.withAlpha (0.3f));
+        g.fillEllipse (juce::Rectangle<float> (radius * 2.0f + 8.0f, radius * 2.0f + 8.0f).withCentre (centre));
+    }
+
+    const auto circle = juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (centre);
+    g.setColour (editable ? c.thumb : c.display);
+    g.fillEllipse (circle);
+    g.setColour (editable ? c.trace : c.textDim);
+    g.drawEllipse (circle, 1.3f);
+}
+
 void drawPortDot (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour colour, bool driven)
 {
     const auto& s = get();

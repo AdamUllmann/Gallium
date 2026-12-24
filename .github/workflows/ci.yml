@@ -104,6 +104,10 @@ jobs:
       - name: Macros
         run: ctest --test-dir build -C Release --output-on-failure -R macros
 
+      # A Filter sounds the way its curve says (docs/dev/TESTING.md, "The filter's curve").
+      - name: Filter curve
+        run: ctest --test-dir build -C Release --output-on-failure -R "^filter$"
+
       - name: Tail length
         run: ctest --test-dir build -C Release --output-on-failure -R tail-length
 

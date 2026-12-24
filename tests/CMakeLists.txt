@@ -53,6 +53,10 @@ add_test(NAME arpeggiator
 add_test(NAME macros
          COMMAND $<TARGET_FILE:GalliumRender> --macros-check)
 
+# A Filter sounds the way the curve on its node says, and the curve follows its Cutoff.
+add_test(NAME filter
+         COMMAND $<TARGET_FILE:GalliumRender> --filter-check)
+
 # The tail each case reports to hosts lasts until its sound has died away.
 add_test(NAME tail-length
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py

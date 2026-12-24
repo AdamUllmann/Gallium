@@ -270,7 +270,7 @@ Source/
     MathNodeComponent.*           Inline operation selector
     ConstantNodeComponent.*       Inline value MacroLinkableSlider -- see the "odd one out" note under Macros
     FilterNodeComponent.*         Inline LP/HP/BP type selector + Cutoff/Resonance MacroLinkableSliders + Slope knob
-    FilterResponseGraph.*         Live frequency-response curve on the Filter node -- simulates the exact same DSP, not a separate formula
+    FilterResponseGraph.*         The Filter node's curve, from where Cutoff and Resonance really are (InputPort::getShown())
     RangeNodeComponent.*          Inline Log checkbox + Min/Max/Mid MacroLinkableSliders -- see getVisibleInputCount() below
     VisualizerNodeComponent.*     Oscilloscope/spectrum/vectorscope tabs + per-mode knobs, resizable -- see Visualizer
     SegmentedModeToggle.*         Generic N-way "lit up text" toggle (Hz/BPM, ms/BPM/Samples, ...)
@@ -693,6 +693,17 @@ beyond the Audio-Out-singleton rule (e.g. nothing stops you from wiring a
 stereo Audio Out's Left and Right to two unrelated sources, which is
 perfectly valid, or from leaving inputs unconnected, which just falls
 back to their constant/MIDI value as designed).
+
+### Showing where a wired input is
+
+A slider whose input has a cable in it is greyed out, but it still follows the
+signal, and so does the Filter's curve. `InputPort::getShown()` says where the
+input is: its number, what its macro gives it, or what has just come in through
+the cable, which the engine notes with `InputPort::watch()` after each node
+runs (in a voice box, from the newest note's copy). That covers about 15 ms at
+a time. If the signal went back and forth in it, faster than can be drawn, the
+two ends are given as well, and the slider and curve show a band. None of it
+runs unless an editor is open.
 
 ### Presses that only close a menu
 

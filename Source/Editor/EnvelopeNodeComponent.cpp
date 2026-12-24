@@ -415,27 +415,23 @@ void EnvelopeDisplay::paint (juce::Graphics& g)
         const auto pos = handlePosition (h);
         const bool active = h == hovered || h == dragging;
         const bool editable = isEditable (h);
-        const auto colour = editable ? skin.colours.thumb : skin.colours.textDim;
-        const bool isCurve = h >= Handle::attackCurve;
-        const float r = (isCurve ? 3.0f : handleRadius) + (active ? 1.5f : 0.0f);
+        if (h < Handle::attackCurve)
+        {
+            gallium::skin::drawGraphHandle (g, pos, handleRadius, editable, active);
+            continue;
+        }
 
+        const float r = 3.0f + (active ? 1.5f : 0.0f);
         if (active)
         {
             g.setColour (skin.colours.accent.withAlpha (0.3f));
             g.fillEllipse (juce::Rectangle<float> (r * 2.0f + 8.0f, r * 2.0f + 8.0f).withCentre (pos));
         }
-        g.setColour (colour);
-        if (isCurve)
-        {
-            g.setColour (skin.colours.display);
-            g.fillEllipse (juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (pos));
-            g.setColour (colour);
-            g.drawEllipse (juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (pos), 1.3f);
-        }
-        else
-        {
-            g.fillEllipse (juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (pos));
-        }
+        const auto circle = juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (pos);
+        g.setColour (skin.colours.display);
+        g.fillEllipse (circle);
+        g.setColour (editable ? skin.colours.trace : skin.colours.textDim);
+        g.drawEllipse (circle, 1.3f);
     }
 
     // Where it is now: a dot on the stage it's in.

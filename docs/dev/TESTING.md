@@ -41,7 +41,9 @@ normal build in `build/` isn't changed), then:
 9. checks which notes an Arpeggiator plays, and when (`--arp-check`);
 10. checks a macro can turn every input of every node, and lets go of it
     without a jump (`--macros-check`, under "Macros");
-11. on Linux, checks the audio thread never allocates, frees or locks
+11. measures a Filter against the curve on its node (`--filter-check`, under
+    "The filter's curve");
+12. on Linux, checks the audio thread never allocates, frees or locks
     (`--rt`).
 
 The first run takes a few minutes; after that, a run takes about a minute
@@ -336,3 +338,12 @@ floating-point maths slightly differently, so if a future change leaves one
 platform just past a tolerance while the others pass, listen to its rendered
 audio from the run's artifacts; if it sounds the same, loosen that case's
 `"tolerance"` in `tests/audio/cases.json`.
+
+## The filter's curve
+
+`gallium-render --filter-check` (the CTest case `filter`, and no patch needed)
+puts a click through every Type and Slope at several cutoffs, resonances and
+sample rates, and compares the gain at eight frequencies with what
+`FilterNode::getResponseDb()` says the editor should draw: within 0.1 dB. It
+also drives a Cutoff with a slow wave and with an audio-rate one, in and out of
+a voice box, and checks what the editor is told (`InputPort::getShown()`).

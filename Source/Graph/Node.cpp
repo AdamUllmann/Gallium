@@ -1,6 +1,9 @@
 #include "Node.h"
 #include "MidiState.h"
 
+#include <cmath>
+#include <utility>
+
 namespace gallium
 {
 
@@ -30,6 +33,81 @@ void InputPort::releaseMacro() noexcept
         mode = InputSourceMode::constant; // before the macro goes: until then the audio thread reads it
     }
     macroSource = nullptr;
+}
+
+InputPort::Shown InputPort::getShown() const noexcept
+{
+    const auto steadyAt = [] (float v) { return Shown { v, v, v }; };
+
+    switch (mode.load (std::memory_order_relaxed))
+    {
+        case InputSourceMode::macro:
+        {
+            const float lo = macroRangeMin.load (std::memory_order_relaxed), hi = macroRangeMax.load (std::memory_order_relaxed);
+            const auto* macro = macroSource.load (std::memory_order_relaxed);
+            return steadyAt (macro != nullptr ? lo + macro->value.load (std::memory_order_relaxed) * (hi - lo) : lo);
+        }
+
+        case InputSourceMode::connection:
+        case InputSourceMode::midi:
+            if (seen.load (std::memory_order_acquire))
+                return { seenNow.load (std::memory_order_relaxed), seenLow.load (std::memory_order_relaxed), seenHigh.load (std::memory_order_relaxed) };
+            break;
+
+        case InputSourceMode::constant:
+            break;
+    }
+    return steadyAt (constantValue.load (std::memory_order_relaxed));
+}
+
+void InputPort::watch (const InputPort& running, int numSamples, juce::uint32 nowMs) noexcept
+{
+    float first = running.steadyValue, last = first;
+    juce::Range<float> range (first, first);
+
+    const auto runningMode = running.mode.load (std::memory_order_relaxed);
+    if (runningMode == InputSourceMode::connection)
+    {
+        const auto* src = running.sourceNode.load (std::memory_order_relaxed);
+        const int outIdx = running.sourceOutputIndex.load (std::memory_order_relaxed);
+        if (src == nullptr || ! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+            return;
+        const auto& buffer = src->outputs[(size_t) outIdx]->buffer;
+        if (numSamples <= 0 || buffer.getNumSamples() < numSamples)
+            return;
+        const float* values = buffer.getReadPointer (0);
+        first = values[0];
+        last = values[numSamples - 1];
+        range = juce::FloatVectorOperations::findMinAndMax (values, numSamples);
+    }
+    else if (runningMode != InputSourceMode::midi)
+    {
+        return;
+    }
+
+    if (! std::isfinite (range.getStart()) || ! std::isfinite (range.getEnd()))
+        return;
+
+    if (! std::exchange (watching, true))
+    {
+        watchStart = nowMs;
+        watchFirst = first;
+        watchLow = range.getStart();
+        watchHigh = range.getEnd();
+    }
+    watchLow = juce::jmin (watchLow, range.getStart());
+    watchHigh = juce::jmax (watchHigh, range.getEnd());
+
+    if (nowMs - watchStart < watchMs)
+        return;
+    watching = false;
+
+    // Gone from one place to another, or back and forth on the way?
+    const bool wobbles = watchHigh - watchLow > 2.0f * std::abs (last - watchFirst);
+    seenNow.store (last, std::memory_order_relaxed);
+    seenLow.store (wobbles ? watchLow : last, std::memory_order_relaxed);
+    seenHigh.store (wobbles ? watchHigh : last, std::memory_order_relaxed);
+    seen.store (true, std::memory_order_release);
 }
 
 const float* InputPort::resolve (const BlockContext& ctx)

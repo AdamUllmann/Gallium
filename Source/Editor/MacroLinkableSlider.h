@@ -152,7 +152,8 @@ private:
     RangeEdge draggingEdge = RangeEdge::none;
     bool draggingBody = false;
     bool overridden = false;
-    bool wasAttached = false; // when the timer last looked
+    bool wasAttached = false; // to a macro or a cable, when the timer last looked
+    juce::Range<float> sweep; // see paint()
 };
 
 } // namespace gallium::editor
