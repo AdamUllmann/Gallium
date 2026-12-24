@@ -486,13 +486,14 @@ const std::vector<gallium::patches::Patch>& PatchBrowser::visible() const
 
 bool PatchBrowser::isSearching() const
 {
-    return searchField != nullptr && searchField->getText().trim().isNotEmpty();
+    return searchingFor.isNotEmpty();
 }
 
 void PatchBrowser::updateSearch()
 {
     // Every word typed has to appear in the patch's name, description, list or group.
-    const auto words = juce::StringArray::fromTokens (searchField->getText().toLowerCase(), " ", "");
+    searchingFor = searchField->getText().trim();
+    const auto words = juce::StringArray::fromTokens (searchingFor.toLowerCase(), " ", "");
     searchResults.clear();
 
     for (const auto& s : sections)
@@ -510,7 +511,7 @@ void PatchBrowser::updateSearch()
     emptyLabel.setVisible (visible().empty());
     if (isSearching())
     {
-        emptyLabel.setText ("No patches match \"" + searchField->getText().trim() + "\".", juce::dontSendNotification);
+        emptyLabel.setText ("No patches match \"" + searchingFor + "\".", juce::dontSendNotification);
         openFolderButton.setVisible (false); // they're about the chosen list, which isn't showing
         packButton.setVisible (false);
     }
@@ -535,6 +536,7 @@ void PatchBrowser::selectSection (int index)
     if (isSearching())
     {
         searchField->clear();
+        searchingFor.clear();
         searchResults.clear();
     }
 
