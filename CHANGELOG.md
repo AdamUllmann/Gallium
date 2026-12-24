@@ -28,6 +28,10 @@ release workflow puts that version's section on the release page.
 - Pasted nodes keep the arrangement they were copied in, along with their voice
   box and the macros that turn them.
 - Applying text in the Text view keeps every node where you put it.
+- More macros than fit the window: the macro bar scrolls sideways.
+- Zoomed out, a Math node says which operation it does, and a comment shows its
+  words.
+- The toolbar fits narrow windows and large interface sizes.
 - The points you drag on a node's graph have an outline, so you can see them on
   light skins.
 

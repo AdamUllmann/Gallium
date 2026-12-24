@@ -154,7 +154,7 @@ void NodeComponent::paintOverview (juce::Graphics& g)
     g.drawRoundedRectangle (bounds.reduced (1.5f * px), corner, (selected ? 3.0f : 2.0f) * px);
 
     g.setColour (c.nodeTitleText);
-    drawOverviewTitle (g, bounds.reduced (4.0f * px, 1.5f * px));
+    drawOverviewTitle (g, bounds.reduced ((isOverviewTextProse() ? 7.0f : 4.0f) * px, 1.5f * px));
 
     // The ports, unlabelled, so cables still meet something.
     for (int i = 0; i < getVisibleInputCount(); ++i)
@@ -174,13 +174,16 @@ void NodeComponent::paintOverview (juce::Graphics& g)
 
 void NodeComponent::drawOverviewTitle (juce::Graphics& g, juce::Rectangle<float> area)
 {
-    if (const auto title = getTitleText(); overviewTitle.empty() || title != overviewTitleText)
+    const bool prose = isOverviewTextProse();
+    if (const auto title = getOverviewText(); overviewTitle.empty() || title != overviewTitleText)
     {
         overviewTitleText = title;
         overviewTitle.clear();
-        const juce::Font font (juce::FontOptions (overviewTextSize, juce::Font::bold));
-        for (const auto& text : juce::StringArray::fromTokens (title, " ", ""))
+        const juce::Font font (juce::FontOptions (overviewTextSize, prose ? juce::Font::plain : juce::Font::bold));
+        for (const auto& text : juce::StringArray::fromTokens (title, " \n", ""))
         {
+            if (text.isEmpty())
+                continue; // between paragraphs
             TitleWord word;
             word.glyphs.addLineOfText (font, text, 0.0f, 0.0f);
             word.width = juce::GlyphArrangement::getStringWidth (font, text);
@@ -188,18 +191,20 @@ void NodeComponent::drawOverviewTitle (juce::Graphics& g, juce::Rectangle<float>
         }
     }
 
-    // 15 px tall on screen, or smaller so the longest word fits and the
-    // lines do; left out when that would be too small to read anyway.
+    // 15 px tall on screen (12 for prose), or smaller so the longest word
+    // fits and the lines do; left out when that would be too small to read
+    // anyway, except that prose is cut short.
     const float px = 1.0f / overviewZoom;
     const float space = overviewTextSize * 0.28f, lineHeight = overviewTextSize * 1.15f;
     float widest = 1.0f;
     for (const auto& word : overviewTitle)
         widest = juce::jmax (widest, word.width);
-    float scale = juce::jmin (15.0f * px / overviewTextSize, area.getWidth() / widest);
+    const float smallest = 7.0f * px / overviewTextSize;
+    float scale = juce::jmin ((prose ? 12.0f : 15.0f) * px / overviewTextSize, area.getWidth() / widest);
 
     std::vector<float> lineWidths;
     std::vector<size_t> lineOf (overviewTitle.size());
-    for (; scale * overviewTextSize >= 7.0f * px; scale *= 0.88f)
+    for (; scale >= smallest; scale *= 0.88f)
     {
         lineWidths.clear();
         for (size_t i = 0; i < overviewTitle.size(); ++i)
@@ -213,16 +218,19 @@ void NodeComponent::drawOverviewTitle (juce::Graphics& g, juce::Rectangle<float>
         }
         if ((float) lineWidths.size() * lineHeight * scale <= area.getHeight())
             break;
+        if (prose && scale * 0.88f < smallest)
+            break; // as many lines as there's room for
     }
-    if (scale * overviewTextSize < 7.0f * px)
+    if (scale < smallest)
         return;
 
-    const float top = area.getCentreY() - (float) lineWidths.size() * lineHeight * scale * 0.5f;
+    const auto lines = juce::jmin (lineWidths.size(), (size_t) juce::jmax (0, (int) (area.getHeight() / (lineHeight * scale))));
+    const float top = area.getCentreY() - (float) lines * lineHeight * scale * 0.5f;
     float x = 0.0f;
-    for (size_t i = 0; i < overviewTitle.size(); ++i)
+    for (size_t i = 0; i < overviewTitle.size() && lineOf[i] < lines; ++i)
     {
         if (i == 0 || lineOf[i] != lineOf[i - 1])
-            x = area.getCentreX() - lineWidths[lineOf[i]] * scale * 0.5f;
+            x = prose ? area.getX() : area.getCentreX() - lineWidths[lineOf[i]] * scale * 0.5f;
         const float baseline = top + ((float) lineOf[i] * lineHeight + overviewTextSize * 0.88f) * scale;
         overviewTitle[i].glyphs.draw (g, juce::AffineTransform::scale (scale).translated (x, baseline));
         x += (overviewTitle[i].width + space) * scale;

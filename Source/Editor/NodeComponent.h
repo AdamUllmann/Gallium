@@ -175,6 +175,12 @@ protected:
     /** What the title bar shows -- the node's type name by default. */
     virtual juce::String getTitleText() const { return node.displayName; }
 
+    /** What the node says when it's drawn as a block, zoomed far out: its name, or something that tells it from the others like it. */
+    virtual juce::String getOverviewText() const { return getTitleText(); }
+
+    /** Whether getOverviewText() is something to read rather than a name: smaller and lighter, from the left, and cut short if it's too long. */
+    virtual bool isOverviewTextProse() const { return false; }
+
     /** Standard input-port dot geometry for row `rowIndex` -- for subclasses positioning their own extra port dots consistently. */
     static constexpr float portDotSize = 8.0f;
 
