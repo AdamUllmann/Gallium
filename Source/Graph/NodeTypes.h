@@ -35,6 +35,7 @@ enum class NodeType
     audioInput,
     math,
     filter,
+    shaper,
     range,
     delay,
     feedback,

@@ -27,6 +27,7 @@
 #include "../Nodes/MidiInNode.h"
 #include "MidiMigration.h"
 #include "../Nodes/SamplerNode.h"
+#include "../Nodes/ShaperNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "../Nodes/VisualizerNode.h"
 
@@ -35,6 +36,9 @@ namespace gallium
 
 namespace
 {
+    // A Shaper's "curve", in ShaperNode::Curve's order.
+    constexpr const char* shaperCurveNames[] = { "soft", "tube", "hard", "fold" };
+
     juce::String normaliseKey (const juce::String& key)
     {
         return key.toLowerCase().removeCharacters (" _-");
@@ -100,6 +104,7 @@ namespace
         if (dynamic_cast<const AudioInputNode*> (&node) != nullptr)  return NodeType::audioInput;
         if (dynamic_cast<const MathNode*> (&node) != nullptr)        return NodeType::math;
         if (dynamic_cast<const FilterNode*> (&node) != nullptr)      return NodeType::filter;
+        if (dynamic_cast<const ShaperNode*> (&node) != nullptr)      return NodeType::shaper;
         if (dynamic_cast<const RangeNode*> (&node) != nullptr)       return NodeType::range;
         if (dynamic_cast<const DelayNode*> (&node) != nullptr)       return NodeType::delay;
         if (dynamic_cast<const FeedbackNode*> (&node) != nullptr)    return NodeType::feedback;
@@ -385,6 +390,21 @@ namespace
                 if (db == 18) { filter->setSlope (FilterNode::Slope::db18); return true; }
                 if (db == 24) { filter->setSlope (FilterNode::Slope::db24); return true; }
                 error = context + ": \"slope\" must be 6, 12, 18, or 24 (dB/octave).";
+                return false;
+            }
+        }
+        else if (auto* shaper = dynamic_cast<ShaperNode*> (&node))
+        {
+            if (key == "curve")
+            {
+                const auto name = value.toString().toLowerCase();
+                for (int i = 0; i < (int) std::size (shaperCurveNames); ++i)
+                    if (name == shaperCurveNames[i])
+                    {
+                        shaper->setCurve ((ShaperNode::Curve) i);
+                        return true;
+                    }
+                error = context + ": unknown curve \"" + value.toString() + "\" (soft, tube, hard or fold).";
                 return false;
             }
         }
@@ -1275,6 +1295,11 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         }
         propsObj->setProperty ("slope", slopeDb);
 
+        hasProps = true;
+    }
+    else if (auto* shaper = dynamic_cast<ShaperNode*> (n))
+    {
+        propsObj->setProperty ("curve", juce::String (shaperCurveNames[(int) shaper->getCurve()]));
         hasProps = true;
     }
     else if (auto* midiIn = dynamic_cast<MidiInNode*> (n))

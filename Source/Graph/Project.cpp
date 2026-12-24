@@ -32,9 +32,16 @@ namespace
     //    "packsample"; "restrike" on a voice box or a Subgraph that plays
     //    per note; the built-in samples Grand Piano Loud and Soft;
     //    Arpeggiator nodes
-    constexpr int projectFormatVersion = 5;
+    // 6: Shaper nodes
+    constexpr int projectFormatVersion = 6;
 
-    /** Whether a node uses anything from version 5 (and nothing newer exists yet). */
+    /** Whether a node uses anything from version 6, first written by 0.1.3. */
+    bool needsVersion6 (const juce::var& node)
+    {
+        return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Shaper");
+    }
+
+    /** ...or from version 5, 0.1.2's. */
     bool needsVersion5 (const juce::var& node)
     {
         const auto p = node.getProperty ("properties", juce::var());
@@ -49,24 +56,24 @@ namespace
         that can hold them, so an older Gallium still opens whatever it can. */
     int versionFor (const juce::var& graph, const juce::DynamicObject* otherGraphs = nullptr)
     {
-        const auto needsIt = [] (const juce::var& g)
+        const auto neededBy = [] (const juce::var& g)
         {
             const auto any = [&g] (const char* list, auto&& needs)
             {
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return any ("nodes", needsVersion5)
-                || any ("voiceboxes", [] (const juce::var& box) { return (bool) box.getProperty ("restrike", false); });
+            return any ("nodes", needsVersion6) ? 6
+                 : any ("nodes", needsVersion5)
+                       || any ("voiceboxes", [] (const juce::var& box) { return (bool) box.getProperty ("restrike", false); }) ? 5
+                 : 4;
         };
 
-        if (needsIt (graph))
-            return projectFormatVersion;
+        int version = neededBy (graph);
         if (otherGraphs != nullptr)
             for (const auto& g : otherGraphs->getProperties())
-                if (needsIt (g.value))
-                    return projectFormatVersion;
-        return 4;
+                version = juce::jmax (version, neededBy (g.value));
+        return version;
     }
 
     // Stamped next to "version" on every save: which Gallium wrote the file,

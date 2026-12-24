@@ -78,7 +78,7 @@ public:
     void setListener (Listener* newListener) noexcept { listener = newListener; }
 
     /** Lets this node's inputs be put under a macro: by a click on the socket or its name while a Link button is lit, or a right-click. */
-    void setMacroLinkController (MacroLinkController& controller) noexcept { linkController = &controller; }
+    void setMacroLinkController (MacroLinkController& controller) noexcept { canvasLinks = &controller; }
     gallium::Node& getNode() noexcept { return node; }
 
     /** Purely a visual flag -- NodeGraphCanvas is what actually decides who's selected and calls this on every affected component afterward. Draws a highlighted border when true. */
@@ -255,7 +255,7 @@ private:
     juce::Point<float> dragStartCanvasPos;
 
     Listener* listener = nullptr;
-    MacroLinkController* linkController = nullptr;
+    MacroLinkController* canvasLinks = nullptr;
     bool isDraggingPort = false;
     bool isDraggingNodes = false;
     juce::Point<float> portDownPos;

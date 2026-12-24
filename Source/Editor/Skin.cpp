@@ -169,7 +169,7 @@ juce::Colour Skin::categoryColourFor (const juce::String& nodeName) const
         return categories.io;
     if (nodeName == "Oscillator" || nodeName == "Sampler")
         return categories.source;
-    if (nodeName == "Filter" || nodeName == "Delay" || nodeName == "Feedback")
+    if (nodeName == "Filter" || nodeName == "Shaper" || nodeName == "Delay" || nodeName == "Feedback")
         return categories.process;
     if (nodeName == "Audio Out" || nodeName == "Audio Input" || nodeName == "Audio In" || nodeName == "Graph Input" || nodeName == "Graph Output")
         return categories.io;

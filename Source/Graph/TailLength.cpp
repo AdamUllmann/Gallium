@@ -5,6 +5,7 @@
 #include "../Nodes/DelayNode.h"
 #include "../Nodes/EnvelopeNode.h"
 #include "../Nodes/FilterNode.h"
+#include "../Nodes/ShaperNode.h"
 #include "../Nodes/FeedbackNode.h"
 #include "../Nodes/GraphIONodes.h"
 #include "../Nodes/MathNode.h"
@@ -387,6 +388,9 @@ namespace
 
             if (auto* filter = dynamic_cast<const FilterNode*> (n))
                 return sound (filter->audioInput) + 0.05; // a little ringing
+
+            if (auto* shaper = dynamic_cast<const ShaperNode*> (n))
+                return sound (shaper->audioInput) + 0.01;
 
             // A level that's always there (or a macro's), not a sound that ends:
             // a sound multiplied by one lasts as long as the sound does.

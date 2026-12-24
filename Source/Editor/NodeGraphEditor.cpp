@@ -438,7 +438,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     struct Group { const char* heading; std::vector<gallium::NodeType> types; };
     const std::vector<Group> groups {
         { "Sound",         { gallium::NodeType::oscillator, gallium::NodeType::sampler } },
-        { "Effects",       { gallium::NodeType::filter, gallium::NodeType::delay, gallium::NodeType::feedback } },
+        { "Effects",       { gallium::NodeType::filter, gallium::NodeType::shaper, gallium::NodeType::delay, gallium::NodeType::feedback } },
         { "Notes",         { gallium::NodeType::midiIn, gallium::NodeType::arpeggiator } },
         { "Modulation",    { gallium::NodeType::envelope, gallium::NodeType::random, gallium::NodeType::range } },
         { "Math & values", { gallium::NodeType::math, gallium::NodeType::constant } },

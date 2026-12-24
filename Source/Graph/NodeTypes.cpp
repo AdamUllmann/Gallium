@@ -18,6 +18,7 @@
 #include "../Nodes/RandomNode.h"
 #include "../Nodes/RangeNode.h"
 #include "../Nodes/SamplerNode.h"
+#include "../Nodes/ShaperNode.h"
 #include "../Nodes/VisualizerNode.h"
 
 namespace gallium
@@ -33,6 +34,7 @@ juce::String nodeTypeToString (NodeType type)
         case NodeType::audioInput:  return "Audio In";
         case NodeType::math:        return "Math";
         case NodeType::filter:      return "Filter";
+        case NodeType::shaper:      return "Shaper";
         case NodeType::range:       return "Range";
         case NodeType::delay:       return "Delay";
         case NodeType::feedback:    return "Feedback";
@@ -62,6 +64,7 @@ juce::String nodeTypeToIdentifier (NodeType type)
         case NodeType::audioInput:  return "AudioInput";
         case NodeType::math:        return "Math";
         case NodeType::filter:      return "Filter";
+        case NodeType::shaper:      return "Shaper";
         case NodeType::range:       return "Range";
         case NodeType::delay:       return "Delay";
         case NodeType::feedback:    return "Feedback";
@@ -91,6 +94,7 @@ std::optional<NodeType> nodeTypeFromIdentifier (const juce::String& identifier)
     if (id.equalsIgnoreCase ("AudioInput") || id.equalsIgnoreCase ("Audio Input") || id.equalsIgnoreCase ("Audio In")) return NodeType::audioInput;
     if (id.equalsIgnoreCase ("Math"))                                             return NodeType::math;
     if (id.equalsIgnoreCase ("Filter"))                                           return NodeType::filter;
+    if (id.equalsIgnoreCase ("Shaper"))                                           return NodeType::shaper;
     if (id.equalsIgnoreCase ("Range"))                                            return NodeType::range;
     if (id.equalsIgnoreCase ("Delay"))                                            return NodeType::delay;
     if (id.equalsIgnoreCase ("Feedback"))                                         return NodeType::feedback;
@@ -118,6 +122,7 @@ std::shared_ptr<Node> createNode (NodeType type, const juce::String& id)
         case NodeType::audioInput:  return std::make_shared<AudioInputNode> (id);
         case NodeType::math:        return std::make_shared<MathNode> (id);
         case NodeType::filter:      return std::make_shared<FilterNode> (id);
+        case NodeType::shaper:      return std::make_shared<ShaperNode> (id);
         case NodeType::range:       return std::make_shared<RangeNode> (id);
         case NodeType::delay:       return std::make_shared<DelayNode> (id);
         case NodeType::feedback:    return std::make_shared<FeedbackNode> (id);
