@@ -4,7 +4,7 @@
   "effects": [
     { "file": "Drive.json",          "category": "Drive",      "description": "Warm overdrive to hard fuzz: soft clipping with a tone control." },
     { "file": "Bit Mangler.json",    "category": "Drive",      "description": "A wavefolder, a bitcrusher and a ring modulator, in that order." },
-    { "file": "Guitar Amp.json",     "category": "Amp",        "description": "A whole amplifier for a guitar plugged straight in: noise gate, valve preamp, tone, power amp and a miked cabinet." },
+    { "file": "Guitar Amp.json",     "category": "Amp",        "description": "A whole guitar amp: noise gate, preamp, tone, power amp and a miked cabinet." },
     { "file": "Filter.json",         "category": "Filter",     "description": "A 24 dB low-pass filter: Cutoff sweeps from 20 Hz to 20 kHz." },
     { "file": "Chorus.json",         "category": "Modulation", "description": "A wide, shimmering double: the two sides sway in opposite directions." },
     { "file": "Flanger.json",        "category": "Modulation", "description": "The jet-plane sweep, the two sides sweeping in opposite directions." },

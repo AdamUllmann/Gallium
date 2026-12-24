@@ -28,6 +28,7 @@ release workflow puts that version's section on the release page.
 - Pasted nodes keep the arrangement they were copied in, along with their voice
   box and the macros that turn them.
 - Applying text in the Text view keeps every node where you put it.
+- A patch goes by the name you save it under, instead of staying "Main".
 - More macros than fit the window: the macro bar scrolls sideways.
 - Zoomed out, a Math node says which operation it does, and a comment shows its
   words.

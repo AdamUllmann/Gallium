@@ -1587,8 +1587,7 @@ void GraphEditorPanel::requestSaveProject()
 {
     auto start = lastProjectFile;
     if (start == juce::File())
-        start = gallium::patches::userFolder()
-                    .getChildFile (gallium::GraphLibrary::slugify (project.getRootName()) + ".json");
+        start = gallium::patches::userFolder().getChildFile (juce::File::createLegalFileName (project.getRootName()) + ".json");
 
     fileChooser = std::make_unique<juce::FileChooser> ("Save project as...", start, "*.json");
     const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting;
@@ -1606,16 +1605,23 @@ void GraphEditorPanel::requestSaveProject()
         if (file.getFileExtension().isEmpty())
             file = file.withFileExtension ("json");
 
+        // A patch goes by the name it's saved under.
+        const auto name = file.getFileNameWithoutExtension(), before = safeThis->project.getRootName();
+        if (name != juce::File::createLegalFileName (before))
+            safeThis->project.setRootName (name);
+
         juce::String error;
         if (! safeThis->project.saveProject (file, error))
         {
+            safeThis->project.setRootName (before);
             safeThis->showError ("Couldn't save the project", error);
             return;
         }
 
         safeThis->lastProjectFile = file;
         safeThis->explorer.refresh();
-        safeThis->setStatus ("Saved " + file.getFileName() + " + " + file.getFileNameWithoutExtension() + "/");
+        safeThis->breadcrumb->update();
+        safeThis->setStatus ("Saved " + name);
     });
 }
 
