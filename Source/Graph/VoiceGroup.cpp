@@ -479,6 +479,16 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
 
     const auto nowMs = ctx.meterTimeMs;
     const auto decay = ctx.meterDecay;
+
+    // As with copyDisplayStateFrom(): the newest note's.
+    if (juce::isPositiveAndBelow (newestVoice, (int) voices.size()) && voices[(size_t) newestVoice].active)
+    {
+        auto& clone = *m.clones[(size_t) newestVoice];
+        for (size_t i = 0; i < master.inputs.size() && i < clone.inputs.size(); ++i)
+            if (! master.inputs[i]->acceptsMidi && ! master.inputs[i]->signalOnly)
+                master.inputs[i]->watch (*clone.inputs[i], n, nowMs);
+    }
+
     for (auto& out : master.outputs)
     {
         if (out->buffer.getNumSamples() < n)

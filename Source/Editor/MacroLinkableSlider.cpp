@@ -1,5 +1,6 @@
 #include "MacroLinkableSlider.h"
 #include "NodeComponent.h"
+#include "Skin.h"
 #include "ValueFormat.h"
 
 #include <cmath>
@@ -181,6 +182,16 @@ void MacroLinkableSlider::moveRangeToValue (double targetValue)
 void MacroLinkableSlider::paint (juce::Graphics& g)
 {
     juce::Slider::paint (g);
+
+    // What a cable sweeps it across, when that's too fast for the thumb to follow.
+    if (! canBeEdited() && macroLinkingAllowed && ! sweep.isEmpty() && isHorizontal())
+    {
+        const auto at = [this] (float v) { return (float) getPositionOfValue (juce::jlimit (getMinimum(), getMaximum(), (double) v)); };
+        const float left = at (sweep.getStart()), right = at (sweep.getEnd());
+        const float y = (float) getLookAndFeel().getSliderLayout (*this).sliderBounds.getCentreY();
+        g.setColour (gallium::skin::get().colours.trace.withAlpha (0.45f));
+        g.fillRoundedRectangle (left, y - 4.0f, juce::jmax (1.0f, right - left), 8.0f, 4.0f);
+    }
 
     if (! isAttached())
         return;
@@ -366,15 +377,42 @@ void MacroLinkableSlider::timerCallback()
         return;
     }
 
-    // Its macro let go of it: show the number it was left with.
-    if (std::exchange (wasAttached, false) && mode == gallium::InputSourceMode::constant && macroLinkingAllowed)
-        setValue (port.constantValue.load(), juce::dontSendNotification);
+    // Its macro or cable let go of it: show the number it was left with.
+    if (mode == gallium::InputSourceMode::constant && std::exchange (wasAttached, false))
+    {
+        startTimerHz (20);
+        if (macroLinkingAllowed)
+            setValue (port.constantValue.load(), juce::dontSendNotification);
+    }
 
     // connection/midi: nothing for the user to interact with here, the
     // signal already takes precedence at the DSP level regardless --
     // disabling is UI polish so the slider doesn't look draggable while
-    // silently doing nothing. constant: ordinary, freely usable slider.
+    // silently doing nothing. It still shows where the signal has it.
+    // constant: ordinary, freely usable slider.
     setEnabled (mode == gallium::InputSourceMode::constant);
+
+    if (mode != gallium::InputSourceMode::constant && macroLinkingAllowed)
+    {
+        wasAttached = true;
+        if (getTimerInterval() > 1000 / 30)
+            startTimerHz (30);
+
+        // Swept too fast to follow, it stays in the middle. Three digits
+        // are as many as anyone can read off a moving number.
+        const auto live = port.getShown();
+        const double middle = proportionOfLengthToValue (0.5 * (valueToProportionOfLength (juce::jlimit (getMinimum(), getMaximum(), (double) live.low))
+                                                                + valueToProportionOfLength (juce::jlimit (getMinimum(), getMaximum(), (double) live.high))));
+        const double now = live.high > live.low ? middle : (double) live.now;
+        const double digit = juce::exactlyEqual (now, 0.0) ? 1.0 : std::pow (10.0, std::floor (std::log10 (std::abs (now))) - 2.0);
+        setValue (std::round (now / digit) * digit, juce::dontSendNotification);
+
+        if (! juce::exactlyEqual (sweep.getStart(), live.low) || ! juce::exactlyEqual (sweep.getEnd(), live.high))
+        {
+            sweep = { live.low, live.high };
+            repaint();
+        }
+    }
 }
 
 juce::String MacroLinkableSlider::getTextFromValue (double value)

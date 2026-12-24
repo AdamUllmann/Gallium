@@ -6,6 +6,15 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+**Improved**
+
+- The Filter's curve moves with whatever moves the filter: a macro, an envelope,
+  an LFO. It's also exact now, and you can drag its dot to set Cutoff and
+  Resonance.
+- A slider with a cable plugged into its input follows the signal.
+- The points you drag on a node's graph have an outline, so you can see them on
+  light skins.
+
 ## 0.1.2
 
 **New**

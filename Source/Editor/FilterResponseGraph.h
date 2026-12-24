@@ -6,79 +6,82 @@
 namespace gallium::editor
 {
 
+class MacroLinkableSlider;
+
 /**
-    A small inline frequency-response curve, live on the Filter node
-    itself -- shows the magnitude response (dB, log-scaled frequency axis
-    from 20Hz to 20kHz) for the node's current Type/Slope/Cutoff/Resonance,
-    so turning the Slope knob (or Cutoff/Resonance) is something you can
-    *see* change, not just hear.
+    The Filter node's curve: how loud each frequency from 20 Hz to 20 kHz
+    comes out, with the Type, Slope, Cutoff and Resonance the filter is
+    using right now -- so it moves with whatever moves them, a slider, a
+    macro, or an envelope or LFO through a cable (InputPort::getShown()).
+    In a voice box that's the newest note's.
 
-    Recomputed via FilterNode::computeMagnitudeResponseDb() -- the exact
-    same DSP FilterNode::process() itself runs, not a separately-derived
-    formula that could silently drift out of sync with it.
+    The curve is worked out, not measured, by FilterNode::getResponseDb().
 
-    Reads the *sliders'* own currently-displayed Cutoff/Resonance value,
-    not the InputPort's constantValue directly -- MacroLinkableSlider
-    already keeps its own displayed value live-tracking an attached macro
-    (see its own class comment), so reading through the sliders reuses
-    that instead of duplicating it, and this graph updates correctly while
-    a macro is sweeping either parameter. When Cutoff/Resonance is instead
-    a connection or MIDI source, this shows the same last-known value the
-    (disabled) slider itself is still displaying -- an approximation, not
-    a live per-sample view of a modulated signal, the same honest
-    limitation the slider itself already has.
+    A cutoff or resonance driven faster than the eye can follow (by an
+    audio-rate oscillator) has no one curve: it shows the range it sweeps
+    as a band, and the average across it as the line.
 
-    Polled on a Timer rather than driven by each control's own onChange,
-    specifically so a live macro sweep updates this too (a macro moves the
-    slider's displayed value via the slider's *own* timer, with
-    dontSendNotification -- onChange never fires for that). The poll
-    itself is cheap unless Type/Slope/Cutoff/Resonance has actually
-    changed since the last tick (a handful of comparisons), so this costs
-    nothing while the filter's settings are just sitting still.
+    The dot at the cutoff is a handle: drag it sideways for Cutoff and up or
+    down for Resonance, with Shift for fine steps; double-click to reset
+    both. It moves the sliders, so a macro on one of them has its range
+    moved, and one with a cable in it stays put.
 */
 class FilterResponseGraph : public juce::Component,
-                             private juce::Timer
+                            private juce::Timer
 {
 public:
-    FilterResponseGraph (gallium::FilterNode& filterNode,
-                          juce::Slider& cutoffSliderToRead,
-                          juce::Slider& resonanceSliderToRead);
+    FilterResponseGraph (gallium::FilterNode& filterNode, MacroLinkableSlider& cutoff, MacroLinkableSlider& resonance);
     ~FilterResponseGraph() override;
 
     void paint (juce::Graphics& g) override;
     void resized() override;
 
+    /** Only the handle takes the mouse: anywhere else, a click goes to the node underneath. */
+    bool hitTest (int x, int y) override;
+    void mouseEnter (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+
 private:
     void timerCallback() override;
-    void rebuildPath();
+    void rebuild();
+    bool canDrag() const;
 
-    // Local ("screen") x for a given frequency, log-scaled across
-    // [minFreqHz, maxFreqHz] -- linear-in-hz would spend almost the whole
-    // width on the top octave or two and leave the low end unreadably
-    // compressed, which is exactly backwards for a filter graph.
-    static float frequencyToX (float hz, float width) noexcept;
+    float xFor (float hz) const noexcept;
+    float hzAt (float x) const noexcept;
+    float yFor (float db) const noexcept;
+    float responseDb (float cutoff, float resonance, float hz) const noexcept;
 
     gallium::FilterNode& filter;
-    juce::Slider& cutoffSlider;
-    juce::Slider& resonanceSlider;
+    MacroLinkableSlider& cutoffSlider;
+    MacroLinkableSlider& resonanceSlider;
 
-    juce::Path responsePath;
+    /** What the curve was drawn from. */
+    struct State
+    {
+        gallium::FilterNode::Type type {};
+        gallium::FilterNode::Slope slope {};
+        gallium::InputPort::Shown cutoff, resonance;
+        double sampleRate = 0.0;
+    };
+    State read() const;
+    bool looksDifferent (const State& a, const State& b) const;
 
-    // What responsePath was last actually built from -- timerCallback()
-    // only rebuilds (and repaints) when one of these has changed since
-    // the last tick. Cutoff/Resonance start at an impossible sentinel
-    // (every real value is positive) so the very first tick always
-    // rebuilds, regardless of what Type/Slope's own defaults happen to be.
-    gallium::FilterNode::Type lastType { gallium::FilterNode::Type::lowPass };
-    gallium::FilterNode::Slope lastSlope { gallium::FilterNode::Slope::db12 };
-    float lastCutoff = -1.0f;
-    float lastResonance = -1.0f;
+    State shown;
+    juce::Path curve, band;       // band: empty unless something moves too fast to follow
+    juce::Point<float> handle;
 
-    static constexpr float minDb = -48.0f;
-    static constexpr float maxDb = 24.0f;
-    static constexpr float minFreqHz = 20.0f;
-    static constexpr float maxFreqHz = 20000.0f;
-    static constexpr int numPoints = 40;
+    int stillTicks = 0;
+    bool hovered = false, dragging = false;
+    juce::Point<float> dragAnchor, dragValue; // the mouse, and where the handle was: x in pixels, y as the resonance slider's 0..1
+    bool dragWasFine = false;
+
+    static constexpr float minDb = -48.0f, maxDb = 30.0f; // Resonance reaches +26
+    static constexpr float minHz = 20.0f, maxHz = 20000.0f;
+    static constexpr int movingHz = 60, stillHz = 20;
 };
 
 } // namespace gallium::editor

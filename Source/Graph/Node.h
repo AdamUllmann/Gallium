@@ -117,7 +117,30 @@ struct InputPort
     /** Returns a pointer to ctx.numSamples resolved, ready-to-read values. */
     const float* resolve (const BlockContext& ctx);
 
+    // -- for the editor --
+    /** Where the input is now. low and high are apart only while it goes
+        back and forth too fast to follow (a cutoff driven by an audio-rate
+        oscillator): the ends of that. */
+    struct Shown { float now = 0.0f, low = 0.0f, high = 0.0f; };
+
+    /** For drawing what this input is really at: its number, what its macro
+        gives it, or what has just come in through its cable (its number,
+        until something has). Message thread. */
+    Shown getShown() const noexcept;
+
+    /** Notes what's coming in through a cable (or from MIDI), for
+        getShown(). `running` is the port that was just read: this one, or a
+        voice's copy of it. Called only while an editor is open. Audio thread. */
+    void watch (const InputPort& running, int numSamples, juce::uint32 nowMs) noexcept;
+
 private:
+    static constexpr juce::uint32 watchMs = 15; // how much of the signal each Shown covers
+    std::atomic<bool> seen { false };
+    std::atomic<float> seenNow { 0.0f }, seenLow { 0.0f }, seenHigh { 0.0f };
+    bool watching = false; // audio thread's own, for the stretch it's in the middle of
+    juce::uint32 watchStart = 0;
+    float watchFirst = 0.0f, watchLow = 0.0f, watchHigh = 0.0f;
+
     /** `value` held for n samples, in scratch: filled in only when it isn't already there. */
     const float* steady (float value, int n) noexcept;
 

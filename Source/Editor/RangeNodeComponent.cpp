@@ -220,29 +220,7 @@ void RangeDisplay::paint (juce::Graphics& g)
     {
         if (h == Handle::mid && ! useLog)
             continue;
-        const auto pos = handlePosition (h, v);
-        const bool active = h == hovered || h == dragging;
-        const bool editable = isEditable (h);
-        const float r = handleRadius + (active && editable ? 1.5f : 0.0f);
-
-        if (active && editable)
-        {
-            g.setColour (skin.colours.accent.withAlpha (0.3f));
-            g.fillEllipse (juce::Rectangle<float> (r * 2.0f + 8.0f, r * 2.0f + 8.0f).withCentre (pos));
-        }
-        const auto circle = juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (pos);
-        if (editable)
-        {
-            g.setColour (skin.colours.thumb);
-            g.fillEllipse (circle);
-        }
-        else
-        {
-            g.setColour (skin.colours.display);
-            g.fillEllipse (circle);
-            g.setColour (skin.colours.textDim);
-            g.drawEllipse (circle, 1.3f);
-        }
+        gallium::skin::drawGraphHandle (g, handlePosition (h, v), handleRadius, isEditable (h), h == hovered || h == dragging);
     }
 
     // The value under the mouse (or being dragged), in the corner away from it.

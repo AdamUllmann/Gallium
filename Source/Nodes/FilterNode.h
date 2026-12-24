@@ -114,22 +114,15 @@ public:
     static int getEffectivePoles (Slope s, Type forType) noexcept;
 
     /**
-        Runs a short, self-contained simulation of this filter's *shape*
-        (Type/Slope/Cutoff/Resonance, at a given sample rate) against a
-        steady test tone at `testFrequencyHz`, and returns the measured
-        gain in dB once the simulation has settled. Used by
-        Editor/FilterNodeComponent's response-curve display so what it
-        draws is guaranteed to match what this node actually does --
-        rather than a separately-derived analytical formula that could
-        silently drift out of sync with the real DSP above -- since both
-        call the exact same processTwoPoleStage()/processOnePoleStage()
-        helpers. Entirely self-contained: its own local state, never
-        touches this (or any) FilterNode instance's own live audio-thread
-        state, so it's safe to call from the message thread at any time,
-        as often as the UI needs to.
+        How loud a steady tone at `frequencyHz` comes out, in dB, with these
+        settings: exact, worked out from the same stages process() runs (a
+        TPT stage's response is the analogue filter's with tan(pi f / fs) in
+        place of f, so this bends down towards Nyquist just as the sound
+        does). `gallium-render --filter-check` measures the running node
+        against it. The settings are limited as process() limits them.
     */
-    static float computeMagnitudeResponseDb (Type type, Slope slope, float cutoffHz, float resonance,
-                                              double sampleRate, float testFrequencyHz);
+    static float getResponseDb (Type type, Slope slope, float cutoffHz, float resonance,
+                                double sampleRate, float frequencyHz) noexcept;
 
     // Fixed bounds for the editor's own sliders. Comfortably within the
     // *dynamic*, sample-rate-dependent safety clamp process() applies to
@@ -137,6 +130,7 @@ public:
     // exist purely to give the sliders a sensible, fixed range to work
     // with, not to be the only thing keeping the filter stable.
     static constexpr float minCutoffHz = 20.0f;
+    static constexpr float defaultCutoffHz = 1000.0f;
     static constexpr float maxCutoffHz = 20000.0f;
     static constexpr float minResonance = 0.1f;
     static constexpr float maxResonance = 20.0f;

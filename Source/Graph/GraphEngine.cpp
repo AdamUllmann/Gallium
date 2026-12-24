@@ -241,6 +241,10 @@ void GraphEngine::processPiece (RenderSequence* seq,
         if (! measureLevels)
             continue;
 
+        for (auto& in : node->inputs)
+            if (! in->acceptsMidi && ! in->signalOnly)
+                in->watch (*in, ctx.numSamples, nowMs);
+
         for (auto& out : node->outputs)
         {
             if (out->buffer.getNumChannels() == 0 || out->buffer.getNumSamples() < ctx.numSamples)

@@ -12,7 +12,7 @@ FilterNode::FilterNode (juce::String nodeId)
       resonanceInput (addInput ("Resonance")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
-    cutoffInput.constantValue = 1000.0f;
+    cutoffInput.constantValue = defaultCutoffHz;
     resonanceInput.constantValue = 0.707f; // Butterworth Q -- maximally flat, no resonant peak
 }
 
@@ -161,59 +161,33 @@ void FilterNode::process (const BlockContext& ctx)
     }
 }
 
-float FilterNode::computeMagnitudeResponseDb (Type type, Slope slope, float cutoffHz, float resonance,
-                                               double sampleRate, float testFrequencyHz)
+float FilterNode::getResponseDb (Type type, Slope slope, float cutoffHz, float resonance,
+                                 double sampleRate, float frequencyHz) noexcept
 {
-    const int poles = getEffectivePoles (slope, type);
-    const bool useStageA = poles >= 2;
-    const bool useStageB = poles >= 4;
-    const bool useOnePole = (poles % 2) == 1;
+    const double cutoff = juce::jlimit ((double) minCutoffHz, sampleRate * 0.49, (double) cutoffHz);
+    const double q = juce::jlimit (minResonance, maxResonance, resonance);
+    const double pi = juce::MathConstants<double>::pi;
 
-    const float clampedCutoff = juce::jlimit (minCutoffHz, (float) (sampleRate * 0.49), cutoffHz);
-    const float clampedQ = juce::jlimit (minResonance, maxResonance, resonance);
-    const double g = std::tan (juce::MathConstants<double>::pi * (double) clampedCutoff / sampleRate);
+    // The tone's frequency next to the cutoff, both as the stages see them.
+    const double hz = juce::jlimit (0.0, sampleRate * 0.4999, (double) frequencyHz);
+    const double w = std::tan (pi * hz / sampleRate) / std::tan (pi * cutoff / sampleRate);
 
-    double stageA_ic1 = 0.0, stageA_ic2 = 0.0, stageB_ic1 = 0.0, stageB_ic2 = 0.0, onePole = 0.0;
-
-    // Scaled to both the test tone's own period *and* the filter's own
-    // settling-time scale (~1/cutoff) -- a fixed sample count would
-    // measure too short a window at the low end of a 20Hz-20kHz sweep
-    // (a handful of periods of a 20Hz tone alone is tens of milliseconds,
-    // and a 20Hz Cutoff's own state takes a comparable time to settle),
-    // and unnecessarily long at the high end. 40 periods to settle and 4
-    // to measure the peak over is comfortably enough of each without
-    // being wasteful; the two lower bounds keep this sane even for an
-    // implausibly high test frequency where "40 periods" would otherwise
-    // be too short to let a low Cutoff's own state settle at all.
-    const double testPeriodSamples = sampleRate / (double) juce::jmax (1.0f, testFrequencyHz);
-    const double settleScaleSamples = sampleRate / (double) juce::jmax (1.0f, clampedCutoff);
-    const int numSamples = (int) juce::jmax (2000.0, testPeriodSamples * 40.0, settleScaleSamples * 40.0);
-    const int measureWindow = (int) juce::jmax (200.0, testPeriodSamples * 4.0);
-    const int measureFromSample = juce::jmax (0, numSamples - measureWindow);
-
-    float peakAbs = 0.0f;
-
-    for (int n = 0; n < numSamples; ++n)
+    const auto twoPole = [type, w] (double stageQ)
     {
-        const double t = (double) n / sampleRate;
-        const double x = std::sin (2.0 * juce::MathConstants<double>::pi * (double) testFrequencyHz * t);
+        const double below = 1.0 / std::hypot (1.0 - w * w, w / stageQ);
+        return type == Type::highPass ? w * w * below : type == Type::bandPass ? w / stageQ * below : below;
+    };
 
-        double y = x;
+    const int poles = getEffectivePoles (slope, type);
+    double gain = 1.0;
+    if (poles >= 2)
+        gain *= twoPole (q);
+    if (poles >= 4)
+        gain *= twoPole ((double) flatStageQ);
+    if (poles % 2 == 1)
+        gain *= (type == Type::highPass ? w : 1.0) / std::hypot (1.0, w);
 
-        if (useStageA)
-            y = processTwoPoleStage (y, g, (double) clampedQ, type, stageA_ic1, stageA_ic2);
-
-        if (useStageB)
-            y = processTwoPoleStage (y, g, (double) flatStageQ, type, stageB_ic1, stageB_ic2);
-
-        if (useOnePole)
-            y = processOnePoleStage (y, g, type, onePole);
-
-        if (n >= measureFromSample)
-            peakAbs = juce::jmax (peakAbs, (float) std::abs (y));
-    }
-
-    return 20.0f * std::log10 (juce::jmax (peakAbs, 1.0e-9f));
+    return (float) juce::Decibels::gainToDecibels (gain, -200.0);
 }
 
 } // namespace gallium

@@ -219,6 +219,11 @@ void setActive (const Skin* skin);
 //==============================================================================
 // Drawing helpers shared by several components.
 
+/** A point to drag on a graph: solid if it can be moved, hollow if a cable
+    or macro has it, and with a glow while the mouse is on it (`active`). It's
+    outlined in the graph's own colour, so it shows on a light display too. */
+void drawGraphHandle (juce::Graphics&, juce::Point<float> centre, float radius, bool editable, bool active);
+
 /** A port dot. `driven` false draws a hollow ring when the skin uses ring-style ports. */
 void drawPortDot (juce::Graphics&, juce::Rectangle<float> bounds, juce::Colour colour, bool driven);
 
