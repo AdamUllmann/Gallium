@@ -1,0 +1,2025 @@
+{
+  "format": "gallium-project",
+  "version": 6,
+  "name": "Guitar Amp",
+  "root": {
+    "id": "main",
+    "name": "Guitar Amp",
+    "nodes": [
+      {
+        "id": "note2",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24855.0,
+        "properties": {
+          "text": "A guitar is one sound, so Left and Right go in as one. The cabinet has two microphones, so stereo comes out."
+        },
+        "editorwidth": 620,
+        "editorheight": 85
+      },
+      {
+        "id": "in-left",
+        "type": "GraphInput",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {
+          "name": "Left",
+          "order": 0,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "in-right",
+        "type": "GraphInput",
+        "x": 25000.0,
+        "y": 25230.0,
+        "properties": {
+          "name": "Right",
+          "order": 1,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "both",
+        "type": "Math",
+        "x": 25250.0,
+        "y": 25060.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "mono",
+        "type": "Math",
+        "x": 25500.0,
+        "y": 25060.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "amp-gate",
+        "type": "Subgraph",
+        "x": 25750.0,
+        "y": 25000.0,
+        "properties": {
+          "graph": "amp-gate"
+        }
+      },
+      {
+        "id": "amp-preamp",
+        "type": "Subgraph",
+        "x": 26000.0,
+        "y": 25000.0,
+        "properties": {
+          "graph": "amp-preamp"
+        }
+      },
+      {
+        "id": "amp-tone",
+        "type": "Subgraph",
+        "x": 26250.0,
+        "y": 25000.0,
+        "properties": {
+          "graph": "amp-tone"
+        }
+      },
+      {
+        "id": "amp-power",
+        "type": "Subgraph",
+        "x": 26500.0,
+        "y": 25000.0,
+        "properties": {
+          "graph": "amp-power"
+        }
+      },
+      {
+        "id": "amp-cabinet",
+        "type": "Subgraph",
+        "x": 26750.0,
+        "y": 25000.0,
+        "properties": {
+          "graph": "amp-cabinet"
+        }
+      },
+      {
+        "id": "level-l",
+        "type": "Math",
+        "x": 27000.0,
+        "y": 25000.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "level-r",
+        "type": "Math",
+        "x": 27000.0,
+        "y": 25170.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 1.0
+        }
+      },
+      {
+        "id": "out-left",
+        "type": "GraphOutput",
+        "x": 27250.0,
+        "y": 25000.0,
+        "properties": {
+          "name": "Left",
+          "order": 0
+        }
+      },
+      {
+        "id": "out-right",
+        "type": "GraphOutput",
+        "x": 27250.0,
+        "y": 25170.0,
+        "properties": {
+          "name": "Right",
+          "order": 1
+        }
+      }
+    ],
+    "connections": [
+      {
+        "from": "in-left.Out",
+        "to": "both.A"
+      },
+      {
+        "from": "in-right.Out",
+        "to": "both.B"
+      },
+      {
+        "from": "both.Result",
+        "to": "mono.A"
+      },
+      {
+        "from": "mono.Result",
+        "to": "amp-gate.In"
+      },
+      {
+        "from": "amp-gate.Out",
+        "to": "amp-preamp.In"
+      },
+      {
+        "from": "amp-preamp.Out",
+        "to": "amp-tone.In"
+      },
+      {
+        "from": "amp-tone.Out",
+        "to": "amp-power.In"
+      },
+      {
+        "from": "amp-power.Out",
+        "to": "amp-cabinet.In"
+      },
+      {
+        "from": "amp-cabinet.Left",
+        "to": "level-l.A"
+      },
+      {
+        "from": "amp-cabinet.Right",
+        "to": "level-r.A"
+      },
+      {
+        "from": "level-l.Result",
+        "to": "out-left.In"
+      },
+      {
+        "from": "level-r.Result",
+        "to": "out-right.In"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Gain",
+        "color": "#4fa3e0",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp-preamp",
+            "input": "Gain",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Bass",
+        "color": "#e0a030",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp-tone",
+            "input": "Bass",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-3",
+        "name": "Middle",
+        "color": "#5fbf77",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp-tone",
+            "input": "Middle",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-4",
+        "name": "Treble",
+        "color": "#d8607a",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp-tone",
+            "input": "Treble",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-5",
+        "name": "Presence",
+        "color": "#9a7fd6",
+        "value": 0.4,
+        "targets": [
+          {
+            "node": "amp-power",
+            "input": "Presence",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-6",
+        "name": "Master",
+        "color": "#4bb8b0",
+        "value": 0.4,
+        "targets": [
+          {
+            "node": "amp-power",
+            "input": "Master",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-7",
+        "name": "Gate",
+        "color": "#d98b4a",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp-gate",
+            "input": "Threshold",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-8",
+        "name": "Tight",
+        "color": "#8aa4b8",
+        "value": 0.3,
+        "targets": [
+          {
+            "node": "amp-preamp",
+            "input": "Tight",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-9",
+        "name": "Cabinet",
+        "color": "#c96fc0",
+        "value": 0.6,
+        "targets": [
+          {
+            "node": "amp-cabinet",
+            "input": "Size",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-10",
+        "name": "Mic",
+        "color": "#7fb24a",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp-cabinet",
+            "input": "Mic",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-11",
+        "name": "Room",
+        "color": "#5f86d9",
+        "value": 0.15,
+        "targets": [
+          {
+            "node": "amp-cabinet",
+            "input": "Room",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-12",
+        "name": "Level",
+        "color": "#cfae46",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "level-l",
+            "input": "B",
+            "min": 0.0,
+            "max": 0.26
+          },
+          {
+            "node": "level-r",
+            "input": "B",
+            "min": 0.0,
+            "max": 0.26
+          }
+        ]
+      }
+    ]
+  },
+  "graphs": {
+    "amp-gate": {
+      "id": "amp-gate",
+      "name": "Amp Gate",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24871.0,
+          "properties": {
+            "text": "Listens to how loud the guitar is, and lets it through only while it's louder than the knob."
+          },
+          "editorwidth": 620,
+          "editorheight": 69
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "square",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 25150.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "follow",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 25090.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 28.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "loud",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 25150.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 100000000.0
+          }
+        },
+        {
+          "id": "loud2",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25150.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "limit",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25330.0,
+          "properties": {
+            "operation": "power",
+            "a": 10.0,
+            "b": 0.0
+          }
+        },
+        {
+          "id": "both",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 25250.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "open",
+          "type": "Math",
+          "x": 26500.0,
+          "y": 25150.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "vca",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 25000.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 27000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "square.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "square.B"
+        },
+        {
+          "from": "square.Result",
+          "to": "follow.Audio In"
+        },
+        {
+          "from": "follow.Out",
+          "to": "loud.A"
+        },
+        {
+          "from": "loud.Result",
+          "to": "loud2.A"
+        },
+        {
+          "from": "loud.Result",
+          "to": "loud2.B"
+        },
+        {
+          "from": "loud2.Result",
+          "to": "both.A"
+        },
+        {
+          "from": "limit.Result",
+          "to": "both.B"
+        },
+        {
+          "from": "loud2.Result",
+          "to": "open.A"
+        },
+        {
+          "from": "both.Result",
+          "to": "open.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "vca.A"
+        },
+        {
+          "from": "open.Result",
+          "to": "vca.B"
+        },
+        {
+          "from": "vca.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Threshold",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "limit",
+              "input": "B",
+              "min": -4.0,
+              "max": 8.0
+            }
+          ]
+        }
+      ]
+    },
+    "amp-preamp": {
+      "id": "amp-preamp",
+      "name": "Amp Preamp",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24855.0,
+          "properties": {
+            "text": "Three valves in a row. Between them the lows and the highest highs are thinned out, so heavy settings stay clear."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "tight",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 90.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "brightcap",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 25200.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 1600.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "bright",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 25260.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.35
+          }
+        },
+        {
+          "id": "push",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "valve1",
+          "type": "Shaper",
+          "x": 26250.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "tube",
+            "drive": 12.0,
+            "bias": 0.12
+          }
+        },
+        {
+          "id": "couple1",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 35.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "roll1",
+          "type": "Filter",
+          "x": 26750.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 9000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "flip",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "multiply",
+            "b": -0.8
+          }
+        },
+        {
+          "id": "valve2",
+          "type": "Shaper",
+          "x": 27250.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "tube",
+            "drive": 12.0,
+            "bias": 0.18
+          }
+        },
+        {
+          "id": "couple2",
+          "type": "Filter",
+          "x": 27500.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 70.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "roll2",
+          "type": "Filter",
+          "x": 27750.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 7500.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "valve3",
+          "type": "Shaper",
+          "x": 28000.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "soft",
+            "drive": 0.0,
+            "bias": 0.08
+          }
+        },
+        {
+          "id": "roll3",
+          "type": "Filter",
+          "x": 28250.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 7000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "evenup",
+          "type": "Math",
+          "x": 28250.0,
+          "y": 25330.0,
+          "properties": {
+            "operation": "power",
+            "a": 0.2,
+            "b": 0.5
+          }
+        },
+        {
+          "id": "level",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 28750.0,
+          "y": 25060.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "tight.Audio In"
+        },
+        {
+          "from": "tight.Out",
+          "to": "brightcap.Audio In"
+        },
+        {
+          "from": "brightcap.Out",
+          "to": "bright.A"
+        },
+        {
+          "from": "tight.Out",
+          "to": "push.A"
+        },
+        {
+          "from": "bright.Result",
+          "to": "push.B"
+        },
+        {
+          "from": "push.Result",
+          "to": "valve1.Audio In"
+        },
+        {
+          "from": "valve1.Out",
+          "to": "couple1.Audio In"
+        },
+        {
+          "from": "couple1.Out",
+          "to": "roll1.Audio In"
+        },
+        {
+          "from": "roll1.Out",
+          "to": "flip.A"
+        },
+        {
+          "from": "flip.Result",
+          "to": "valve2.Audio In"
+        },
+        {
+          "from": "valve2.Out",
+          "to": "couple2.Audio In"
+        },
+        {
+          "from": "couple2.Out",
+          "to": "roll2.Audio In"
+        },
+        {
+          "from": "roll2.Out",
+          "to": "valve3.Audio In"
+        },
+        {
+          "from": "valve3.Out",
+          "to": "roll3.Audio In"
+        },
+        {
+          "from": "roll3.Out",
+          "to": "level.A"
+        },
+        {
+          "from": "evenup.Result",
+          "to": "level.B"
+        },
+        {
+          "from": "level.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Gain",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "valve1",
+              "input": "Drive",
+              "min": 2.0,
+              "max": 24.0
+            },
+            {
+              "node": "valve2",
+              "input": "Drive",
+              "min": 0.0,
+              "max": 28.0
+            },
+            {
+              "node": "valve3",
+              "input": "Drive",
+              "min": -4.0,
+              "max": 14.0
+            },
+            {
+              "node": "evenup",
+              "input": "B",
+              "min": -0.6,
+              "max": 0.88
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Tight",
+          "color": "#e0a030",
+          "value": 0.3,
+          "targets": [
+            {
+              "node": "tight",
+              "input": "Cutoff",
+              "min": 20.0,
+              "max": 420.0
+            }
+          ]
+        }
+      ]
+    },
+    "amp-tone": {
+      "id": "amp-tone",
+      "name": "Amp Tone Stack",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 22297.0,
+          "properties": {
+            "text": "Bass, Middle and Treble each add some of their own band to the sound, or take it away."
+          },
+          "editorwidth": 620,
+          "editorheight": 69
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 22960.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "bass",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 23026.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 170.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "bass-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 23026.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "bass-mix",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 22960.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "mid",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 22726.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 580.0,
+            "resonance": 0.55
+          }
+        },
+        {
+          "id": "mid-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 22727.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "mid-mix",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 22707.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "treble",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 22426.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 2100.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "treble-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 22554.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "treble-mix",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 22604.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 26500.0,
+          "y": 22604.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "bass.Audio In"
+        },
+        {
+          "from": "bass.Out",
+          "to": "bass-amount.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "bass-mix.A"
+        },
+        {
+          "from": "bass-amount.Result",
+          "to": "bass-mix.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "mid.Audio In"
+        },
+        {
+          "from": "mid.Out",
+          "to": "mid-amount.A"
+        },
+        {
+          "from": "bass-mix.Result",
+          "to": "mid-mix.A"
+        },
+        {
+          "from": "mid-amount.Result",
+          "to": "mid-mix.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "treble.Audio In"
+        },
+        {
+          "from": "treble.Out",
+          "to": "treble-amount.A"
+        },
+        {
+          "from": "mid-mix.Result",
+          "to": "treble-mix.A"
+        },
+        {
+          "from": "treble-amount.Result",
+          "to": "treble-mix.B"
+        },
+        {
+          "from": "treble-mix.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Bass",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "bass-amount",
+              "input": "B",
+              "min": -0.85,
+              "max": 1.5
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Middle",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "mid-amount",
+              "input": "B",
+              "min": -0.9,
+              "max": 0.5
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Treble",
+          "color": "#5fbf77",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "treble-amount",
+              "input": "B",
+              "min": -0.85,
+              "max": 1.7
+            }
+          ]
+        }
+      ]
+    },
+    "amp-power": {
+      "id": "amp-power",
+      "name": "Amp Power Amp",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24855.0,
+          "properties": {
+            "text": "Turned up, it squashes the loudest notes (its supply sags) and rounds them off. Presence adds bite after that."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "square",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 25200.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "supply",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 25140.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 7.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "sag",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 25200.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 2.0
+          }
+        },
+        {
+          "id": "sagging",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25200.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "sagged",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 25000.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "tubes",
+          "type": "Shaper",
+          "x": 26500.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "soft",
+            "drive": 6.0,
+            "bias": 0.06
+          }
+        },
+        {
+          "id": "presence",
+          "type": "Filter",
+          "x": 26750.0,
+          "y": 25200.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 3000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "bite",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 25260.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "shine",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "evenup",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 25260.0,
+          "properties": {
+            "operation": "power",
+            "a": 0.3,
+            "b": 0.5
+          }
+        },
+        {
+          "id": "level",
+          "type": "Math",
+          "x": 27500.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 27750.0,
+          "y": 25060.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "square.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "square.B"
+        },
+        {
+          "from": "square.Result",
+          "to": "supply.Audio In"
+        },
+        {
+          "from": "supply.Out",
+          "to": "sag.A"
+        },
+        {
+          "from": "sag.Result",
+          "to": "sagging.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "sagged.A"
+        },
+        {
+          "from": "sagging.Result",
+          "to": "sagged.B"
+        },
+        {
+          "from": "sagged.Result",
+          "to": "tubes.Audio In"
+        },
+        {
+          "from": "tubes.Out",
+          "to": "presence.Audio In"
+        },
+        {
+          "from": "presence.Out",
+          "to": "bite.A"
+        },
+        {
+          "from": "tubes.Out",
+          "to": "shine.A"
+        },
+        {
+          "from": "bite.Result",
+          "to": "shine.B"
+        },
+        {
+          "from": "shine.Result",
+          "to": "level.A"
+        },
+        {
+          "from": "evenup.Result",
+          "to": "level.B"
+        },
+        {
+          "from": "level.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Master",
+          "color": "#4fa3e0",
+          "value": 0.4,
+          "targets": [
+            {
+              "node": "tubes",
+              "input": "Drive",
+              "min": -3.0,
+              "max": 24.0
+            },
+            {
+              "node": "sag",
+              "input": "B",
+              "min": 0.0,
+              "max": 12.0
+            },
+            {
+              "node": "evenup",
+              "input": "B",
+              "min": -0.65,
+              "max": 0.2
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Presence",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "bite",
+              "input": "B",
+              "min": -0.5,
+              "max": 1.2
+            }
+          ]
+        }
+      ]
+    },
+    "amp-cabinet": {
+      "id": "amp-cabinet",
+      "name": "Amp Cabinet",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 22353.0,
+          "properties": {
+            "text": "A guitar speaker, as filters: nothing below its box, a thump, a dip, a peak where it bites, then a steep drop. Two microphones, a little apart, hear it."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 23338.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "box",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 23347.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 12,
+            "cutoff": 85.0,
+            "resonance": 1.15
+          }
+        },
+        {
+          "id": "thump",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 23104.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 120.0,
+            "resonance": 1.1
+          }
+        },
+        {
+          "id": "thump-amount",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 23140.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.6
+          }
+        },
+        {
+          "id": "dip",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 23406.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 430.0,
+            "resonance": 0.8
+          }
+        },
+        {
+          "id": "dip-amount",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 23410.0,
+          "properties": {
+            "operation": "multiply",
+            "b": -0.42
+          }
+        },
+        {
+          "id": "add-thump",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 23325.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "add-dip",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 23393.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "bite-l",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 23098.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 2500.0,
+            "resonance": 1.1
+          }
+        },
+        {
+          "id": "bite-l-amount",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 23112.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "cone-l",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 22798.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 3900.0,
+            "resonance": 4.0
+          }
+        },
+        {
+          "id": "cone-l-amount",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 22938.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.55
+          }
+        },
+        {
+          "id": "bite-l-mix",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 23244.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "cone-l-mix",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 23159.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "mic-l",
+          "type": "Filter",
+          "x": 27500.0,
+          "y": 23153.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 24,
+            "cutoff": 4600.0,
+            "resonance": 1.05
+          }
+        },
+        {
+          "id": "wall-l",
+          "type": "Filter",
+          "x": 27750.0,
+          "y": 23218.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 2600.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "room-l1",
+          "type": "Feedback",
+          "x": 28000.0,
+          "y": 23217.0,
+          "properties": {
+            "time": 23.7,
+            "feedback": 0.38
+          }
+        },
+        {
+          "id": "room-l2",
+          "type": "Feedback",
+          "x": 28000.0,
+          "y": 23436.0,
+          "properties": {
+            "time": 37.1,
+            "feedback": -0.34
+          }
+        },
+        {
+          "id": "room-l-sum",
+          "type": "Math",
+          "x": 28250.0,
+          "y": 23218.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "room-l-amount",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 23217.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.1
+          }
+        },
+        {
+          "id": "room-l-mix",
+          "type": "Math",
+          "x": 28750.0,
+          "y": 23150.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-left",
+          "type": "GraphOutput",
+          "x": 29000.0,
+          "y": 23149.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "bite-r",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 23452.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 2850.0,
+            "resonance": 1.1
+          }
+        },
+        {
+          "id": "bite-r-amount",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 23454.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "cone-r",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 22498.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 3450.0,
+            "resonance": 4.0
+          }
+        },
+        {
+          "id": "cone-r-amount",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 22552.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.55
+          }
+        },
+        {
+          "id": "bite-r-mix",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 23394.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "cone-r-mix",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 22594.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "mic-r",
+          "type": "Filter",
+          "x": 27500.0,
+          "y": 22594.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 24,
+            "cutoff": 4278.0,
+            "resonance": 1.05
+          }
+        },
+        {
+          "id": "wall-r",
+          "type": "Filter",
+          "x": 27750.0,
+          "y": 22655.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 2600.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "room-r1",
+          "type": "Feedback",
+          "x": 28000.0,
+          "y": 22654.0,
+          "properties": {
+            "time": 29.3,
+            "feedback": 0.38
+          }
+        },
+        {
+          "id": "room-r2",
+          "type": "Feedback",
+          "x": 28000.0,
+          "y": 22872.0,
+          "properties": {
+            "time": 33.9,
+            "feedback": -0.34
+          }
+        },
+        {
+          "id": "room-r-sum",
+          "type": "Math",
+          "x": 28250.0,
+          "y": 22654.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "room-r-amount",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 22655.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.1
+          }
+        },
+        {
+          "id": "room-r-mix",
+          "type": "Math",
+          "x": 28750.0,
+          "y": 22593.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-right",
+          "type": "GraphOutput",
+          "x": 29000.0,
+          "y": 22596.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "box.Audio In"
+        },
+        {
+          "from": "box.Out",
+          "to": "thump.Audio In"
+        },
+        {
+          "from": "thump.Out",
+          "to": "thump-amount.A"
+        },
+        {
+          "from": "box.Out",
+          "to": "dip.Audio In"
+        },
+        {
+          "from": "dip.Out",
+          "to": "dip-amount.A"
+        },
+        {
+          "from": "box.Out",
+          "to": "add-thump.A"
+        },
+        {
+          "from": "thump-amount.Result",
+          "to": "add-thump.B"
+        },
+        {
+          "from": "add-thump.Result",
+          "to": "add-dip.A"
+        },
+        {
+          "from": "dip-amount.Result",
+          "to": "add-dip.B"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "bite-l.Audio In"
+        },
+        {
+          "from": "bite-l.Out",
+          "to": "bite-l-amount.A"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "cone-l.Audio In"
+        },
+        {
+          "from": "cone-l.Out",
+          "to": "cone-l-amount.A"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "bite-l-mix.A"
+        },
+        {
+          "from": "bite-l-amount.Result",
+          "to": "bite-l-mix.B"
+        },
+        {
+          "from": "bite-l-mix.Result",
+          "to": "cone-l-mix.A"
+        },
+        {
+          "from": "cone-l-amount.Result",
+          "to": "cone-l-mix.B"
+        },
+        {
+          "from": "cone-l-mix.Result",
+          "to": "mic-l.Audio In"
+        },
+        {
+          "from": "mic-l.Out",
+          "to": "wall-l.Audio In"
+        },
+        {
+          "from": "wall-l.Out",
+          "to": "room-l1.In"
+        },
+        {
+          "from": "wall-l.Out",
+          "to": "room-l2.In"
+        },
+        {
+          "from": "room-l1.Out",
+          "to": "room-l-sum.A"
+        },
+        {
+          "from": "room-l2.Out",
+          "to": "room-l-sum.B"
+        },
+        {
+          "from": "room-l-sum.Result",
+          "to": "room-l-amount.A"
+        },
+        {
+          "from": "mic-l.Out",
+          "to": "room-l-mix.A"
+        },
+        {
+          "from": "room-l-amount.Result",
+          "to": "room-l-mix.B"
+        },
+        {
+          "from": "room-l-mix.Result",
+          "to": "out-left.In"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "bite-r.Audio In"
+        },
+        {
+          "from": "bite-r.Out",
+          "to": "bite-r-amount.A"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "cone-r.Audio In"
+        },
+        {
+          "from": "cone-r.Out",
+          "to": "cone-r-amount.A"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "bite-r-mix.A"
+        },
+        {
+          "from": "bite-r-amount.Result",
+          "to": "bite-r-mix.B"
+        },
+        {
+          "from": "bite-r-mix.Result",
+          "to": "cone-r-mix.A"
+        },
+        {
+          "from": "cone-r-amount.Result",
+          "to": "cone-r-mix.B"
+        },
+        {
+          "from": "cone-r-mix.Result",
+          "to": "mic-r.Audio In"
+        },
+        {
+          "from": "mic-r.Out",
+          "to": "wall-r.Audio In"
+        },
+        {
+          "from": "wall-r.Out",
+          "to": "room-r1.In"
+        },
+        {
+          "from": "wall-r.Out",
+          "to": "room-r2.In"
+        },
+        {
+          "from": "room-r1.Out",
+          "to": "room-r-sum.A"
+        },
+        {
+          "from": "room-r2.Out",
+          "to": "room-r-sum.B"
+        },
+        {
+          "from": "room-r-sum.Result",
+          "to": "room-r-amount.A"
+        },
+        {
+          "from": "mic-r.Out",
+          "to": "room-r-mix.A"
+        },
+        {
+          "from": "room-r-amount.Result",
+          "to": "room-r-mix.B"
+        },
+        {
+          "from": "room-r-mix.Result",
+          "to": "out-right.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Size",
+          "color": "#4fa3e0",
+          "value": 0.6,
+          "targets": [
+            {
+              "node": "box",
+              "input": "Cutoff",
+              "min": 125.0,
+              "max": 58.0
+            },
+            {
+              "node": "thump",
+              "input": "Cutoff",
+              "min": 165.0,
+              "max": 92.0
+            },
+            {
+              "node": "thump-amount",
+              "input": "B",
+              "min": 0.3,
+              "max": 1.6
+            },
+            {
+              "node": "dip-amount",
+              "input": "B",
+              "min": -0.1,
+              "max": -0.5
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Mic",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "mic-l",
+              "input": "Cutoff",
+              "min": 2700.0,
+              "max": 6400.0
+            },
+            {
+              "node": "mic-r",
+              "input": "Cutoff",
+              "min": 2511.0,
+              "max": 5952.0
+            },
+            {
+              "node": "bite-l-amount",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.95
+            },
+            {
+              "node": "bite-r-amount",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.95
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Room",
+          "color": "#5fbf77",
+          "value": 0.15,
+          "targets": [
+            {
+              "node": "room-l-amount",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.5
+            },
+            {
+              "node": "room-r-amount",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.5
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

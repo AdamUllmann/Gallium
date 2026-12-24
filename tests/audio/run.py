@@ -80,7 +80,8 @@ class Noise:
 
 def generate_input(kind, seconds, rate):
     """Test audio for effect patches. 'loop': a saw chord in bursts with noise
-    hits and a sine kick. 'voice': a buzzing voice whose vowel moves."""
+    hits and a sine kick. 'voice': a buzzing voice whose vowel moves. 'guitar':
+    plucked strings straight from the pickup: a power chord, then single notes."""
     n = int(seconds * rate); L = [0.0] * n; R = [0.0] * n
     noise = Noise()
     if kind == "loop":
@@ -113,6 +114,17 @@ def generate_input(kind, seconds, rate):
         peak = max(abs(x) for x in L) or 1.0
         gain = min(0.1 / rms if rms > 0 else 1.0, 0.5 / peak)
         L = [x * gain for x in L]; R = list(L)
+    elif kind == "guitar":
+        plucks = [(0.0, 82.4, 1.9), (0.0, 123.5, 1.9), (0.0, 164.8, 1.9)] + [(2.0 + i * 0.5, f, 0.45) for i, f in enumerate((220.0, 261.6, 329.6, 440.0))]
+        for at, freq, length in plucks:
+            string = [0.12 * noise() for _ in range(int(rate / freq))]
+            start = int(at * rate)
+            for i in range(start, min(n, start + int(length * rate))):   # a burst of noise going round a string's length
+                k = (i - start) % len(string)
+                out = string[k]
+                string[k] = 0.4985 * (out + string[k - 1])
+                L[i] += out
+        R = list(L)
     else:
         raise ValueError("unknown input kind " + kind)
     return L, R
@@ -304,6 +316,8 @@ def cpu_check(renderer, cases, stimuli, work, update, out_path):
     if out_path:
         json.dump(record, open(out_path, "w"), indent=2)
     if update and measured:
+        if comparable:   # some cases measured (--case): the others keep their numbers
+            record["cases"] = {**base["cases"], **measured}
         json.dump(record, open(CPU_BASELINE, "w"), indent=2)
         print("Stored %s" % os.path.relpath(CPU_BASELINE, REPO))
     elif any(v == "faster" for v, *_ in rows):

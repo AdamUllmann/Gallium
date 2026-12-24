@@ -26,6 +26,7 @@ namespace
             if (fx.name.equalsIgnoreCase (graphName))
             {
                 if (fx.category == "Drive")      return s.colours.danger;
+                if (fx.category == "Amp")        return s.colours.accent;
                 if (fx.category == "Filter")     return s.categories.process;
                 if (fx.category == "Modulation") return s.categories.io;
                 if (fx.category == "Time")       return s.categories.source;
@@ -74,24 +75,7 @@ public:
 
     int cableY = 0, cableFrom = 0, cableTo = 0;
 
-    void paint (juce::Graphics& g) override
-    {
-        const auto& s = skin::get();
-
-        // The signal path, left to right from the Source to Audio Out.
-        if (cableTo > cableFrom)
-        {
-            const float w = juce::jmax (2.0f, s.shape.cableWidth + 1.0f);
-            g.setColour (s.colours.cable.withMultipliedAlpha (0.55f));
-            g.fillRect (juce::Rectangle<float> ((float) cableFrom, (float) cableY - w * 0.5f, (float) (cableTo - cableFrom), w));
-        }
-
-        if (board.dropIndicatorX >= 0)
-        {
-            g.setColour (s.colours.selection);
-            g.fillRoundedRectangle (juce::Rectangle<float> ((float) board.dropIndicatorX - 2.0f, 16.0f, 4.0f, (float) getHeight() - 32.0f), 2.0f);
-        }
-    }
+    void paint (juce::Graphics&) override; // below, where a Pedal is known
 
 private:
     PedalboardView& board;
@@ -125,7 +109,6 @@ public:
         const auto r = getLocalBounds().toFloat().reduced (1.0f);
         const float corner = s.shape.nodeCorner;
 
-        skin::drawShadow (g, r, corner, 10.0f, 0.8f);
         g.setColour (s.colours.nodeBody);
         g.fillRoundedRectangle (r, corner);
         g.setColour (hover ? s.colours.selection : s.colours.nodeBorder);
@@ -250,7 +233,13 @@ public:
     }
 
     const juce::String& getNodeId() const noexcept { return node.id; }
-    int getNumKnobRows() const noexcept { return juce::jmax (1, ((int) knobs.size() + 1) / 2); }
+    bool isBeingDragged() const noexcept           { return dragging; }
+
+    /** Two knobs across, like a stompbox; with more than six of them it's as
+        wide as they need in two rows, like the front of an amplifier. */
+    int getNumKnobColumns() const noexcept { return knobs.size() <= 6 ? 2 : ((int) knobs.size() + 1) / 2; }
+    int getNumKnobRows() const noexcept    { return juce::jmax (1, ((int) knobs.size() + getNumKnobColumns() - 1) / getNumKnobColumns()); }
+    int getIdealWidth() const noexcept     { return juce::jmax (pedalWidth, getNumKnobColumns() * knobCellWidth + pedalWidth - 2 * knobCellWidth); }
     int dragHomeX = 0;
 
     /** Knob values and states from the graph (a macro turned, automation, an edit in the Graph view). */
@@ -273,15 +262,15 @@ public:
         area.removeFromTop (headerHeight + 4);
         area.removeFromBottom (footerHeight);
 
-        const int rows = getNumKnobRows();
+        const int rows = getNumKnobRows(), columns = getNumKnobColumns();
         const int cellH = juce::jmin (knobCellHeight, area.getHeight() / rows);
-        auto grid = area.withSizeKeepingCentre (knobCellWidth * 2, area.getHeight()).withHeight (cellH * rows); // from the top, like a pedal's controls
+        auto grid = area.withSizeKeepingCentre (knobCellWidth * columns, area.getHeight()).withHeight (cellH * rows); // from the top, like a pedal's controls
 
         for (size_t i = 0; i < knobs.size(); ++i)
         {
-            const int row = (int) i / 2, col = (int) i % 2;
+            const int row = (int) i / columns, col = (int) i % columns;
             auto cell = juce::Rectangle<int> (grid.getX() + col * knobCellWidth, grid.getY() + row * cellH, knobCellWidth, cellH);
-            if (knobs.size() % 2 == 1 && i == knobs.size() - 1)
+            if (columns == 2 && knobs.size() % 2 == 1 && i == knobs.size() - 1)
                 cell.setX (grid.getCentreX() - knobCellWidth / 2); // an odd one out goes in the middle
             knobs[i]->setBounds (cell.reduced (4, 2));
         }
@@ -294,7 +283,6 @@ public:
         const float corner = s.shape.nodeCorner;
         const bool bypassed = node.bypassed.load();
 
-        skin::drawShadow (g, r, corner, dragging ? 22.0f : 12.0f, dragging ? 1.4f : 0.9f);
         g.setColour (s.colours.nodeBody);
         g.fillRoundedRectangle (r, corner);
 
@@ -350,8 +338,7 @@ public:
         {
             g.setColour (s.colours.textDim);
             g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)).withExtraKerningFactor (0.08f));
-            g.drawText ("BYPASSED", getLocalBounds().removeFromBottom (footerHeight).removeFromTop (16),
-                        juce::Justification::centred);
+            g.drawText ("BYPASSED", getLocalBounds().withBottom (ledArea().getY() - 3).removeFromBottom (14), juce::Justification::centred);
         }
     }
 
@@ -482,9 +469,20 @@ private:
 
             onValueChange = [this]
             {
-                if (port().mode.load() != gallium::InputSourceMode::constant)
+                if (auto* m = macroItTurns())
+                {
+                    const float lo = port().macroRangeMin.load(), hi = port().macroRangeMax.load();
+                    if (pedal.board.onTurnMacro)
+                        pedal.board.onTurnMacro (*m, juce::jlimit (0.0f, 1.0f, ((float) getValue() - lo) / (hi - lo)));
+                }
+                else if (port().mode.load() == gallium::InputSourceMode::constant)
+                {
+                    port().constantValue = (float) getValue();
+                }
+                else
+                {
                     return;
-                port().constantValue = (float) getValue();
+                }
                 if (pedal.board.onValueChanged)
                     pedal.board.onValueChanged();
             };
@@ -495,28 +493,29 @@ private:
         {
             const auto mode = port().mode.load();
             auto* inner = pedal.node.getMacroForInput (inputIndex);
-            const auto c = inner != nullptr ? inner->colour : skin::get().categories.utility;
+            auto* turns = macroItTurns();
+            const auto c = turns != nullptr ? turns->colour // the same colour as in the macro bar
+                         : inner != nullptr ? inner->colour : skin::get().categories.utility;
             setColour (juce::Slider::rotarySliderFillColourId, c);
             setColour (juce::Slider::thumbColourId, c);
 
-            const bool turnable = mode == gallium::InputSourceMode::constant;
-            setEnabled (turnable);
+            const bool plain = mode == gallium::InputSourceMode::constant;
+            setEnabled (plain || turns != nullptr);
 
             juce::String tip;
-            if (mode == gallium::InputSourceMode::macro)
-                if (auto* m = port().macroSource.load())
-                    tip = "Turned by the \"" + m->name + "\" macro in the macro bar. Right-click to free it.";
+            if (turns != nullptr)
+                tip = "Turns the \"" + turns->name + "\" macro in the macro bar. Right-click to free it from that.";
             if (mode == gallium::InputSourceMode::connection)
                 tip = "Wired to something in the Graph view, so it can't be turned here.";
-            if (turnable)
+            if (plain)
                 tip = "Right-click to add this knob to the macro bar, where your DAW can automate it.";
             setTooltip (tip);
 
             if (isMouseButtonDown())
                 return;
 
-            if (turnable)
-                setValue ((double) port().constantValue.load(), juce::dontSendNotification);
+            if (plain || turns != nullptr)
+                setValue ((double) port().getShown().now, juce::dontSendNotification);
             else if (inner != nullptr)
                 setValue ((double) inner->value.load(), juce::dontSendNotification); // what the inner macro is set to, however it's driven
         }
@@ -561,6 +560,13 @@ private:
     private:
         gallium::InputPort& port() const { return *pedal.node.inputs[(size_t) inputIndex]; }
 
+        /** The macro in the macro bar this knob is on, if turning it can reach the knob's value at all. */
+        gallium::Macro* macroItTurns() const
+        {
+            auto* m = port().mode.load() == gallium::InputSourceMode::macro ? port().macroSource.load() : nullptr;
+            return std::abs (port().macroRangeMax.load() - port().macroRangeMin.load()) > 1.0e-6f ? m : nullptr;
+        }
+
         Pedal& pedal;
         const int inputIndex;
     };
@@ -575,6 +581,36 @@ private:
     bool dragging = false;
     bool shownBypassed = false;
 };
+
+void PedalboardView::Strip::paint (juce::Graphics& g)
+{
+    const auto& s = skin::get();
+
+    // The signal path, left to right from the Source to Audio Out.
+    if (cableTo > cableFrom)
+    {
+        const float w = juce::jmax (2.0f, s.shape.cableWidth + 1.0f);
+        g.setColour (s.colours.cable.withMultipliedAlpha (0.55f));
+        g.fillRect (juce::Rectangle<float> ((float) cableFrom, (float) cableY - w * 0.5f, (float) (cableTo - cableFrom), w));
+    }
+
+    // Here rather than in the pedals: a shadow reaches past its owner's edges.
+    const auto shadowUnder = [&g, &s] (const juce::Component* c, float spread, float strength)
+    {
+        if (c != nullptr)
+            skin::drawShadow (g, c->getBounds().toFloat().reduced (1.0f), s.shape.nodeCorner, spread, strength);
+    };
+    shadowUnder (board.source.get(), 10.0f, 0.8f);
+    shadowUnder (board.output.get(), 10.0f, 0.8f);
+    for (auto& p : board.pedals)
+        shadowUnder (p.get(), p->isBeingDragged() ? 22.0f : 12.0f, p->isBeingDragged() ? 1.4f : 0.9f);
+
+    if (board.dropIndicatorX >= 0)
+    {
+        g.setColour (s.colours.selection);
+        g.fillRoundedRectangle (juce::Rectangle<float> ((float) board.dropIndicatorX - 2.0f, 16.0f, 4.0f, (float) getHeight() - 32.0f), 2.0f);
+    }
+}
 
 // -- The board ---------------------------------------------------------------------------
 
@@ -712,8 +748,8 @@ void PedalboardView::layoutStrip()
     {
         slots[i]->setBounds (x, blockTop, slotWidth, blockHeight);
         x += slotWidth;
-        pedals[i]->setBounds (x, top, pedalWidth, pedalHeight);
-        x += pedalWidth;
+        pedals[i]->setBounds (x, top, pedals[i]->getIdealWidth(), pedalHeight);
+        x = pedals[i]->getRight();
     }
 
     if (output != nullptr)

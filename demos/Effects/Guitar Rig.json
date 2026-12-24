@@ -1,0 +1,5116 @@
+{
+  "format": "gallium-project",
+  "version": 6,
+  "name": "Guitar Rig",
+  "root": {
+    "id": "main",
+    "name": "Guitar Rig",
+    "nodes": [
+      {
+        "id": "note",
+        "type": "Comment",
+        "x": 50000.0,
+        "y": 49855.0,
+        "properties": {
+          "text": "Put Gallium on a guitar track and plug straight in. Press Board to see this as a row of pedals: the Compressor, Drive and Chorus are switched off until you press their footswitches."
+        },
+        "editorwidth": 620.0,
+        "editorheight": 85
+      },
+      {
+        "id": "in",
+        "type": "AudioInput",
+        "x": 50000.0,
+        "y": 50000.0
+      },
+      {
+        "id": "comp",
+        "type": "Subgraph",
+        "x": 50270.0,
+        "y": 50000.0,
+        "properties": {
+          "graph": "compressor",
+          "threshold": 0.25,
+          "ratio": 0.4,
+          "speed": 0.25,
+          "makeup": 0.35,
+          "bypass": true
+        }
+      },
+      {
+        "id": "drive",
+        "type": "Subgraph",
+        "x": 50540.0,
+        "y": 50000.0,
+        "properties": {
+          "graph": "drive",
+          "drive": 0.3,
+          "tone": 0.62,
+          "output": 0.62,
+          "mix": 1.0,
+          "bypass": true
+        }
+      },
+      {
+        "id": "amp",
+        "type": "Subgraph",
+        "x": 50810.0,
+        "y": 50000.0,
+        "properties": {
+          "graph": "guitar-amp"
+        }
+      },
+      {
+        "id": "chorus",
+        "type": "Subgraph",
+        "x": 51080.0,
+        "y": 50000.0,
+        "properties": {
+          "graph": "chorus",
+          "rate": 0.2,
+          "depth": 0.4,
+          "mix": 0.4,
+          "bypass": true
+        }
+      },
+      {
+        "id": "echo",
+        "type": "Subgraph",
+        "x": 51350.0,
+        "y": 50000.0,
+        "properties": {
+          "graph": "tape-delay",
+          "time": 0.35,
+          "feedback": 0.35,
+          "tone": 0.4,
+          "wobble": 0.2,
+          "drive": 0.15,
+          "mix": 0.14
+        }
+      },
+      {
+        "id": "space",
+        "type": "Subgraph",
+        "x": 51620.0,
+        "y": 50000.0,
+        "properties": {
+          "graph": "reverb",
+          "size": 0.35,
+          "decay": 0.5,
+          "damping": 0.5,
+          "predelay": 0.2,
+          "diffusion": 0.7,
+          "mix": 0.12
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 51890.0,
+        "y": 50000.0
+      }
+    ],
+    "connections": [
+      {
+        "from": "in.Left",
+        "to": "comp.Left"
+      },
+      {
+        "from": "in.Right",
+        "to": "comp.Right"
+      },
+      {
+        "from": "comp.Left",
+        "to": "drive.Left"
+      },
+      {
+        "from": "comp.Right",
+        "to": "drive.Right"
+      },
+      {
+        "from": "drive.Left",
+        "to": "amp.Left"
+      },
+      {
+        "from": "drive.Right",
+        "to": "amp.Right"
+      },
+      {
+        "from": "amp.Left",
+        "to": "chorus.Left"
+      },
+      {
+        "from": "amp.Right",
+        "to": "chorus.Right"
+      },
+      {
+        "from": "chorus.Left",
+        "to": "echo.Left"
+      },
+      {
+        "from": "chorus.Right",
+        "to": "echo.Right"
+      },
+      {
+        "from": "echo.Left",
+        "to": "space.Left"
+      },
+      {
+        "from": "echo.Right",
+        "to": "space.Right"
+      },
+      {
+        "from": "space.Left",
+        "to": "out.Left"
+      },
+      {
+        "from": "space.Right",
+        "to": "out.Right"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Gain",
+        "color": "#4fa3e0",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp",
+            "input": "Gain",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Bass",
+        "color": "#e0a030",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp",
+            "input": "Bass",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-3",
+        "name": "Middle",
+        "color": "#e5534b",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp",
+            "input": "Middle",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-4",
+        "name": "Treble",
+        "color": "#3ecf8e",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp",
+            "input": "Treble",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-5",
+        "name": "Presence",
+        "color": "#b48cff",
+        "value": 0.4,
+        "targets": [
+          {
+            "node": "amp",
+            "input": "Presence",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-6",
+        "name": "Master",
+        "color": "#ff7ab6",
+        "value": 0.4,
+        "targets": [
+          {
+            "node": "amp",
+            "input": "Master",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-7",
+        "name": "Echo",
+        "color": "#5bd1d7",
+        "value": 0.14,
+        "targets": [
+          {
+            "node": "echo",
+            "input": "Mix",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-8",
+        "name": "Reverb",
+        "color": "#f2c14e",
+        "value": 0.12,
+        "targets": [
+          {
+            "node": "space",
+            "input": "Mix",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      }
+    ]
+  },
+  "graphs": {
+    "compressor": {
+      "id": "compressor",
+      "name": "Compressor",
+      "nodes": [
+        {
+          "id": "in-l",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 28031.0,
+          "properties": {
+            "name": "Left",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-r",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 27881.0,
+          "properties": {
+            "name": "Right",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "ll",
+          "type": "Math",
+          "x": 25290.0,
+          "y": 27944.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "rr",
+          "type": "Math",
+          "x": 25290.0,
+          "y": 27792.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "pw",
+          "type": "Math",
+          "x": 25530.0,
+          "y": 27767.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "half",
+          "type": "Math",
+          "x": 25770.0,
+          "y": 27718.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "smooth",
+          "type": "Filter",
+          "x": 26010.0,
+          "y": 27718.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "rms",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 27779.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "over",
+          "type": "Math",
+          "x": 26490.0,
+          "y": 27800.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "knee",
+          "type": "Math",
+          "x": 26730.0,
+          "y": 27810.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "inv",
+          "type": "Math",
+          "x": 25290.0,
+          "y": 28094.0,
+          "properties": {
+            "operation": "divide",
+            "a": 1.0
+          }
+        },
+        {
+          "id": "expo",
+          "type": "Math",
+          "x": 25530.0,
+          "y": 28091.0,
+          "properties": {
+            "operation": "subtract",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "gain",
+          "type": "Math",
+          "x": 26970.0,
+          "y": 28004.0,
+          "properties": {
+            "operation": "power"
+          }
+        },
+        {
+          "id": "gl",
+          "type": "Math",
+          "x": 27210.0,
+          "y": 27944.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "gr",
+          "type": "Math",
+          "x": 27210.0,
+          "y": 28094.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "mk-l",
+          "type": "Math",
+          "x": 27450.0,
+          "y": 27944.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mk-r",
+          "type": "Math",
+          "x": 27450.0,
+          "y": 28094.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "out-l",
+          "type": "GraphOutput",
+          "x": 27690.0,
+          "y": 27946.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "out-r",
+          "type": "GraphOutput",
+          "x": 27690.0,
+          "y": 28093.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-l.Out",
+          "to": "ll.A"
+        },
+        {
+          "from": "in-l.Out",
+          "to": "ll.B"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "rr.A"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "rr.B"
+        },
+        {
+          "from": "ll.Result",
+          "to": "pw.A"
+        },
+        {
+          "from": "rr.Result",
+          "to": "pw.B"
+        },
+        {
+          "from": "pw.Result",
+          "to": "half.A"
+        },
+        {
+          "from": "half.Result",
+          "to": "smooth.Audio In"
+        },
+        {
+          "from": "smooth.Out",
+          "to": "rms.A"
+        },
+        {
+          "from": "rms.Result",
+          "to": "over.A"
+        },
+        {
+          "from": "over.Result",
+          "to": "knee.A"
+        },
+        {
+          "from": "inv.Result",
+          "to": "expo.A"
+        },
+        {
+          "from": "knee.Result",
+          "to": "gain.A"
+        },
+        {
+          "from": "expo.Result",
+          "to": "gain.B"
+        },
+        {
+          "from": "in-l.Out",
+          "to": "gl.A"
+        },
+        {
+          "from": "gain.Result",
+          "to": "gl.B"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "gr.A"
+        },
+        {
+          "from": "gain.Result",
+          "to": "gr.B"
+        },
+        {
+          "from": "gl.Result",
+          "to": "mk-l.A"
+        },
+        {
+          "from": "gr.Result",
+          "to": "mk-r.A"
+        },
+        {
+          "from": "mk-l.Result",
+          "to": "out-l.In"
+        },
+        {
+          "from": "mk-r.Result",
+          "to": "out-r.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Threshold",
+          "color": "#4fa3e0",
+          "value": 0.36,
+          "targets": [
+            {
+              "node": "over",
+              "input": "B",
+              "min": 0.05,
+              "max": 0.6
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Ratio",
+          "color": "#e0a030",
+          "value": 0.29,
+          "targets": [
+            {
+              "node": "inv",
+              "input": "B",
+              "min": 1.0,
+              "max": 8.0
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Speed",
+          "color": "#e5534b",
+          "value": 0.21,
+          "targets": [
+            {
+              "node": "smooth",
+              "input": "Cutoff",
+              "min": 2.0,
+              "max": 30.0
+            }
+          ]
+        },
+        {
+          "id": "macro-4",
+          "name": "Makeup",
+          "color": "#3ecf8e",
+          "value": 0.2,
+          "targets": [
+            {
+              "node": "mk-l",
+              "input": "B",
+              "min": 1.0,
+              "max": 4.0
+            },
+            {
+              "node": "mk-r",
+              "input": "B",
+              "min": 1.0,
+              "max": 4.0
+            }
+          ]
+        }
+      ],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    },
+    "drive": {
+      "id": "drive",
+      "name": "Drive",
+      "nodes": [
+        {
+          "id": "in-l",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25338.0,
+          "properties": {
+            "name": "Left",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-r",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25189.0,
+          "properties": {
+            "name": "Right",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "out-l",
+          "type": "GraphOutput",
+          "x": 27450.0,
+          "y": 25357.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "out-r",
+          "type": "GraphOutput",
+          "x": 27450.0,
+          "y": 25035.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        },
+        {
+          "id": "preL",
+          "type": "Math",
+          "x": 25240.0,
+          "y": 25403.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 4.0
+          }
+        },
+        {
+          "id": "sqL",
+          "type": "Math",
+          "x": 25480.0,
+          "y": 25461.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "q4L",
+          "type": "Math",
+          "x": 25720.0,
+          "y": 25465.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "oneL",
+          "type": "Math",
+          "x": 25960.0,
+          "y": 25524.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "rootL",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 25548.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "clipL",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 25398.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "toneL",
+          "type": "Filter",
+          "x": 26440.0,
+          "y": 25398.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 12,
+            "cutoff": 9000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "levelL",
+          "type": "Math",
+          "x": 26680.0,
+          "y": 25456.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.6
+          }
+        },
+        {
+          "id": "dryL",
+          "type": "Math",
+          "x": 26920.0,
+          "y": 25339.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "wetL",
+          "type": "Math",
+          "x": 26920.0,
+          "y": 25491.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mixL",
+          "type": "Math",
+          "x": 27160.0,
+          "y": 25359.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "preR",
+          "type": "Math",
+          "x": 25240.0,
+          "y": 25043.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 4.0
+          }
+        },
+        {
+          "id": "sqR",
+          "type": "Math",
+          "x": 25480.0,
+          "y": 25101.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "q4R",
+          "type": "Math",
+          "x": 25720.0,
+          "y": 25098.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "oneR",
+          "type": "Math",
+          "x": 25960.0,
+          "y": 25100.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "rootR",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 25105.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "clipR",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 24955.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "toneR",
+          "type": "Filter",
+          "x": 26440.0,
+          "y": 24955.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 12,
+            "cutoff": 9000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "levelR",
+          "type": "Math",
+          "x": 26680.0,
+          "y": 24957.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.6
+          }
+        },
+        {
+          "id": "dryR",
+          "type": "Math",
+          "x": 26920.0,
+          "y": 25189.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "wetR",
+          "type": "Math",
+          "x": 26920.0,
+          "y": 24965.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mixR",
+          "type": "Math",
+          "x": 27160.0,
+          "y": 25035.0,
+          "properties": {
+            "operation": "add"
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-l.Out",
+          "to": "preL.A"
+        },
+        {
+          "from": "preL.Result",
+          "to": "sqL.A"
+        },
+        {
+          "from": "preL.Result",
+          "to": "sqL.B"
+        },
+        {
+          "from": "sqL.Result",
+          "to": "q4L.A"
+        },
+        {
+          "from": "sqL.Result",
+          "to": "q4L.B"
+        },
+        {
+          "from": "q4L.Result",
+          "to": "oneL.A"
+        },
+        {
+          "from": "oneL.Result",
+          "to": "rootL.A"
+        },
+        {
+          "from": "preL.Result",
+          "to": "clipL.A"
+        },
+        {
+          "from": "rootL.Result",
+          "to": "clipL.B"
+        },
+        {
+          "from": "clipL.Result",
+          "to": "toneL.Audio In"
+        },
+        {
+          "from": "toneL.Out",
+          "to": "levelL.A"
+        },
+        {
+          "from": "in-l.Out",
+          "to": "dryL.A"
+        },
+        {
+          "from": "levelL.Result",
+          "to": "wetL.A"
+        },
+        {
+          "from": "wetL.Result",
+          "to": "mixL.A"
+        },
+        {
+          "from": "dryL.Result",
+          "to": "mixL.B"
+        },
+        {
+          "from": "mixL.Result",
+          "to": "out-l.In"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "preR.A"
+        },
+        {
+          "from": "preR.Result",
+          "to": "sqR.A"
+        },
+        {
+          "from": "preR.Result",
+          "to": "sqR.B"
+        },
+        {
+          "from": "sqR.Result",
+          "to": "q4R.A"
+        },
+        {
+          "from": "sqR.Result",
+          "to": "q4R.B"
+        },
+        {
+          "from": "q4R.Result",
+          "to": "oneR.A"
+        },
+        {
+          "from": "oneR.Result",
+          "to": "rootR.A"
+        },
+        {
+          "from": "preR.Result",
+          "to": "clipR.A"
+        },
+        {
+          "from": "rootR.Result",
+          "to": "clipR.B"
+        },
+        {
+          "from": "clipR.Result",
+          "to": "toneR.Audio In"
+        },
+        {
+          "from": "toneR.Out",
+          "to": "levelR.A"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "dryR.A"
+        },
+        {
+          "from": "levelR.Result",
+          "to": "wetR.A"
+        },
+        {
+          "from": "wetR.Result",
+          "to": "mixR.A"
+        },
+        {
+          "from": "dryR.Result",
+          "to": "mixR.B"
+        },
+        {
+          "from": "mixR.Result",
+          "to": "out-r.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Drive",
+          "color": "#4fa3e0",
+          "value": 0.25,
+          "targets": [
+            {
+              "node": "preL",
+              "input": "B",
+              "min": 1.0,
+              "max": 25.0
+            },
+            {
+              "node": "preR",
+              "input": "B",
+              "min": 1.0,
+              "max": 25.0
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Tone",
+          "color": "#e0a030",
+          "value": 0.6,
+          "targets": [
+            {
+              "node": "toneL",
+              "input": "Cutoff",
+              "min": 1200.0,
+              "max": 16000.0
+            },
+            {
+              "node": "toneR",
+              "input": "Cutoff",
+              "min": 1200.0,
+              "max": 16000.0
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Output",
+          "color": "#e5534b",
+          "value": 0.4,
+          "targets": [
+            {
+              "node": "levelL",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "levelR",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-4",
+          "name": "Mix",
+          "color": "#3ecf8e",
+          "value": 1.0,
+          "targets": [
+            {
+              "node": "wetL",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "wetR",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "dryL",
+              "input": "B",
+              "min": 1.0,
+              "max": 0.0
+            },
+            {
+              "node": "dryR",
+              "input": "B",
+              "min": 1.0,
+              "max": 0.0
+            }
+          ]
+        }
+      ],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    },
+    "amp-gate": {
+      "id": "amp-gate",
+      "name": "Amp Gate",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24871.0,
+          "properties": {
+            "text": "Listens to how loud the guitar is, and lets it through only while it's louder than the knob."
+          },
+          "editorwidth": 620,
+          "editorheight": 69
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "square",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 25150.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "follow",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 25090.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 28.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "loud",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 25150.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 100000000.0
+          }
+        },
+        {
+          "id": "loud2",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25150.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "limit",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25330.0,
+          "properties": {
+            "operation": "power",
+            "a": 10.0,
+            "b": 0.0
+          }
+        },
+        {
+          "id": "both",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 25250.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "open",
+          "type": "Math",
+          "x": 26500.0,
+          "y": 25150.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "vca",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 25000.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 27000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "square.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "square.B"
+        },
+        {
+          "from": "square.Result",
+          "to": "follow.Audio In"
+        },
+        {
+          "from": "follow.Out",
+          "to": "loud.A"
+        },
+        {
+          "from": "loud.Result",
+          "to": "loud2.A"
+        },
+        {
+          "from": "loud.Result",
+          "to": "loud2.B"
+        },
+        {
+          "from": "loud2.Result",
+          "to": "both.A"
+        },
+        {
+          "from": "limit.Result",
+          "to": "both.B"
+        },
+        {
+          "from": "loud2.Result",
+          "to": "open.A"
+        },
+        {
+          "from": "both.Result",
+          "to": "open.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "vca.A"
+        },
+        {
+          "from": "open.Result",
+          "to": "vca.B"
+        },
+        {
+          "from": "vca.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Threshold",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "limit",
+              "input": "B",
+              "min": -4.0,
+              "max": 8.0
+            }
+          ]
+        }
+      ]
+    },
+    "amp-preamp": {
+      "id": "amp-preamp",
+      "name": "Amp Preamp",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24855.0,
+          "properties": {
+            "text": "Three valves in a row. Between them the lows and the highest highs are thinned out, so heavy settings stay clear."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "tight",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 90.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "brightcap",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 25200.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 1600.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "bright",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 25260.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.35
+          }
+        },
+        {
+          "id": "push",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "valve1",
+          "type": "Shaper",
+          "x": 26250.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "tube",
+            "drive": 12.0,
+            "bias": 0.12
+          }
+        },
+        {
+          "id": "couple1",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 35.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "roll1",
+          "type": "Filter",
+          "x": 26750.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 9000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "flip",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "multiply",
+            "b": -0.8
+          }
+        },
+        {
+          "id": "valve2",
+          "type": "Shaper",
+          "x": 27250.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "tube",
+            "drive": 12.0,
+            "bias": 0.18
+          }
+        },
+        {
+          "id": "couple2",
+          "type": "Filter",
+          "x": 27500.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 70.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "roll2",
+          "type": "Filter",
+          "x": 27750.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 7500.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "valve3",
+          "type": "Shaper",
+          "x": 28000.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "soft",
+            "drive": 0.0,
+            "bias": 0.08
+          }
+        },
+        {
+          "id": "roll3",
+          "type": "Filter",
+          "x": 28250.0,
+          "y": 25000.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 7000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "evenup",
+          "type": "Math",
+          "x": 28250.0,
+          "y": 25330.0,
+          "properties": {
+            "operation": "power",
+            "a": 0.2,
+            "b": 0.5
+          }
+        },
+        {
+          "id": "level",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 28750.0,
+          "y": 25060.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "tight.Audio In"
+        },
+        {
+          "from": "tight.Out",
+          "to": "brightcap.Audio In"
+        },
+        {
+          "from": "brightcap.Out",
+          "to": "bright.A"
+        },
+        {
+          "from": "tight.Out",
+          "to": "push.A"
+        },
+        {
+          "from": "bright.Result",
+          "to": "push.B"
+        },
+        {
+          "from": "push.Result",
+          "to": "valve1.Audio In"
+        },
+        {
+          "from": "valve1.Out",
+          "to": "couple1.Audio In"
+        },
+        {
+          "from": "couple1.Out",
+          "to": "roll1.Audio In"
+        },
+        {
+          "from": "roll1.Out",
+          "to": "flip.A"
+        },
+        {
+          "from": "flip.Result",
+          "to": "valve2.Audio In"
+        },
+        {
+          "from": "valve2.Out",
+          "to": "couple2.Audio In"
+        },
+        {
+          "from": "couple2.Out",
+          "to": "roll2.Audio In"
+        },
+        {
+          "from": "roll2.Out",
+          "to": "valve3.Audio In"
+        },
+        {
+          "from": "valve3.Out",
+          "to": "roll3.Audio In"
+        },
+        {
+          "from": "roll3.Out",
+          "to": "level.A"
+        },
+        {
+          "from": "evenup.Result",
+          "to": "level.B"
+        },
+        {
+          "from": "level.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Gain",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "valve1",
+              "input": "Drive",
+              "min": 2.0,
+              "max": 24.0
+            },
+            {
+              "node": "valve2",
+              "input": "Drive",
+              "min": 0.0,
+              "max": 28.0
+            },
+            {
+              "node": "valve3",
+              "input": "Drive",
+              "min": -4.0,
+              "max": 14.0
+            },
+            {
+              "node": "evenup",
+              "input": "B",
+              "min": -0.6,
+              "max": 0.88
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Tight",
+          "color": "#e0a030",
+          "value": 0.3,
+          "targets": [
+            {
+              "node": "tight",
+              "input": "Cutoff",
+              "min": 20.0,
+              "max": 420.0
+            }
+          ]
+        }
+      ]
+    },
+    "amp-tone": {
+      "id": "amp-tone",
+      "name": "Amp Tone Stack",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 22297.0,
+          "properties": {
+            "text": "Bass, Middle and Treble each add some of their own band to the sound, or take it away."
+          },
+          "editorwidth": 620,
+          "editorheight": 69
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 22960.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "bass",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 23026.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 170.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "bass-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 23026.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "bass-mix",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 22960.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "mid",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 22726.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 580.0,
+            "resonance": 0.55
+          }
+        },
+        {
+          "id": "mid-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 22727.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "mid-mix",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 22707.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "treble",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 22426.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 2100.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "treble-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 22554.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "treble-mix",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 22604.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 26500.0,
+          "y": 22604.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "bass.Audio In"
+        },
+        {
+          "from": "bass.Out",
+          "to": "bass-amount.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "bass-mix.A"
+        },
+        {
+          "from": "bass-amount.Result",
+          "to": "bass-mix.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "mid.Audio In"
+        },
+        {
+          "from": "mid.Out",
+          "to": "mid-amount.A"
+        },
+        {
+          "from": "bass-mix.Result",
+          "to": "mid-mix.A"
+        },
+        {
+          "from": "mid-amount.Result",
+          "to": "mid-mix.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "treble.Audio In"
+        },
+        {
+          "from": "treble.Out",
+          "to": "treble-amount.A"
+        },
+        {
+          "from": "mid-mix.Result",
+          "to": "treble-mix.A"
+        },
+        {
+          "from": "treble-amount.Result",
+          "to": "treble-mix.B"
+        },
+        {
+          "from": "treble-mix.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Bass",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "bass-amount",
+              "input": "B",
+              "min": -0.85,
+              "max": 1.5
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Middle",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "mid-amount",
+              "input": "B",
+              "min": -0.9,
+              "max": 0.5
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Treble",
+          "color": "#5fbf77",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "treble-amount",
+              "input": "B",
+              "min": -0.85,
+              "max": 1.7
+            }
+          ]
+        }
+      ]
+    },
+    "amp-power": {
+      "id": "amp-power",
+      "name": "Amp Power Amp",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24855.0,
+          "properties": {
+            "text": "Turned up, it squashes the loudest notes (its supply sags) and rounds them off. Presence adds bite after that."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "square",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 25200.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "supply",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 25140.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 7.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "sag",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 25200.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 2.0
+          }
+        },
+        {
+          "id": "sagging",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25200.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "sagged",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 25000.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "tubes",
+          "type": "Shaper",
+          "x": 26500.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "soft",
+            "drive": 6.0,
+            "bias": 0.06
+          }
+        },
+        {
+          "id": "presence",
+          "type": "Filter",
+          "x": 26750.0,
+          "y": 25200.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 3000.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "bite",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 25260.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "shine",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "evenup",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 25260.0,
+          "properties": {
+            "operation": "power",
+            "a": 0.3,
+            "b": 0.5
+          }
+        },
+        {
+          "id": "level",
+          "type": "Math",
+          "x": 27500.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 27750.0,
+          "y": 25060.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "square.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "square.B"
+        },
+        {
+          "from": "square.Result",
+          "to": "supply.Audio In"
+        },
+        {
+          "from": "supply.Out",
+          "to": "sag.A"
+        },
+        {
+          "from": "sag.Result",
+          "to": "sagging.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "sagged.A"
+        },
+        {
+          "from": "sagging.Result",
+          "to": "sagged.B"
+        },
+        {
+          "from": "sagged.Result",
+          "to": "tubes.Audio In"
+        },
+        {
+          "from": "tubes.Out",
+          "to": "presence.Audio In"
+        },
+        {
+          "from": "presence.Out",
+          "to": "bite.A"
+        },
+        {
+          "from": "tubes.Out",
+          "to": "shine.A"
+        },
+        {
+          "from": "bite.Result",
+          "to": "shine.B"
+        },
+        {
+          "from": "shine.Result",
+          "to": "level.A"
+        },
+        {
+          "from": "evenup.Result",
+          "to": "level.B"
+        },
+        {
+          "from": "level.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Master",
+          "color": "#4fa3e0",
+          "value": 0.4,
+          "targets": [
+            {
+              "node": "tubes",
+              "input": "Drive",
+              "min": -3.0,
+              "max": 24.0
+            },
+            {
+              "node": "sag",
+              "input": "B",
+              "min": 0.0,
+              "max": 12.0
+            },
+            {
+              "node": "evenup",
+              "input": "B",
+              "min": -0.65,
+              "max": 0.2
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Presence",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "bite",
+              "input": "B",
+              "min": -0.5,
+              "max": 1.2
+            }
+          ]
+        }
+      ]
+    },
+    "amp-cabinet": {
+      "id": "amp-cabinet",
+      "name": "Amp Cabinet",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 22353.0,
+          "properties": {
+            "text": "A guitar speaker, as filters: nothing below its box, a thump, a dip, a peak where it bites, then a steep drop. Two microphones, a little apart, hear it."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 23338.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "box",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 23347.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 12,
+            "cutoff": 85.0,
+            "resonance": 1.15
+          }
+        },
+        {
+          "id": "thump",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 23104.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 120.0,
+            "resonance": 1.1
+          }
+        },
+        {
+          "id": "thump-amount",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 23140.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.6
+          }
+        },
+        {
+          "id": "dip",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 23406.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 430.0,
+            "resonance": 0.8
+          }
+        },
+        {
+          "id": "dip-amount",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 23410.0,
+          "properties": {
+            "operation": "multiply",
+            "b": -0.42
+          }
+        },
+        {
+          "id": "add-thump",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 23325.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "add-dip",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 23393.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "bite-l",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 23098.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 2500.0,
+            "resonance": 1.1
+          }
+        },
+        {
+          "id": "bite-l-amount",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 23112.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "cone-l",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 22798.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 3900.0,
+            "resonance": 4.0
+          }
+        },
+        {
+          "id": "cone-l-amount",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 22938.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.55
+          }
+        },
+        {
+          "id": "bite-l-mix",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 23244.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "cone-l-mix",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 23159.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "mic-l",
+          "type": "Filter",
+          "x": 27500.0,
+          "y": 23153.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 24,
+            "cutoff": 4600.0,
+            "resonance": 1.05
+          }
+        },
+        {
+          "id": "wall-l",
+          "type": "Filter",
+          "x": 27750.0,
+          "y": 23218.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 2600.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "room-l1",
+          "type": "Feedback",
+          "x": 28000.0,
+          "y": 23217.0,
+          "properties": {
+            "time": 23.7,
+            "feedback": 0.38
+          }
+        },
+        {
+          "id": "room-l2",
+          "type": "Feedback",
+          "x": 28000.0,
+          "y": 23436.0,
+          "properties": {
+            "time": 37.1,
+            "feedback": -0.34
+          }
+        },
+        {
+          "id": "room-l-sum",
+          "type": "Math",
+          "x": 28250.0,
+          "y": 23218.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "room-l-amount",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 23217.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.1
+          }
+        },
+        {
+          "id": "room-l-mix",
+          "type": "Math",
+          "x": 28750.0,
+          "y": 23150.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-left",
+          "type": "GraphOutput",
+          "x": 29000.0,
+          "y": 23149.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "bite-r",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 23452.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 2850.0,
+            "resonance": 1.1
+          }
+        },
+        {
+          "id": "bite-r-amount",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 23454.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "cone-r",
+          "type": "Filter",
+          "x": 26500.0,
+          "y": 22498.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 3450.0,
+            "resonance": 4.0
+          }
+        },
+        {
+          "id": "cone-r-amount",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 22552.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.55
+          }
+        },
+        {
+          "id": "bite-r-mix",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 23394.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "cone-r-mix",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 22594.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "mic-r",
+          "type": "Filter",
+          "x": 27500.0,
+          "y": 22594.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 24,
+            "cutoff": 4278.0,
+            "resonance": 1.05
+          }
+        },
+        {
+          "id": "wall-r",
+          "type": "Filter",
+          "x": 27750.0,
+          "y": 22655.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 2600.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "room-r1",
+          "type": "Feedback",
+          "x": 28000.0,
+          "y": 22654.0,
+          "properties": {
+            "time": 29.3,
+            "feedback": 0.38
+          }
+        },
+        {
+          "id": "room-r2",
+          "type": "Feedback",
+          "x": 28000.0,
+          "y": 22872.0,
+          "properties": {
+            "time": 33.9,
+            "feedback": -0.34
+          }
+        },
+        {
+          "id": "room-r-sum",
+          "type": "Math",
+          "x": 28250.0,
+          "y": 22654.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "room-r-amount",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 22655.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.1
+          }
+        },
+        {
+          "id": "room-r-mix",
+          "type": "Math",
+          "x": 28750.0,
+          "y": 22593.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-right",
+          "type": "GraphOutput",
+          "x": 29000.0,
+          "y": 22596.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "box.Audio In"
+        },
+        {
+          "from": "box.Out",
+          "to": "thump.Audio In"
+        },
+        {
+          "from": "thump.Out",
+          "to": "thump-amount.A"
+        },
+        {
+          "from": "box.Out",
+          "to": "dip.Audio In"
+        },
+        {
+          "from": "dip.Out",
+          "to": "dip-amount.A"
+        },
+        {
+          "from": "box.Out",
+          "to": "add-thump.A"
+        },
+        {
+          "from": "thump-amount.Result",
+          "to": "add-thump.B"
+        },
+        {
+          "from": "add-thump.Result",
+          "to": "add-dip.A"
+        },
+        {
+          "from": "dip-amount.Result",
+          "to": "add-dip.B"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "bite-l.Audio In"
+        },
+        {
+          "from": "bite-l.Out",
+          "to": "bite-l-amount.A"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "cone-l.Audio In"
+        },
+        {
+          "from": "cone-l.Out",
+          "to": "cone-l-amount.A"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "bite-l-mix.A"
+        },
+        {
+          "from": "bite-l-amount.Result",
+          "to": "bite-l-mix.B"
+        },
+        {
+          "from": "bite-l-mix.Result",
+          "to": "cone-l-mix.A"
+        },
+        {
+          "from": "cone-l-amount.Result",
+          "to": "cone-l-mix.B"
+        },
+        {
+          "from": "cone-l-mix.Result",
+          "to": "mic-l.Audio In"
+        },
+        {
+          "from": "mic-l.Out",
+          "to": "wall-l.Audio In"
+        },
+        {
+          "from": "wall-l.Out",
+          "to": "room-l1.In"
+        },
+        {
+          "from": "wall-l.Out",
+          "to": "room-l2.In"
+        },
+        {
+          "from": "room-l1.Out",
+          "to": "room-l-sum.A"
+        },
+        {
+          "from": "room-l2.Out",
+          "to": "room-l-sum.B"
+        },
+        {
+          "from": "room-l-sum.Result",
+          "to": "room-l-amount.A"
+        },
+        {
+          "from": "mic-l.Out",
+          "to": "room-l-mix.A"
+        },
+        {
+          "from": "room-l-amount.Result",
+          "to": "room-l-mix.B"
+        },
+        {
+          "from": "room-l-mix.Result",
+          "to": "out-left.In"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "bite-r.Audio In"
+        },
+        {
+          "from": "bite-r.Out",
+          "to": "bite-r-amount.A"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "cone-r.Audio In"
+        },
+        {
+          "from": "cone-r.Out",
+          "to": "cone-r-amount.A"
+        },
+        {
+          "from": "add-dip.Result",
+          "to": "bite-r-mix.A"
+        },
+        {
+          "from": "bite-r-amount.Result",
+          "to": "bite-r-mix.B"
+        },
+        {
+          "from": "bite-r-mix.Result",
+          "to": "cone-r-mix.A"
+        },
+        {
+          "from": "cone-r-amount.Result",
+          "to": "cone-r-mix.B"
+        },
+        {
+          "from": "cone-r-mix.Result",
+          "to": "mic-r.Audio In"
+        },
+        {
+          "from": "mic-r.Out",
+          "to": "wall-r.Audio In"
+        },
+        {
+          "from": "wall-r.Out",
+          "to": "room-r1.In"
+        },
+        {
+          "from": "wall-r.Out",
+          "to": "room-r2.In"
+        },
+        {
+          "from": "room-r1.Out",
+          "to": "room-r-sum.A"
+        },
+        {
+          "from": "room-r2.Out",
+          "to": "room-r-sum.B"
+        },
+        {
+          "from": "room-r-sum.Result",
+          "to": "room-r-amount.A"
+        },
+        {
+          "from": "mic-r.Out",
+          "to": "room-r-mix.A"
+        },
+        {
+          "from": "room-r-amount.Result",
+          "to": "room-r-mix.B"
+        },
+        {
+          "from": "room-r-mix.Result",
+          "to": "out-right.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Size",
+          "color": "#4fa3e0",
+          "value": 0.6,
+          "targets": [
+            {
+              "node": "box",
+              "input": "Cutoff",
+              "min": 125.0,
+              "max": 58.0
+            },
+            {
+              "node": "thump",
+              "input": "Cutoff",
+              "min": 165.0,
+              "max": 92.0
+            },
+            {
+              "node": "thump-amount",
+              "input": "B",
+              "min": 0.3,
+              "max": 1.6
+            },
+            {
+              "node": "dip-amount",
+              "input": "B",
+              "min": -0.1,
+              "max": -0.5
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Mic",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "mic-l",
+              "input": "Cutoff",
+              "min": 2700.0,
+              "max": 6400.0
+            },
+            {
+              "node": "mic-r",
+              "input": "Cutoff",
+              "min": 2511.0,
+              "max": 5952.0
+            },
+            {
+              "node": "bite-l-amount",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.95
+            },
+            {
+              "node": "bite-r-amount",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.95
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Room",
+          "color": "#5fbf77",
+          "value": 0.15,
+          "targets": [
+            {
+              "node": "room-l-amount",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.5
+            },
+            {
+              "node": "room-r-amount",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    "guitar-amp": {
+      "id": "guitar-amp",
+      "name": "Guitar Amp",
+      "nodes": [
+        {
+          "id": "note2",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24855.0,
+          "properties": {
+            "text": "A guitar is one sound, so Left and Right go in as one. The cabinet has two microphones, so stereo comes out."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-left",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "Left",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-right",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25230.0,
+          "properties": {
+            "name": "Right",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "both",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "mono",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "amp-gate",
+          "type": "Subgraph",
+          "x": 25750.0,
+          "y": 25000.0,
+          "properties": {
+            "graph": "amp-gate"
+          }
+        },
+        {
+          "id": "amp-preamp",
+          "type": "Subgraph",
+          "x": 26000.0,
+          "y": 25000.0,
+          "properties": {
+            "graph": "amp-preamp"
+          }
+        },
+        {
+          "id": "amp-tone",
+          "type": "Subgraph",
+          "x": 26250.0,
+          "y": 25000.0,
+          "properties": {
+            "graph": "amp-tone"
+          }
+        },
+        {
+          "id": "amp-power",
+          "type": "Subgraph",
+          "x": 26500.0,
+          "y": 25000.0,
+          "properties": {
+            "graph": "amp-power"
+          }
+        },
+        {
+          "id": "amp-cabinet",
+          "type": "Subgraph",
+          "x": 26750.0,
+          "y": 25000.0,
+          "properties": {
+            "graph": "amp-cabinet"
+          }
+        },
+        {
+          "id": "level-l",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 25000.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "level-r",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 25170.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "out-left",
+          "type": "GraphOutput",
+          "x": 27250.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "out-right",
+          "type": "GraphOutput",
+          "x": 27250.0,
+          "y": 25170.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-left.Out",
+          "to": "both.A"
+        },
+        {
+          "from": "in-right.Out",
+          "to": "both.B"
+        },
+        {
+          "from": "both.Result",
+          "to": "mono.A"
+        },
+        {
+          "from": "mono.Result",
+          "to": "amp-gate.In"
+        },
+        {
+          "from": "amp-gate.Out",
+          "to": "amp-preamp.In"
+        },
+        {
+          "from": "amp-preamp.Out",
+          "to": "amp-tone.In"
+        },
+        {
+          "from": "amp-tone.Out",
+          "to": "amp-power.In"
+        },
+        {
+          "from": "amp-power.Out",
+          "to": "amp-cabinet.In"
+        },
+        {
+          "from": "amp-cabinet.Left",
+          "to": "level-l.A"
+        },
+        {
+          "from": "amp-cabinet.Right",
+          "to": "level-r.A"
+        },
+        {
+          "from": "level-l.Result",
+          "to": "out-left.In"
+        },
+        {
+          "from": "level-r.Result",
+          "to": "out-right.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Gain",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "amp-preamp",
+              "input": "Gain",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Bass",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "amp-tone",
+              "input": "Bass",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Middle",
+          "color": "#5fbf77",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "amp-tone",
+              "input": "Middle",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-4",
+          "name": "Treble",
+          "color": "#d8607a",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "amp-tone",
+              "input": "Treble",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-5",
+          "name": "Presence",
+          "color": "#9a7fd6",
+          "value": 0.4,
+          "targets": [
+            {
+              "node": "amp-power",
+              "input": "Presence",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-6",
+          "name": "Master",
+          "color": "#4bb8b0",
+          "value": 0.4,
+          "targets": [
+            {
+              "node": "amp-power",
+              "input": "Master",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-7",
+          "name": "Gate",
+          "color": "#d98b4a",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "amp-gate",
+              "input": "Threshold",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-8",
+          "name": "Tight",
+          "color": "#8aa4b8",
+          "value": 0.3,
+          "targets": [
+            {
+              "node": "amp-preamp",
+              "input": "Tight",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-9",
+          "name": "Cabinet",
+          "color": "#c96fc0",
+          "value": 0.6,
+          "targets": [
+            {
+              "node": "amp-cabinet",
+              "input": "Size",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-10",
+          "name": "Mic",
+          "color": "#7fb24a",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "amp-cabinet",
+              "input": "Mic",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-11",
+          "name": "Room",
+          "color": "#5f86d9",
+          "value": 0.15,
+          "targets": [
+            {
+              "node": "amp-cabinet",
+              "input": "Room",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-12",
+          "name": "Level",
+          "color": "#cfae46",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "level-l",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.26
+            },
+            {
+              "node": "level-r",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.26
+            }
+          ]
+        }
+      ],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    },
+    "chorus": {
+      "id": "chorus",
+      "name": "Chorus",
+      "nodes": [
+        {
+          "id": "in-l",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 29079.0,
+          "properties": {
+            "name": "Left",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-r",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 28625.0,
+          "properties": {
+            "name": "Right",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "out-l",
+          "type": "GraphOutput",
+          "x": 26700.0,
+          "y": 28978.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "out-r",
+          "type": "GraphOutput",
+          "x": 26700.0,
+          "y": 28758.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        },
+        {
+          "id": "lfo",
+          "type": "Oscillator",
+          "x": 25000.0,
+          "y": 28739.0,
+          "properties": {
+            "waveform": "sine",
+            "frequency": 0.8
+          }
+        },
+        {
+          "id": "depthL",
+          "type": "Math",
+          "x": 25240.0,
+          "y": 28898.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 3.0
+          }
+        },
+        {
+          "id": "timeL",
+          "type": "Math",
+          "x": 25480.0,
+          "y": 28903.0,
+          "properties": {
+            "operation": "add",
+            "b": 12.0
+          }
+        },
+        {
+          "id": "voiceL",
+          "type": "Feedback",
+          "x": 25720.0,
+          "y": 29051.0,
+          "properties": {
+            "feedback": 0.15
+          }
+        },
+        {
+          "id": "dryL",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 28924.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "wetL",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 29074.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mixL",
+          "type": "Math",
+          "x": 26440.0,
+          "y": 28980.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "depthR",
+          "type": "Math",
+          "x": 25240.0,
+          "y": 28739.0,
+          "properties": {
+            "operation": "multiply",
+            "b": -3.0
+          }
+        },
+        {
+          "id": "timeR",
+          "type": "Math",
+          "x": 25480.0,
+          "y": 28742.0,
+          "properties": {
+            "operation": "add",
+            "b": 12.0
+          }
+        },
+        {
+          "id": "voiceR",
+          "type": "Feedback",
+          "x": 25720.0,
+          "y": 28685.0,
+          "properties": {
+            "feedback": 0.15
+          }
+        },
+        {
+          "id": "dryR",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 28624.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "wetR",
+          "type": "Math",
+          "x": 26200.0,
+          "y": 28774.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mixR",
+          "type": "Math",
+          "x": 26440.0,
+          "y": 28760.0,
+          "properties": {
+            "operation": "add"
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "lfo.Out",
+          "to": "depthL.A"
+        },
+        {
+          "from": "depthL.Result",
+          "to": "timeL.A"
+        },
+        {
+          "from": "in-l.Out",
+          "to": "voiceL.In"
+        },
+        {
+          "from": "timeL.Result",
+          "to": "voiceL.Time"
+        },
+        {
+          "from": "in-l.Out",
+          "to": "dryL.A"
+        },
+        {
+          "from": "voiceL.Out",
+          "to": "wetL.A"
+        },
+        {
+          "from": "wetL.Result",
+          "to": "mixL.A"
+        },
+        {
+          "from": "dryL.Result",
+          "to": "mixL.B"
+        },
+        {
+          "from": "mixL.Result",
+          "to": "out-l.In"
+        },
+        {
+          "from": "lfo.Out",
+          "to": "depthR.A"
+        },
+        {
+          "from": "depthR.Result",
+          "to": "timeR.A"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "voiceR.In"
+        },
+        {
+          "from": "timeR.Result",
+          "to": "voiceR.Time"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "dryR.A"
+        },
+        {
+          "from": "voiceR.Out",
+          "to": "wetR.A"
+        },
+        {
+          "from": "wetR.Result",
+          "to": "mixR.A"
+        },
+        {
+          "from": "dryR.Result",
+          "to": "mixR.B"
+        },
+        {
+          "from": "mixR.Result",
+          "to": "out-r.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Rate",
+          "color": "#4fa3e0",
+          "value": 0.25,
+          "targets": [
+            {
+              "node": "lfo",
+              "input": "Frequency",
+              "min": 0.1,
+              "max": 3.0
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Depth",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "depthL",
+              "input": "B",
+              "min": 0.0,
+              "max": 6.0
+            },
+            {
+              "node": "depthR",
+              "input": "B",
+              "min": 0.0,
+              "max": -6.0
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Mix",
+          "color": "#e5534b",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "wetL",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "wetR",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "dryL",
+              "input": "B",
+              "min": 1.0,
+              "max": 0.0
+            },
+            {
+              "node": "dryR",
+              "input": "B",
+              "min": 1.0,
+              "max": 0.0
+            }
+          ]
+        }
+      ],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    },
+    "tape-delay": {
+      "id": "tape-delay",
+      "name": "Tape Delay",
+      "nodes": [
+        {
+          "id": "in-l",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 26192.0,
+          "properties": {
+            "name": "Left",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-r",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25825.0,
+          "properties": {
+            "name": "Right",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "mono",
+          "type": "Math",
+          "x": 25270.0,
+          "y": 26035.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "monoh",
+          "type": "Math",
+          "x": 25510.0,
+          "y": 26041.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "wow",
+          "type": "Oscillator",
+          "x": 25270.0,
+          "y": 26251.0,
+          "properties": {
+            "waveform": "sine",
+            "frequency": 0.6
+          }
+        },
+        {
+          "id": "wowd",
+          "type": "Math",
+          "x": 25510.0,
+          "y": 26253.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 2.233419096626644
+          }
+        },
+        {
+          "id": "wowt",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 26259.0,
+          "properties": {
+            "operation": "add",
+            "b": 6.0
+          }
+        },
+        {
+          "id": "sumL",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 26107.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "dL",
+          "type": "Delay",
+          "x": 25990.0,
+          "y": 26330.0,
+          "properties": {
+            "timemode": "bpm",
+            "time": 375.0,
+            "syncstraight": true,
+            "syncdotted": true,
+            "synctriplet": false
+          }
+        },
+        {
+          "id": "wL",
+          "type": "Delay",
+          "x": 26230.0,
+          "y": 26251.0
+        },
+        {
+          "id": "lpL",
+          "type": "Filter",
+          "x": 26470.0,
+          "y": 25953.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 12,
+            "cutoff": 4000,
+            "resonance": 0.8
+          }
+        },
+        {
+          "id": "hpL",
+          "type": "Filter",
+          "x": 26710.0,
+          "y": 25957.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 12,
+            "cutoff": 150
+          }
+        },
+        {
+          "id": "drvL",
+          "type": "Math",
+          "x": 26950.0,
+          "y": 26043.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.5
+          }
+        },
+        {
+          "id": "cubeL",
+          "type": "Math",
+          "x": 27190.0,
+          "y": 25957.0,
+          "properties": {
+            "operation": "power",
+            "b": 3.0
+          }
+        },
+        {
+          "id": "thirdL",
+          "type": "Math",
+          "x": 27190.0,
+          "y": 26107.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.3333333333333333
+          }
+        },
+        {
+          "id": "satL",
+          "type": "Math",
+          "x": 27430.0,
+          "y": 26047.0,
+          "properties": {
+            "operation": "subtract"
+          }
+        },
+        {
+          "id": "trimL",
+          "type": "Math",
+          "x": 27670.0,
+          "y": 26053.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.85
+          }
+        },
+        {
+          "id": "fbL",
+          "type": "Math",
+          "x": 27910.0,
+          "y": 25907.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.55
+          }
+        },
+        {
+          "id": "wetL",
+          "type": "Math",
+          "x": 27910.0,
+          "y": 26103.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mixL",
+          "type": "Math",
+          "x": 28150.0,
+          "y": 26172.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "dR",
+          "type": "Delay",
+          "x": 25990.0,
+          "y": 25886.0,
+          "properties": {
+            "timemode": "bpm",
+            "time": 375.0,
+            "syncstraight": true,
+            "syncdotted": true,
+            "synctriplet": false
+          }
+        },
+        {
+          "id": "wR",
+          "type": "Delay",
+          "x": 26230.0,
+          "y": 26053.0
+        },
+        {
+          "id": "lpR",
+          "type": "Filter",
+          "x": 26470.0,
+          "y": 26255.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 12,
+            "cutoff": 4000,
+            "resonance": 0.8
+          }
+        },
+        {
+          "id": "hpR",
+          "type": "Filter",
+          "x": 26710.0,
+          "y": 26268.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 12,
+            "cutoff": 150
+          }
+        },
+        {
+          "id": "drvR",
+          "type": "Math",
+          "x": 26950.0,
+          "y": 26375.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.5
+          }
+        },
+        {
+          "id": "cubeR",
+          "type": "Math",
+          "x": 27190.0,
+          "y": 26289.0,
+          "properties": {
+            "operation": "power",
+            "b": 3.0
+          }
+        },
+        {
+          "id": "thirdR",
+          "type": "Math",
+          "x": 27190.0,
+          "y": 26439.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.3333333333333333
+          }
+        },
+        {
+          "id": "satR",
+          "type": "Math",
+          "x": 27430.0,
+          "y": 26376.0,
+          "properties": {
+            "operation": "subtract"
+          }
+        },
+        {
+          "id": "trimR",
+          "type": "Math",
+          "x": 27670.0,
+          "y": 26376.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.85
+          }
+        },
+        {
+          "id": "fbR",
+          "type": "Math",
+          "x": 27910.0,
+          "y": 26290.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.55
+          }
+        },
+        {
+          "id": "wetR",
+          "type": "Math",
+          "x": 27910.0,
+          "y": 26440.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "mixR",
+          "type": "Math",
+          "x": 28150.0,
+          "y": 25820.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-l",
+          "type": "GraphOutput",
+          "x": 28390.0,
+          "y": 26172.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "out-r",
+          "type": "GraphOutput",
+          "x": 28390.0,
+          "y": 25829.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-l.Out",
+          "to": "mono.A"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "mono.B"
+        },
+        {
+          "from": "mono.Result",
+          "to": "monoh.A"
+        },
+        {
+          "from": "wow.Out",
+          "to": "wowd.A"
+        },
+        {
+          "from": "wowd.Result",
+          "to": "wowt.A"
+        },
+        {
+          "from": "sumL.Result",
+          "to": "dL.In"
+        },
+        {
+          "from": "dL.Out",
+          "to": "wL.In"
+        },
+        {
+          "from": "wowt.Result",
+          "to": "wL.Time"
+        },
+        {
+          "from": "wL.Out",
+          "to": "lpL.Audio In"
+        },
+        {
+          "from": "lpL.Out",
+          "to": "hpL.Audio In"
+        },
+        {
+          "from": "hpL.Out",
+          "to": "drvL.A"
+        },
+        {
+          "from": "drvL.Result",
+          "to": "cubeL.A"
+        },
+        {
+          "from": "cubeL.Result",
+          "to": "thirdL.A"
+        },
+        {
+          "from": "drvL.Result",
+          "to": "satL.A"
+        },
+        {
+          "from": "thirdL.Result",
+          "to": "satL.B"
+        },
+        {
+          "from": "satL.Result",
+          "to": "trimL.A"
+        },
+        {
+          "from": "trimL.Result",
+          "to": "fbL.A"
+        },
+        {
+          "from": "trimL.Result",
+          "to": "wetL.A"
+        },
+        {
+          "from": "wetL.Result",
+          "to": "mixL.A"
+        },
+        {
+          "from": "in-l.Out",
+          "to": "mixL.B"
+        },
+        {
+          "from": "fbL.Result",
+          "to": "dR.In"
+        },
+        {
+          "from": "dR.Out",
+          "to": "wR.In"
+        },
+        {
+          "from": "wowt.Result",
+          "to": "wR.Time"
+        },
+        {
+          "from": "wR.Out",
+          "to": "lpR.Audio In"
+        },
+        {
+          "from": "lpR.Out",
+          "to": "hpR.Audio In"
+        },
+        {
+          "from": "hpR.Out",
+          "to": "drvR.A"
+        },
+        {
+          "from": "drvR.Result",
+          "to": "cubeR.A"
+        },
+        {
+          "from": "cubeR.Result",
+          "to": "thirdR.A"
+        },
+        {
+          "from": "drvR.Result",
+          "to": "satR.A"
+        },
+        {
+          "from": "thirdR.Result",
+          "to": "satR.B"
+        },
+        {
+          "from": "satR.Result",
+          "to": "trimR.A"
+        },
+        {
+          "from": "trimR.Result",
+          "to": "fbR.A"
+        },
+        {
+          "from": "trimR.Result",
+          "to": "wetR.A"
+        },
+        {
+          "from": "wetR.Result",
+          "to": "mixR.A"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "mixR.B"
+        },
+        {
+          "from": "monoh.Result",
+          "to": "sumL.A"
+        },
+        {
+          "from": "fbR.Result",
+          "to": "sumL.B"
+        },
+        {
+          "from": "mixL.Result",
+          "to": "out-l.In"
+        },
+        {
+          "from": "mixR.Result",
+          "to": "out-r.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Time",
+          "color": "#4fa3e0",
+          "value": 0.35,
+          "targets": [
+            {
+              "node": "dL",
+              "input": "Time",
+              "min": 90.0,
+              "max": 900.0
+            },
+            {
+              "node": "dR",
+              "input": "Time",
+              "min": 90.0,
+              "max": 900.0
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Feedback",
+          "color": "#e0a030",
+          "value": 0.55,
+          "targets": [
+            {
+              "node": "fbL",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.92
+            },
+            {
+              "node": "fbR",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.92
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Tone",
+          "color": "#e5534b",
+          "value": 0.45,
+          "targets": [
+            {
+              "node": "lpL",
+              "input": "Cutoff",
+              "min": 1200.0,
+              "max": 12000.0
+            },
+            {
+              "node": "lpR",
+              "input": "Cutoff",
+              "min": 1200.0,
+              "max": 12000.0
+            }
+          ]
+        },
+        {
+          "id": "macro-4",
+          "name": "Wobble",
+          "color": "#3ecf8e",
+          "value": 0.3,
+          "targets": [
+            {
+              "node": "wowd",
+              "input": "B",
+              "min": 0.0,
+              "max": 7.146941109205262
+            }
+          ]
+        },
+        {
+          "id": "macro-5",
+          "name": "Drive",
+          "color": "#b48cff",
+          "value": 0.3,
+          "targets": [
+            {
+              "node": "drvL",
+              "input": "B",
+              "min": 0.8,
+              "max": 3.0
+            },
+            {
+              "node": "drvR",
+              "input": "B",
+              "min": 0.8,
+              "max": 3.0
+            }
+          ]
+        },
+        {
+          "id": "macro-6",
+          "name": "Mix",
+          "color": "#ff7ab6",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "wetL",
+              "input": "B",
+              "min": 0.0,
+              "max": 2.0
+            },
+            {
+              "node": "wetR",
+              "input": "B",
+              "min": 0.0,
+              "max": 2.0
+            }
+          ]
+        }
+      ],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    },
+    "reverb-comb": {
+      "id": "reverb-comb",
+      "name": "Reverb Comb",
+      "nodes": [
+        {
+          "id": "in",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 24410.0,
+          "properties": {
+            "name": "In",
+            "order": 0
+          }
+        },
+        {
+          "id": "time",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 24058.0,
+          "properties": {
+            "name": "Time",
+            "order": 1,
+            "default": 30.0
+          }
+        },
+        {
+          "id": "fb",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 24296.0,
+          "properties": {
+            "name": "Feedback",
+            "order": 2,
+            "default": 0.8
+          }
+        },
+        {
+          "id": "damp",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 24172.0,
+          "properties": {
+            "name": "Damping",
+            "order": 3,
+            "default": 6000.0
+          }
+        },
+        {
+          "id": "sum",
+          "type": "Math",
+          "x": 25290.0,
+          "y": 24374.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "delay",
+          "type": "Delay",
+          "x": 25530.0,
+          "y": 24042.0
+        },
+        {
+          "id": "lp",
+          "type": "Filter",
+          "x": 25770.0,
+          "y": 24144.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "gain",
+          "type": "Math",
+          "x": 26010.0,
+          "y": 24375.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out",
+          "type": "GraphOutput",
+          "x": 26030.0,
+          "y": 24042.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in.Out",
+          "to": "sum.A"
+        },
+        {
+          "from": "sum.Result",
+          "to": "delay.In"
+        },
+        {
+          "from": "time.Out",
+          "to": "delay.Time"
+        },
+        {
+          "from": "delay.Out",
+          "to": "lp.Audio In"
+        },
+        {
+          "from": "damp.Out",
+          "to": "lp.Cutoff"
+        },
+        {
+          "from": "lp.Out",
+          "to": "gain.A"
+        },
+        {
+          "from": "fb.Out",
+          "to": "gain.B"
+        },
+        {
+          "from": "gain.Result",
+          "to": "sum.B"
+        },
+        {
+          "from": "delay.Out",
+          "to": "out.In"
+        }
+      ],
+      "macros": [],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    },
+    "reverb-allpass": {
+      "id": "reverb-allpass",
+      "name": "Reverb Allpass",
+      "nodes": [
+        {
+          "id": "in",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25971.0,
+          "properties": {
+            "name": "In",
+            "order": 0
+          }
+        },
+        {
+          "id": "time",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 26085.0,
+          "properties": {
+            "name": "Time",
+            "order": 1,
+            "default": 5.0
+          }
+        },
+        {
+          "id": "g",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25857.0,
+          "properties": {
+            "name": "Gain",
+            "order": 2,
+            "default": 0.6
+          }
+        },
+        {
+          "id": "v",
+          "type": "Math",
+          "x": 25290.0,
+          "y": 25961.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "delay",
+          "type": "Delay",
+          "x": 25530.0,
+          "y": 26023.0
+        },
+        {
+          "id": "gd",
+          "type": "Math",
+          "x": 25530.0,
+          "y": 25837.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "gv",
+          "type": "Math",
+          "x": 25770.0,
+          "y": 25939.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "y",
+          "type": "Math",
+          "x": 26010.0,
+          "y": 26024.0,
+          "properties": {
+            "operation": "subtract"
+          }
+        },
+        {
+          "id": "out",
+          "type": "GraphOutput",
+          "x": 26250.0,
+          "y": 26024.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in.Out",
+          "to": "v.A"
+        },
+        {
+          "from": "gd.Result",
+          "to": "v.B"
+        },
+        {
+          "from": "v.Result",
+          "to": "delay.In"
+        },
+        {
+          "from": "time.Out",
+          "to": "delay.Time"
+        },
+        {
+          "from": "delay.Out",
+          "to": "gd.A"
+        },
+        {
+          "from": "g.Out",
+          "to": "gd.B"
+        },
+        {
+          "from": "v.Result",
+          "to": "gv.A"
+        },
+        {
+          "from": "g.Out",
+          "to": "gv.B"
+        },
+        {
+          "from": "delay.Out",
+          "to": "y.A"
+        },
+        {
+          "from": "gv.Result",
+          "to": "y.B"
+        },
+        {
+          "from": "y.Result",
+          "to": "out.In"
+        }
+      ],
+      "macros": [],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    },
+    "reverb": {
+      "id": "reverb",
+      "name": "Reverb",
+      "nodes": [
+        {
+          "id": "in-l",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 25997.0,
+          "properties": {
+            "name": "Left",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-r",
+          "type": "GraphInput",
+          "x": 25030.0,
+          "y": 26856.0,
+          "properties": {
+            "name": "Right",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "preL",
+          "type": "Delay",
+          "x": 25290.0,
+          "y": 25849.0,
+          "properties": {
+            "time": 20.0
+          }
+        },
+        {
+          "id": "combL0",
+          "type": "Subgraph",
+          "x": 25550.0,
+          "y": 25421.0,
+          "properties": {
+            "graph": "reverb-comb",
+            "time": 29.7,
+            "feedback": 0.84,
+            "damping": 6000
+          }
+        },
+        {
+          "id": "combL1",
+          "type": "Subgraph",
+          "x": 25550.0,
+          "y": 25635.0,
+          "properties": {
+            "graph": "reverb-comb",
+            "time": 37.1,
+            "feedback": 0.84,
+            "damping": 6000
+          }
+        },
+        {
+          "id": "combL2",
+          "type": "Subgraph",
+          "x": 25550.0,
+          "y": 25849.0,
+          "properties": {
+            "graph": "reverb-comb",
+            "time": 41.1,
+            "feedback": 0.84,
+            "damping": 6000
+          }
+        },
+        {
+          "id": "combL3",
+          "type": "Subgraph",
+          "x": 25550.0,
+          "y": 26063.0,
+          "properties": {
+            "graph": "reverb-comb",
+            "time": 43.7,
+            "feedback": 0.84,
+            "damping": 6000
+          }
+        },
+        {
+          "id": "caL",
+          "type": "Math",
+          "x": 25810.0,
+          "y": 25616.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "cbL",
+          "type": "Math",
+          "x": 25810.0,
+          "y": 25853.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "csL",
+          "type": "Math",
+          "x": 26040.0,
+          "y": 25819.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "cgL",
+          "type": "Math",
+          "x": 26270.0,
+          "y": 25820.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "apL0",
+          "type": "Subgraph",
+          "x": 26500.0,
+          "y": 25832.0,
+          "properties": {
+            "graph": "reverb-allpass",
+            "time": 5.0,
+            "gain": 0.6
+          }
+        },
+        {
+          "id": "apL1",
+          "type": "Subgraph",
+          "x": 26740.0,
+          "y": 25829.0,
+          "properties": {
+            "graph": "reverb-allpass",
+            "time": 1.7,
+            "gain": 0.6
+          }
+        },
+        {
+          "id": "wetL",
+          "type": "Math",
+          "x": 26990.0,
+          "y": 25847.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "dryL",
+          "type": "Math",
+          "x": 26990.0,
+          "y": 25997.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.8
+          }
+        },
+        {
+          "id": "sumL",
+          "type": "Math",
+          "x": 27230.0,
+          "y": 25919.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "preR",
+          "type": "Delay",
+          "x": 25290.0,
+          "y": 26705.0,
+          "properties": {
+            "time": 20.0
+          }
+        },
+        {
+          "id": "combR0",
+          "type": "Subgraph",
+          "x": 25550.0,
+          "y": 26706.0,
+          "properties": {
+            "graph": "reverb-comb",
+            "time": 31.3,
+            "feedback": 0.84,
+            "damping": 6000
+          }
+        },
+        {
+          "id": "combR1",
+          "type": "Subgraph",
+          "x": 25550.0,
+          "y": 26920.0,
+          "properties": {
+            "graph": "reverb-comb",
+            "time": 35.9,
+            "feedback": 0.84,
+            "damping": 6000
+          }
+        },
+        {
+          "id": "combR2",
+          "type": "Subgraph",
+          "x": 25550.0,
+          "y": 26278.0,
+          "properties": {
+            "graph": "reverb-comb",
+            "time": 42.7,
+            "feedback": 0.84,
+            "damping": 6000
+          }
+        },
+        {
+          "id": "combR3",
+          "type": "Subgraph",
+          "x": 25550.0,
+          "y": 26492.0,
+          "properties": {
+            "graph": "reverb-comb",
+            "time": 45.2,
+            "feedback": 0.84,
+            "damping": 6000
+          }
+        },
+        {
+          "id": "caR",
+          "type": "Math",
+          "x": 25810.0,
+          "y": 26713.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "cbR",
+          "type": "Math",
+          "x": 25810.0,
+          "y": 26472.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "csR",
+          "type": "Math",
+          "x": 26040.0,
+          "y": 26714.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "cgR",
+          "type": "Math",
+          "x": 26270.0,
+          "y": 26715.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "apR0",
+          "type": "Subgraph",
+          "x": 26500.0,
+          "y": 26712.0,
+          "properties": {
+            "graph": "reverb-allpass",
+            "time": 5.3,
+            "gain": 0.6
+          }
+        },
+        {
+          "id": "apR1",
+          "type": "Subgraph",
+          "x": 26740.0,
+          "y": 26708.0,
+          "properties": {
+            "graph": "reverb-allpass",
+            "time": 1.9,
+            "gain": 0.6
+          }
+        },
+        {
+          "id": "wetR",
+          "type": "Math",
+          "x": 26990.0,
+          "y": 26708.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "dryR",
+          "type": "Math",
+          "x": 26990.0,
+          "y": 26858.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.8
+          }
+        },
+        {
+          "id": "sumR",
+          "type": "Math",
+          "x": 27230.0,
+          "y": 26802.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-l",
+          "type": "GraphOutput",
+          "x": 27470.0,
+          "y": 25917.0,
+          "properties": {
+            "name": "Left",
+            "order": 0
+          }
+        },
+        {
+          "id": "out-r",
+          "type": "GraphOutput",
+          "x": 27470.0,
+          "y": 26802.0,
+          "properties": {
+            "name": "Right",
+            "order": 1
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-l.Out",
+          "to": "preL.In"
+        },
+        {
+          "from": "preL.Out",
+          "to": "combL0.In"
+        },
+        {
+          "from": "preL.Out",
+          "to": "combL1.In"
+        },
+        {
+          "from": "preL.Out",
+          "to": "combL2.In"
+        },
+        {
+          "from": "preL.Out",
+          "to": "combL3.In"
+        },
+        {
+          "from": "combL0.Out",
+          "to": "caL.A"
+        },
+        {
+          "from": "combL1.Out",
+          "to": "caL.B"
+        },
+        {
+          "from": "combL2.Out",
+          "to": "cbL.A"
+        },
+        {
+          "from": "combL3.Out",
+          "to": "cbL.B"
+        },
+        {
+          "from": "caL.Result",
+          "to": "csL.A"
+        },
+        {
+          "from": "cbL.Result",
+          "to": "csL.B"
+        },
+        {
+          "from": "csL.Result",
+          "to": "cgL.A"
+        },
+        {
+          "from": "cgL.Result",
+          "to": "apL0.In"
+        },
+        {
+          "from": "apL0.Out",
+          "to": "apL1.In"
+        },
+        {
+          "from": "apL1.Out",
+          "to": "wetL.A"
+        },
+        {
+          "from": "in-l.Out",
+          "to": "dryL.A"
+        },
+        {
+          "from": "wetL.Result",
+          "to": "sumL.A"
+        },
+        {
+          "from": "dryL.Result",
+          "to": "sumL.B"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "preR.In"
+        },
+        {
+          "from": "preR.Out",
+          "to": "combR0.In"
+        },
+        {
+          "from": "preR.Out",
+          "to": "combR1.In"
+        },
+        {
+          "from": "preR.Out",
+          "to": "combR2.In"
+        },
+        {
+          "from": "preR.Out",
+          "to": "combR3.In"
+        },
+        {
+          "from": "combR0.Out",
+          "to": "caR.A"
+        },
+        {
+          "from": "combR1.Out",
+          "to": "caR.B"
+        },
+        {
+          "from": "combR2.Out",
+          "to": "cbR.A"
+        },
+        {
+          "from": "combR3.Out",
+          "to": "cbR.B"
+        },
+        {
+          "from": "caR.Result",
+          "to": "csR.A"
+        },
+        {
+          "from": "cbR.Result",
+          "to": "csR.B"
+        },
+        {
+          "from": "csR.Result",
+          "to": "cgR.A"
+        },
+        {
+          "from": "cgR.Result",
+          "to": "apR0.In"
+        },
+        {
+          "from": "apR0.Out",
+          "to": "apR1.In"
+        },
+        {
+          "from": "apR1.Out",
+          "to": "wetR.A"
+        },
+        {
+          "from": "in-r.Out",
+          "to": "dryR.A"
+        },
+        {
+          "from": "wetR.Result",
+          "to": "sumR.A"
+        },
+        {
+          "from": "dryR.Result",
+          "to": "sumR.B"
+        },
+        {
+          "from": "sumL.Result",
+          "to": "out-l.In"
+        },
+        {
+          "from": "sumR.Result",
+          "to": "out-r.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Size",
+          "color": "#4fa3e0",
+          "value": 0.45,
+          "targets": [
+            {
+              "node": "combL0",
+              "input": "Time",
+              "min": 16.335,
+              "max": 56.42999999999999
+            },
+            {
+              "node": "combL1",
+              "input": "Time",
+              "min": 20.405,
+              "max": 70.49
+            },
+            {
+              "node": "combL2",
+              "input": "Time",
+              "min": 22.605000000000004,
+              "max": 78.09
+            },
+            {
+              "node": "combL3",
+              "input": "Time",
+              "min": 24.035000000000004,
+              "max": 83.03
+            },
+            {
+              "node": "combR0",
+              "input": "Time",
+              "min": 17.215000000000003,
+              "max": 59.47
+            },
+            {
+              "node": "combR1",
+              "input": "Time",
+              "min": 19.745,
+              "max": 68.21
+            },
+            {
+              "node": "combR2",
+              "input": "Time",
+              "min": 23.485000000000003,
+              "max": 81.13
+            },
+            {
+              "node": "combR3",
+              "input": "Time",
+              "min": 24.860000000000003,
+              "max": 85.88
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Decay",
+          "color": "#e0a030",
+          "value": 0.72,
+          "targets": [
+            {
+              "node": "combL0",
+              "input": "Feedback",
+              "min": 0.6,
+              "max": 0.94
+            },
+            {
+              "node": "combL1",
+              "input": "Feedback",
+              "min": 0.6,
+              "max": 0.94
+            },
+            {
+              "node": "combL2",
+              "input": "Feedback",
+              "min": 0.6,
+              "max": 0.94
+            },
+            {
+              "node": "combL3",
+              "input": "Feedback",
+              "min": 0.6,
+              "max": 0.94
+            },
+            {
+              "node": "combR0",
+              "input": "Feedback",
+              "min": 0.6,
+              "max": 0.94
+            },
+            {
+              "node": "combR1",
+              "input": "Feedback",
+              "min": 0.6,
+              "max": 0.94
+            },
+            {
+              "node": "combR2",
+              "input": "Feedback",
+              "min": 0.6,
+              "max": 0.94
+            },
+            {
+              "node": "combR3",
+              "input": "Feedback",
+              "min": 0.6,
+              "max": 0.94
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Damping",
+          "color": "#e5534b",
+          "value": 0.4,
+          "targets": [
+            {
+              "node": "combL0",
+              "input": "Damping",
+              "min": 14000.0,
+              "max": 1500.0
+            },
+            {
+              "node": "combL1",
+              "input": "Damping",
+              "min": 14000.0,
+              "max": 1500.0
+            },
+            {
+              "node": "combL2",
+              "input": "Damping",
+              "min": 14000.0,
+              "max": 1500.0
+            },
+            {
+              "node": "combL3",
+              "input": "Damping",
+              "min": 14000.0,
+              "max": 1500.0
+            },
+            {
+              "node": "combR0",
+              "input": "Damping",
+              "min": 14000.0,
+              "max": 1500.0
+            },
+            {
+              "node": "combR1",
+              "input": "Damping",
+              "min": 14000.0,
+              "max": 1500.0
+            },
+            {
+              "node": "combR2",
+              "input": "Damping",
+              "min": 14000.0,
+              "max": 1500.0
+            },
+            {
+              "node": "combR3",
+              "input": "Damping",
+              "min": 14000.0,
+              "max": 1500.0
+            }
+          ]
+        },
+        {
+          "id": "macro-4",
+          "name": "Pre-delay",
+          "color": "#3ecf8e",
+          "value": 0.15,
+          "targets": [
+            {
+              "node": "preL",
+              "input": "Time",
+              "min": 0.0,
+              "max": 150.0
+            },
+            {
+              "node": "preR",
+              "input": "Time",
+              "min": 0.0,
+              "max": 150.0
+            }
+          ]
+        },
+        {
+          "id": "macro-5",
+          "name": "Diffusion",
+          "color": "#b48cff",
+          "value": 0.6,
+          "targets": [
+            {
+              "node": "apL0",
+              "input": "Gain",
+              "min": 0.2,
+              "max": 0.75
+            },
+            {
+              "node": "apL1",
+              "input": "Gain",
+              "min": 0.2,
+              "max": 0.75
+            },
+            {
+              "node": "apR0",
+              "input": "Gain",
+              "min": 0.2,
+              "max": 0.75
+            },
+            {
+              "node": "apR1",
+              "input": "Gain",
+              "min": 0.2,
+              "max": 0.75
+            }
+          ]
+        },
+        {
+          "id": "macro-6",
+          "name": "Mix",
+          "color": "#ff7ab6",
+          "value": 0.4,
+          "targets": [
+            {
+              "node": "wetL",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "wetR",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            },
+            {
+              "node": "dryL",
+              "input": "B",
+              "min": 1.0,
+              "max": 0.4
+            },
+            {
+              "node": "dryR",
+              "input": "B",
+              "min": 1.0,
+              "max": 0.4
+            }
+          ]
+        }
+      ],
+      "format": "gallium-graph",
+      "version": 2,
+      "draft": false
+    }
+  }
+}

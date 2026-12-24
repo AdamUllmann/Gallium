@@ -150,6 +150,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its slider goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. An input with no cable uses the number in the box beside it: click it to type, or drag it up and down (Shift for fine steps). So a Multiply with only **A** wired and 0.5 in **B** halves its input. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph shows what it does to each frequency from 20 Hz to 20 kHz, and moves with anything that moves the filter. Drag the dot sideways for Cutoff, up or down for Resonance. |
+| **Shaper** | Bends a sound's waveform, from a little warmth to heavy distortion. **Drive** is how hard, in dB. Four curves: **Soft** rounds it off, **Tube** does that more on one side, **Hard** clips it flat, **Fold** turns the peaks back on themselves. **Bias** pushes the sound off centre first, which brings out the even harmonics. The graph is the curve (in across, out up), lit as far as the sound reaches. |
 | **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**. Its graph shows the mapping (Input across, output up) with a dot where the Input is now: drag the Min, Max and Mid handles up or down to set them (Shift for fine steps, double-click to reset). |
 | **Delay** | A clean delay line up to 2 seconds, in ms, samples or tempo-synced. |
 | **Feedback** | A delay with its own feedback built in — an echo in one node. **Feedback** is limited to ±0.98 so it can never run away. |
@@ -419,7 +420,7 @@ starts like that.)
 ## Effects and the board
 
 Gallium comes with ready-made effects: **Drive**, **Bit Mangler**,
-**Filter**, **Chorus**, **Flanger**, **Tremolo**, **Tape Delay**,
+**Guitar Amp**, **Filter**, **Chorus**, **Flanger**, **Tremolo**, **Tape Delay**,
 **Reverb**, **Compressor**, **Master Chain** and **Stereo Width**. Each is
 an ordinary [subgraph](#subgraphs) with **Left** and **Right** in and out,
 and its controls are knobs on its node. Open one to see how it works, or
@@ -436,6 +437,23 @@ clicked instead, wired to nothing.
 An effect is copied into your patch when you add it, so the patch sounds
 the same wherever it's opened. Adding the same effect again links to the
 copy already there.
+
+**Guitar Amp** is a whole amplifier, for a guitar plugged straight into your
+audio interface. Don't put another amp or cabinet plugin after it.
+
+- **Gain** goes from clean, through crunch, to high gain. **Tight** thins out
+  the lows before the distortion, which keeps fast low riffs clear.
+- **Bass**, **Middle**, **Treble** and **Presence** set the tone. **Master** is
+  how hard the power amp works: turned up, it squashes and thickens.
+- **Gate** cuts the hum and hiss between notes. Turn it down if it cuts the ends
+  of notes off, or to 0 to switch it off.
+- **Cabinet** is the speaker's size, **Mic** goes from dark to bright, and
+  **Room** adds the room it stands in.
+- **Level** is only volume, and the other knobs leave the volume about where it
+  was, so you can compare settings fairly.
+
+The **Guitar Rig** patch (Patches ▸ Effects) has it between a compressor, a
+drive pedal, a chorus, an echo and a reverb.
 
 ### The board
 
@@ -457,7 +475,7 @@ as a row of pedals:
 - **Right-click a knob** and choose **Add to Macro Bar** to make a macro
   that turns it: macros are what your DAW can automate (see
   [Macros and DAW automation](#macros-and-daw-automation)). The pedal's
-  knob then follows the macro; right-click it again to free it.
+  knob and the macro then turn together; right-click the knob again to free it.
 
 Everything on the board is an ordinary edit of the graph: each change is
 one undo step, and the Graph view shows it too. The board only shows a
