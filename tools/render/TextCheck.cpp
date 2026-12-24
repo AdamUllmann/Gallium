@@ -2,6 +2,7 @@
 
 #include "TextCheck.h"
 #include "Graph/Arrange.h"
+#include "Graph/CanvasGeometry.h"
 #include "Graph/GraphState.h"
 #include "Graph/GraphText.h"
 #include "Graph/NodeGraph.h"
@@ -104,6 +105,18 @@ bool checkText()
                     ids.insert ("something-new");
             expect (boxMembers (*edited.graph) == wanted, "a new node listed in a voice box isn't in it");
         }
+
+        // Saved with its nodes past the canvas's edge: it opens on the canvas.
+        auto away = gallium::parseGraphState (gallium::serializeGraphState (root), project.makeParseContext());
+        for (auto& n : away.graph->getNodes())
+            n->editorPosition += { 30000.0f, -30000.0f };
+        for (auto& box : away.graph->voiceBoxes)
+            box.bounds += juce::Point<float> (30000.0f, -30000.0f);
+        const auto back = gallium::parseGraphState (gallium::serializeGraphState (*away.graph), project.makeParseContext());
+        const juce::Rectangle<float> canvas (0.0f, 0.0f, gallium::canvasWorldExtent, gallium::canvasWorldExtent);
+        for (auto& n : back.graph->getNodes())
+            expect (canvas.contains (gallium::roughBounds (*n)), n->id + " is off the canvas");
+        expect (boxMembers (*back.graph) == boxMembers (root), "moved onto the canvas, a voice box holds other nodes than before");
     }
 
     if (ok)

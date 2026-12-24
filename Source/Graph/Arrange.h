@@ -24,4 +24,8 @@ void arrangeAsBefore (NodeGraph& edited, const NodeGraph& before);
     else out from under it. A box that already holds them is left alone. */
 void fitVoiceBoxes (NodeGraph& graph, const juce::var& text);
 
+/** Moves a graph that isn't all on the canvas (see CanvasGeometry.h) to the
+    middle of it. The view can show nodes out there, but not their cables. */
+void keepOnCanvas (NodeGraph& graph);
+
 } // namespace gallium
