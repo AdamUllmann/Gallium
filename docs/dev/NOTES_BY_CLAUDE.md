@@ -289,6 +289,7 @@ Source/
     BlockContext.h         Everything a Node::process() call needs, bundled
     NodeTypes.*             NodeType enum + factory + text-format identifiers (the "add a node type" seam)
     GraphText.*              Graph <-> JSON text conversion (parseGraphFromText / serializeGraphToText)
+    Arrange.*                Where nodes go when text has no positions: as they were, or fresh, and voice boxes round their nodes
     GraphState.*             Graph <-> JSON *state* conversion -- positions/sizes/macro slots included, see Saving and loading
     DefaultPatch.*           The one-node "just an Audio Out" starting point -- shared by the plugin's own default and New
     EffectLibrary.*          The built-in effects (Resources/Effects) -- see Effects and the board
@@ -652,23 +653,18 @@ safe) and everything built on it:
 - **Ctrl+C / Ctrl+V** copy and paste the current selection via the system
   clipboard, encoded as the same JSON text format used for save/load and
   the text-mode editor (`Graph/GraphText.h`) — not a bespoke format.
-  Copying filters a full `serializeGraphToText()` down to just the
-  selected nodes and only the connections where *both* ends are in the
-  selection (a connection reaching outside it wouldn't exist once pasted,
-  and would otherwise make the whole paste fail to parse, the same as any
-  hand-written connection referencing an undefined node). Pasting gives
-  every node a fresh, graph-unique id — collisions matter here more than
-  they might seem to, since pasting back into the same graph a copy was
-  made from is the common case, not an edge case, and `Node::id` doubles
-  as the connection wiring's own key during parsing. One honest
-  limitation: `Node::editorPosition` was never part of the text format to
-  begin with (see `serializeGraphToText()`'s own comment — the format
-  describes the graph, not its on-screen arrangement), so a paste
-  reproduces whatever fresh grid `parseGraphFromText()` already laid the
-  copied nodes out into, not their exact original relative arrangement.
-  A paste of something that isn't a recognisable Gallium graph snippet
-  (random clipboard text, say) is silently a no-op rather than an alarming
-  error dialog.
+  The clipboard holds text: the selected nodes as `graphStateToVar()` writes
+  them (positions and sizes included), the connections where *both* ends are
+  selected (one reaching outside wouldn't exist once pasted, and would make the
+  whole paste fail to parse), any voice box whose nodes are all selected, and
+  `macrolinks`: which macros drove their inputs, put back where the graph
+  pasted into has that macro. Pasting gives every node a fresh id, since
+  pasting back into the graph it was copied from is the common case. It never
+  lands exactly on another node, and a group with a voice box goes below what's
+  in its way, or each box would take in the other's nodes. Text without
+  positions (written by hand) gets a fresh layout, and anything that isn't a
+  graph is ignored. Duplicate is the same without the clipboard
+  (`NodeGraphCanvas::getSelectionAsText()`, `insertFromText()`).
 - **Every node has its own delete button**, top-right of its title bar,
   mirroring the name at top-left. It always deletes just that one node,
   regardless of what else might currently be selected — a specific button
@@ -1936,14 +1932,17 @@ by an LLM from a plain description, not just built by clicking.
 - **`macros`** — optional; each entry is one macro knob and everything it
   drives. See [Macros](#macros) for what these are, and the dedicated
   schema below for the exact shape.
-- **Node positions are not part of the format.** Saving from text view
-  always lays every node out fresh in left-to-right layers by data-flow
-  distance from its sources (`Graph/GraphText.cpp`'s
-  `layoutNodesInLayers()`, the same general approach graphviz's own `dot`
-  uses) — this is the "layout gets regenerated" behaviour the in-app
-  warnings tell you about before you switch to text view and again before
-  you save. The format describes the graph's *structure*, not its
-  on-screen arrangement.
+- **Node positions are not part of the format.** It describes the graph's
+  *structure*, not its on-screen arrangement, so text on its own is laid out in
+  left-to-right layers by data-flow distance from its sources
+  (`layoutNodesInLayers()`, the same general approach graphviz's own `dot`
+  uses). Applied to the graph it came from, `arrangeAsBefore()`
+  (`Graph/Arrange.h`) gives every node with the same id and type its place back,
+  puts new ones beside what they're wired to, and macros keep their host slots.
+- **`voiceboxes`** — a voice box is a frame, so without positions the text says
+  which `nodes` it holds, and `fitVoiceBoxes()` draws it round exactly those.
+  (Saved files have `x`, `y`, `w` and `h` instead.) `--text-check` tries all of
+  this on every demo patch.
 
 ### Node types and their properties
 
@@ -2157,7 +2156,7 @@ also no way to reach `fb`'s `1.0` footgun above: `feedback` is clamped to
 
 `parseGraphFromText()` (`Graph/GraphText.cpp`) never mutates anything
 outside itself — it builds entirely into a fresh, private `NodeGraph` and
-only returns it on complete success. `GraphEditorPanel::performSave()` is
+only returns it on complete success. `GraphEditorPanel::applyText()` is
 the only place that ever commits a parse result into the live graph, and
 only when `success` is true, which is what guarantees a bad paste leaves
 the running patch exactly as it was: invalid JSON, an unknown node type or
@@ -2215,7 +2214,7 @@ string-in-a-block idiom most JUCE plugins already use for exactly this.
 A state blob that fails to parse (corrupted, or from something else
 entirely) leaves the current graph untouched rather than half-applying
 whatever did parse — `setStateInformation` checks `ParsedGraphResult::success`
-before touching `graph` at all, the same guarantee `performSave()`
+before touching `graph` at all, the same guarantee `applyText()`
 already gives the text-mode Save button.
 
 **If the editor happens to already be open** when a different preset or
@@ -2227,7 +2226,7 @@ freshly-opened canvas already reads whatever's currently in `graph`),
 and calls `GalliumAudioProcessorEditor::refreshFromGraph()` — which just
 delegates to `GraphEditorPanel::refreshFromGraph()`, the same node-canvas/
 macro-toolbar refresh (and, if the text view happened to be showing,
-switch back to Node mode) `performSave()` already does for its own
+switch back to Node mode) `applyText()` already does for its own
 in-panel edits, factored out so both paths share it.
 
 **Macro values are also automatable now**, separately from this section's

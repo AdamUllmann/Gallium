@@ -117,6 +117,7 @@ set(GALLIUM_SOURCES
         Graph/GraphLibrary.cpp
         Graph/GraphLibrary.h
         Graph/GraphEngine.h
+        Graph/Arrange.cpp
         Graph/GraphText.cpp
         Graph/GraphText.h
         Graph/GraphState.cpp

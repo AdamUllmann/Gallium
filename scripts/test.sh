@@ -47,5 +47,6 @@ if [ $# -eq 0 ]; then
     "$RENDER" --arp-check
     "$RENDER" --macros-check
     "$RENDER" --filter-check
+    "$RENDER" --text-check
     "$PYTHON" tests/audio/run.py --renderer "$RENDER" --rt     # skips itself off Linux
 fi

@@ -57,6 +57,10 @@ add_test(NAME macros
 add_test(NAME filter
          COMMAND $<TARGET_FILE:GalliumRender> --filter-check)
 
+# Applying a patch's own text changes nothing, and voice boxes keep their nodes (Graph/Arrange.h).
+add_test(NAME text-view
+         COMMAND $<TARGET_FILE:GalliumRender> --text-check)
+
 # The tail each case reports to hosts lasts until its sound has died away.
 add_test(NAME tail-length
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py

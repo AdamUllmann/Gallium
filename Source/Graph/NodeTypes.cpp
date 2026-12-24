@@ -19,10 +19,38 @@
 #include "../Nodes/RangeNode.h"
 #include "../Nodes/SamplerNode.h"
 #include "../Nodes/ShaperNode.h"
+#include "../Nodes/SubgraphNode.h"
 #include "../Nodes/VisualizerNode.h"
 
 namespace gallium
 {
+
+NodeType identifyNodeType (const Node& node)
+{
+    if (dynamic_cast<const OscillatorNode*> (&node) != nullptr)  return NodeType::oscillator;
+    if (dynamic_cast<const ConstantNode*> (&node) != nullptr)    return NodeType::constant;
+    if (dynamic_cast<const CommentNode*> (&node) != nullptr)     return NodeType::comment;
+    if (dynamic_cast<const AudioOutputNode*> (&node) != nullptr) return NodeType::audioOutput;
+    if (dynamic_cast<const AudioInputNode*> (&node) != nullptr)  return NodeType::audioInput;
+    if (dynamic_cast<const MathNode*> (&node) != nullptr)        return NodeType::math;
+    if (dynamic_cast<const FilterNode*> (&node) != nullptr)      return NodeType::filter;
+    if (dynamic_cast<const ShaperNode*> (&node) != nullptr)      return NodeType::shaper;
+    if (dynamic_cast<const RangeNode*> (&node) != nullptr)       return NodeType::range;
+    if (dynamic_cast<const DelayNode*> (&node) != nullptr)       return NodeType::delay;
+    if (dynamic_cast<const FeedbackNode*> (&node) != nullptr)    return NodeType::feedback;
+    if (dynamic_cast<const SamplerNode*> (&node) != nullptr)     return NodeType::sampler;
+    if (dynamic_cast<const VisualizerNode*> (&node) != nullptr)  return NodeType::visualizer;
+    if (dynamic_cast<const RandomNode*> (&node) != nullptr)      return NodeType::random;
+    if (dynamic_cast<const EnvelopeNode*> (&node) != nullptr)    return NodeType::envelope;
+    if (dynamic_cast<const MidiInNode*> (&node) != nullptr)      return NodeType::midiIn;
+    if (dynamic_cast<const ArpeggiatorNode*> (&node) != nullptr) return NodeType::arpeggiator;
+    if (dynamic_cast<const GraphInputNode*> (&node) != nullptr)  return NodeType::graphInput;
+    if (dynamic_cast<const GraphOutputNode*> (&node) != nullptr) return NodeType::graphOutput;
+    if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)    return NodeType::subgraph;
+
+    jassertfalse; // every concrete Node subtype should be handled above
+    return NodeType::oscillator;
+}
 
 juce::String nodeTypeToString (NodeType type)
 {

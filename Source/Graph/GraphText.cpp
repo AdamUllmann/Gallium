@@ -1,4 +1,5 @@
 #include "GraphText.h"
+#include "Arrange.h"
 #include "GraphState.h"
 #include "NodeTypes.h"
 #include "CanvasGeometry.h"
@@ -93,33 +94,6 @@ namespace
             if (ports[(size_t) i]->name.equalsIgnoreCase (name))
                 return i;
         return -1;
-    }
-
-    NodeType identifyNodeType (const Node& node)
-    {
-        if (dynamic_cast<const OscillatorNode*> (&node) != nullptr)  return NodeType::oscillator;
-        if (dynamic_cast<const ConstantNode*> (&node) != nullptr)    return NodeType::constant;
-        if (dynamic_cast<const CommentNode*> (&node) != nullptr)     return NodeType::comment;
-        if (dynamic_cast<const AudioOutputNode*> (&node) != nullptr) return NodeType::audioOutput;
-        if (dynamic_cast<const AudioInputNode*> (&node) != nullptr)  return NodeType::audioInput;
-        if (dynamic_cast<const MathNode*> (&node) != nullptr)        return NodeType::math;
-        if (dynamic_cast<const FilterNode*> (&node) != nullptr)      return NodeType::filter;
-        if (dynamic_cast<const ShaperNode*> (&node) != nullptr)      return NodeType::shaper;
-        if (dynamic_cast<const RangeNode*> (&node) != nullptr)       return NodeType::range;
-        if (dynamic_cast<const DelayNode*> (&node) != nullptr)       return NodeType::delay;
-        if (dynamic_cast<const FeedbackNode*> (&node) != nullptr)    return NodeType::feedback;
-        if (dynamic_cast<const SamplerNode*> (&node) != nullptr)     return NodeType::sampler;
-        if (dynamic_cast<const VisualizerNode*> (&node) != nullptr)  return NodeType::visualizer;
-        if (dynamic_cast<const RandomNode*> (&node) != nullptr)      return NodeType::random;
-        if (dynamic_cast<const EnvelopeNode*> (&node) != nullptr)    return NodeType::envelope;
-        if (dynamic_cast<const MidiInNode*> (&node) != nullptr)      return NodeType::midiIn;
-        if (dynamic_cast<const ArpeggiatorNode*> (&node) != nullptr) return NodeType::arpeggiator;
-        if (dynamic_cast<const GraphInputNode*> (&node) != nullptr)  return NodeType::graphInput;
-        if (dynamic_cast<const GraphOutputNode*> (&node) != nullptr) return NodeType::graphOutput;
-        if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)    return NodeType::subgraph;
-
-        jassertfalse; // every concrete Node subtype should be handled above
-        return NodeType::oscillator;
     }
 
     juce::String midiSourceToText (MidiSourceType type, int ccNumber)
@@ -919,8 +893,7 @@ namespace
 
 void layoutNodesInLayers (NodeGraph& graph)
 {
-    constexpr float columnWidth = 260.0f;
-    constexpr float rowHeight = 160.0f;
+    constexpr float columnGap = 70.0f, rowGap = 30.0f;
 
     auto& nodes = graph.getNodes();
     if (nodes.empty())
@@ -929,20 +902,32 @@ void layoutNodesInLayers (NodeGraph& graph)
     const auto layout = computeLayeredLayout (nodes);
     const int maxRank = (int) layout.layerOrder.size() - 1;
 
+    // Each layer is a column as wide as its widest node, centred.
+    float x = 0.0f;
     for (int r = 0; r <= maxRank; ++r)
     {
         auto& layer = layout.layerOrder[(size_t) r];
-        const float layerHeight = (float) (layer.size() - 1) * rowHeight;
 
-        for (int p = 0; p < (int) layer.size(); ++p)
+        float width = 0.0f, height = -rowGap;
+        for (int nodeIdx : layer)
         {
-            const int nodeIdx = layer[(size_t) p];
-            nodes[(size_t) nodeIdx]->editorPosition = {
-                canvasWorldCenter + (float) r * columnWidth - (float) maxRank * columnWidth * 0.5f,
-                canvasWorldCenter + (float) p * rowHeight - layerHeight * 0.5f
-            };
+            const auto size = roughBounds (*nodes[(size_t) nodeIdx]);
+            width = juce::jmax (width, size.getWidth());
+            height += size.getHeight() + rowGap;
         }
+
+        float y = canvasWorldCenter - height * 0.5f;
+        for (int nodeIdx : layer)
+        {
+            auto& n = *nodes[(size_t) nodeIdx];
+            n.editorPosition = { x, y };
+            y += roughBounds (n).getHeight() + rowGap;
+        }
+        x += width + columnGap;
     }
+
+    for (auto& n : nodes)
+        n->editorPosition.x += canvasWorldCenter - (x - columnGap) * 0.5f;
 }
 
 ParsedGraphResult parseGraphFromText (const juce::String& text, const GraphParseContext& context)
@@ -1141,7 +1126,10 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
     result.addedMidiInId = upgradeLegacyMidi (*graph);
 
     if (applyLayout)
+    {
         layoutNodesInLayers (*graph);
+        fitVoiceBoxes (*graph, parsed);
+    }
     if (result.addedMidiInId.isNotEmpty())
         placeMidiInBesideListeners (*graph, result.addedMidiInId);
 
@@ -1480,7 +1468,20 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
 
 juce::String serializeGraphToText (const NodeGraph& graph)
 {
-    return juce::JSON::toString (serializeGraphToVar (graph));
+    // Without positions, a voice box is the nodes it holds (fitVoiceBoxes()).
+    auto text = serializeGraphToVar (graph);
+    if (auto* boxes = text.getProperty ("voiceboxes", juce::var()).getArray())
+        for (int i = 0; i < boxes->size(); ++i)
+        {
+            auto* o = (*boxes)[i].getDynamicObject();
+            for (auto* key : { "x", "y", "w", "h" })
+                o->removeProperty (key);
+            juce::Array<juce::var> ids;
+            for (auto* n : graph.nodesInVoiceBox (graph.voiceBoxes[(size_t) i]))
+                ids.add (n->id);
+            o->setProperty ("nodes", ids);
+        }
+    return juce::JSON::toString (text);
 }
 
 juce::var serializeGraphToVar (const NodeGraph& graph)

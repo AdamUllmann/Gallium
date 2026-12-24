@@ -43,7 +43,9 @@ normal build in `build/` isn't changed), then:
     without a jump (`--macros-check`, under "Macros");
 11. measures a Filter against the curve on its node (`--filter-check`, under
     "The filter's curve");
-12. on Linux, checks the audio thread never allocates, frees or locks
+12. applies every demo patch's own text to it, which must change nothing
+    (`--text-check`, under "The text view");
+13. on Linux, checks the audio thread never allocates, frees or locks
     (`--rt`).
 
 The first run takes a few minutes; after that, a run takes about a minute
@@ -339,6 +341,18 @@ floating-point maths slightly differently, so if a future change leaves one
 platform just past a tolerance while the others pass, listen to its rendered
 audio from the run's artifacts; if it sounds the same, loosen that case's
 `"tolerance"` in `tests/audio/cases.json`.
+
+## The text view
+
+`gallium-render --text-check` (the CTest case `text-view`, and no patch needed)
+takes the text the Text view shows for each demo patch and:
+
+- applies it to the patch it came from: nothing may change, positions and voice
+  boxes included;
+- lays it out as if pasted somewhere new: every voice box must hold the same
+  nodes as before, and no two nodes may overlap;
+- renames a node, so it counts as a new one: it must find a free place, in the
+  voice box it's listed in, while everything else stays put.
 
 ## The filter's curve
 

@@ -108,6 +108,10 @@ jobs:
       - name: Filter curve
         run: ctest --test-dir build -C Release --output-on-failure -R "^filter$"
 
+      # Applying a patch's own text changes nothing (docs/dev/TESTING.md, "The text view").
+      - name: Text view
+        run: ctest --test-dir build -C Release --output-on-failure -R text-view
+
       - name: Tail length
         run: ctest --test-dir build -C Release --output-on-failure -R tail-length
 

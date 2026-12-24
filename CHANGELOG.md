@@ -17,19 +17,26 @@ release workflow puts that version's section on the release page.
 
 **Improved**
 
-- Right-click a node to cut, copy, duplicate or delete it, or take off its
-  cables. Ctrl+X, Ctrl+D and Ctrl+A work too.
-- Pasted nodes keep the arrangement they were copied in, along with their voice
-  box and the macros that turn them.
-- A knob on the board that's on a macro turns the macro, instead of being
-  greyed out.
-
 - The Filter's curve moves with whatever moves the filter: a macro, an envelope,
   an LFO. It's also exact now, and you can drag its dot to set Cutoff and
   Resonance.
 - A slider with a cable plugged into its input follows the signal.
+- A knob on the board that's on a macro turns the macro, instead of being
+  greyed out.
+- Right-click a node to cut, copy, duplicate or delete it, or take off its
+  cables. Ctrl+X, Ctrl+D and Ctrl+A work too.
+- Pasted nodes keep the arrangement they were copied in, along with their voice
+  box and the macros that turn them.
+- Applying text in the Text view keeps every node where you put it.
 - The points you drag on a node's graph have an outline, so you can see them on
   light skins.
+
+**Fixed**
+
+- Applying text in the Text view no longer takes nodes out of their voice boxes,
+  which stopped a patch playing chords, or changes which macro each of your
+  DAW's automation lanes turns. Leaving it with changes you haven't applied asks
+  first.
 
 ## 0.1.2
 

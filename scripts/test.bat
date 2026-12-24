@@ -52,5 +52,7 @@ if "%~1"=="" (
     if errorlevel 1 exit /b 1
     "%RENDER%" --filter-check
     if errorlevel 1 exit /b 1
+    "%RENDER%" --text-check
+    if errorlevel 1 exit /b 1
 )
 exit /b 0

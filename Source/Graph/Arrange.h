@@ -1,0 +1,27 @@
+#pragma once
+
+#include "NodeGraph.h"
+
+/*
+    Where nodes sit on the canvas when nobody has put them there: in a patch
+    that arrives as text, which has no positions (see GraphText.h).
+*/
+namespace gallium
+{
+
+/** About how big a node is drawn. The editor knows exactly; this is for
+    leaving enough room without one. */
+juce::Rectangle<float> roughBounds (const Node& node);
+
+/** Gives every node of `edited` that `before` also has (same id, same type)
+    the place and size it had there, and every voice box its frame. New nodes
+    go beside what they're wired to, clear of the others. If nothing is the
+    same, `edited` keeps the layout it has. */
+void arrangeAsBefore (NodeGraph& edited, const NodeGraph& before);
+
+/** For text that says which nodes a voice box holds ("nodes", as the text
+    view writes it): draws each frame round exactly those, moving anything
+    else out from under it. A box that already holds them is left alone. */
+void fitVoiceBoxes (NodeGraph& graph, const juce::var& text);
+
+} // namespace gallium

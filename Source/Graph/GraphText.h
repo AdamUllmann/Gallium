@@ -71,7 +71,8 @@ std::shared_ptr<SubgraphNode> instantiateSubgraph (const juce::String& nodeId, c
     are deliberately not included: the text format describes the *graph*,
     not its on-screen arrangement. See parseGraphFromText(), which lays
     parsed nodes out fresh via layoutNodesInLayers() rather than trying to
-    recover a layout the format never captured.
+    recover a layout the format never captured. A voice box, which is a frame
+    round some nodes, says which ones ("nodes") instead of where it is.
 */
 juce::String serializeGraphToText (const NodeGraph& graph);
 
