@@ -1,5 +1,6 @@
 #include "NodeComponent.h"
 #include "MacroLinkableSlider.h"
+#include "PortNumberBox.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "Skin.h"
 
@@ -478,7 +479,11 @@ macrolinks::Target NodeComponent::getMacroTarget (int inputIndex)
     const auto socket = juce::Rectangle<float> (portDotSize, portDotSize).withCentre (getInputPortCenter (inputIndex)).toNearestInt();
     if (auto* slider = sliderFor (inputIndex))
         return slider->getMacroTarget (*this, socket);
+
     auto& port = *node.inputs[(size_t) inputIndex];
+    for (auto* child : getChildren())
+        if (auto* number = dynamic_cast<PortNumberBox*> (child); number != nullptr && number->controls (port))
+            return number->getMacroTarget();
     return { *this, socket, port, macrolinks::rangeAround (port) };
 }
 
@@ -591,6 +596,7 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
         listener->selectOnlyNode (*this);
 
     dragStartCanvasPos = localToCanvas (e.position);
+    isDraggingNodes = true;
     listener->groupDragStarted();
 }
 
@@ -612,7 +618,9 @@ void NodeComponent::mouseDrag (const juce::MouseEvent& e)
         return;
     }
 
-    if (listener == nullptr)
+    // A press that only closed a menu never got to mouseDown(), but moving
+    // the mouse afterwards still arrives here: nothing is being dragged.
+    if (! isDraggingNodes || listener == nullptr)
         return;
 
     // Deliberately the *total* delta from where this gesture began
@@ -641,6 +649,8 @@ void NodeComponent::mouseDrag (const juce::MouseEvent& e)
 
 void NodeComponent::mouseUp (const juce::MouseEvent& e)
 {
+    isDraggingNodes = false;
+
     if (const int input = std::exchange (justLinkedInput, -1); input >= 0)
     {
         if (const auto target = getMacroTarget (input); target.opensRangeBox)

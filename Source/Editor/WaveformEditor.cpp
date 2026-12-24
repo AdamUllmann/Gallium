@@ -3,6 +3,7 @@
 #include "Skin.h"
 
 #include <cmath>
+#include <utility>
 
 namespace gallium::editor
 {
@@ -88,7 +89,7 @@ void WavePreview::paint (juce::Graphics& g)
 
 void WavePreview::mouseUp (const juce::MouseEvent& e)
 {
-    if (e.mouseWasClicked() && onClick)
+    if (std::exchange (pressed, false) && e.mouseWasClicked() && onClick)
         onClick();
 }
 
@@ -131,14 +132,18 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        drawing = true;
         last = e.position;
         drawTo (e.position);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        drawTo (e.position);
+        if (drawing)
+            drawTo (e.position);
     }
+
+    void mouseUp (const juce::MouseEvent&) override { drawing = false; }
 
 private:
     /** Sets every point from the last mouse position to this one, along the straight line between them. */
@@ -164,6 +169,7 @@ private:
 
     WaveEditorPanel& panel;
     juce::Point<float> last;
+    bool drawing = false; // not when the press only closed a menu
 };
 
 // -- Harmonics view ------------------------------------------------------------------
@@ -280,13 +286,15 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        editing = true;
         editingPhase = e.position.y >= phaseArea().getY() - 4.0f;
         erasing = e.mods.isPopupMenu();
         last = e.position;
         editTo (e.position);
     }
 
-    void mouseDrag (const juce::MouseEvent& e) override { editTo (e.position); }
+    void mouseDrag (const juce::MouseEvent& e) override { if (editing) editTo (e.position); }
+    void mouseUp (const juce::MouseEvent&) override     { editing = false; }
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
@@ -343,6 +351,7 @@ private:
 
     WaveEditorPanel& panel;
     juce::Point<float> last;
+    bool editing = false; // as DrawView::drawing
     bool editingPhase = false, erasing = false;
     int hovered = 0;
 };

@@ -15,8 +15,10 @@ public:
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent&) override { dragging = false; }
 
 private:
+    bool dragging = false; // not when the press only closed a menu
     juce::Point<int> dragStart;
     int startWidth = 0;
     int startHeight = 0;

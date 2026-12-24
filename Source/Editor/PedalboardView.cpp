@@ -6,6 +6,8 @@
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/SubgraphNode.h"
 
+#include <utility>
+
 namespace gallium::editor
 {
 
@@ -408,14 +410,16 @@ public:
         if (dragging)
         {
             dragging = false;
+            pressed = Part::none;
             board.pedalDropped (*this);
             return;
         }
 
-        if (partAt (e.getPosition()) != pressed)
+        const auto part = std::exchange (pressed, Part::none); // so a press that only closes a menu isn't a click here
+        if (partAt (e.getPosition()) != part)
             return;
 
-        switch (pressed)
+        switch (part)
         {
             case Part::footswitch:
                 node.bypassed = ! node.bypassed.load();

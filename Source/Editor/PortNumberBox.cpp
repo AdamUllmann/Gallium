@@ -2,6 +2,7 @@
 #include "Skin.h"
 
 #include <cmath>
+#include <utility>
 
 namespace gallium::editor
 {
@@ -60,13 +61,25 @@ void NumberBox::mouseDown (const juce::MouseEvent& e)
     const double size = std::abs (dragValue);
     dragStep = size < 1.0 ? 0.01 : std::pow (10.0, std::floor (std::log10 (size))) * 0.01;
     lastDragY = e.getPosition().y;
+    pressed = ! e.mods.isPopupMenu();
+    dragged = false;
     juce::Label::mouseDown (e);
 }
 
 void NumberBox::mouseDrag (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || isBeingEdited() || ! e.mouseWasDraggedSinceMouseDown())
+    if (! pressed || isBeingEdited())
         return;
+
+    if (! dragged)
+    {
+        // Until it has moved a little it's still a click, however slow.
+        // (JUCE's mouseWasDraggedSinceMouseDown() counts a slow one as a drag.)
+        if (e.source.getScreenPosition().getDistanceFrom (e.source.getLastMouseDownPosition()) < 4.0f)
+            return;
+        dragged = true;
+        lastDragY = e.getPosition().y;
+    }
 
     const double grid = dragStep * (e.mods.isShiftDown() ? 0.1 : 1.0);
     dragValue += (lastDragY - e.getPosition().y) * grid;
@@ -77,8 +90,14 @@ void NumberBox::mouseDrag (const juce::MouseEvent& e)
 
 void NumberBox::mouseUp (const juce::MouseEvent& e)
 {
-    if (! e.mods.isPopupMenu())
-        juce::Label::mouseUp (e); // a click that didn't drag opens the editor
+    if (std::exchange (pressed, false) && ! dragged && contains (e.getPosition()))
+        clicked();
+}
+
+void NumberBox::clicked()
+{
+    if (isEditable() && isEnabled())
+        showEditor();
 }
 
 // ------------------------------------------------------------------------
@@ -91,7 +110,7 @@ PortNumberBox::PortNumberBox (gallium::InputPort& portToShow, MacroLinkControlle
     startTimerHz (10);
 }
 
-macrolinks::Target PortNumberBox::target()
+macrolinks::Target PortNumberBox::getMacroTarget()
 {
     return { *this, getLocalBounds(), port, macrolinks::rangeAround (port) };
 }
@@ -169,7 +188,7 @@ void PortNumberBox::mouseDown (const juce::MouseEvent& e)
     justLinked = false;
     if (e.mods.isPopupMenu())
     {
-        macrolinks::showMenu (target(), linkController);
+        macrolinks::showMenu (getMacroTarget(), linkController);
         return;
     }
 
@@ -185,21 +204,20 @@ void PortNumberBox::mouseDown (const juce::MouseEvent& e)
     NumberBox::mouseDown (e);
 }
 
-void PortNumberBox::mouseDrag (const juce::MouseEvent& e)
-{
-    if (! justLinked)
-        NumberBox::mouseDrag (e);
-}
-
 void PortNumberBox::mouseUp (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu())
-        return;
-
-    if (port.mode.load() != gallium::InputSourceMode::macro)
+    if (std::exchange (justLinked, false))
+        macrolinks::showRangeBox (getMacroTarget());
+    else
         NumberBox::mouseUp (e);
-    else if (justLinked || ! e.mouseWasDraggedSinceMouseDown())
-        macrolinks::showRangeBox (target());
+}
+
+void PortNumberBox::clicked()
+{
+    if (port.mode.load() == gallium::InputSourceMode::macro)
+        macrolinks::showRangeBox (getMacroTarget());
+    else
+        NumberBox::clicked();
 }
 
 } // namespace gallium::editor

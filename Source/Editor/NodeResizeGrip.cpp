@@ -29,13 +29,14 @@ void NodeResizeGrip::mouseDown (const juce::MouseEvent& e)
         dragStart = owner->getLocalPoint (nullptr, e.getScreenPosition());
         startWidth = owner->getWidth();
         startHeight = owner->getHeight();
+        dragging = true;
     }
 }
 
 void NodeResizeGrip::mouseDrag (const juce::MouseEvent& e)
 {
     auto* owner = getParentComponent();
-    if (owner == nullptr)
+    if (owner == nullptr || ! dragging)
         return;
 
     const auto delta = owner->getLocalPoint (nullptr, e.getScreenPosition()) - dragStart;

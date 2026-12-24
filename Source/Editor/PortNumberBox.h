@@ -32,9 +32,16 @@ protected:
     /** Shows what the number is now. */
     virtual void showNumber() = 0;
 
+    /** Clicked, not dragged: opens the editor. */
+    virtual void clicked();
+
 private:
     void editorShown (juce::TextEditor* editor) override;
     void textWasEdited() override;
+
+    // Whether the button went down here. When that press only closed a menu
+    // or a macro's range box, the rest of the click still arrives.
+    bool pressed = false, dragged = false;
 
     juce::String textWhenOpened; // what the editor opened with: left as it is, nothing changes
     double dragStep = 0.0, dragValue = 0.0;
@@ -50,6 +57,8 @@ private:
     value the macro gives it, in the macro's colour: click it to set the
     macro's range, drag it to move the whole range. To put it under a macro,
     click it while the macro's Link button is lit, or right-click it.
+
+    Its socket opens the same menu and range box (see NodeComponent).
 */
 class PortNumberBox : public NumberBox,
                       private juce::Timer
@@ -59,16 +68,21 @@ public:
 
     static constexpr int height = 16; // sits in a socket row (NodeComponent::rowHeight)
 
+    /** Whether this is the number for `input`. */
+    bool controls (const gallium::InputPort& input) const noexcept { return &input == &port; }
+
+    /** This input for the macro menu and the range box, pointing at the number. */
+    macrolinks::Target getMacroTarget();
+
     void mouseDown (const juce::MouseEvent& e) override;
-    void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     juce::String getTooltip() override;
 
 private:
-    macrolinks::Target target();
     double getNumber() const override;
     void setNumber (double newValue) override;
     void showNumber() override;
+    void clicked() override;
     void timerCallback() override;
 
     gallium::InputPort& port;

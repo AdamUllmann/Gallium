@@ -257,6 +257,7 @@ private:
     Listener* listener = nullptr;
     MacroLinkController* linkController = nullptr;
     bool isDraggingPort = false;
+    bool isDraggingNodes = false;
     juce::Point<float> portDownPos;
     int portDownInput = -1; // the input pressed, for midiSocketClicked()
     int justLinkedInput = -1; // by this press, so it does nothing else
