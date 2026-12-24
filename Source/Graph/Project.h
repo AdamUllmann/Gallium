@@ -33,7 +33,7 @@ using GraphPath = juce::StringArray;
          (unsaved, private to that one node) containing a Graph Input
          wired to a Graph Output, and a Subgraph node using it.
       2. "Save Graph" turns a draft into a *saved* definition under the
-         name you give it. Saved graphs appear under "Existing Graph" in
+         name you give it. Saved graphs appear under "Existing graph" in
          the add-node menu; every node placed from one is *linked* to it.
       3. Editing inside a linked instance -- anything at all: a node, a
          cable, a knob, a position -- is noticed by detectEdits(), which

@@ -272,7 +272,7 @@ void MacroToolbar::showColourPicker (gallium::Macro& macro, MacroWidget& widget)
 {
     juce::PopupMenu menu;
     for (int i = 0; i < macroPaletteSize; ++i)
-        menu.addItem (i + 1, macroPalette[(size_t) i].name);
+        menu.addItem (juce::PopupMenu::Item (macroPalette[(size_t) i].name).setID (i + 1).setImage (menuDot (juce::Colour (macroPalette[(size_t) i].argb))));
 
     // Guarded by id/SafePointer rather than capturing `macro`/`widget` by
     // reference directly: this callback fires asynchronously, well after

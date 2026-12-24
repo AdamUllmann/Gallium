@@ -12,7 +12,7 @@ class SubgraphNode;
 
 /**
     The effect chain: the series of effect subgraphs just before a graph's
-    Audio Out. Used by "Add Effect Before Output" and by the board view,
+    Audio Out. Used by "Add effect before output" and by the board view,
     which shows exactly this and nothing else.
 
     It isn't stored anywhere. It's read from the graph every time, by

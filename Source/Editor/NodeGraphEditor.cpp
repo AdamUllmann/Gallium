@@ -147,6 +147,16 @@ void NodeGraphEditor::fitToContent()
     applyTransform();
 }
 
+void NodeGraphEditor::fitIfOutOfView()
+{
+    const auto content = canvas.getContentBounds();
+    const juce::Rectangle<float> view (screenToWorld ({}), screenToWorld (getLocalBounds().getBottomRight().toFloat()));
+    const auto seen = content.getIntersection (view);
+    const float most = juce::jmin (content.getWidth(), view.getWidth()) * juce::jmin (content.getHeight(), view.getHeight());
+    if (seen.getWidth() * seen.getHeight() < 0.1f * most)
+        fitToContent();
+}
+
 void NodeGraphEditor::refreshFromGraph()
 {
     canvas.refreshFromGraph();
@@ -483,28 +493,18 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
         { "Display",       { gallium::NodeType::visualizer, gallium::NodeType::comment } },
     };
 
-    const auto dot = [] (juce::Colour colour)
-    {
-        auto d = std::make_unique<juce::DrawablePath>();
-        juce::Path p;
-        p.addEllipse (0.0f, 0.0f, 8.0f, 8.0f);
-        d->setPath (p);
-        d->setFill (colour);
-        return d;
-    };
-
     // One sub-menu per group, the group's dot beside its name (the colour
     // of its nodes' title bars, taken from its first node).
     std::vector<gallium::NodeType> types;
     juce::PopupMenu menu;
-    const auto addGroup = [&menu, &dot] (const juce::String& heading, juce::PopupMenu sub, juce::Colour colour)
+    const auto addGroup = [&menu] (const juce::String& heading, juce::PopupMenu sub, juce::Colour colour)
     {
         juce::PopupMenu::Item item (heading);
         item.subMenu = std::make_unique<juce::PopupMenu> (std::move (sub));
-        item.image = dot (colour);
+        item.image = menuDot (colour);
         menu.addItem (std::move (item));
     };
-    const auto nodeItem = [this, &types, &dot] (juce::PopupMenu& sub, gallium::NodeType type)
+    const auto nodeItem = [this, &types] (juce::PopupMenu& sub, gallium::NodeType type)
     {
         types.push_back (type);
         const bool enabled = canvas.canAddNode (type);
@@ -514,7 +514,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
         sub.addItem (juce::PopupMenu::Item (label)
                          .setID ((int) types.size())
                          .setEnabled (enabled)
-                         .setImage (dot (gallium::skin::get().categoryColourFor (gallium::nodeTypeToString (type)))));
+                         .setImage (menuDot (gallium::skin::get().categoryColourFor (gallium::nodeTypeToString (type)))));
     };
 
     for (const auto& group : groups)
@@ -574,9 +574,9 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     if (! canvas.isShowingSubgraph())
     {
         menu.addSeparator();
-        juce::PopupMenu::Item item ("Add Effect Before Output");
+        juce::PopupMenu::Item item ("Add effect before output");
         item.subMenu = std::make_unique<juce::PopupMenu> (effectsMenu (effectChainBase));
-        item.image = dot (gallium::skin::get().categories.subgraph);
+        item.image = menuDot (gallium::skin::get().categories.subgraph);
         menu.addItem (std::move (item));
     }
 
@@ -584,7 +584,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     menu.addSeparator();
     menu.addItem (juce::PopupMenu::Item (canvas.hasSelection() ? "Voice Box around the selection" : "Voice Box")
                       .setID (voiceBoxItem)
-                      .setImage (dot (NodeGraphCanvas::voiceBoxColour())));
+                      .setImage (menuDot (NodeGraphCanvas::voiceBoxColour())));
 
     const auto globalPos = localPointToGlobal (screenPos.roundToInt());
 

@@ -82,7 +82,7 @@ public:
     /** "Subgraphs > Effects" -- a built-in effect (an index into effects::builtIn()), placed at worldPos and not wired to anything. */
     std::function<void (int effectIndex, juce::Point<float> worldPos)> onRequestAddEffectAt;
 
-    /** "Add Effect Before Output" (main graph only) -- a built-in effect, put last in the effect chain (Graph/EffectChain.h). */
+    /** "Add effect before output" (main graph only) -- a built-in effect, put last in the effect chain (Graph/EffectChain.h). */
     std::function<void (int effectIndex)> onRequestAddEffectToChain;
 
     /** Relayed from the canvas -- see NodeGraphCanvas::onError. */
@@ -96,6 +96,9 @@ public:
     /** Zooms and pans so everything on the canvas is in view (never above
         100%): the F key and the Fit button. */
     void fitToContent();
+
+    /** fitToContent(), but only if the graph is nearly all out of view: after an undo that brought back another patch, say. */
+    void fitIfOutOfView();
 
     /** Fits now and whenever this is resized, until the view is first
         panned or zoomed: for a graph shown for the first time, which has no

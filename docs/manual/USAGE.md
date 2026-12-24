@@ -66,7 +66,7 @@ the board, ready for effects.
 | Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
 | Unplug a node | Right-click it and choose **Disconnect cables**. |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS), or the arrows beside Save. |
-| Pan / zoom | Drag empty canvas, or scroll with two fingers on a trackpad / scroll the mouse wheel, or pinch on a trackpad. (A trackpad that pans when you'd rather it zoomed, or the other way round: see **Scroll wheel** in [Settings](#settings).) The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names, so a big patch still reads as a map (turn this off with **Simplify nodes when zoomed out** in [Settings](#settings)). |
+| Pan / zoom | Drag empty canvas, or scroll with two fingers on a trackpad / scroll the mouse wheel, or pinch on a trackpad. (A trackpad that pans when you'd rather it zoomed, or the other way round: see **Scroll wheel** in [Settings](#settings).) The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names (a Math node with its operation, a comment with its words), so a big patch still reads as a map (turn this off with **Simplify nodes when zoomed out** in [Settings](#settings)). |
 
 Undo covers every change to the patch: nodes added, moved or deleted, cables,
 knobs and settings, macros, waveforms, voice boxes, edits inside subgraphs, and
@@ -428,7 +428,7 @@ and its controls are knobs on its node. Open one to see how it works, or
 change it.
 
 **Add one with no patching:** right-click the canvas and choose **Add
-Effect Before Output**. The effect goes just before Audio Out: whatever fed
+effect before output**. The effect goes just before Audio Out: whatever fed
 Audio Out now feeds the effect, and the effect feeds Audio Out. Add another
 and it goes after the first, so effects chain up in the order you add them.
 (If only Audio Out's Left was wired, a mono sound, it feeds both of the
@@ -473,7 +473,7 @@ as a row of pedals:
 - **+** between pedals adds an effect there; **Add effect** adds one at the
   end. Both open the effect list: type to search it by name, description or
   kind, and press Return to add the highlighted one.
-- **Right-click a knob** and choose **Add to Macro Bar** to make a macro
+- **Right-click a knob** and choose **Add to macro bar** to make a macro
   that turns it: macros are what your DAW can automate (see
   [Macros and DAW automation](#macros-and-daw-automation)). The pedal's
   knob and the macro then turn together; right-click the knob again to free it.
@@ -891,7 +891,7 @@ and the others stay as they were. Then, from the **Save** menu:
 
 - **Save Changes as a New graph…** keeps your edit under a new name (a saved
   graph never changes, so the original keeps its name);
-- **Use this graph everywhere "…" Is Used** switches every node using the
+- **Use this graph everywhere "…" is used** switches every node using the
   original over to your new version, keeping their knob settings and cables;
 - **Revert to saved graph** throws the edit away.
 
@@ -903,7 +903,7 @@ and the others stay as they were. Then, from the **Save** menu:
   Click one to open it; right-click to rename, save, revert, export or delete.
   **Saved graphs** at the bottom lists your library and how often each is used.
 - The **breadcrumb** at the top takes you back up.
-- **Save ▸ Export this graph to a File…** saves one subgraph on its own, and
+- **Save ▸ Export this graph to a file…** saves one subgraph on its own, and
   **Subgraphs ▸ From file…** brings it into another patch.
 
 ## Settings

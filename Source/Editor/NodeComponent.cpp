@@ -29,6 +29,7 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
             listener->deleteNodeRequested (*this);
     };
     addChildComponent (deleteButton);
+    addChildComponent (overviewCover);
 
     updateSize();
 }
@@ -106,9 +107,16 @@ void NodeComponent::resized()
                              (titleHeight - deleteButtonSize) / 2,
                              deleteButtonSize, deleteButtonSize);
 
+    overviewCover.setBounds (getLocalBounds());
+
     auto area = getLocalBounds();
     area.removeFromTop (portAreaHeight());
     layoutExtraContent (area);
+}
+
+void NodeComponent::OverviewCover::pass (const juce::MouseEvent& e, void (NodeComponent::*handler) (const juce::MouseEvent&))
+{
+    (node.*handler) (e.getEventRelativeTo (&node));
 }
 
 void NodeComponent::setOverview (bool shouldBeOverview, float zoom)
@@ -127,7 +135,8 @@ void NodeComponent::setOverview (bool shouldBeOverview, float zoom)
         // control stays invisible, and a visible one is just not drawn.
         for (auto* child : getChildren())
             child->setAlpha (overview ? 0.0f : 1.0f);
-        setInterceptsMouseClicks (true, ! overview);
+        overviewCover.setBounds (getLocalBounds());
+        overviewCover.setVisible (overview);
         repaint(); // a change of zoom alone redraws the whole canvas anyway
     }
 }
