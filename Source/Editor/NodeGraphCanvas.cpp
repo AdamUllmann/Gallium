@@ -1739,7 +1739,8 @@ void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<ju
                 return true;
         return false;
     };
-    while (isCovered())
+    // (Up to a point: text from elsewhere can put things anywhere.)
+    for (int tries = 0; tries < 1000 && isCovered(); ++tries)
         offset += { 32.0f, 32.0f };
 
     // A voice box takes in whatever is inside it, so one that's pasted goes
@@ -1758,7 +1759,7 @@ void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<ju
         }
         return false;
     };
-    while (hasPositions && boxInTheWay())
+    for (int tries = 0; tries < 1000 && hasPositions && boxInTheWay(); ++tries)
         offset.y += 64.0f;
 
     for (auto& n : pastedNodes)
