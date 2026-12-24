@@ -180,6 +180,8 @@ macro must keep the value its patch saved.
 the source. Every effect must load, have Left and Right in and out, and go
 last in the chain when added; adding one twice must link to one saved
 graph. With all of them chained, the patch must play sound, not NaN.
+Each on its own, with its knobs as they come and all the way up, mustn't run
+away when the sound going in is 24 dB too loud (`LoudCheck.cpp`).
 Moving a pedal and removing one must keep the chain joined up. Then every
 effect is bypassed, the patch is saved and reopened, and the chain must
 still be there, still bypassed, and sound exactly like PATCH on its own.

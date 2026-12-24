@@ -60,6 +60,10 @@ public:
     /** Resets per-node playback state (e.g. oscillator phase) -- call from AudioProcessor::reset(). */
     void reset();
 
+    /** Empties whatever holds sound (delays, feedback, filters) without letting
+        go of the notes being played: for a loop that has run away. Audio thread. */
+    void restartLoops();
+
     /** Empty string if the graph compiled cleanly. */
     juce::String getLastError() const;
 

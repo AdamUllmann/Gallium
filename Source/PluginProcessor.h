@@ -57,6 +57,9 @@ public:
         A patch that plays without input has an unlimited tail: VST3 has a
         way to say so (JUCE turns infinity into kInfiniteTail); other formats
         get the longest finite tail instead. */
+    /** How many blocks have been silenced because a feedback loop had run away (see processBlock()). Any thread. */
+    int getRunaways() const noexcept { return runaways.load (std::memory_order_relaxed); }
+
     /** For the editor's output meter: the loudest output sample on a side (0 left, 1 right) since the last call, which starts it again. Any thread. */
     float takeOutputPeak (int channel) noexcept
     {
@@ -179,6 +182,7 @@ private:
     // Read by the editor's meter (takeOutputPeak(), getCpuLoad()); written
     // with atomics and a try-lock only, so the audio thread never waits.
     std::array<std::atomic<float>, 2> outputPeaks {};
+    std::atomic<int> runaways { 0 };
     juce::AudioProcessLoadMeasurer loadMeasurer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GalliumAudioProcessor)

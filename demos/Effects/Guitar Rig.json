@@ -3722,7 +3722,7 @@
           "id": "in-l",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 26192.0,
+          "y": 25241.0,
           "properties": {
             "name": "Left",
             "order": 0,
@@ -3733,7 +3733,7 @@
           "id": "in-r",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25825.0,
+          "y": 25498.0,
           "properties": {
             "name": "Right",
             "order": 1,
@@ -3744,7 +3744,7 @@
           "id": "mono",
           "type": "Math",
           "x": 25270.0,
-          "y": 26035.0,
+          "y": 25406.0,
           "properties": {
             "operation": "add"
           }
@@ -3753,7 +3753,7 @@
           "id": "monoh",
           "type": "Math",
           "x": 25510.0,
-          "y": 26041.0,
+          "y": 25406.0,
           "properties": {
             "operation": "multiply",
             "b": 0.5
@@ -3763,7 +3763,7 @@
           "id": "wow",
           "type": "Oscillator",
           "x": 25270.0,
-          "y": 26251.0,
+          "y": 24967.0,
           "properties": {
             "waveform": "sine",
             "frequency": 0.6
@@ -3773,7 +3773,7 @@
           "id": "wowd",
           "type": "Math",
           "x": 25510.0,
-          "y": 26253.0,
+          "y": 24976.0,
           "properties": {
             "operation": "multiply",
             "b": 2.233419096626644
@@ -3783,7 +3783,7 @@
           "id": "wowt",
           "type": "Math",
           "x": 25750.0,
-          "y": 26259.0,
+          "y": 25121.0,
           "properties": {
             "operation": "add",
             "b": 6.0
@@ -3793,7 +3793,7 @@
           "id": "sumL",
           "type": "Math",
           "x": 25750.0,
-          "y": 26107.0,
+          "y": 25327.0,
           "properties": {
             "operation": "add"
           }
@@ -3802,7 +3802,7 @@
           "id": "dL",
           "type": "Delay",
           "x": 25990.0,
-          "y": 26330.0,
+          "y": 24926.0,
           "properties": {
             "timemode": "bpm",
             "time": 375.0,
@@ -3815,13 +3815,13 @@
           "id": "wL",
           "type": "Delay",
           "x": 26230.0,
-          "y": 26251.0
+          "y": 25098.0
         },
         {
           "id": "lpL",
           "type": "Filter",
           "x": 26470.0,
-          "y": 25953.0,
+          "y": 25106.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 12,
@@ -3833,7 +3833,7 @@
           "id": "hpL",
           "type": "Filter",
           "x": 26710.0,
-          "y": 25957.0,
+          "y": 25113.0,
           "properties": {
             "filtertype": "highpass",
             "slope": 12,
@@ -3844,56 +3844,65 @@
           "id": "drvL",
           "type": "Math",
           "x": 26950.0,
-          "y": 26043.0,
+          "y": 25138.0,
           "properties": {
             "operation": "multiply",
             "b": 1.5
           }
         },
         {
-          "id": "cubeL",
+          "id": "squareL",
           "type": "Math",
           "x": 27190.0,
-          "y": 25957.0,
+          "y": 25228.0,
           "properties": {
-            "operation": "power",
-            "b": 3.0
+            "operation": "multiply"
           }
         },
         {
-          "id": "thirdL",
+          "id": "plusL",
           "type": "Math",
           "x": 27190.0,
-          "y": 26107.0,
+          "y": 24833.0,
           "properties": {
-            "operation": "multiply",
-            "b": 0.3333333333333333
+            "operation": "add",
+            "b": 1.5
+          }
+        },
+        {
+          "id": "rootL",
+          "type": "Math",
+          "x": 27310.0,
+          "y": 24983.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.5
           }
         },
         {
           "id": "satL",
           "type": "Math",
           "x": 27430.0,
-          "y": 26047.0,
+          "y": 25133.0,
           "properties": {
-            "operation": "subtract"
+            "operation": "divide"
           }
         },
         {
           "id": "trimL",
           "type": "Math",
           "x": 27670.0,
-          "y": 26053.0,
+          "y": 25118.0,
           "properties": {
             "operation": "multiply",
-            "b": 0.85
+            "b": 1.041033
           }
         },
         {
           "id": "fbL",
           "type": "Math",
           "x": 27910.0,
-          "y": 25907.0,
+          "y": 25115.0,
           "properties": {
             "operation": "multiply",
             "b": 0.55
@@ -3903,7 +3912,7 @@
           "id": "wetL",
           "type": "Math",
           "x": 27910.0,
-          "y": 26103.0,
+          "y": 24965.0,
           "properties": {
             "operation": "multiply",
             "b": 1.0
@@ -3913,7 +3922,7 @@
           "id": "mixL",
           "type": "Math",
           "x": 28150.0,
-          "y": 26172.0,
+          "y": 25511.0,
           "properties": {
             "operation": "add"
           }
@@ -3922,7 +3931,7 @@
           "id": "dR",
           "type": "Delay",
           "x": 25990.0,
-          "y": 25886.0,
+          "y": 25602.0,
           "properties": {
             "timemode": "bpm",
             "time": 375.0,
@@ -3935,13 +3944,13 @@
           "id": "wR",
           "type": "Delay",
           "x": 26230.0,
-          "y": 26053.0
+          "y": 25547.0
         },
         {
           "id": "lpR",
           "type": "Filter",
           "x": 26470.0,
-          "y": 26255.0,
+          "y": 25557.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 12,
@@ -3953,7 +3962,7 @@
           "id": "hpR",
           "type": "Filter",
           "x": 26710.0,
-          "y": 26268.0,
+          "y": 25559.0,
           "properties": {
             "filtertype": "highpass",
             "slope": 12,
@@ -3964,56 +3973,65 @@
           "id": "drvR",
           "type": "Math",
           "x": 26950.0,
-          "y": 26375.0,
+          "y": 25640.0,
           "properties": {
             "operation": "multiply",
             "b": 1.5
           }
         },
         {
-          "id": "cubeR",
+          "id": "squareR",
           "type": "Math",
           "x": 27190.0,
-          "y": 26289.0,
+          "y": 25708.0,
           "properties": {
-            "operation": "power",
-            "b": 3.0
+            "operation": "multiply"
           }
         },
         {
-          "id": "thirdR",
+          "id": "plusR",
           "type": "Math",
           "x": 27190.0,
-          "y": 26439.0,
+          "y": 25555.0,
           "properties": {
-            "operation": "multiply",
-            "b": 0.3333333333333333
+            "operation": "add",
+            "b": 1.5
+          }
+        },
+        {
+          "id": "rootR",
+          "type": "Math",
+          "x": 27310.0,
+          "y": 25405.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.5
           }
         },
         {
           "id": "satR",
           "type": "Math",
           "x": 27430.0,
-          "y": 26376.0,
+          "y": 25640.0,
           "properties": {
-            "operation": "subtract"
+            "operation": "divide"
           }
         },
         {
           "id": "trimR",
           "type": "Math",
           "x": 27670.0,
-          "y": 26376.0,
+          "y": 25594.0,
           "properties": {
             "operation": "multiply",
-            "b": 0.85
+            "b": 1.041033
           }
         },
         {
           "id": "fbR",
           "type": "Math",
           "x": 27910.0,
-          "y": 26290.0,
+          "y": 25347.0,
           "properties": {
             "operation": "multiply",
             "b": 0.55
@@ -4023,7 +4041,7 @@
           "id": "wetR",
           "type": "Math",
           "x": 27910.0,
-          "y": 26440.0,
+          "y": 25592.0,
           "properties": {
             "operation": "multiply",
             "b": 1.0
@@ -4033,7 +4051,7 @@
           "id": "mixR",
           "type": "Math",
           "x": 28150.0,
-          "y": 25820.0,
+          "y": 25262.0,
           "properties": {
             "operation": "add"
           }
@@ -4042,7 +4060,7 @@
           "id": "out-l",
           "type": "GraphOutput",
           "x": 28390.0,
-          "y": 26172.0,
+          "y": 25508.0,
           "properties": {
             "name": "Left",
             "order": 0
@@ -4052,7 +4070,7 @@
           "id": "out-r",
           "type": "GraphOutput",
           "x": 28390.0,
-          "y": 25829.0,
+          "y": 25265.0,
           "properties": {
             "name": "Right",
             "order": 1
@@ -4105,22 +4123,6 @@
           "to": "drvL.A"
         },
         {
-          "from": "drvL.Result",
-          "to": "cubeL.A"
-        },
-        {
-          "from": "cubeL.Result",
-          "to": "thirdL.A"
-        },
-        {
-          "from": "drvL.Result",
-          "to": "satL.A"
-        },
-        {
-          "from": "thirdL.Result",
-          "to": "satL.B"
-        },
-        {
           "from": "satL.Result",
           "to": "trimL.A"
         },
@@ -4165,22 +4167,6 @@
           "to": "drvR.A"
         },
         {
-          "from": "drvR.Result",
-          "to": "cubeR.A"
-        },
-        {
-          "from": "cubeR.Result",
-          "to": "thirdR.A"
-        },
-        {
-          "from": "drvR.Result",
-          "to": "satR.A"
-        },
-        {
-          "from": "thirdR.Result",
-          "to": "satR.B"
-        },
-        {
           "from": "satR.Result",
           "to": "trimR.A"
         },
@@ -4215,6 +4201,54 @@
         {
           "from": "mixR.Result",
           "to": "out-r.In"
+        },
+        {
+          "from": "drvL.Result",
+          "to": "squareL.A"
+        },
+        {
+          "from": "drvL.Result",
+          "to": "squareL.B"
+        },
+        {
+          "from": "squareL.Result",
+          "to": "plusL.A"
+        },
+        {
+          "from": "plusL.Result",
+          "to": "rootL.A"
+        },
+        {
+          "from": "drvL.Result",
+          "to": "satL.A"
+        },
+        {
+          "from": "rootL.Result",
+          "to": "satL.B"
+        },
+        {
+          "from": "drvR.Result",
+          "to": "squareR.A"
+        },
+        {
+          "from": "drvR.Result",
+          "to": "squareR.B"
+        },
+        {
+          "from": "squareR.Result",
+          "to": "plusR.A"
+        },
+        {
+          "from": "plusR.Result",
+          "to": "rootR.A"
+        },
+        {
+          "from": "drvR.Result",
+          "to": "satR.A"
+        },
+        {
+          "from": "rootR.Result",
+          "to": "satR.B"
         }
       ],
       "macros": [
