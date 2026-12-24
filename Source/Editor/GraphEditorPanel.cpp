@@ -383,6 +383,8 @@ void GraphEditorPanel::refreshFromGraph()
 void GraphEditorPanel::refreshAfterUndo (const juce::String& status)
 {
     showGraph (currentPath); // saves this graph's view first, then puts it back
+    if (nodeEditor != nullptr)
+        nodeEditor->fitIfOutOfView();
     breadcrumb->update();
     explorer.refresh();
     resized();

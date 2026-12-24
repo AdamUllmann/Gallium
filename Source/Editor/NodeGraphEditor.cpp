@@ -147,6 +147,16 @@ void NodeGraphEditor::fitToContent()
     applyTransform();
 }
 
+void NodeGraphEditor::fitIfOutOfView()
+{
+    const auto content = canvas.getContentBounds();
+    const juce::Rectangle<float> view (screenToWorld ({}), screenToWorld (getLocalBounds().getBottomRight().toFloat()));
+    const auto seen = content.getIntersection (view);
+    const float most = juce::jmin (content.getWidth(), view.getWidth()) * juce::jmin (content.getHeight(), view.getHeight());
+    if (seen.getWidth() * seen.getHeight() < 0.1f * most)
+        fitToContent();
+}
+
 void NodeGraphEditor::refreshFromGraph()
 {
     canvas.refreshFromGraph();

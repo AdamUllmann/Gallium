@@ -97,6 +97,9 @@ public:
         100%): the F key and the Fit button. */
     void fitToContent();
 
+    /** fitToContent(), but only if the graph is nearly all out of view: after an undo that brought back another patch, say. */
+    void fitIfOutOfView();
+
     /** Fits now and whenever this is resized, until the view is first
         panned or zoomed: for a graph shown for the first time, which has no
         view of its own to go back to. */
