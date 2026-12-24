@@ -27,6 +27,7 @@ public:
     ModeToggle();
 
     void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
 
     View getView() const noexcept { return view; }
@@ -44,6 +45,7 @@ private:
     static constexpr int numSegments = 3;
 
     View view = View::graph;
+    bool pressed = false;
     float currentSlide = 1.0f; // the pill's position, in segments: 0 = Board, 1 = Graph, 2 = Text
     float targetSlide = 1.0f;
 };

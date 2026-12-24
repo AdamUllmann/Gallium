@@ -8,8 +8,9 @@ namespace gallium::editor
 {
 
 /**
-    A row of N equal-width segments, exactly one lit up at a time -- e.g.
-    "Hz | BPM" or "ms | BPM | Samples". Used for a node's own mode
+    A row of N segments, exactly one lit up at a time -- e.g. "Hz | BPM" or
+    "ms | BPM | Samples". They're equally wide, unless that would squeeze the
+    longest label; then each is as wide as its label needs. Used for a node's own mode
     selectors (OscillatorNode's frequency mode, DelayNode's time mode).
 
     Unlike the top-level "Board | Graph | Text" ModeToggle (Editor/ModeToggle.h),
@@ -27,6 +28,7 @@ public:
     SegmentedModeToggle (std::initializer_list<juce::String> segmentLabels);
 
     void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
 
     int getSelectedIndex() const noexcept { return selectedIndex; }
@@ -37,8 +39,13 @@ public:
     std::function<void (int newIndex)> onChange;
 
 private:
+    juce::Font getFont() const;
+    juce::Rectangle<float> getSegment (int index) const;
+    int segmentAt (juce::Point<float>) const; // -1 outside
+
     juce::StringArray labels;
     int selectedIndex = 0;
+    int pressed = -1; // a click counts where it was pressed, if it's let go there too
 };
 
 } // namespace gallium::editor
