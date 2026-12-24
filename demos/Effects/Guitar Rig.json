@@ -57,7 +57,8 @@
         "x": 50810.0,
         "y": 50000.0,
         "properties": {
-          "graph": "guitar-amp"
+          "graph": "guitar-amp",
+          "width": 0.4
         }
       },
       {
@@ -185,8 +186,22 @@
       },
       {
         "id": "macro-2",
-        "name": "Bass",
+        "name": "Voice",
         "color": "#e0a030",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "amp",
+            "input": "Voice",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-3",
+        "name": "Bass",
+        "color": "#e5534b",
         "value": 0.5,
         "targets": [
           {
@@ -198,9 +213,9 @@
         ]
       },
       {
-        "id": "macro-3",
+        "id": "macro-4",
         "name": "Middle",
-        "color": "#e5534b",
+        "color": "#3ecf8e",
         "value": 0.5,
         "targets": [
           {
@@ -212,28 +227,14 @@
         ]
       },
       {
-        "id": "macro-4",
+        "id": "macro-5",
         "name": "Treble",
-        "color": "#3ecf8e",
+        "color": "#b48cff",
         "value": 0.5,
         "targets": [
           {
             "node": "amp",
             "input": "Treble",
-            "min": 0.0,
-            "max": 1.0
-          }
-        ]
-      },
-      {
-        "id": "macro-5",
-        "name": "Presence",
-        "color": "#b48cff",
-        "value": 0.4,
-        "targets": [
-          {
-            "node": "amp",
-            "input": "Presence",
             "min": 0.0,
             "max": 1.0
           }
@@ -1318,12 +1319,12 @@
           "id": "note1",
           "type": "Comment",
           "x": 25000.0,
-          "y": 24855.0,
+          "y": 24839.0,
           "properties": {
-            "text": "Three valves in a row. Between them the lows and the highest highs are thinned out, so heavy settings stay clear."
+            "text": "Three valves in a row. Between them the lows and the highest highs are thinned out, so heavy settings stay clear. Voice changes what the second one is fed: glassy with the middle scooped out, or thick with it pushed."
           },
           "editorwidth": 620,
-          "editorheight": 85
+          "editorheight": 101
         },
         {
           "id": "in-in",
@@ -1415,9 +1416,40 @@
           }
         },
         {
+          "id": "body",
+          "type": "Filter",
+          "x": 27000.0,
+          "y": 25200.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 650.0,
+            "resonance": 0.6
+          }
+        },
+        {
+          "id": "body-amount",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 25260.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "add-body",
+          "type": "Math",
+          "x": 27500.0,
+          "y": 25060.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
           "id": "flip",
           "type": "Math",
-          "x": 27000.0,
+          "x": 27750.0,
           "y": 25060.0,
           "properties": {
             "operation": "multiply",
@@ -1427,7 +1459,7 @@
         {
           "id": "valve2",
           "type": "Shaper",
-          "x": 27250.0,
+          "x": 28000.0,
           "y": 25000.0,
           "properties": {
             "curve": "tube",
@@ -1438,7 +1470,7 @@
         {
           "id": "couple2",
           "type": "Filter",
-          "x": 27500.0,
+          "x": 28250.0,
           "y": 25000.0,
           "properties": {
             "filtertype": "highpass",
@@ -1450,7 +1482,7 @@
         {
           "id": "roll2",
           "type": "Filter",
-          "x": 27750.0,
+          "x": 28500.0,
           "y": 25000.0,
           "properties": {
             "filtertype": "lowpass",
@@ -1462,7 +1494,7 @@
         {
           "id": "valve3",
           "type": "Shaper",
-          "x": 28000.0,
+          "x": 28750.0,
           "y": 25000.0,
           "properties": {
             "curve": "soft",
@@ -1473,7 +1505,7 @@
         {
           "id": "roll3",
           "type": "Filter",
-          "x": 28250.0,
+          "x": 29000.0,
           "y": 25000.0,
           "properties": {
             "filtertype": "lowpass",
@@ -1485,7 +1517,7 @@
         {
           "id": "evenup",
           "type": "Math",
-          "x": 28250.0,
+          "x": 29000.0,
           "y": 25330.0,
           "properties": {
             "operation": "power",
@@ -1496,7 +1528,7 @@
         {
           "id": "level",
           "type": "Math",
-          "x": 28500.0,
+          "x": 29250.0,
           "y": 25060.0,
           "properties": {
             "operation": "multiply"
@@ -1505,7 +1537,7 @@
         {
           "id": "out-out",
           "type": "GraphOutput",
-          "x": 28750.0,
+          "x": 29500.0,
           "y": 25060.0,
           "properties": {
             "name": "Out",
@@ -1548,6 +1580,22 @@
         },
         {
           "from": "roll1.Out",
+          "to": "body.Audio In"
+        },
+        {
+          "from": "body.Out",
+          "to": "body-amount.A"
+        },
+        {
+          "from": "roll1.Out",
+          "to": "add-body.A"
+        },
+        {
+          "from": "body-amount.Result",
+          "to": "add-body.B"
+        },
+        {
+          "from": "add-body.Result",
           "to": "flip.A"
         },
         {
@@ -1618,8 +1666,40 @@
         },
         {
           "id": "macro-2",
-          "name": "Tight",
+          "name": "Voice",
           "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "body-amount",
+              "input": "B",
+              "min": -0.62,
+              "max": 0.62
+            },
+            {
+              "node": "bright",
+              "input": "B",
+              "min": 0.8,
+              "max": -0.1
+            },
+            {
+              "node": "valve2",
+              "input": "Bias",
+              "min": 0.05,
+              "max": 0.31
+            },
+            {
+              "node": "couple2",
+              "input": "Cutoff",
+              "min": 45.0,
+              "max": 95.0
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Tight",
+          "color": "#5fbf77",
           "value": 0.3,
           "targets": [
             {
@@ -1640,7 +1720,7 @@
           "id": "note1",
           "type": "Comment",
           "x": 25000.0,
-          "y": 22297.0,
+          "y": 29604.0,
           "properties": {
             "text": "Bass, Middle and Treble each add some of their own band to the sound, or take it away."
           },
@@ -1651,7 +1731,7 @@
           "id": "in-in",
           "type": "GraphInput",
           "x": 25000.0,
-          "y": 22960.0,
+          "y": 29973.0,
           "properties": {
             "name": "In",
             "order": 0,
@@ -1662,7 +1742,7 @@
           "id": "bass",
           "type": "Filter",
           "x": 25250.0,
-          "y": 23026.0,
+          "y": 29733.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
@@ -1674,7 +1754,7 @@
           "id": "bass-amount",
           "type": "Math",
           "x": 25500.0,
-          "y": 23026.0,
+          "y": 29870.0,
           "properties": {
             "operation": "multiply",
             "b": 0.0
@@ -1684,7 +1764,7 @@
           "id": "bass-mix",
           "type": "Math",
           "x": 25750.0,
-          "y": 22960.0,
+          "y": 29959.0,
           "properties": {
             "operation": "add"
           }
@@ -1693,7 +1773,7 @@
           "id": "mid",
           "type": "Filter",
           "x": 25250.0,
-          "y": 22726.0,
+          "y": 30034.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -1705,7 +1785,7 @@
           "id": "mid-amount",
           "type": "Math",
           "x": 25500.0,
-          "y": 22727.0,
+          "y": 30046.0,
           "properties": {
             "operation": "multiply",
             "b": 0.0
@@ -1715,7 +1795,7 @@
           "id": "mid-mix",
           "type": "Math",
           "x": 26000.0,
-          "y": 22707.0,
+          "y": 30026.0,
           "properties": {
             "operation": "add"
           }
@@ -1724,7 +1804,7 @@
           "id": "treble",
           "type": "Filter",
           "x": 25250.0,
-          "y": 22426.0,
+          "y": 30334.0,
           "properties": {
             "filtertype": "highpass",
             "slope": 6,
@@ -1736,7 +1816,7 @@
           "id": "treble-amount",
           "type": "Math",
           "x": 25500.0,
-          "y": 22554.0,
+          "y": 30292.0,
           "properties": {
             "operation": "multiply",
             "b": 0.0
@@ -1746,7 +1826,7 @@
           "id": "treble-mix",
           "type": "Math",
           "x": 26250.0,
-          "y": 22604.0,
+          "y": 30154.0,
           "properties": {
             "operation": "add"
           }
@@ -1755,7 +1835,7 @@
           "id": "out-out",
           "type": "GraphOutput",
           "x": 26500.0,
-          "y": 22604.0,
+          "y": 30159.0,
           "properties": {
             "name": "Out",
             "order": 0
@@ -2123,7 +2203,7 @@
           "id": "note1",
           "type": "Comment",
           "x": 25000.0,
-          "y": 22353.0,
+          "y": 22023.0,
           "properties": {
             "text": "A guitar speaker, as filters: nothing below its box, a thump, a dip, a peak where it bites, then a steep drop. Two microphones, a little apart, hear it."
           },
@@ -2134,7 +2214,7 @@
           "id": "in-in",
           "type": "GraphInput",
           "x": 25000.0,
-          "y": 23338.0,
+          "y": 22596.0,
           "properties": {
             "name": "In",
             "order": 0,
@@ -2145,7 +2225,7 @@
           "id": "box",
           "type": "Filter",
           "x": 25250.0,
-          "y": 23347.0,
+          "y": 22597.0,
           "properties": {
             "filtertype": "highpass",
             "slope": 12,
@@ -2157,7 +2237,7 @@
           "id": "thump",
           "type": "Filter",
           "x": 25500.0,
-          "y": 23104.0,
+          "y": 22660.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -2169,7 +2249,7 @@
           "id": "thump-amount",
           "type": "Math",
           "x": 25750.0,
-          "y": 23140.0,
+          "y": 22658.0,
           "properties": {
             "operation": "multiply",
             "b": 0.6
@@ -2179,7 +2259,7 @@
           "id": "dip",
           "type": "Filter",
           "x": 25500.0,
-          "y": 23406.0,
+          "y": 22358.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -2191,7 +2271,7 @@
           "id": "dip-amount",
           "type": "Math",
           "x": 25750.0,
-          "y": 23410.0,
+          "y": 22460.0,
           "properties": {
             "operation": "multiply",
             "b": -0.42
@@ -2201,7 +2281,7 @@
           "id": "add-thump",
           "type": "Math",
           "x": 26000.0,
-          "y": 23325.0,
+          "y": 22599.0,
           "properties": {
             "operation": "add"
           }
@@ -2210,7 +2290,7 @@
           "id": "add-dip",
           "type": "Math",
           "x": 26250.0,
-          "y": 23393.0,
+          "y": 22463.0,
           "properties": {
             "operation": "add"
           }
@@ -2219,7 +2299,7 @@
           "id": "bite-l",
           "type": "Filter",
           "x": 26500.0,
-          "y": 23098.0,
+          "y": 22822.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -2231,7 +2311,7 @@
           "id": "bite-l-amount",
           "type": "Math",
           "x": 26750.0,
-          "y": 23112.0,
+          "y": 22691.0,
           "properties": {
             "operation": "multiply",
             "b": 1.0
@@ -2241,7 +2321,7 @@
           "id": "cone-l",
           "type": "Filter",
           "x": 26500.0,
-          "y": 22798.0,
+          "y": 23122.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -2253,7 +2333,7 @@
           "id": "cone-l-amount",
           "type": "Math",
           "x": 26750.0,
-          "y": 22938.0,
+          "y": 22929.0,
           "properties": {
             "operation": "multiply",
             "b": 0.55
@@ -2263,7 +2343,7 @@
           "id": "bite-l-mix",
           "type": "Math",
           "x": 27000.0,
-          "y": 23244.0,
+          "y": 22465.0,
           "properties": {
             "operation": "add"
           }
@@ -2272,7 +2352,7 @@
           "id": "cone-l-mix",
           "type": "Math",
           "x": 27250.0,
-          "y": 23159.0,
+          "y": 22687.0,
           "properties": {
             "operation": "add"
           }
@@ -2281,7 +2361,7 @@
           "id": "mic-l",
           "type": "Filter",
           "x": 27500.0,
-          "y": 23153.0,
+          "y": 22685.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 24,
@@ -2293,7 +2373,7 @@
           "id": "wall-l",
           "type": "Filter",
           "x": 27750.0,
-          "y": 23218.0,
+          "y": 22747.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
@@ -2305,7 +2385,7 @@
           "id": "room-l1",
           "type": "Feedback",
           "x": 28000.0,
-          "y": 23217.0,
+          "y": 22744.0,
           "properties": {
             "time": 23.7,
             "feedback": 0.38
@@ -2315,7 +2395,7 @@
           "id": "room-l2",
           "type": "Feedback",
           "x": 28000.0,
-          "y": 23436.0,
+          "y": 22965.0,
           "properties": {
             "time": 37.1,
             "feedback": -0.34
@@ -2325,7 +2405,7 @@
           "id": "room-l-sum",
           "type": "Math",
           "x": 28250.0,
-          "y": 23218.0,
+          "y": 22747.0,
           "properties": {
             "operation": "add"
           }
@@ -2334,7 +2414,7 @@
           "id": "room-l-amount",
           "type": "Math",
           "x": 28500.0,
-          "y": 23217.0,
+          "y": 22747.0,
           "properties": {
             "operation": "multiply",
             "b": 0.1
@@ -2344,7 +2424,7 @@
           "id": "room-l-mix",
           "type": "Math",
           "x": 28750.0,
-          "y": 23150.0,
+          "y": 22682.0,
           "properties": {
             "operation": "add"
           }
@@ -2353,7 +2433,7 @@
           "id": "out-left",
           "type": "GraphOutput",
           "x": 29000.0,
-          "y": 23149.0,
+          "y": 22682.0,
           "properties": {
             "name": "Left",
             "order": 0
@@ -2363,7 +2443,7 @@
           "id": "bite-r",
           "type": "Filter",
           "x": 26500.0,
-          "y": 23452.0,
+          "y": 22522.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -2375,7 +2455,7 @@
           "id": "bite-r-amount",
           "type": "Math",
           "x": 26750.0,
-          "y": 23454.0,
+          "y": 22526.0,
           "properties": {
             "operation": "multiply",
             "b": 1.0
@@ -2385,7 +2465,7 @@
           "id": "cone-r",
           "type": "Filter",
           "x": 26500.0,
-          "y": 22498.0,
+          "y": 22168.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -2397,7 +2477,7 @@
           "id": "cone-r-amount",
           "type": "Math",
           "x": 26750.0,
-          "y": 22552.0,
+          "y": 22193.0,
           "properties": {
             "operation": "multiply",
             "b": 0.55
@@ -2407,7 +2487,7 @@
           "id": "bite-r-mix",
           "type": "Math",
           "x": 27000.0,
-          "y": 23394.0,
+          "y": 22315.0,
           "properties": {
             "operation": "add"
           }
@@ -2416,7 +2496,7 @@
           "id": "cone-r-mix",
           "type": "Math",
           "x": 27250.0,
-          "y": 22594.0,
+          "y": 22177.0,
           "properties": {
             "operation": "add"
           }
@@ -2425,7 +2505,7 @@
           "id": "mic-r",
           "type": "Filter",
           "x": 27500.0,
-          "y": 22594.0,
+          "y": 22178.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 24,
@@ -2437,7 +2517,7 @@
           "id": "wall-r",
           "type": "Filter",
           "x": 27750.0,
-          "y": 22655.0,
+          "y": 22243.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
@@ -2449,7 +2529,7 @@
           "id": "room-r1",
           "type": "Feedback",
           "x": 28000.0,
-          "y": 22654.0,
+          "y": 22239.0,
           "properties": {
             "time": 29.3,
             "feedback": 0.38
@@ -2459,7 +2539,7 @@
           "id": "room-r2",
           "type": "Feedback",
           "x": 28000.0,
-          "y": 22872.0,
+          "y": 22457.0,
           "properties": {
             "time": 33.9,
             "feedback": -0.34
@@ -2469,7 +2549,7 @@
           "id": "room-r-sum",
           "type": "Math",
           "x": 28250.0,
-          "y": 22654.0,
+          "y": 22243.0,
           "properties": {
             "operation": "add"
           }
@@ -2478,7 +2558,7 @@
           "id": "room-r-amount",
           "type": "Math",
           "x": 28500.0,
-          "y": 22655.0,
+          "y": 22245.0,
           "properties": {
             "operation": "multiply",
             "b": 0.1
@@ -2488,7 +2568,7 @@
           "id": "room-r-mix",
           "type": "Math",
           "x": 28750.0,
-          "y": 22593.0,
+          "y": 22180.0,
           "properties": {
             "operation": "add"
           }
@@ -2497,7 +2577,7 @@
           "id": "out-right",
           "type": "GraphOutput",
           "x": 29000.0,
-          "y": 22596.0,
+          "y": 22187.0,
           "properties": {
             "name": "Right",
             "order": 1
@@ -2773,6 +2853,135 @@
         }
       ]
     },
+    "amp-double": {
+      "id": "amp-double",
+      "name": "Amp Double",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24855.0,
+          "properties": {
+            "text": "Plays one side a moment late, and never by quite the same amount, like the same part played twice."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "sway",
+          "type": "Oscillator",
+          "x": 25000.0,
+          "y": 25230.0,
+          "properties": {
+            "waveform": "sine",
+            "frequency": 0.31
+          }
+        },
+        {
+          "id": "sway-amount",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 25230.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 3.0
+          }
+        },
+        {
+          "id": "around",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 25230.0,
+          "properties": {
+            "operation": "add",
+            "b": 16.0
+          }
+        },
+        {
+          "id": "late",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 25230.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "second",
+          "type": "Delay",
+          "x": 26000.0,
+          "y": 25000.0,
+          "properties": {
+            "timemode": "ms"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 26250.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "sway.Out",
+          "to": "sway-amount.A"
+        },
+        {
+          "from": "sway-amount.Result",
+          "to": "around.A"
+        },
+        {
+          "from": "around.Result",
+          "to": "late.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "second.In"
+        },
+        {
+          "from": "late.Result",
+          "to": "second.Time"
+        },
+        {
+          "from": "second.Out",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Width",
+          "color": "#4fa3e0",
+          "value": 0.0,
+          "targets": [
+            {
+              "node": "late",
+              "input": "B",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        }
+      ]
+    },
     "guitar-amp": {
       "id": "guitar-amp",
       "name": "Guitar Amp",
@@ -2875,9 +3084,18 @@
           }
         },
         {
+          "id": "amp-double",
+          "type": "Subgraph",
+          "x": 27000.0,
+          "y": 25230.0,
+          "properties": {
+            "graph": "amp-double"
+          }
+        },
+        {
           "id": "level-l",
           "type": "Math",
-          "x": 27000.0,
+          "x": 27250.0,
           "y": 25000.0,
           "properties": {
             "operation": "multiply",
@@ -2887,8 +3105,8 @@
         {
           "id": "level-r",
           "type": "Math",
-          "x": 27000.0,
-          "y": 25170.0,
+          "x": 27250.0,
+          "y": 25230.0,
           "properties": {
             "operation": "multiply",
             "b": 1.0
@@ -2897,7 +3115,7 @@
         {
           "id": "out-left",
           "type": "GraphOutput",
-          "x": 27250.0,
+          "x": 27500.0,
           "y": 25000.0,
           "properties": {
             "name": "Left",
@@ -2907,8 +3125,8 @@
         {
           "id": "out-right",
           "type": "GraphOutput",
-          "x": 27250.0,
-          "y": 25170.0,
+          "x": 27500.0,
+          "y": 25230.0,
           "properties": {
             "name": "Right",
             "order": 1
@@ -2949,11 +3167,15 @@
           "to": "amp-cabinet.In"
         },
         {
+          "from": "amp-cabinet.Right",
+          "to": "amp-double.In"
+        },
+        {
           "from": "amp-cabinet.Left",
           "to": "level-l.A"
         },
         {
-          "from": "amp-cabinet.Right",
+          "from": "amp-double.Out",
           "to": "level-r.A"
         },
         {
@@ -2982,8 +3204,22 @@
         },
         {
           "id": "macro-2",
-          "name": "Bass",
+          "name": "Voice",
           "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "amp-preamp",
+              "input": "Voice",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Bass",
+          "color": "#5fbf77",
           "value": 0.5,
           "targets": [
             {
@@ -2995,9 +3231,9 @@
           ]
         },
         {
-          "id": "macro-3",
+          "id": "macro-4",
           "name": "Middle",
-          "color": "#5fbf77",
+          "color": "#d8607a",
           "value": 0.5,
           "targets": [
             {
@@ -3009,9 +3245,9 @@
           ]
         },
         {
-          "id": "macro-4",
+          "id": "macro-5",
           "name": "Treble",
-          "color": "#d8607a",
+          "color": "#9a7fd6",
           "value": 0.5,
           "targets": [
             {
@@ -3023,9 +3259,9 @@
           ]
         },
         {
-          "id": "macro-5",
+          "id": "macro-6",
           "name": "Presence",
-          "color": "#9a7fd6",
+          "color": "#4bb8b0",
           "value": 0.4,
           "targets": [
             {
@@ -3037,9 +3273,9 @@
           ]
         },
         {
-          "id": "macro-6",
+          "id": "macro-7",
           "name": "Master",
-          "color": "#4bb8b0",
+          "color": "#d98b4a",
           "value": 0.4,
           "targets": [
             {
@@ -3051,9 +3287,9 @@
           ]
         },
         {
-          "id": "macro-7",
+          "id": "macro-8",
           "name": "Gate",
-          "color": "#d98b4a",
+          "color": "#8aa4b8",
           "value": 0.5,
           "targets": [
             {
@@ -3065,9 +3301,9 @@
           ]
         },
         {
-          "id": "macro-8",
+          "id": "macro-9",
           "name": "Tight",
-          "color": "#8aa4b8",
+          "color": "#c96fc0",
           "value": 0.3,
           "targets": [
             {
@@ -3079,9 +3315,9 @@
           ]
         },
         {
-          "id": "macro-9",
+          "id": "macro-10",
           "name": "Cabinet",
-          "color": "#c96fc0",
+          "color": "#7fb24a",
           "value": 0.6,
           "targets": [
             {
@@ -3093,9 +3329,9 @@
           ]
         },
         {
-          "id": "macro-10",
+          "id": "macro-11",
           "name": "Mic",
-          "color": "#7fb24a",
+          "color": "#5f86d9",
           "value": 0.5,
           "targets": [
             {
@@ -3107,9 +3343,9 @@
           ]
         },
         {
-          "id": "macro-11",
+          "id": "macro-12",
           "name": "Room",
-          "color": "#5f86d9",
+          "color": "#cfae46",
           "value": 0.15,
           "targets": [
             {
@@ -3121,9 +3357,23 @@
           ]
         },
         {
-          "id": "macro-12",
+          "id": "macro-13",
+          "name": "Width",
+          "color": "#4fa3e0",
+          "value": 0.0,
+          "targets": [
+            {
+              "node": "amp-double",
+              "input": "Width",
+              "min": 0.0,
+              "max": 1.0
+            }
+          ]
+        },
+        {
+          "id": "macro-14",
           "name": "Level",
-          "color": "#cfae46",
+          "color": "#e0a030",
           "value": 0.5,
           "targets": [
             {

@@ -1850,13 +1850,14 @@ Three pieces, each usable without the others:
   `computeGraphSignature()`), so adding Reverb twice links both nodes to
   one "Reverb", and importing the same file twice no longer makes "X 2".
 
-  The Guitar Amp is five graphs in a row, each with the knobs it owns: gate
+  The Guitar Amp is six graphs in a row, each with the knobs it owns: gate
   (loudness against a threshold, as `e²/(e²+t²)`, so it closes smoothly), preamp
   (three Shapers with the lows and highs thinned out between them, as an amp's
-  stages do), tone stack, power amp (its level sags as it's pushed) and a
-  cabinet made of filters (box, thump, dip, bite, a 24 dB/oct drop, two
-  microphones). Gain and Master each turn a "make even" Math node too, so
-  loudness stays within about a dB from Gain 25% up.
+  stages do), tone stack, power amp (its level sags as it's pushed), a cabinet
+  made of filters (box, thump, dip, bite, a 24 dB/oct drop, two microphones),
+  and a second take for one side (a delay that sways, for Width). Gain and
+  Master each turn a "make even" Math node too, so loudness stays within about
+  a dB from Gain 25% up.
 
 - **The effect chain** (`Graph/EffectChain.h`): the run of effect-shaped
   Subgraph nodes (two audio inputs, two outputs) just before the root's
