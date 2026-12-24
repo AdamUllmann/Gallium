@@ -40,6 +40,8 @@ release workflow puts that version's section on the release page.
 
 - Clearing the patch browser's search could crash Gallium.
 - Zoomed out, dragging a node could turn a control hidden inside it.
+- Scrolling to zoom or pan turned any slider under the pointer. Now it always
+  moves the canvas.
 - Undoing a patch you loaded could leave the canvas looking empty, with the
   patch out of view.
 - Applying text in the Text view no longer takes nodes out of their voice boxes,
