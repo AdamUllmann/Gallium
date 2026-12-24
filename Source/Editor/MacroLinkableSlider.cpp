@@ -334,6 +334,15 @@ void MacroLinkableSlider::mouseUp (const juce::MouseEvent& e)
     juce::Slider::mouseUp (e);
 }
 
+void MacroLinkableSlider::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    // Back to its default (NodeComponent::setUpDoubleClicks()), unless a
+    // macro has it, or it's showing something else for now, such as a step
+    // of a tempo-synced rate.
+    if (! e.mods.isPopupMenu() && macroLinkingAllowed && ! overridden && ! isAttached() && canBeEdited())
+        juce::Slider::mouseDoubleClick (e);
+}
+
 void MacroLinkableSlider::setOverridden (bool isOverridden)
 {
     overridden = isOverridden;

@@ -37,6 +37,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
     void paint (juce::Graphics& g) override;
 
     /** This knob's input for the macro menu, pointing at `area` on `owner`: the knob itself or its socket's node. */

@@ -2,9 +2,12 @@
 #include "MacroLinkableSlider.h"
 #include "PortNumberBox.h"
 #include "../Nodes/AudioOutputNode.h"
+#include "../Graph/NodeTypes.h"
 #include "Skin.h"
 
+#include <map>
 #include <utility>
+#include <vector>
 
 namespace gallium::editor
 {
@@ -473,6 +476,25 @@ int NodeComponent::getInputAt (juce::Point<float> localPos) const
             return i;
     }
     return -1;
+}
+
+void NodeComponent::setUpDoubleClicks()
+{
+    static std::map<gallium::NodeType, std::vector<float>> defaults; // message thread only, like every component
+    const auto type = gallium::identifyNodeType (node);
+    auto it = defaults.find (type);
+    if (it == defaults.end())
+    {
+        std::vector<float> values;
+        if (const auto fresh = type == gallium::NodeType::subgraph ? nullptr : gallium::createNode (type, "default"))
+            for (auto& in : fresh->inputs)
+                values.push_back (in->constantValue.load());
+        it = defaults.emplace (type, std::move (values)).first;
+    }
+
+    for (int i = 0; i < juce::jmin ((int) it->second.size(), (int) node.inputs.size()); ++i)
+        if (auto* slider = sliderFor (i); slider != nullptr && ! slider->isDoubleClickReturnEnabled())
+            slider->setDoubleClickReturnValue (true, (double) it->second[(size_t) i]);
 }
 
 MacroLinkableSlider* NodeComponent::sliderFor (int inputIndex) const

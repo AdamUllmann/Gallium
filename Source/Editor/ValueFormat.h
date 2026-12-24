@@ -32,6 +32,9 @@ namespace gallium::editor::valueformat
         const double scale = std::pow (10.0, decimals);
         if (std::round (v * scale) == 0.0)
             v = 0.0;
+        // Asked for no decimals, juce::String gives up to six digits instead ("562.97").
+        if (decimals <= 0 && std::abs (v) < 1.0e15)
+            return juce::String ((juce::int64) std::llround (v));
         return juce::String (v, decimals);
     }
 

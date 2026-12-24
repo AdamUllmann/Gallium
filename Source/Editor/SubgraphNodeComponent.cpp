@@ -119,6 +119,12 @@ void MacroPortKnob::mouseDown (const juce::MouseEvent& e)
     juce::Slider::mouseDown (e);
 }
 
+void MacroPortKnob::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu() && port().mode.load() == gallium::InputSourceMode::constant)
+        juce::Slider::mouseDoubleClick (e);
+}
+
 void MacroPortKnob::mouseDrag (const juce::MouseEvent& e)
 {
     if (justLinked || port().mode.load() != gallium::InputSourceMode::constant)
@@ -202,6 +208,8 @@ SubgraphNodeComponent::SubgraphNodeComponent (gallium::SubgraphNode& nodeToShow,
     for (int i = subgraph.getNumSignalInputs(); i < (int) subgraph.inputs.size(); ++i)
     {
         auto knob = std::make_unique<MacroPortKnob> (subgraph, i, linkController);
+        if (context.project != nullptr)
+            knob->setDoubleClickReturnValue (true, context.project->getMacroDefault (subgraph, i));
         addAndMakeVisible (*knob);
         knobs.push_back (std::move (knob));
     }

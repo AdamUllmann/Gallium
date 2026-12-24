@@ -283,6 +283,18 @@ Project::Status Project::getStatus (const GraphPath& path) const
     return def->derivedFrom.isNotEmpty() ? Status::modified : Status::unsaved;
 }
 
+float Project::getMacroDefault (const SubgraphNode& node, int inputIndex) const
+{
+    const auto* def = library.find (node.getDefinitionId());
+    const auto* macro = node.getMacroForInput (inputIndex);
+    if (def != nullptr && macro != nullptr)
+        if (auto* macros = def->content.getProperty ("macros", juce::var()).getArray())
+            for (auto& m : *macros)
+                if (m.getProperty ("id", juce::var()).toString() == macro->id)
+                    return juce::jlimit (0.0f, 1.0f, (float) (double) m.getProperty ("value", 0.5));
+    return 0.5f;
+}
+
 int Project::countInstances (const juce::String& definitionId) const
 {
     int count = 0;
