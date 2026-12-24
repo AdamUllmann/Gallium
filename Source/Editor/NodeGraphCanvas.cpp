@@ -205,6 +205,19 @@ NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::funct
     startTimerHz (30); // cable activity -- see timerCallback()
 }
 
+namespace
+{
+    /** Scrolling moves the canvas wherever the pointer is: a slider that
+        happens to be under it mustn't turn. */
+    void letWheelThrough (juce::Component& c)
+    {
+        if (auto* slider = dynamic_cast<juce::Slider*> (&c))
+            slider->setScrollWheelEnabled (false);
+        for (auto* child : c.getChildren())
+            letWheelThrough (*child);
+    }
+}
+
 void NodeGraphCanvas::refreshFromGraph()
 {
     // A wholesale rebuild may have replaced node objects (a Subgraph node
@@ -236,6 +249,7 @@ void NodeGraphCanvas::refreshFromGraph()
         comp->setListener (this);
         comp->setMacroLinkController (linkController);
         comp->setOverview (isOverview(), viewZoom);
+        letWheelThrough (*comp);
         addAndMakeVisible (*comp);
         nodeComponents.push_back (std::move (comp));
     }
