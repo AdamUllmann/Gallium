@@ -38,6 +38,8 @@ release workflow puts that version's section on the release page.
 - The toolbar fits narrow windows and large interface sizes.
 - The points you drag on a node's graph have an outline, so you can see them on
   light skins.
+- Toolbar buttons that are on, and a subgraph's Open button, are easy to read in
+  every skin.
 
 **Fixed**
 

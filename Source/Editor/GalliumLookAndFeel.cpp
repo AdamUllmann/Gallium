@@ -9,6 +9,20 @@ namespace
 {
     const skin::Skin& S() { return skin::get(); }
 
+    /** `text`, unless it's hard to read on that background: then black or white. */
+    juce::Colour readableOn (juce::Colour background, juce::Colour text)
+    {
+        const auto luminance = [] (juce::Colour c)
+        {
+            const auto linear = [] (float v) { return v <= 0.04f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); };
+            return 0.2126f * linear (c.getFloatRed()) + 0.7152f * linear (c.getFloatGreen()) + 0.0722f * linear (c.getFloatBlue());
+        };
+        const float a = luminance (background) + 0.05f, b = luminance (text) + 0.05f;
+        if (juce::jmax (a, b) / juce::jmin (a, b) >= 2.65f)
+            return text;
+        return a > 0.3f ? juce::Colours::black : juce::Colours::white;
+    }
+
     juce::String roleOf (const juce::Component& c)
     {
         return c.getProperties().getWithDefault ("skinRole", juce::var()).toString();
@@ -1003,8 +1017,10 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
     const auto role = roleOf (button);
     auto colour = button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId);
 
-    if (role == "primary" || role == "open")
+    if (role == "primary")
         colour = s.colours.accentText;
+    if (role == "open")
+        colour = readableOn (s.colours.subgraphButton, s.colours.accentText);
     if (role == "current")
         colour = s.colours.text;
     if (role == "delete")
@@ -1013,7 +1029,10 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
     if (role == "toolbar" || role == "crumb" || role == "crumbCurrent" || role == "addTile")
     {
         const bool on = role == "toolbar" && button.getToggleState();
-        colour = on ? s.colours.accent.brighter (0.25f) : (isMouseOverButton ? s.colours.text : s.colours.textSecondary);
+        // Lit: brighter than the accent on a dark skin, darker on a light one.
+        const bool lightSkin = s.colours.window.getPerceivedBrightness() > 0.6f;
+        const auto lit = lightSkin ? s.colours.accent.darker (0.7f) : s.colours.accent.brighter (0.25f);
+        colour = on ? lit : (isMouseOverButton ? s.colours.text : s.colours.textSecondary);
         if (role == "crumb")
             colour = isMouseOverButton ? s.colours.text : s.colours.textDim;
         if (role == "crumbCurrent")
@@ -1043,7 +1062,7 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
             const float total = iconSize + gap + textW;
             const float x0 = (float) area.getCentreX() - total * 0.5f;
             const auto box = juce::Rectangle<float> (x0, (float) area.getCentreY() - iconSize * 0.5f, iconSize, iconSize);
-            drawToolbarIcon (g, icon, box, on ? s.colours.accent.brighter (0.25f) : colour.withMultipliedAlpha (0.85f));
+            drawToolbarIcon (g, icon, box, on ? lit : colour.withMultipliedAlpha (0.85f));
             g.setColour (colour);
             g.drawText (text, juce::Rectangle<float> (x0 + iconSize + gap, (float) area.getY(), textW + 2.0f, (float) area.getHeight()),
                         juce::Justification::centredLeft, false);
