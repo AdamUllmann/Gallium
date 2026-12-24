@@ -90,6 +90,7 @@ private:
     // While searching: the patches from every list that match, shown instead of the chosen list.
     bool isSearching() const;
     void updateSearch();
+    juce::String searchingFor; // what searchResults are for: a moment behind the search box, which says it has changed only later
     std::vector<gallium::patches::Patch> searchResults;
     std::unique_ptr<SearchField> searchField;
     juce::String loadedKey;
