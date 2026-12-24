@@ -30,6 +30,7 @@ release workflow puts that version's section on the release page.
 - Double-click any slider or knob to put it back to its default.
 - Values read shorter while you drag: 563 Hz, not 562.97 Hz.
 - Applying text in the Text view keeps every node where you put it.
+- Searching for a patch by its name puts it first, so Enter loads it.
 - A patch goes by the name you save it under, instead of staying "Main".
 - More macros than fit the window: the macro bar scrolls sideways.
 - Zoomed out, a Math node says which operation it does, and a comment shows its

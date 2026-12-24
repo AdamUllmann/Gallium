@@ -2,6 +2,8 @@
 #include "MenuPlacement.h"
 #include "Skin.h"
 
+#include <algorithm>
+
 namespace gallium::editor
 {
 
@@ -494,19 +496,21 @@ void PatchBrowser::updateSearch()
     // Every word typed has to appear in the patch's name, description, list or group.
     searchingFor = searchField->getText().trim();
     const auto words = juce::StringArray::fromTokens (searchingFor.toLowerCase(), " ", "");
+    const auto allIn = [&words] (const juce::String& text)
+    {
+        return std::all_of (words.begin(), words.end(), [&text] (const auto& w) { return text.containsIgnoreCase (w); });
+    };
     searchResults.clear();
 
     for (const auto& s : sections)
         for (const auto& p : s.patches)
         {
-            const auto haystack = (p.name + " " + p.description + " " + p.category + " " + p.group).toLowerCase();
-            bool matches = true;
-            for (const auto& w : words)
-                if (w.isNotEmpty() && ! haystack.contains (w))
-                    matches = false;
-            if (matches)
+            if (allIn (p.name + " " + p.description + " " + p.category + " " + p.group))
                 searchResults.push_back (p);
         }
+
+    // Patches called that before ones that only mention it: Enter loads the first.
+    std::stable_partition (searchResults.begin(), searchResults.end(), [&allIn] (const auto& p) { return allIn (p.name); });
 
     emptyLabel.setVisible (visible().empty());
     if (isSearching())
