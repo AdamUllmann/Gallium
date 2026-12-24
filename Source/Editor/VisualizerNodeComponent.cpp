@@ -313,6 +313,7 @@ void VisualizerNodeComponent::DisplayPanel::paintOscilloscope (juce::Graphics& g
     const float topEdgeDbfs = -gainDb;
     constexpr float tickStepDb = 6.0f;
     constexpr int numStepsPerSide = 4; // the edge itself, plus 4 steps inward
+    float lastLabelled = 0.0f;
 
     for (int i = 0; i <= numStepsPerSide; ++i)
     {
@@ -320,19 +321,27 @@ void VisualizerNodeComponent::DisplayPanel::paintOscilloscope (juce::Graphics& g
         const float fraction = std::pow (10.0f, -dbBelowEdge / 20.0f);
         const juce::String label = juce::String ((int) std::round (topEdgeDbfs - dbBelowEdge)) + "dB";
 
-        const float yTop = plot.getCentreY() - fraction * plot.getHeight() * 0.45f;
+        // Near the middle the lines close up: there, only the lines.
+        const float fromCentre = fraction * plot.getHeight() * 0.45f;
+        const bool roomForLabel = i == 0 || (fromCentre > 9.0f && fromCentre < lastLabelled - 11.0f);
+        if (roomForLabel)
+            lastLabelled = fromCentre;
+
+        const float yTop = plot.getCentreY() - fromCentre;
         g.setColour (i == 0 ? strongGrid() : gridColour());
         g.drawHorizontalLine ((int) yTop, plot.getX(), plot.getRight());
         g.setColour (axisText());
-        g.drawText (label, juce::Rectangle<float> (0.0f, yTop - 6.0f, leftMargin - 3.0f, 12.0f), juce::Justification::centredRight);
+        if (roomForLabel)
+            g.drawText (label, juce::Rectangle<float> (0.0f, yTop - 6.0f, leftMargin - 3.0f, 12.0f), juce::Justification::centredRight);
 
         if (i > 0)
         {
-            const float yBottom = plot.getCentreY() + fraction * plot.getHeight() * 0.45f;
+            const float yBottom = plot.getCentreY() + fromCentre;
             g.setColour (gridColour());
             g.drawHorizontalLine ((int) yBottom, plot.getX(), plot.getRight());
             g.setColour (axisText());
-            g.drawText (label, juce::Rectangle<float> (0.0f, yBottom - 6.0f, leftMargin - 3.0f, 12.0f), juce::Justification::centredRight);
+            if (roomForLabel)
+                g.drawText (label, juce::Rectangle<float> (0.0f, yBottom - 6.0f, leftMargin - 3.0f, 12.0f), juce::Justification::centredRight);
         }
     }
 

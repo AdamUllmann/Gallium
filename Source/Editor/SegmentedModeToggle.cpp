@@ -1,6 +1,9 @@
 #include "SegmentedModeToggle.h"
 #include "Skin.h"
 
+#include <utility>
+#include <vector>
+
 namespace gallium::editor
 {
 
@@ -26,6 +29,42 @@ void SegmentedModeToggle::setSelectedIndex (int newIndex, juce::NotificationType
         onChange (selectedIndex);
 }
 
+juce::Font SegmentedModeToggle::getFont() const { return juce::Font (juce::FontOptions (11.5f, juce::Font::bold)); }
+
+juce::Rectangle<float> SegmentedModeToggle::getSegment (int index) const
+{
+    const auto font = getFont();
+    const int n = labels.size();
+    const float equal = (float) getWidth() / (float) n;
+
+    std::vector<float> widths;
+    float total = 0.0f, widest = 0.0f;
+    for (auto& label : labels)
+    {
+        widths.push_back (juce::GlyphArrangement::getStringWidth (font, label));
+        total += widths.back();
+        widest = juce::jmax (widest, widths.back());
+    }
+
+    const float room = 14.0f; // left and right of a label together, inside its pill
+    if (widest + room <= equal)
+        return { equal * (float) index, 0.0f, equal, (float) getHeight() };
+
+    const float spare = ((float) getWidth() - total) / (float) n;
+    float x = 0.0f;
+    for (int i = 0; i < index; ++i)
+        x += widths[(size_t) i] + spare;
+    return { x, 0.0f, widths[(size_t) index] + spare, (float) getHeight() };
+}
+
+int SegmentedModeToggle::segmentAt (juce::Point<float> p) const
+{
+    for (int i = 0; i < labels.size(); ++i)
+        if (getSegment (i).contains (p))
+            return i;
+    return -1;
+}
+
 void SegmentedModeToggle::paint (juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
@@ -36,32 +75,27 @@ void SegmentedModeToggle::paint (juce::Graphics& g)
     if (n <= 0)
         return;
 
-    const float segWidth = bounds.getWidth() / (float) n;
+    gallium::skin::drawToggleSelection (g, getSegment (selectedIndex).reduced (2.0f));
 
-    auto highlight = juce::Rectangle<float> (segWidth * (float) selectedIndex, 0.0f, segWidth, bounds.getHeight())
-                          .reduced (2.0f);
-    gallium::skin::drawToggleSelection (g, highlight);
-
-    g.setFont (juce::Font (11.5f, juce::Font::bold));
+    g.setFont (getFont());
     for (int i = 0; i < n; ++i)
     {
-        auto segBounds = juce::Rectangle<float> (segWidth * (float) i, 0.0f, segWidth, bounds.getHeight());
+        const auto segBounds = getSegment (i);
         g.setColour (i == selectedIndex ? gallium::skin::toggleSelectedTextColour() : colours.toggleText);
         g.drawText (labels[i], segBounds, juce::Justification::centred);
     }
 }
 
+void SegmentedModeToggle::mouseDown (const juce::MouseEvent& e)
+{
+    pressed = e.mods.isPopupMenu() ? -1 : segmentAt (e.position);
+}
+
 void SegmentedModeToggle::mouseUp (const juce::MouseEvent& e)
 {
-    const int n = labels.size();
-    if (n <= 0)
-        return;
-
-    const float segWidth = (float) getWidth() / (float) n;
-    int clicked = (int) (e.position.x / segWidth);
-    clicked = juce::jlimit (0, n - 1, clicked);
-
-    setSelectedIndex (clicked, juce::sendNotification);
+    const int from = std::exchange (pressed, -1); // -1 too when the press only closed a menu
+    if (from >= 0 && segmentAt (e.position) == from)
+        setSelectedIndex (from, juce::sendNotification);
 }
 
 } // namespace gallium::editor

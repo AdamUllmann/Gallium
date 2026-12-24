@@ -1,4 +1,5 @@
 #include "SamplerNodeComponent.h"
+#include "ValueFormat.h"
 #include "../Graph/SampleLibrary.h"
 
 namespace gallium::editor
@@ -68,7 +69,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // reasoning OscillatorNodeComponent's own BPM-mode step display
     // already established for a slider whose displayed number isn't
     // directly its own stored value.
-    const auto percentToText = [] (double v) { return juce::String (v * 100.0, 1) + "%"; };
+    const auto percentToText = [] (double v) { return valueformat::number (v * 100.0, v > 0.0 && v < 1.0 ? 1 : 0) + "%"; };
     const auto textToPercent = [] (const juce::String& text) { return text.getDoubleValue() / 100.0; };
 
     startSlider.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -78,6 +79,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     startSlider.textFromValueFunction = percentToText;
     startSlider.valueFromTextFunction = textToPercent;
     startSlider.setValue ((double) sampler.startInput.constantValue.load(), juce::dontSendNotification);
+    startSlider.updateText(); // 0 was its value already, so setting it wrote nothing
     startSlider.onValueChange = [this] { sampler.startInput.constantValue = (float) startSlider.getValue(); };
     startSlider.setTooltip ("Where the sample starts, however it plays: looped, from MIDI, or with Play");
     addAndMakeVisible (startSlider);

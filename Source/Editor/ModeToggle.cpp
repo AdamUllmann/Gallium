@@ -2,6 +2,7 @@
 #include "Skin.h"
 
 #include <cmath>
+#include <utility>
 
 namespace gallium::editor
 {
@@ -41,10 +42,15 @@ void ModeToggle::timerCallback()
     repaint();
 }
 
+void ModeToggle::mouseDown (const juce::MouseEvent& e)
+{
+    pressed = ! e.mods.isPopupMenu();
+}
+
 void ModeToggle::mouseUp (const juce::MouseEvent& e)
 {
-    if (! getLocalBounds().contains (e.getPosition()))
-        return;
+    if (! std::exchange (pressed, false) || ! getLocalBounds().contains (e.getPosition()))
+        return; // or the press only closed a menu
 
     const int segment = juce::jlimit (0, numSegments - 1, e.x * numSegments / juce::jmax (1, getWidth()));
     if (segment != (int) view && onRequest)
