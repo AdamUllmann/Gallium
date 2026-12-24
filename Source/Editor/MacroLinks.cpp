@@ -69,15 +69,6 @@ private:
         owner->repaint(); // a slider draws the range
     }
 
-    void inputAttemptWhenModal() override
-    {
-        // A click elsewhere while typing: that number counts, and if the
-        // click was outside the whole range box, it closes it as well.
-        NumberBox::inputAttemptWhenModal();
-        if (auto* box = findParentComponentOfClass<juce::CallOutBox>(); box != nullptr && ! box->reallyContains (box->getMouseXYRelative(), true))
-            box->dismiss();
-    }
-
     juce::String textFor (double number) const override         { return owner != nullptr && format.toText ? format.toText (number) : NumberBox::textFor (number); }
     juce::String textToEdit (double number) const override      { return owner != nullptr && format.toText ? format.toText (number) : NumberBox::textToEdit (number); }
     double numberFrom (const juce::String& text) const override { return owner != nullptr && format.fromText ? format.fromText (text) : NumberBox::numberFrom (text); }
@@ -99,6 +90,20 @@ public:
             addAndMakeVisible (box);
         setSize (196, 78);
         startTimerHz (10);
+        juce::Desktop::getInstance().addGlobalMouseListener (this);
+    }
+
+    ~RangeBox() override { juce::Desktop::getInstance().removeGlobalMouseListener (this); }
+
+    /** Every press in the plugin comes here: one outside the box closes it.
+        A CallOutBox would by itself, but not in its first fifth of a second
+        if the press is on what it points at, and not with the same click
+        that ends typing. (It's left to handle touches, which can be late.) */
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+            if (e.source.isMouse() && ! box->reallyContains (box->getLocalPoint (nullptr, e.getScreenPosition()), true))
+                box->dismiss();
     }
 
     void paint (juce::Graphics& g) override

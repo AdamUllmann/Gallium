@@ -694,6 +694,16 @@ stereo Audio Out's Left and Right to two unrelated sources, which is
 perfectly valid, or from leaving inputs unconnected, which just falls
 back to their constant/MIDI value as designed).
 
+### Presses that only close a menu
+
+While a menu or a pop-up box is open, a press elsewhere may only close it:
+the control under the mouse gets no `mouseDown()`, but once the menu is gone
+JUCE does send it the rest of the click, `mouseDrag()` and `mouseUp()`. So
+anything that acts on those has to know that the press was its own (a flag set
+in `mouseDown()`, cleared in `mouseUp()`). Without one, a node followed a drag
+that never began on it, from wherever the last one had, and a number reopened
+the box that clicking it had just closed.
+
 ### Zoomed far out
 
 Below 45% (`overviewBelow`) nodes draw as named blocks, and everything that

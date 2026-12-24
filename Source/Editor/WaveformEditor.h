@@ -22,6 +22,7 @@ public:
     ~WavePreview() override;
 
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override { pressed = true; }
     void mouseUp (const juce::MouseEvent&) override;
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
@@ -37,6 +38,7 @@ private:
     gallium::OscillatorNode& osc;
     int shownWaveform = -1;
     int shownVersion = -1;
+    bool pressed = false; // here: a press that only closed the editor lets go here too
 };
 
 /**

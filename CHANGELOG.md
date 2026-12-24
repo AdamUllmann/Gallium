@@ -49,6 +49,9 @@ release workflow puts that version's section on the release page.
   tick "A repeated note gets a new voice" in the box's menu.
 - A Sampler on Poly with Loop off repeated a short sample for as long as you
   held the key.
+- Closing a menu by pressing on a node and moving the mouse could throw the
+  selected nodes far out of view.
+- Clicking an Oscillator's wave picture a second time closes its editor.
 - Number boxes and comments kept their old colours after a skin change.
 - Dark Matter's chords played only the newest note's voices; now every note has
   its own.
