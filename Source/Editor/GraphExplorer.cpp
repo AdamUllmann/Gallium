@@ -48,7 +48,7 @@ public:
     {
         g.setColour (gallium::skin::get().colours.textDim);
         g.setFont (juce::Font (11.0f, juce::Font::bold).withExtraKerningFactor (0.06f));
-        g.drawText (text.toUpperCase(), 4, 0, width - 8, height, juce::Justification::bottomLeft);
+        g.drawText (text.toUpperCase(), 4, 0, width - 8, height, juce::Justification::centredLeft); // level with its arrow
     }
 
 private:

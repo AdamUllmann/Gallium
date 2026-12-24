@@ -64,6 +64,9 @@ public:
     /** Make a main-graph macro that drives this pedal's knob (its input socket `inputIndex`). */
     std::function<void (const juce::String& nodeId, int inputIndex)> onPinKnob;
 
+    /** A knob that's on a macro was turned: set the macro to this (0 to 1). */
+    std::function<void (gallium::Macro& macro, float value)> onTurnMacro;
+
     /** A knob was turned or a footswitch pressed: nothing is rewired, but the project changed. */
     std::function<void()> onValueChanged;
 

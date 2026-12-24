@@ -1,6 +1,6 @@
 # Demo patches
 
-Thirty-two patches that show what Gallium can do: five effects and
+Thirty-three patches that show what Gallium can do: six effects and
 twenty-seven instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
@@ -17,6 +17,29 @@ quarter tones) and [Kintsugi](Songs/Kintsugi/README.md) (warm math rock and
 Japanese fusion, with a crushing low-tuned break).
 
 ## Effects
+
+### Guitar Rig
+
+![Guitar Rig, on the board](images/guitar-rig.png)
+
+A whole guitar rig: plug a guitar into your audio interface and play. The
+**Guitar Amp** effect (gate, preamp, tone, power amp and a miked cabinet) with
+a compressor and drive pedal in front, and a chorus, echo and reverb after it.
+
+**Play it:** put Gallium on the guitar's track and press **Board**. The
+compressor, drive and chorus are switched off until you press their
+footswitches: the drive in front of the amp is for solos.
+
+| Macro | Does |
+|---|---|
+| **Gain** | Clean, through crunch, to high gain |
+| **Bass**, **Middle**, **Treble**, **Presence** | The amp's tone controls |
+| **Master** | How hard the power amp works: higher is thicker and more squashed |
+| **Echo** | How much of the tape delay you hear |
+| **Reverb** | How much of the reverb you hear |
+
+*Shows:* the board, bypassed effects, an effect built from subgraphs inside a
+subgraph, and Shaper nodes at different settings one after another.
 
 ### Jet Flanger
 

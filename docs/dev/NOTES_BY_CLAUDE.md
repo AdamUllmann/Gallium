@@ -217,6 +217,7 @@ only ever getting in its own way.
 | **Feedback** | ✅ Fully implemented — a delay line with its own feedback loop closed internally (no cycle in the graph, no block-latency caveat), `Feedback` clamped to `[-0.98, 0.98]` unconditionally so it can never sustain or grow without bound. See [Feedback loops](#feedback-loops) for the full reasoning, including why this exists alongside composing the same effect by hand from `Delay`. |
 | **Math** | ✅ Fully implemented — add/subtract/multiply/divide/modulo/power, sample-by-sample. Division, modulo, and power all guard against the audio-rate cases (a zero-crossing divisor, a negative base) that would otherwise produce ±infinity or NaN — see `Nodes/MathNode.h` for the reasoning. |
 | **Filter** | ✅ Fully implemented — lowpass/highpass/bandpass, selectable via a segmented toggle on the node itself. `Cutoff` and `Resonance` are ordinary InputPorts like any other modulatable input — a slider/typed constant, a connection/MIDI source, or a macro (see [Macros](#macros)) — with any of the latter three always taking precedence over the constant the same way every other node's inputs already work. State-variable ("TPT"/zero-delay-feedback) design, chosen specifically because it stays clean and stable under continuous, audio-rate cutoff/resonance modulation rather than just a fixed setting. `Slope` (6/12/18/24 dB/octave, a plain on-node knob, not an InputPort) cascades more of that same building block in series rather than a redesign per setting — see `Nodes/FilterNode.h` for the design notes and what was verified numerically before porting it to C++. A live frequency-response graph on the node itself shows the resulting curve. |
+| **Shaper** | ✅ Fully implemented — a waveshaper: `Drive` (dB) and `Bias` are ordinary InputPorts, the curve (`soft` tanh, `tube` lopsided, `hard` clip, `fold` triangle fold) is a segmented toggle. It runs at 2x the sample rate (half-band allpass IIR up and down) and works out each output from the curve's antiderivative (first-order ADAA), which together leave less aliasing than 4x oversampling alone; it delays the sound by about 3 samples. What Bias adds is constant is taken off again, so silence stays silent. The node's own graph draws `ShaperNode::shape()`, the same function. See `Nodes/ShaperNode.h`. |
 | **Range** | ✅ Fully implemented — remaps a bipolar (-1 to +1) `Input` signal into an arbitrary `[Min, Max]` range, the audio-rate equivalent of a UI slider's own "skew from midpoint" feel. `Min` and `Max` are ordinary InputPorts, same precedence rule as Filter's `Cutoff`/`Resonance`. Checking **Log** reveals a third input, `Mid` — the value `Input == 0` maps to, with the curve shaped logarithmically (exactly like a frequency knob) rather than linearly. `Mid` is always a real port on the node (never added/removed at runtime — see `Nodes/RangeNode.h` for why that would be unsafe); Log just hides/shows it and disconnects it on the way out, via a small, generically-useful addition to `Editor/NodeComponent`'s own base class (`getVisibleInputCount()`) rather than anything Range-specific. Handles Min == Max, an inverted range, Mid outside `[Min, Max]`, and out-of-range Input without ever producing NaN or Inf — see `Nodes/RangeNode.h` for what was verified numerically before porting it to C++. |
 | **Sampler** | ✅ Fully implemented — loads any audio file `juce::AudioFormatManager` recognises (WAV/AIFF/FLAC/OGG/MP3 cover most cases) and plays it back through two outputs, `Left`/`Right` (a mono file feeds both equally). `Speed` is an ordinary InputPort — 1.0 is the file's own natural speed, negative plays it backwards — linearly interpolated for smooth variable-rate playback, the same unapologetically simple approach `OscillatorNode`'s own waveform generation already takes. **Manual Play/Stop and MIDI-triggered playback are independent, not the same voice** — press Play, then a MIDI note, and both sound together, summed, the same as a held chord sums multiple Poly voices; Stop silences everything at once regardless of source. **Follow MIDI** both triggers playback and transposes `Speed` around a fixed reference of middle C (`SamplerNode::midiRootNote`, not an exposed control); **Poly** (shown only while MIDI-follow is on) gives each held note its own independent voice, mirroring `OscillatorNode`'s own voice-stealing design closely. **Only while held** and **Retrigger** (also MIDI-only) govern gating and whether a new note restarts playback from the top — see `Nodes/SamplerNode.h` for the exact rules, including the one deliberate simplification worth knowing about: "new MIDI note" here means *the currently-tracked note changed*, not a literal note-on message, since `MidiState`'s own once-a-block design doesn't expose the latter. Every transition (start, stop, reaching a non-looping file's end, a Poly voice being stolen) goes through the same short click-guard ramp described in [A subtle click](#a-subtle-click), verified with the same steady-state-baseline comparison used there. **`Start`/`End` crop the file itself**, not a filter layered on top of playback — every voice's read position is relative to `Start` (0.0 always means wherever `Start` currently is, never literal frame 0), looping wraps at `End` back to `Start` rather than the file's own boundary, and this applies identically regardless of Loop/MIDI/Poly/manual Play, computed once before any voice-specific logic runs at all. Fractional (0..1 across the whole file) and, like `Speed`, ordinary macro-linkable InputPorts. The node shows a live waveform with the crop region visually dimmed outside `Start`/`End` -- see `Editor/SampleWaveformDisplay.h`. |
 | **Visualizer** | ✅ Fully implemented — oscilloscope/spectrum/vectorscope, switchable via tabs on the node itself, each with its own three knobs; the only resizable node type. See [Visualizer](#visualizer). |
@@ -270,6 +271,7 @@ Source/
     MathNodeComponent.*           Inline operation selector
     ConstantNodeComponent.*       Inline value MacroLinkableSlider -- see the "odd one out" note under Macros
     FilterNodeComponent.*         Inline LP/HP/BP type selector + Cutoff/Resonance MacroLinkableSliders + Slope knob
+    ShaperNodeComponent.*         Curve selector + Drive/Bias sliders + the curve itself, lit as far as the sound reaches
     FilterResponseGraph.*         The Filter node's curve, from where Cutoff and Resonance really are (InputPort::getShown())
     RangeNodeComponent.*          Inline Log checkbox + Min/Max/Mid MacroLinkableSliders -- see getVisibleInputCount() below
     VisualizerNodeComponent.*     Oscilloscope/spectrum/vectorscope tabs + per-mode knobs, resizable -- see Visualizer
@@ -298,6 +300,7 @@ Source/
     AudioInputNode.*, ConstantNode.*,
     DelayNode.*, FeedbackNode.*, MathNode.*, VisualizerNode.*,
     FilterNode.*                               Fully implemented
+    ShaperNode.*                               Fully implemented
     RangeNode.*                                Fully implemented
     SamplerNode.*                               Fully implemented
     RandomNode.*                                Fully implemented
@@ -1091,7 +1094,8 @@ what the length really is (`TempoSync::isOwnLength()`, `lengthToText()`,
 editor changed such a length to the nearest step as soon as it showed the node,
 so files using one are written as format version 5 and those versions ask for an
 update instead (`versionFor()` in `Project.cpp`; everything else is still
-written as version 4, which 0.1.1 opens).
+written as version 4, which 0.1.1 opens). A project with a Shaper is version 6,
+for the same reason.
 
 With all three on, that's up to 30 distinct steps, sorted by actual length
 rather than grouped by family (a fast triplet can land between two
@@ -1835,8 +1839,8 @@ Three pieces, each usable without the others:
   chain the same way: Graph Inputs Left and Right (orders 0 and 1), Graph
   Outputs Left and Right, and its controls as macros (the knobs on its
   node). Seven are the effect demos with their Audio In/Out swapped for
-  Graph Inputs/Outputs (and Visualizers dropped); Drive, Filter, Chorus,
-  Tremolo and Stereo Width are new. To add one: put its file there and
+  Graph Inputs/Outputs (and Visualizers dropped); Drive, Guitar Amp, Filter,
+  Chorus, Tremolo and Stereo Width are new. To add one: put its file there and
   list it in `index.json`; the `effects` ctest (`gallium-render
   --effects-check`) checks it loads, has the shape, plays without NaN and
   passes the source through when bypassed.
@@ -1849,6 +1853,14 @@ Three pieces, each usable without the others:
   reuses a saved graph that's identical (same name, same
   `computeGraphSignature()`), so adding Reverb twice links both nodes to
   one "Reverb", and importing the same file twice no longer makes "X 2".
+
+  The Guitar Amp is five graphs in a row, each with the knobs it owns: gate
+  (loudness against a threshold, as `e²/(e²+t²)`, so it closes smoothly), preamp
+  (three Shapers with the lows and highs thinned out between them, as an amp's
+  stages do), tone stack, power amp (its level sags as it's pushed) and a
+  cabinet made of filters (box, thump, dip, bite, a 24 dB/oct drop, two
+  microphones). Gain and Master each turn a "make even" Math node too, so
+  loudness stays within about a dB from Gain 25% up.
 
 - **The effect chain** (`Graph/EffectChain.h`): the run of effect-shaped
   Subgraph nodes (two audio inputs, two outputs) just before the root's
@@ -1878,6 +1890,10 @@ view, undo) and otherwise just updates knob values. The board only ever
 shows the root graph, so switching to it leaves any subgraph, and opening
 a pedal switches to Graph. Each Pedal holds a `shared_ptr` to its node, so
 a node deleted elsewhere can't dangle before the next rebuild.
+
+A pedal is two knobs across; with more than six knobs it's as wide as they
+need in two rows (the Guitar Amp). A knob that's on a macro turns the macro
+(`onTurnMacro`), through the same host parameter the macro bar uses.
 
 **Add to Macro Bar** (right-click a pedal knob) makes a root macro driving
 that socket over 0–1, which gives it a host automation slot: the only way
@@ -1939,6 +1955,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"AudioInput"` | None. Reads whatever your DAW has routed into Gallium's own input bus directly out to its `Left`/`Right` ports — see [Status](#status) for what that does and doesn't mean. |
 | `"Math"` | `operation`: `add` \| `subtract` \| `multiply` \| `divide` \| `modulo` \| `power`. `a`, `b`: numbers or `midi`. |
 | `"Filter"` | `filtertype`: `lowpass` \| `highpass` \| `bandpass`. `cutoff`, `resonance`: numbers or `midi`. `slope`: `6` \| `12` \| `18` \| `24` (dB/octave; default `12`) — a plain integer, not a string, and not settable via `midi` since it isn't an InputPort at all (see [Status](#status)). |
+| `"Shaper"` | `curve`: `soft` \| `tube` \| `hard` \| `fold`. `drive` (dB, -24 to 60, default 12), `bias` (-1 to 1): numbers or `midi`. |
 | `"Range"` | `log`: `true`/`false` (default `false`). `input`, `min`, `max`, `mid`: numbers or `midi` — `mid` is only consulted while `log` is `true`, but is always a real port on the node (settable and round-tripped either way, same as any other input). |
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |

@@ -176,6 +176,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     board.onRemove = [this] (const juce::String& nodeId) { requestRemovePedal (nodeId); };
     board.onMove = [this] (const juce::String& nodeId, int newIndex) { movePedal (nodeId, newIndex); };
     board.onPinKnob = [this] (const juce::String& nodeId, int inputIndex) { pinKnob (nodeId, inputIndex); };
+    board.onTurnMacro = [this] (gallium::Macro& macro, float value) { if (macroToolbar != nullptr) macroToolbar->setMacroValue (macro, value); };
     board.onShowGraph = [this] { showView (ModeToggle::View::graph); };
     addChildComponent (board);
 

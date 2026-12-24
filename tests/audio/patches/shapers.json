@@ -1,0 +1,218 @@
+{
+  "format": "gallium-project",
+  "version": 6,
+  "name": "Shapers",
+  "root": {
+    "id": "main",
+    "name": "Shapers",
+    "nodes": [
+      {
+        "id": "osc-soft",
+        "type": "Oscillator",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "saw",
+          "frequency": 110.0
+        }
+      },
+      {
+        "id": "soft",
+        "type": "Shaper",
+        "x": 25560.0,
+        "y": 25000.0,
+        "properties": {
+          "curve": "soft",
+          "bias": 0.0,
+          "drive": 18.0
+        }
+      },
+      {
+        "id": "osc-tube",
+        "type": "Oscillator",
+        "x": 25000.0,
+        "y": 25380.0,
+        "properties": {
+          "waveform": "saw",
+          "frequency": 146.8
+        }
+      },
+      {
+        "id": "tube",
+        "type": "Shaper",
+        "x": 25560.0,
+        "y": 25380.0,
+        "properties": {
+          "curve": "tube",
+          "bias": 0.35,
+          "drive": 20.0
+        }
+      },
+      {
+        "id": "osc-hard",
+        "type": "Oscillator",
+        "x": 25000.0,
+        "y": 25760.0,
+        "properties": {
+          "waveform": "sine",
+          "frequency": 220.0
+        }
+      },
+      {
+        "id": "hard",
+        "type": "Shaper",
+        "x": 25560.0,
+        "y": 25760.0,
+        "properties": {
+          "curve": "hard",
+          "bias": -0.2,
+          "drive": 14.0
+        }
+      },
+      {
+        "id": "osc-fold",
+        "type": "Oscillator",
+        "x": 25000.0,
+        "y": 26140.0,
+        "properties": {
+          "waveform": "sine",
+          "frequency": 329.6
+        }
+      },
+      {
+        "id": "fold",
+        "type": "Shaper",
+        "x": 25560.0,
+        "y": 26140.0,
+        "properties": {
+          "curve": "fold",
+          "bias": 0.0
+        }
+      },
+      {
+        "id": "lfo",
+        "type": "Oscillator",
+        "x": 25000.0,
+        "y": 26520.0,
+        "properties": {
+          "waveform": "sine",
+          "frequency": 0.4
+        }
+      },
+      {
+        "id": "sweep",
+        "type": "Range",
+        "x": 25280.0,
+        "y": 26520.0,
+        "properties": {
+          "min": -60.0,
+          "max": 120.0
+        }
+      },
+      {
+        "id": "left",
+        "type": "Math",
+        "x": 25840.0,
+        "y": 25190.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "left-level",
+        "type": "Math",
+        "x": 26080.0,
+        "y": 25190.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.25
+        }
+      },
+      {
+        "id": "right",
+        "type": "Math",
+        "x": 25840.0,
+        "y": 25950.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "right-level",
+        "type": "Math",
+        "x": 26080.0,
+        "y": 25950.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.25
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26320.0,
+        "y": 25500.0
+      }
+    ],
+    "connections": [
+      {
+        "from": "osc-soft.Out",
+        "to": "soft.Audio In"
+      },
+      {
+        "from": "osc-tube.Out",
+        "to": "tube.Audio In"
+      },
+      {
+        "from": "osc-hard.Out",
+        "to": "hard.Audio In"
+      },
+      {
+        "from": "osc-fold.Out",
+        "to": "fold.Audio In"
+      },
+      {
+        "from": "lfo.Out",
+        "to": "sweep.Input"
+      },
+      {
+        "from": "sweep.Out",
+        "to": "fold.Drive"
+      },
+      {
+        "from": "soft.Out",
+        "to": "left.A"
+      },
+      {
+        "from": "tube.Out",
+        "to": "left.B"
+      },
+      {
+        "from": "left.Result",
+        "to": "left-level.A"
+      },
+      {
+        "from": "left-level.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "hard.Out",
+        "to": "right.A"
+      },
+      {
+        "from": "fold.Out",
+        "to": "right.B"
+      },
+      {
+        "from": "right.Result",
+        "to": "right-level.A"
+      },
+      {
+        "from": "right-level.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

@@ -129,22 +129,21 @@ public:
     /** Actually removes the macro (via NodeGraph::removeMacro(), which also reverts every port it was attached to) -- called by GraphEditorPanel once the user has confirmed. */
     void deleteMacroConfirmed (const juce::String& macroId);
 
-private:
-    friend class MacroWidget;
-    void requestLink (gallium::Macro& macro, bool active);
-    void requestDelete (gallium::Macro& macro);
-    void showColourPicker (gallium::Macro& macro, MacroWidget& widget);
-
     /** Routes a macro's own UI-driven value change (its rotary knob)
         through the host parameter that owns its slot, via
         MacroParameterPool::setValueFromUI() -- so a host actually sees
         and can record the change -- falling back to a direct write only
         for the (rare) case this macro has no slot at all, same as every
-        macro's value always worked before this feature existed. Called
-        by MacroWidget rather than writing macro.value directly, the same
-        delegation pattern requestDelete()/requestLink()/showColourPicker()
-        above already use for "actual graph-mutating logic". */
+        macro's value always worked before this feature existed. Called by
+        MacroWidget, and for the board's knobs that are on a macro, rather
+        than writing macro.value directly. */
     void setMacroValue (gallium::Macro& macro, float newValue);
+
+private:
+    friend class MacroWidget;
+    void requestLink (gallium::Macro& macro, bool active);
+    void requestDelete (gallium::Macro& macro);
+    void showColourPicker (gallium::Macro& macro, MacroWidget& widget);
 
     void rebuildWidgets();
 

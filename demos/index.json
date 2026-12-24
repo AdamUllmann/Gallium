@@ -183,6 +183,11 @@
       "description": "Hold a chord and a drawn pattern plays it: steps, rows, long notes, velocity."
     },
     {
+      "file": "Guitar Rig.json",
+      "category": "Effects",
+      "description": "Plug in a guitar: a whole amp with a drive pedal, chorus, echo and reverb. Press Board."
+    },
+    {
       "file": "Robot Choir Vocoder.json",
       "category": "Effects",
       "description": "Sing into Gallium and play chords: the chords speak your words."
