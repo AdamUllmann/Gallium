@@ -80,6 +80,10 @@ public:
 
     void setListener (Listener* newListener) noexcept { listener = newListener; }
 
+    /** Double-clicking a slider puts it back to what a new node of this type
+        has. For those that don't already have somewhere to go back to. */
+    void setUpDoubleClicks();
+
     /** Lets this node's inputs be put under a macro: by a click on the socket or its name while a Link button is lit, or a right-click. */
     void setMacroLinkController (MacroLinkController& controller) noexcept { canvasLinks = &controller; }
     gallium::Node& getNode() noexcept { return node; }

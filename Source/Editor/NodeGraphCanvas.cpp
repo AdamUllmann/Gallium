@@ -250,6 +250,7 @@ void NodeGraphCanvas::refreshFromGraph()
         comp->setMacroLinkController (linkController);
         comp->setOverview (isOverview(), viewZoom);
         letWheelThrough (*comp);
+        comp->setUpDoubleClicks();
         addAndMakeVisible (*comp);
         nodeComponents.push_back (std::move (comp));
     }
@@ -1284,7 +1285,7 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
                     if (auto* s = dynamic_cast<gallium::SubgraphNode*> (canvas.graph.findNode (id)))
                     {
                         s->bypassed = ! s->bypassed.load();
-                        canvas.refreshFromGraph();
+                        canvas.graphChangedByNode();
                     }
                     break;
                 case cut:        canvas.cutSelected(); break;

@@ -125,9 +125,9 @@ See [Playing with MIDI](#playing-with-midi).
 Every input on every node can be driven in one of four ways:
 
 - **A value** — drag the slider on the node, or type a number into its box.
-  Hold **Shift** while dragging for fine steps. Frequencies and times can be
-  typed in either unit: 1.2k or 1200 for a frequency, 1.5 s or 1500 for a
-  time.
+  Hold **Shift** while dragging for fine steps, and double-click a slider or
+  knob to put it back to its default. Frequencies and times can be typed in
+  either unit: 1.2k or 1200 for a frequency, 1.5 s or 1500 for a time.
 - **A cable** — connect another node's output. A connected input ignores its slider.
 - **MIDI** — a MIDI In's values (velocity, mod wheel...) are outputs like any
   other: see [Playing with MIDI](#playing-with-midi).

@@ -27,6 +27,7 @@ release workflow puts that version's section on the release page.
   cables. Ctrl+X, Ctrl+D and Ctrl+A work too.
 - Pasted nodes keep the arrangement they were copied in, along with their voice
   box and the macros that turn them.
+- Double-click any slider or knob to put it back to its default.
 - Applying text in the Text view keeps every node where you put it.
 - A patch goes by the name you save it under, instead of staying "Main".
 - More macros than fit the window: the macro bar scrolls sideways.

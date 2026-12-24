@@ -95,6 +95,9 @@ public:
     /** How many live Subgraph nodes, anywhere in the project, use definition `definitionId`. */
     int countInstances (const juce::String& definitionId) const;
 
+    /** What a knob on a Subgraph node is set to in the graph it uses: where it starts, and where a double-click puts it back. 0.5 if it can't be told. */
+    float getMacroDefault (const SubgraphNode& node, int inputIndex) const;
+
     // -- Creating subgraphs ----------------------------------------------
 
     /** Step 1 of the lifecycle: a new draft graph called `graphName` and a node using it, added to `parent` at `position`. */
