@@ -189,6 +189,21 @@ void NodeGraphEditor::paint (juce::Graphics& g)
         g.endTransparencyLayer();
     }
 
+    // How to add to it, while there's little here. Behind the nodes, and left
+    // out of a window too narrow for it beside the zoom controls.
+    if (canvas.isNearlyEmpty())
+    {
+        const juce::String hint ("Right-click or double-click the canvas to add a node. Drag from an output to an input to connect them.");
+        const juce::Font font (juce::FontOptions (12.0f));
+        const auto room = getLocalBounds().removeFromBottom (40).withTrimmedRight (190).withTrimmedLeft (10);
+        if (juce::GlyphArrangement::getStringWidth (font, hint) <= (float) room.getWidth())
+        {
+            g.setFont (font);
+            g.setColour (skin.colours.textDim);
+            g.drawText (hint, room, juce::Justification::centred, false);
+        }
+    }
+
     if (isMarqueeSelecting)
     {
         const float x1 = juce::jmin (marqueeStartScreen.x, marqueeCurrentScreen.x);
@@ -296,6 +311,12 @@ void NodeGraphEditor::mouseUp (const juce::MouseEvent&)
     }
 
     isPanning = false;
+}
+
+void NodeGraphEditor::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu() && ! e.mods.isCommandDown())
+        showAddNodeMenu (e.position);
 }
 
 void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)

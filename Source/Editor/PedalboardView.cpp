@@ -468,6 +468,7 @@ private:
             setDoubleClickReturnValue (true, pedal.board.project.getMacroDefault (pedal.node, inputIndex));
             textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
             valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("0123456789.-").getDoubleValue() / 100.0; };
+            updateText(); // a knob at 0 already is, so setting it writes nothing
             getProperties().set ("caption", port().name);
             getProperties().set ("knobPadding", 4);
 

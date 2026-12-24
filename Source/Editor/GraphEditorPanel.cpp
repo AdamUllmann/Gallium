@@ -779,7 +779,7 @@ void GraphEditorPanel::addEffectToChain (int effectIndex, int chainIndex)
     if (gallium::chain::find (root).output == nullptr)
     {
         showError ("There's no Audio Out", "An effect goes just before the Audio Out, and this patch doesn't have one. "
-                                            "Add one from the right-click menu (In & Out > Audio Out) first.");
+                                            "Add one from the right-click menu (In & out > Audio Out) first.");
         return;
     }
 

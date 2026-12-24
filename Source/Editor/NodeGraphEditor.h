@@ -128,6 +128,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override; // the "add a node" menu too
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
     void mouseMagnify (const juce::MouseEvent& e, float scaleFactor) override;
     bool keyPressed (const juce::KeyPress& key) override;

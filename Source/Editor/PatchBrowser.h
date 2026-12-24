@@ -85,7 +85,11 @@ private:
     // The built-in lists, then your patches, then a section for each pack.
     static constexpr int yoursSection = 3;
     std::vector<Section> sections;
+   #if defined (JucePlugin_IsSynth) && JucePlugin_IsSynth
     int section = 0;
+   #else
+    int section = 1; // Gallium FX: the effects
+   #endif
 
     // While searching: the patches from every list that match, shown instead of the chosen list.
     bool isSearching() const;

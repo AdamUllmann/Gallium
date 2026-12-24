@@ -21,7 +21,8 @@ play them with MIDI and automate them from your DAW.
 
 ![Inside a subgraph, with the graph explorer on the left](docs/manual/images/subgraph-inside.png)
 
-**[How to use Gallium →](docs/manual/USAGE.md)**
+**[How to use Gallium →](docs/manual/USAGE.md)** New to it? Begin with the
+[first steps](docs/manual/USAGE.md#first-steps).
 
 ## Download
 

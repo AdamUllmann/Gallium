@@ -4,6 +4,7 @@ Gallium plays whatever patch is on its canvas. A patch is a set of nodes
 connected by cables, ending at an **Audio Out** node. This page walks
 through everything you can do with one.
 
+- [First steps](#first-steps)
 - [The editor](#the-editor)
 - [Building a patch](#building-a-patch)
 - [Setting inputs](#setting-inputs)
@@ -25,29 +26,52 @@ through everything you can do with one.
 - [Settings](#settings)
 - [Skins](#skins)
 
+## First steps
+
+1. **Play something.** Put Gallium on an instrument track and play a few notes:
+   it starts with a small synth. Then click **Patches** and click through the
+   **Instruments**, playing each one. The knobs along the top shape its sound.
+2. **Change something.** Everything you see can be turned, rewired or deleted.
+   Undo (Ctrl+Z, or Cmd+Z on macOS) brings anything back, even a patch you
+   loaded another one over.
+3. **Learn to build.** In **Patches ▸ Tutorials**, open **1 First Sound**. There
+   are nine, a few minutes each, with the explanations on the canvas.
+
+**Gallium FX** goes on a track that already has sound, like any effect. It opens
+on the [board](#the-board): click **Add effect** and pick one. Playing a guitar?
+Pick **Guitar Amp**, or open **Patches ▸ Effects ▸ Guitar Rig**.
+
+**Without a DAW**, run the app that comes in the download. Click **Options ▸
+Audio/MIDI Settings…** at the top left to choose where the sound goes, and tick
+your keyboard under **Active MIDI inputs**. The yellow bar saying the audio input
+is muted is only about microphones and guitars, so for playing notes you can
+ignore it. To use one, put on headphones first (speakers would feed back into a
+microphone), then click **Settings…** on the bar and untick **Mute audio input**.
+
 ## The editor
 
 ![The Gallium editor](images/editor.png)
 
 1. **Graphs** — shows or hides the graph explorer.
 2. **Graph explorer** — every graph in your patch, nested the way they're nested (see [Subgraphs](#subgraphs)).
-3. **New / Load / Save** — start over, open a patch file, or save one.
-4. **Breadcrumb** — which graph you're looking at. Click a part to go back up.
-5. **Board / Graph / Text** — the effects before Audio Out as a row of pedals (see [Effects and the board](#effects-and-the-board)), the canvas, or the patch as JSON text.
-6. **Macro toolbar** — knobs that can each control many parameters at once.
-7. **Canvas** — where the nodes live.
+3. **Patches** — the patches that come with Gallium, the tutorials, and your own (see [Patches](#patches)).
+4. **New / Load / Save** — start over, open a patch file, or save one.
+5. **Undo / redo** — point at one to see what it would undo.
+6. **Breadcrumb** — which graph you're looking at. Click a part to go back up.
+7. **Output meter**, and how much of your **CPU** Gallium uses.
 8. **Settings** — skins, zooming and other preferences (see [Settings](#settings)).
+9. **Board / Graph / Text** — the effects before Audio Out as a row of pedals (see [Effects and the board](#effects-and-the-board)), the canvas, or the patch as JSON text.
+10. **Macro bar** — knobs that can each control many parameters at once (see [Macros](#macros-and-daw-automation)).
+11. **Canvas** — where the nodes live.
 
-Also in the toolbar: **undo and redo** buttons beside Save (point at one to
-see what it would undo), and, left of Settings, the **output meter**. Its two
+The output meter's two
 bars show how loud Gallium's output is, left above right. The light beside
 them turns red if the output clips (goes over full scale) and stays red until
 you click it. **CPU** is how much of each audio block's time Gallium uses;
 it turns red at 80%, when your DAW may start to crackle.
 
 A new instance starts with a small synth that's ready to play: a MIDI In, an
-Oscillator and an Envelope, wired into Audio Out (see
-[Building a patch](#building-a-patch)). It's silent until you play a note.
+Oscillator and an Envelope (see [Building a patch](#building-a-patch)). It's silent until you play a note.
 Gallium FX starts with Audio In wired straight to Audio Out, and opens on
 the board, ready for effects.
 
@@ -57,7 +81,7 @@ the board, ready for effects.
 
 | To | Do this |
 |---|---|
-| Add a node | Right-click empty canvas, open a group, and pick a node type. The groups (Sound, Effects, Notes, Modulation, Math & values, In & out, Display, Subgraphs) each have a dot in the colour of their nodes' title bars. |
+| Add a node | Right-click or double-click empty canvas, open a group, and pick a node type. The groups (Sound, Effects, Notes, Modulation, Math & values, In & out, Display, Subgraphs) each have a dot in the colour of their nodes' title bars. |
 | Connect two nodes | Drag from an output dot (right side, blue) to an input dot (left side). |
 | Rewire or disconnect | Drag a cable away from the input it's plugged into, then drop it on another input, or on empty space to remove it. |
 | Move nodes | Drag a node. Dragging any selected node moves the whole selection. |
@@ -111,8 +135,8 @@ as a value when it holds steady or goes past +12 dB, and as sound otherwise.
 Your patch needs exactly one Audio Out, and it only makes sound once something
 is connected to its **Left** and **Right** inputs. A new patch (**New**) starts
 as a small synth that's ready to play: a **MIDI In** wired to an **Oscillator**
-and an **Envelope**, multiplied together into Audio Out. Play a key and you'll
-hear it.
+and an **Envelope**, with the Envelope setting the Oscillator's volume. Play a
+key and you'll hear it.
 
 **Two kinds of cable.** Most sockets are round and carry a sound or a value.
 **MIDI** sockets and outputs are square and purple, and carry notes: a MIDI
@@ -410,7 +434,7 @@ build you use decides how easy that is:
   too, route a track into its sidechain input — in Ableton Live, Bitwig,
   Reaper and Cubase this is in the device's sidechain or routing settings. In
   FL Studio, load Gallium inside **Patcher** and wire audio into it there.
-- **Gallium FX** (the effect, built with `-DGALLIUM_BUILD_AS_INSTRUMENT=OFF`)
+- **Gallium FX** (the effect, in the same download)
   goes on an audio track's insert slot and receives that track's audio with no
   setup. Not every host sends MIDI to an effect.
 
@@ -713,6 +737,11 @@ A loop through a Delay can add up to one audio buffer of extra delay on top of
 the Delay's own time. That's inaudible on echoes, but for a tight comb filter or
 flanger use the **Feedback** node, which has its feedback built in.
 
+A loop that makes the sound louder each time round runs away: it soon gets
+louder than anything should be. If Audio Out goes 40 dB over full scale, Gallium
+silences it and empties the loop, so it starts again from nothing. Turn the
+loop's level down to stop it happening again.
+
 ## Text view
 
 ![The text view](images/text-view.png)
@@ -765,7 +794,8 @@ folder, `Documents/Gallium/Patches`, and writes the patch twice, side by side:
 as one `.json` file, and as a folder with a separate file for each subgraph.
 The patch then goes by the name you saved it under.
 **Load** opens either one, a single subgraph file, or a patch from an older
-version of Gallium. **New** clears everything back to an empty patch.
+version of Gallium. **New** starts again from the starter synth, or whatever
+you've chosen in [Settings](#settings).
 
 ### Patches
 
