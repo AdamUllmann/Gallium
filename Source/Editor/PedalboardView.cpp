@@ -303,13 +303,16 @@ public:
 
         // Title, the arrow that opens it, and the cross that removes it.
         auto header = getLocalBounds().removeFromTop (headerHeight).reduced (8, 0);
-        g.setColour (hovered == Part::remove ? s.colours.danger : s.colours.nodeTitleText.withMultipliedAlpha (0.8f));
+        // A bypassed one's top is nearly the pedal's own colour, where a
+        // skin's title colour may not show.
+        const auto titleColour = bypassed ? s.colours.text.withMultipliedAlpha (0.6f) : s.colours.nodeTitleText;
+        g.setColour (hovered == Part::remove ? s.colours.danger : titleColour.withMultipliedAlpha (0.8f));
         drawCross (g, removeArea().toFloat(), 1.6f);
-        g.setColour (hovered == Part::open ? s.colours.accentText : s.colours.nodeTitleText.withMultipliedAlpha (0.8f));
+        g.setColour (hovered == Part::open && ! bypassed ? s.colours.accentText : titleColour.withMultipliedAlpha (hovered == Part::open ? 1.0f : 0.8f));
         drawOpenArrow (g, openArea().toFloat(), 1.6f);
         header.removeFromLeft (openArea().getWidth());
         header.removeFromRight (removeArea().getWidth());
-        g.setColour (s.colours.nodeTitleText);
+        g.setColour (titleColour);
         g.setFont (juce::Font (juce::FontOptions (14.5f, juce::Font::bold)));
         g.drawFittedText (title, header, juce::Justification::centred, 1, 0.8f);
 
@@ -530,9 +533,9 @@ private:
 
             const auto mode = port().mode.load();
             juce::PopupMenu menu;
-            menu.addItem (1, "Add to Macro Bar", mode == gallium::InputSourceMode::constant);
+            menu.addItem (1, "Add to macro bar", mode == gallium::InputSourceMode::constant);
             if (mode == gallium::InputSourceMode::macro)
-                menu.addItem (2, "Free from Its Macro");
+                menu.addItem (2, "Free from its macro");
 
             menu.showMenuAsync (menuAtMouse (*this),
                 [safeThis = juce::Component::SafePointer<Knob> (this)] (int result)

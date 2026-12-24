@@ -1708,7 +1708,7 @@ next to it), an exported graph, or any patch from before subgraphs existed.
 The DAW session itself stores the bundle, so a session never depends on a
 file outside it.
 
-**Save ▸ Export this graph to a File…** writes just the graph you're in plus
+**Save ▸ Export this graph to a file…** writes just the graph you're in plus
 the graphs it uses — the way to share or reuse one graph between projects
 (bring it back in with **Subgraphs ▸ From file…**). **Rename this graph…**
 renames it everywhere (a name isn't part of the graph, so renaming never
@@ -1819,7 +1819,7 @@ flat `vocoder.json` (checked to within 0.12%).
 
 To change all ten bands at once: open any band and edit it (that band becomes a
 modified copy), **Save ▸ Save Changes as a New graph…** (say "Vocoder Band 2"),
-then **Save ▸ Use this graph everywhere "Vocoder Band" Is Used**. Every band
+then **Save ▸ Use this graph everywhere "Vocoder Band" is used**. Every band
 switches to the new graph, keeping its own Center knob, the top-level macros
 driving it, and its cables. (The same switch is in the Graphs panel: right-click
 a saved graph ▸ **Replace every use with ▸**.)
@@ -1891,7 +1891,7 @@ A pedal is two knobs across; with more than six knobs it's as wide as they
 need in two rows (the Guitar Amp). A knob that's on a macro turns the macro
 (`onTurnMacro`), through the same host parameter the macro bar uses.
 
-**Add to Macro Bar** (right-click a pedal knob) makes a root macro driving
+**Add to macro bar** (right-click a pedal knob) makes a root macro driving
 that socket over 0–1, which gives it a host automation slot: the only way
 a knob inside an effect can be automated, since a subgraph's own macros
 never get one.

@@ -243,6 +243,19 @@ private:
     bool selected = false;
     bool overview = false;
     float overviewZoom = 1.0f;
+
+    /** Over the hidden controls in the overview, so that a click is on the
+        node, whatever control would have been there. */
+    struct OverviewCover : public juce::Component
+    {
+        explicit OverviewCover (NodeComponent& n) : node (n) { setAlwaysOnTop (true); }
+        void mouseDown (const juce::MouseEvent& e) override { pass (e, &NodeComponent::mouseDown); }
+        void mouseDrag (const juce::MouseEvent& e) override { pass (e, &NodeComponent::mouseDrag); }
+        void mouseUp (const juce::MouseEvent& e) override   { pass (e, &NodeComponent::mouseUp); }
+        void pass (const juce::MouseEvent&, void (NodeComponent::*handler) (const juce::MouseEvent&));
+        NodeComponent& node;
+    };
+    OverviewCover overviewCover { *this };
     void paintOverview (juce::Graphics& g);
 
     // The title's words for the overview, laid out once at overviewTextSize

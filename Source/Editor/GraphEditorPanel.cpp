@@ -1482,7 +1482,7 @@ void GraphEditorPanel::showSaveMenu()
 
     const auto original = originalStillInUse (currentPath);
     if (original.isNotEmpty())
-        menu.addItem (6, "Use This Graph Everywhere \"" + project.getLibrary().find (original)->name + "\" Is Used...");
+        menu.addItem (6, "Use this graph everywhere \"" + project.getLibrary().find (original)->name + "\" is used...");
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&saveFileButton),
         [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path = currentPath, original] (int result)
@@ -1524,7 +1524,7 @@ void GraphEditorPanel::showGraphMenu (const gallium::GraphPath& path, juce::Poin
 
     const auto original = originalStillInUse (path);
     if (original.isNotEmpty())
-        menu.addItem (6, "Use This Graph Everywhere \"" + project.getLibrary().find (original)->name + "\" Is Used...");
+        menu.addItem (6, "Use this graph everywhere \"" + project.getLibrary().find (original)->name + "\" is used...");
 
     menu.showMenuAsync (gallium::editor::menuAt (*this, screenPos),
         [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), path, original] (int result)
@@ -1639,7 +1639,7 @@ void GraphEditorPanel::requestSaveGraph (const gallium::GraphPath& path)
                                                                         : project.getLibrary().makeUniqueSavedName (current + " 2");
 
     const juce::String message = status == gallium::Project::Status::unsaved
-        ? "Saves this graph so you can place it again from Subgraphs > Existing Graph. Every node placed from it stays linked to it."
+        ? "Saves this graph so you can place it again from Subgraphs > Existing graph. Every node placed from it stays linked to it."
         : "A saved graph never changes, so these edits are saved as a new graph with its own name. This node is linked to the new graph afterwards; nodes using the original keep it.";
 
     confirmOverlay.showTextPrompt ("Save graph", message, suggestion, "Save",

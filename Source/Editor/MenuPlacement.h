@@ -41,4 +41,15 @@ inline juce::PopupMenu::Options menuAtMouse (juce::Component& from)
     return menuAt (from, juce::Desktop::getMousePosition());
 }
 
+/** A dot of colour to go beside a menu item. */
+inline std::unique_ptr<juce::Drawable> menuDot (juce::Colour colour)
+{
+    auto dot = std::make_unique<juce::DrawablePath>();
+    juce::Path p;
+    p.addEllipse (0.0f, 0.0f, 8.0f, 8.0f);
+    dot->setPath (p);
+    dot->setFill (colour);
+    return dot;
+}
+
 } // namespace gallium::editor

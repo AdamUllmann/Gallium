@@ -39,6 +39,7 @@ release workflow puts that version's section on the release page.
 **Fixed**
 
 - Clearing the patch browser's search could crash Gallium.
+- Zoomed out, dragging a node could turn a control hidden inside it.
 - Applying text in the Text view no longer takes nodes out of their voice boxes,
   which stopped a patch playing chords, or changes which macro each of your
   DAW's automation lanes turns. Leaving it with changes you haven't applied asks

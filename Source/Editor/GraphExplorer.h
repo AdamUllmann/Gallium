@@ -25,7 +25,7 @@ namespace gallium::editor
     The upper tree is the project's live structure -- one row per Subgraph
     node, nested exactly as they're nested -- and clicking a row opens that
     graph on the canvas. The lower list is the library of saved graphs
-    (what "Existing Graph" in the add-node menu offers); clicking one opens
+    (what "Existing graph" in the add-node menu offers); clicking one opens
     its first instance. Right-click either for rename/save/revert/export/
     delete; the actual work is delegated back to GraphEditorPanel through
     the callbacks below.
