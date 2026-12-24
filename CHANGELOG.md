@@ -31,6 +31,7 @@ release workflow puts that version's section on the release page.
 - Double-click the canvas to add a node, as right-clicking does. A new patch
   says so.
 - Gallium FX's patch browser opens on the effects.
+- After adding effects on the board, the Graph view shows the whole patch.
 - Values read shorter while you drag: 563 Hz, not 562.97 Hz.
 - Applying text in the Text view keeps every node where you put it.
 - Searching for a patch by its name puts it first, so Enter loads it.

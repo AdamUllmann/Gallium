@@ -931,6 +931,11 @@ void GraphEditorPanel::afterChainEdit()
     breadcrumb->update();
     if (board.isVisible())
         board.refresh();
+
+    // Added to or taken from while the Graph view wasn't showing: that opens
+    // with all of it in view, not framed for how it was.
+    if (view == ModeToggle::View::board && nodeEditor != nullptr)
+        nodeEditor->fitToContent();
 }
 
 // -- Text mode ----------------------------------------------------------------
