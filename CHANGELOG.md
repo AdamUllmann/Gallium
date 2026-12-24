@@ -9,7 +9,7 @@ release workflow puts that version's section on the release page.
 **New**
 
 - Guitar Amp: a whole amplifier for a guitar plugged straight in, with a noise
-  gate, preamp, tone controls, power amp and miked cabinet. It takes its place
+  gate, preamp, power amp, tone controls and miked cabinet. It takes its place
   on the board among the pedals, with its knobs in two rows like the real thing.
   The new Guitar Rig patch shows it with a drive, chorus, echo and reverb.
 - Shaper: a distortion node with four curves (Soft, Tube, Hard and Fold), from

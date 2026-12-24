@@ -453,8 +453,8 @@ audio interface. Don't put another amp or cabinet plugin after it.
 - **Cabinet** is the speaker's size, **Mic** goes from dark to bright, and
   **Room** adds the room it stands in. **Width** spreads it across both
   speakers, like the same part played twice.
-- **Level** is only volume, and the other knobs leave the volume about where it
-  was, so you can compare settings fairly.
+- **Level** is only volume. **Gain** and **Master** leave the volume about where
+  it was, so you can compare settings fairly.
 
 The **Guitar Rig** patch (Patches ▸ Effects) has it between a compressor, a
 drive pedal, a chorus, an echo and a reverb.

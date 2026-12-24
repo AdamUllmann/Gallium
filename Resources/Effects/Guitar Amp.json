@@ -77,21 +77,21 @@
         }
       },
       {
-        "id": "amp-tone",
+        "id": "amp-power",
         "type": "Subgraph",
         "x": 26250.0,
         "y": 25000.0,
         "properties": {
-          "graph": "amp-tone"
+          "graph": "amp-power"
         }
       },
       {
-        "id": "amp-power",
+        "id": "amp-tone",
         "type": "Subgraph",
         "x": 26500.0,
         "y": 25000.0,
         "properties": {
-          "graph": "amp-power"
+          "graph": "amp-tone"
         }
       },
       {
@@ -176,14 +176,14 @@
       },
       {
         "from": "amp-preamp.Out",
-        "to": "amp-tone.In"
-      },
-      {
-        "from": "amp-tone.Out",
         "to": "amp-power.In"
       },
       {
         "from": "amp-power.Out",
+        "to": "amp-tone.In"
+      },
+      {
+        "from": "amp-tone.Out",
         "to": "amp-cabinet.In"
       },
       {
@@ -282,7 +282,7 @@
         "id": "macro-6",
         "name": "Presence",
         "color": "#4bb8b0",
-        "value": 0.4,
+        "value": 0.5,
         "targets": [
           {
             "node": "amp-power",
@@ -400,13 +400,13 @@
             "node": "level-l",
             "input": "B",
             "min": 0.0,
-            "max": 0.26
+            "max": 0.25
           },
           {
             "node": "level-r",
             "input": "B",
             "min": 0.0,
-            "max": 0.26
+            "max": 0.25
           }
         ]
       }
@@ -699,7 +699,7 @@
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
-            "cutoff": 9000.0,
+            "cutoff": 12000.0,
             "resonance": 0.707
           }
         },
@@ -775,7 +775,7 @@
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
-            "cutoff": 7500.0,
+            "cutoff": 10000.0,
             "resonance": 0.707
           }
         },
@@ -798,7 +798,7 @@
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
-            "cutoff": 7000.0,
+            "cutoff": 9000.0,
             "resonance": 0.707
           }
         },
@@ -995,235 +995,6 @@
               "input": "Cutoff",
               "min": 20.0,
               "max": 420.0
-            }
-          ]
-        }
-      ]
-    },
-    "amp-tone": {
-      "id": "amp-tone",
-      "name": "Amp Tone Stack",
-      "nodes": [
-        {
-          "id": "note1",
-          "type": "Comment",
-          "x": 25000.0,
-          "y": 29604.0,
-          "properties": {
-            "text": "Bass, Middle and Treble each add some of their own band to the sound, or take it away."
-          },
-          "editorwidth": 620,
-          "editorheight": 69
-        },
-        {
-          "id": "in-in",
-          "type": "GraphInput",
-          "x": 25000.0,
-          "y": 29973.0,
-          "properties": {
-            "name": "In",
-            "order": 0,
-            "default": 0.0
-          }
-        },
-        {
-          "id": "bass",
-          "type": "Filter",
-          "x": 25250.0,
-          "y": 29733.0,
-          "properties": {
-            "filtertype": "lowpass",
-            "slope": 6,
-            "cutoff": 170.0,
-            "resonance": 0.707
-          }
-        },
-        {
-          "id": "bass-amount",
-          "type": "Math",
-          "x": 25500.0,
-          "y": 29870.0,
-          "properties": {
-            "operation": "multiply",
-            "b": 0.0
-          }
-        },
-        {
-          "id": "bass-mix",
-          "type": "Math",
-          "x": 25750.0,
-          "y": 29959.0,
-          "properties": {
-            "operation": "add"
-          }
-        },
-        {
-          "id": "mid",
-          "type": "Filter",
-          "x": 25250.0,
-          "y": 30034.0,
-          "properties": {
-            "filtertype": "bandpass",
-            "slope": 12,
-            "cutoff": 580.0,
-            "resonance": 0.55
-          }
-        },
-        {
-          "id": "mid-amount",
-          "type": "Math",
-          "x": 25500.0,
-          "y": 30046.0,
-          "properties": {
-            "operation": "multiply",
-            "b": 0.0
-          }
-        },
-        {
-          "id": "mid-mix",
-          "type": "Math",
-          "x": 26000.0,
-          "y": 30026.0,
-          "properties": {
-            "operation": "add"
-          }
-        },
-        {
-          "id": "treble",
-          "type": "Filter",
-          "x": 25250.0,
-          "y": 30334.0,
-          "properties": {
-            "filtertype": "highpass",
-            "slope": 6,
-            "cutoff": 2100.0,
-            "resonance": 0.707
-          }
-        },
-        {
-          "id": "treble-amount",
-          "type": "Math",
-          "x": 25500.0,
-          "y": 30292.0,
-          "properties": {
-            "operation": "multiply",
-            "b": 0.0
-          }
-        },
-        {
-          "id": "treble-mix",
-          "type": "Math",
-          "x": 26250.0,
-          "y": 30154.0,
-          "properties": {
-            "operation": "add"
-          }
-        },
-        {
-          "id": "out-out",
-          "type": "GraphOutput",
-          "x": 26500.0,
-          "y": 30159.0,
-          "properties": {
-            "name": "Out",
-            "order": 0
-          }
-        }
-      ],
-      "connections": [
-        {
-          "from": "in-in.Out",
-          "to": "bass.Audio In"
-        },
-        {
-          "from": "bass.Out",
-          "to": "bass-amount.A"
-        },
-        {
-          "from": "in-in.Out",
-          "to": "bass-mix.A"
-        },
-        {
-          "from": "bass-amount.Result",
-          "to": "bass-mix.B"
-        },
-        {
-          "from": "in-in.Out",
-          "to": "mid.Audio In"
-        },
-        {
-          "from": "mid.Out",
-          "to": "mid-amount.A"
-        },
-        {
-          "from": "bass-mix.Result",
-          "to": "mid-mix.A"
-        },
-        {
-          "from": "mid-amount.Result",
-          "to": "mid-mix.B"
-        },
-        {
-          "from": "in-in.Out",
-          "to": "treble.Audio In"
-        },
-        {
-          "from": "treble.Out",
-          "to": "treble-amount.A"
-        },
-        {
-          "from": "mid-mix.Result",
-          "to": "treble-mix.A"
-        },
-        {
-          "from": "treble-amount.Result",
-          "to": "treble-mix.B"
-        },
-        {
-          "from": "treble-mix.Result",
-          "to": "out-out.In"
-        }
-      ],
-      "macros": [
-        {
-          "id": "macro-1",
-          "name": "Bass",
-          "color": "#4fa3e0",
-          "value": 0.5,
-          "targets": [
-            {
-              "node": "bass-amount",
-              "input": "B",
-              "min": -0.85,
-              "max": 1.5
-            }
-          ]
-        },
-        {
-          "id": "macro-2",
-          "name": "Middle",
-          "color": "#e0a030",
-          "value": 0.5,
-          "targets": [
-            {
-              "node": "mid-amount",
-              "input": "B",
-              "min": -0.9,
-              "max": 0.5
-            }
-          ]
-        },
-        {
-          "id": "macro-3",
-          "name": "Treble",
-          "color": "#5fbf77",
-          "value": 0.5,
-          "targets": [
-            {
-              "node": "treble-amount",
-              "input": "B",
-              "min": -0.85,
-              "max": 1.7
             }
           ]
         }
@@ -1483,6 +1254,235 @@
         }
       ]
     },
+    "amp-tone": {
+      "id": "amp-tone",
+      "name": "Amp Tone Stack",
+      "nodes": [
+        {
+          "id": "note1",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 24759.0,
+          "properties": {
+            "text": "Bass, Middle and Treble each add some of their own band to the sound, or take it away. They come after the power amp, so they do as much however hard it's driven."
+          },
+          "editorwidth": 620,
+          "editorheight": 85
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25144.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "bass",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 24904.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 170.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "bass-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 25011.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "bass-mix",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 25135.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "mid",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 25204.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "cutoff": 580.0,
+            "resonance": 0.55
+          }
+        },
+        {
+          "id": "mid-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 25220.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "mid-mix",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 25200.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "treble",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 25504.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 6,
+            "cutoff": 2100.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "treble-amount",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 25465.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "treble-mix",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 25443.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 26500.0,
+          "y": 25443.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "bass.Audio In"
+        },
+        {
+          "from": "bass.Out",
+          "to": "bass-amount.A"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "bass-mix.A"
+        },
+        {
+          "from": "bass-amount.Result",
+          "to": "bass-mix.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "mid.Audio In"
+        },
+        {
+          "from": "mid.Out",
+          "to": "mid-amount.A"
+        },
+        {
+          "from": "bass-mix.Result",
+          "to": "mid-mix.A"
+        },
+        {
+          "from": "mid-amount.Result",
+          "to": "mid-mix.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "treble.Audio In"
+        },
+        {
+          "from": "treble.Out",
+          "to": "treble-amount.A"
+        },
+        {
+          "from": "mid-mix.Result",
+          "to": "treble-mix.A"
+        },
+        {
+          "from": "treble-amount.Result",
+          "to": "treble-mix.B"
+        },
+        {
+          "from": "treble-mix.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Bass",
+          "color": "#4fa3e0",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "bass-amount",
+              "input": "B",
+              "min": -0.85,
+              "max": 1.15
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Middle",
+          "color": "#e0a030",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "mid-amount",
+              "input": "B",
+              "min": -0.85,
+              "max": 0.75
+            }
+          ]
+        },
+        {
+          "id": "macro-3",
+          "name": "Treble",
+          "color": "#5fbf77",
+          "value": 0.5,
+          "targets": [
+            {
+              "node": "treble-amount",
+              "input": "B",
+              "min": -0.85,
+              "max": 1.7
+            }
+          ]
+        }
+      ]
+    },
     "amp-cabinet": {
       "id": "amp-cabinet",
       "name": "Amp Cabinet",
@@ -1491,7 +1491,7 @@
           "id": "note1",
           "type": "Comment",
           "x": 25000.0,
-          "y": 22023.0,
+          "y": 22894.0,
           "properties": {
             "text": "A guitar speaker, as filters: nothing below its box, a thump, a dip, a peak where it bites, then a steep drop. Two microphones, a little apart, hear it."
           },
@@ -1502,7 +1502,7 @@
           "id": "in-in",
           "type": "GraphInput",
           "x": 25000.0,
-          "y": 22596.0,
+          "y": 23440.0,
           "properties": {
             "name": "In",
             "order": 0,
@@ -1513,7 +1513,7 @@
           "id": "box",
           "type": "Filter",
           "x": 25250.0,
-          "y": 22597.0,
+          "y": 23436.0,
           "properties": {
             "filtertype": "highpass",
             "slope": 12,
@@ -1525,7 +1525,7 @@
           "id": "thump",
           "type": "Filter",
           "x": 25500.0,
-          "y": 22660.0,
+          "y": 23499.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -1537,7 +1537,7 @@
           "id": "thump-amount",
           "type": "Math",
           "x": 25750.0,
-          "y": 22658.0,
+          "y": 23496.0,
           "properties": {
             "operation": "multiply",
             "b": 0.6
@@ -1547,7 +1547,7 @@
           "id": "dip",
           "type": "Filter",
           "x": 25500.0,
-          "y": 22358.0,
+          "y": 23196.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -1559,7 +1559,7 @@
           "id": "dip-amount",
           "type": "Math",
           "x": 25750.0,
-          "y": 22460.0,
+          "y": 23209.0,
           "properties": {
             "operation": "multiply",
             "b": -0.42
@@ -1569,7 +1569,7 @@
           "id": "add-thump",
           "type": "Math",
           "x": 26000.0,
-          "y": 22599.0,
+          "y": 23437.0,
           "properties": {
             "operation": "add"
           }
@@ -1578,7 +1578,7 @@
           "id": "add-dip",
           "type": "Math",
           "x": 26250.0,
-          "y": 22463.0,
+          "y": 23334.0,
           "properties": {
             "operation": "add"
           }
@@ -1587,7 +1587,7 @@
           "id": "bite-l",
           "type": "Filter",
           "x": 26500.0,
-          "y": 22822.0,
+          "y": 23394.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -1599,7 +1599,7 @@
           "id": "bite-l-amount",
           "type": "Math",
           "x": 26750.0,
-          "y": 22691.0,
+          "y": 23397.0,
           "properties": {
             "operation": "multiply",
             "b": 1.0
@@ -1609,7 +1609,7 @@
           "id": "cone-l",
           "type": "Filter",
           "x": 26500.0,
-          "y": 23122.0,
+          "y": 23694.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -1621,7 +1621,7 @@
           "id": "cone-l-amount",
           "type": "Math",
           "x": 26750.0,
-          "y": 22929.0,
+          "y": 23679.0,
           "properties": {
             "operation": "multiply",
             "b": 0.55
@@ -1631,7 +1631,7 @@
           "id": "bite-l-mix",
           "type": "Math",
           "x": 27000.0,
-          "y": 22465.0,
+          "y": 23337.0,
           "properties": {
             "operation": "add"
           }
@@ -1640,7 +1640,7 @@
           "id": "cone-l-mix",
           "type": "Math",
           "x": 27250.0,
-          "y": 22687.0,
+          "y": 23408.0,
           "properties": {
             "operation": "add"
           }
@@ -1649,7 +1649,7 @@
           "id": "mic-l",
           "type": "Filter",
           "x": 27500.0,
-          "y": 22685.0,
+          "y": 23409.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 24,
@@ -1661,7 +1661,7 @@
           "id": "wall-l",
           "type": "Filter",
           "x": 27750.0,
-          "y": 22747.0,
+          "y": 23467.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
@@ -1673,7 +1673,7 @@
           "id": "room-l1",
           "type": "Feedback",
           "x": 28000.0,
-          "y": 22744.0,
+          "y": 23256.0,
           "properties": {
             "time": 23.7,
             "feedback": 0.38
@@ -1683,7 +1683,7 @@
           "id": "room-l2",
           "type": "Feedback",
           "x": 28000.0,
-          "y": 22965.0,
+          "y": 23487.0,
           "properties": {
             "time": 37.1,
             "feedback": -0.34
@@ -1693,7 +1693,7 @@
           "id": "room-l-sum",
           "type": "Math",
           "x": 28250.0,
-          "y": 22747.0,
+          "y": 23468.0,
           "properties": {
             "operation": "add"
           }
@@ -1702,7 +1702,7 @@
           "id": "room-l-amount",
           "type": "Math",
           "x": 28500.0,
-          "y": 22747.0,
+          "y": 23466.0,
           "properties": {
             "operation": "multiply",
             "b": 0.1
@@ -1712,7 +1712,7 @@
           "id": "room-l-mix",
           "type": "Math",
           "x": 28750.0,
-          "y": 22682.0,
+          "y": 23407.0,
           "properties": {
             "operation": "add"
           }
@@ -1721,7 +1721,7 @@
           "id": "out-left",
           "type": "GraphOutput",
           "x": 29000.0,
-          "y": 22682.0,
+          "y": 23410.0,
           "properties": {
             "name": "Left",
             "order": 0
@@ -1731,7 +1731,7 @@
           "id": "bite-r",
           "type": "Filter",
           "x": 26500.0,
-          "y": 22522.0,
+          "y": 23039.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -1743,7 +1743,7 @@
           "id": "bite-r-amount",
           "type": "Math",
           "x": 26750.0,
-          "y": 22526.0,
+          "y": 23091.0,
           "properties": {
             "operation": "multiply",
             "b": 1.0
@@ -1753,7 +1753,7 @@
           "id": "cone-r",
           "type": "Filter",
           "x": 26500.0,
-          "y": 22168.0,
+          "y": 23994.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12,
@@ -1765,7 +1765,7 @@
           "id": "cone-r-amount",
           "type": "Math",
           "x": 26750.0,
-          "y": 22193.0,
+          "y": 23969.0,
           "properties": {
             "operation": "multiply",
             "b": 0.55
@@ -1775,7 +1775,7 @@
           "id": "bite-r-mix",
           "type": "Math",
           "x": 27000.0,
-          "y": 22315.0,
+          "y": 23186.0,
           "properties": {
             "operation": "add"
           }
@@ -1784,7 +1784,7 @@
           "id": "cone-r-mix",
           "type": "Math",
           "x": 27250.0,
-          "y": 22177.0,
+          "y": 23769.0,
           "properties": {
             "operation": "add"
           }
@@ -1793,7 +1793,7 @@
           "id": "mic-r",
           "type": "Filter",
           "x": 27500.0,
-          "y": 22178.0,
+          "y": 23765.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 24,
@@ -1805,7 +1805,7 @@
           "id": "wall-r",
           "type": "Filter",
           "x": 27750.0,
-          "y": 22243.0,
+          "y": 23824.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
@@ -1817,7 +1817,7 @@
           "id": "room-r1",
           "type": "Feedback",
           "x": 28000.0,
-          "y": 22239.0,
+          "y": 23824.0,
           "properties": {
             "time": 29.3,
             "feedback": 0.38
@@ -1827,7 +1827,7 @@
           "id": "room-r2",
           "type": "Feedback",
           "x": 28000.0,
-          "y": 22457.0,
+          "y": 24043.0,
           "properties": {
             "time": 33.9,
             "feedback": -0.34
@@ -1837,7 +1837,7 @@
           "id": "room-r-sum",
           "type": "Math",
           "x": 28250.0,
-          "y": 22243.0,
+          "y": 23825.0,
           "properties": {
             "operation": "add"
           }
@@ -1846,7 +1846,7 @@
           "id": "room-r-amount",
           "type": "Math",
           "x": 28500.0,
-          "y": 22245.0,
+          "y": 23827.0,
           "properties": {
             "operation": "multiply",
             "b": 0.1
@@ -1856,7 +1856,7 @@
           "id": "room-r-mix",
           "type": "Math",
           "x": 28750.0,
-          "y": 22180.0,
+          "y": 23765.0,
           "properties": {
             "operation": "add"
           }
@@ -1865,7 +1865,7 @@
           "id": "out-right",
           "type": "GraphOutput",
           "x": 29000.0,
-          "y": 22187.0,
+          "y": 23766.0,
           "properties": {
             "name": "Right",
             "order": 1
@@ -2076,14 +2076,14 @@
             {
               "node": "thump-amount",
               "input": "B",
-              "min": 0.3,
-              "max": 1.6
+              "min": 0.15,
+              "max": 1.15
             },
             {
               "node": "dip-amount",
               "input": "B",
-              "min": -0.1,
-              "max": -0.5
+              "min": -0.05,
+              "max": -0.38
             }
           ]
         },
