@@ -121,7 +121,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     patchesButton.onClick = [this] { patchBrowser.show(); addWaitingPacks(); };
     addAndMakeVisible (patchesButton);
 
-    newButton.setTooltip ("Start a new project: an empty graph with just an Audio Out node");
+    newButton.setTooltip ("Start a new project. Settings > Editing says what it starts with");
     newButton.onClick = [this] { requestNew(); };
     addAndMakeVisible (newButton);
 
@@ -537,12 +537,20 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     // Every control is 26px tall, centred in the bar.
     row = row.withSizeKeepingCentre (row.getWidth(), 26);
 
+    // In a narrow window the meter makes way first; narrower still, and the
+    // buttons are only their icons (which leaves room for the meter again).
+    constexpr int meterWidth = OutputMeter::preferredWidth + 14;
+    constexpr int withLabels = 850, withIcons = 576; // everything else, and 90px of the patch's name
+    const bool labels = row.getWidth() >= withLabels;
+    const auto buttonWidth = [labels] (int full) { return labels ? full : 30; };
+
     modeToggle.setBounds (row.removeFromRight (186));
     row.removeFromRight (10);
-    settingsButton.setBounds (row.removeFromRight (92));
+    settingsButton.setBounds (row.removeFromRight (buttonWidth (92)));
     row.removeFromRight (14);
-    outputMeter.setBounds (row.removeFromRight (OutputMeter::preferredWidth));
-    row.removeFromRight (14);
+    outputMeter.setVisible (getWidth() - 2 * margin >= (labels ? withLabels : withIcons) + meterWidth);
+    if (outputMeter.isVisible())
+        outputMeter.setBounds (row.removeFromRight (meterWidth).withTrimmedRight (14));
 
     // The logo, while the window is wide enough to spare the room.
     logoButton.setVisible (row.getWidth() >= 640);
@@ -552,21 +560,22 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
         row.removeFromLeft (8);
     }
 
-    explorerButton.setBounds (row.removeFromLeft (84));
+    explorerButton.setBounds (row.removeFromLeft (buttonWidth (84)));
     row.removeFromLeft (2);
-    patchesButton.setBounds (row.removeFromLeft (84));
+    patchesButton.setBounds (row.removeFromLeft (buttonWidth (84)));
     row.removeFromLeft (8);
-    newButton.setBounds (row.removeFromLeft (64));
+    newButton.setBounds (row.removeFromLeft (buttonWidth (64)));
     row.removeFromLeft (2);
-    loadFileButton.setBounds (row.removeFromLeft (66));
+    loadFileButton.setBounds (row.removeFromLeft (buttonWidth (66)));
     row.removeFromLeft (2);
-    saveFileButton.setBounds (row.removeFromLeft (64));
+    saveFileButton.setBounds (row.removeFromLeft (buttonWidth (64)));
     row.removeFromLeft (8);
     undoButton.setBounds (row.removeFromLeft (30));
     redoButton.setBounds (row.removeFromLeft (30));
     row.removeFromLeft (14);
 
-    statusLabel.setBounds (row.removeFromRight (juce::jmin (260, row.getWidth() / 3)));
+    // What just happened, if there's room to say it: the patch's name comes first.
+    statusLabel.setBounds (row.removeFromRight (row.getWidth() >= 270 ? juce::jmin (260, row.getWidth() / 3) : 0));
     breadcrumb->setBounds (row);
 }
 
@@ -577,7 +586,7 @@ void GraphEditorPanel::resized()
     patchBrowser.setBounds (getLocalBounds());
     effectBrowser.setBounds (getLocalBounds());
 
-    auto area = getLocalBounds();
+    auto area = getLocalBounds().reduced (margin);
     layoutToolbar (area.removeFromTop (30));
     area.removeFromTop (8);
 

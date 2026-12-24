@@ -15,6 +15,7 @@ public:
 
 protected:
     int getExtraContentHeight() const override;
+    juce::String getOverviewText() const override { return opBox.getText(); }
     void layoutExtraContent (juce::Rectangle<int> area) override;
 
 private:

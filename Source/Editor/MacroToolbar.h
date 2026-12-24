@@ -152,6 +152,11 @@ private:
     gallium::MacroParameterPool* macroParameterPool; // nullptr for a subgraph's toolbar
 
     bool isFull() const;
+
+    // More knobs than fit scroll sideways: with the mouse wheel, or the thin
+    // scroll bar under them.
+    juce::Viewport viewport;
+    juce::Component strip;
     std::vector<std::unique_ptr<MacroWidget>> widgets;
     juce::TextButton addButton { "+" };
 

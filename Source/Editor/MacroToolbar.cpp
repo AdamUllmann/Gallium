@@ -180,7 +180,15 @@ MacroToolbar::MacroToolbar (gallium::NodeGraph& graphToDisplay, MacroLinkControl
     // scratch every time it runs -- no reason to duplicate that logic
     // here just for the very first call.
     addButton.onClick = [this] { addMacro(); };
-    addAndMakeVisible (addButton);
+    strip.addAndMakeVisible (addButton);
+
+    strip.setInterceptsMouseClicks (false, true);
+    viewport.setViewedComponent (&strip, false);
+    viewport.setScrollBarsShown (false, true);
+    viewport.setScrollBarThickness (6);
+    viewport.setSingleStepSizes (60, 60);
+    viewport.setWantsKeyboardFocus (false);
+    addAndMakeVisible (viewport);
 
     // Keeps every widget's own Link button in sync with the controller's
     // actual armed state, however it changes -- clicking a Link button
@@ -315,6 +323,7 @@ gallium::Macro* MacroToolbar::addMacro()
         macroParameterPool->reconcileSlots (graph);
 
     rebuildWidgets();
+    viewport.setViewPosition (strip.getWidth(), 0); // to the end, where it is
 
     if (onMacrosChanged)
         onMacrosChanged();
@@ -328,7 +337,7 @@ void MacroToolbar::rebuildWidgets()
     for (auto& m : graph.getMacros())
     {
         auto widget = std::make_unique<MacroWidget> (*m, *this);
-        addAndMakeVisible (*widget);
+        strip.addAndMakeVisible (*widget);
         widgets.push_back (std::move (widget));
     }
 
@@ -380,18 +389,24 @@ void MacroToolbar::paint (juce::Graphics& g)
 
 void MacroToolbar::resized()
 {
-    auto area = getLocalBounds().reduced (6);
+    viewport.setBounds (getLocalBounds().withTrimmedBottom (1)); // above the line
 
+    // One pixel up from the middle, so the scroll bar has room underneath.
+    int x = 6;
     for (auto& w : widgets)
     {
-        w->setBounds (area.removeFromLeft (widgetWidth));
-        area.removeFromLeft (6);
+        w->setBounds (x, 5, widgetWidth, fullHeight - 12);
+        x += widgetWidth + 6;
     }
 
     if (widgets.empty())
-        addButton.setBounds (area.removeFromLeft (108).withTrimmedLeft (-2));
+        addButton.setBounds (x - 2, 6, 110, getHeight() - 12);
     else
-        addButton.setBounds (area.removeFromLeft (36).reduced (0, 12));
+        addButton.setBounds (x, 17, 36, fullHeight - 36);
+
+    const int width = addButton.getRight() + 6;
+    const bool scrolls = width > viewport.getWidth();
+    strip.setSize (juce::jmax (viewport.getWidth(), width), viewport.getHeight() - (scrolls ? viewport.getScrollBarThickness() : 0));
 }
 
 } // namespace gallium::editor

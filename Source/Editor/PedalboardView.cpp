@@ -14,7 +14,7 @@ namespace gallium::editor
 namespace
 {
     constexpr int headerHeight = 36;
-    constexpr int footerHeight = 74;
+    constexpr int footerHeight = 84;
     constexpr int knobCellWidth = 80;
     constexpr int knobCellHeight = 92;
 
@@ -434,7 +434,7 @@ private:
     juce::Rectangle<int> removeArea() const { return { getWidth() - 32, 4, 28, headerHeight - 8 }; }
     juce::Rectangle<int> switchArea() const
     {
-        return getLocalBounds().removeFromBottom (footerHeight).withSizeKeepingCentre (44, 44).translated (0, 6);
+        return getLocalBounds().removeFromBottom (footerHeight).withSizeKeepingCentre (44, 44).translated (0, 11);
     }
     juce::Rectangle<int> ledArea() const
     {

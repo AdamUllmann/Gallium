@@ -1027,17 +1027,25 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
         auto area = button.getLocalBounds().reduced (6, 0);
 
         // An optional icon before the text ("icon" property).
+        // A button too narrow for both is only its icon.
         const auto icon = button.getProperties().getWithDefault ("icon", juce::var()).toString();
         if (icon.isNotEmpty())
         {
-            const float textW = juce::GlyphArrangement::getStringWidth (font, button.getButtonText());
-            const float iconSize = 12.0f, gap = button.getButtonText().isEmpty() ? 0.0f : 6.0f;
+            const float iconSize = 12.0f;
+            auto text = button.getButtonText();
+            float textW = juce::GlyphArrangement::getStringWidth (font, text);
+            if (iconSize + textW > (float) area.getWidth())
+            {
+                text.clear();
+                textW = 0.0f;
+            }
+            const float gap = text.isEmpty() ? 0.0f : 6.0f;
             const float total = iconSize + gap + textW;
             const float x0 = (float) area.getCentreX() - total * 0.5f;
             const auto box = juce::Rectangle<float> (x0, (float) area.getCentreY() - iconSize * 0.5f, iconSize, iconSize);
             drawToolbarIcon (g, icon, box, on ? s.colours.accent.brighter (0.25f) : colour.withMultipliedAlpha (0.85f));
             g.setColour (colour);
-            g.drawText (button.getButtonText(), juce::Rectangle<float> (x0 + iconSize + gap, (float) area.getY(), textW + 2.0f, (float) area.getHeight()),
+            g.drawText (text, juce::Rectangle<float> (x0 + iconSize + gap, (float) area.getY(), textW + 2.0f, (float) area.getHeight()),
                         juce::Justification::centredLeft, false);
             return;
         }
@@ -1368,7 +1376,8 @@ void GalliumLookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar& scro
 {
     const auto thumbBounds = isScrollbarVertical ? juce::Rectangle<int> (x, thumbStartPosition, width, thumbSize)
                                                  : juce::Rectangle<int> (thumbStartPosition, y, thumbSize, height);
-    const auto thumb = thumbBounds.toFloat().reduced (isScrollbarVertical ? 3.0f : 1.0f, isScrollbarVertical ? 1.0f : 3.0f);
+    const float side = juce::jmin (3.0f, (float) (isScrollbarVertical ? width : height) * 0.25f); // the macro bar's is thin
+    const auto thumb = thumbBounds.toFloat().reduced (isScrollbarVertical ? side : 1.0f, isScrollbarVertical ? 1.0f : side);
 
     auto c = scrollbar.findColour (juce::ScrollBar::thumbColourId);
     if (isMouseDown)      c = S().colours.accent;

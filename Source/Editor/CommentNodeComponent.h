@@ -21,6 +21,8 @@ protected:
     void layoutExtraContent (juce::Rectangle<int> area) override;
     int getVisibleInputCount() const override { return 0; }
     int getVisibleOutputCount() const override { return 0; }
+    juce::String getOverviewText() const override   { return editor.isEmpty() ? getTitleText() : editor.getText(); }
+    bool isOverviewTextProse() const override       { return ! editor.isEmpty(); }
 
 private:
     void lookAndFeelChanged() override;

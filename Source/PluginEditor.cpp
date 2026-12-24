@@ -38,7 +38,7 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
         constexpr int firstView = (int) gallium::editor::ModeToggle::View::board; // Gallium FX: the effects, front and centre
        #endif
         const int view = processor.editorView >= 0 ? processor.editorView : firstView;
-        graphEditorPanel.showView ((gallium::editor::ModeToggle::View) juce::jlimit (0, 1, view)); // Text always asks first, so it's never reopened straight into
+        graphEditorPanel.showView ((gallium::editor::ModeToggle::View) juce::jlimit (0, 1, view)); // never straight into Text: what was typed there went with the window
         graphEditorPanel.onViewChanged = [this] (gallium::editor::ModeToggle::View v) { processor.editorView = (int) v; };
     }
     graphEditorPanel.onUndo = [this] { undo(); };
@@ -172,7 +172,7 @@ void GalliumAudioProcessorEditor::resized()
 {
     scaled.setTransform (juce::AffineTransform::scale ((float) interfaceScale));
     scaled.setBounds (0, 0, (int) std::ceil (getWidth() / interfaceScale), (int) std::ceil (getHeight() / interfaceScale));
-    graphEditorPanel.setBounds (scaled.getLocalBounds().reduced (16));
+    graphEditorPanel.setBounds (scaled.getLocalBounds()); // it keeps its own margin, which its dialogs dim too
     unopenedNotice.setBounds (scaled.getLocalBounds());
 }
 

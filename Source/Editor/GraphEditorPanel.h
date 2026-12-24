@@ -283,6 +283,7 @@ private:
     // Kept on top of everything: re-raised whenever showGraph() adds new children.
     ConfirmationOverlay confirmOverlay;
 
+    static constexpr int margin = 16; // round everything, but not round the dialogs: those dim the whole window
     static constexpr int explorerWidth = 230;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GraphEditorPanel)
