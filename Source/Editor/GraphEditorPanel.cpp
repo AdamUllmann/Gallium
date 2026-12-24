@@ -2,6 +2,7 @@
 #include "StartingPatch.h"
 #include "MenuPlacement.h"
 #include "Skin.h"
+#include "../Graph/Arrange.h"
 #include "../Graph/GraphText.h"
 #include "../Graph/GraphState.h"
 #include "../Graph/DefaultPatch.h"
@@ -182,7 +183,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
 
     effectBrowser.onChoose = [this] (int effectIndex) { addEffectToChain (effectIndex, pendingChainIndex); };
 
-    explorer.onNavigate = [this] (const gallium::GraphPath& path) { showGraph (path); };
+    explorer.onNavigate = [this] (const gallium::GraphPath& path) { leaveText ([this, path] { showGraph (path); }); };
     explorer.onGraphContextMenu = [this] (const gallium::GraphPath& path, juce::Point<int> pos) { showGraphMenu (path, pos); };
     explorer.onSavedGraphContextMenu = [this] (const juce::String& id, juce::Point<int> pos) { showSavedGraphMenu (id, pos); };
     addChildComponent (explorer);
@@ -195,7 +196,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     addChildComponent (textEditor); // added, but hidden until text mode is entered
 
     saveButton.getProperties().set ("skinRole", "primary");
-    saveButton.onClick = [this] { requestSave(); };
+    saveButton.onClick = [this] { applyText(); };
     addChildComponent (saveButton);
 
     errorLabel.setFont (juce::Font (13.0f));
@@ -273,8 +274,8 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     if (nodeEditor != nullptr)
         viewStates[currentPath.joinIntoString ("/")] = nodeEditor->getViewState();
 
-    // Leaving text mode without applying is always safe -- see
-    // switchToNodeMode(). The board only shows the main graph, so opening
+    // Text that's been changed has been asked about by now -- see
+    // leaveText(). The board only shows the main graph, so opening
     // a subgraph goes to the Graph view.
     if (view == ModeToggle::View::text || (view == ModeToggle::View::board && ! path.isEmpty()))
         setView (ModeToggle::View::graph, true);
@@ -923,32 +924,31 @@ void GraphEditorPanel::afterChainEdit()
 
 // -- Text mode ----------------------------------------------------------------
 
-void GraphEditorPanel::requestSwitchToTextMode()
-{
-    confirmOverlay.show (
-        "Switch to text view?",
-        "Text view shows the graph's structure only, not how you've arranged "
-        "nodes on the canvas. Saving from text view rebuilds the graph and "
-        "lays every node out fresh, so any arrangement you've made is lost.",
-        "Switch to text",
-        [this] (bool confirmed)
-        {
-            if (confirmed)
-                switchToTextModeConfirmed();
-            else
-                modeToggle.setView (view, false); // snap back, no animation needed for a cancelled request
-        });
-}
-
-void GraphEditorPanel::switchToTextModeConfirmed()
+void GraphEditorPanel::switchToTextMode()
 {
     regenerateTextFromGraph();
     setView (ModeToggle::View::text, true);
 }
 
-void GraphEditorPanel::switchToNodeMode()
+void GraphEditorPanel::leaveText (std::function<void()> then)
 {
-    setView (ModeToggle::View::graph, true);
+    if (view != ModeToggle::View::text || textEditor.getText() == textAsShown)
+    {
+        then();
+        return;
+    }
+
+    confirmOverlay.show ("Leave without applying?",
+        "You've changed the text, but not the patch: that takes Save and apply.",
+        "Leave",
+        [this, then = std::move (then)] (bool confirmed)
+        {
+            if (confirmed)
+                then();
+            else
+                modeToggle.setView (view, false); // still here
+        },
+        "Stay");
 }
 
 // -- Views ----------------------------------------------------------------------
@@ -957,7 +957,7 @@ void GraphEditorPanel::showView (ModeToggle::View newView)
 {
     if (newView == ModeToggle::View::text)
     {
-        requestSwitchToTextMode();
+        switchToTextMode();
         return;
     }
 
@@ -978,10 +978,8 @@ void GraphEditorPanel::showView (ModeToggle::View newView)
 
 void GraphEditorPanel::requestView (ModeToggle::View requested)
 {
-    if (requested == view)
-        return;
-
-    showView (requested);
+    if (requested != view)
+        leaveText ([this, requested] { showView (requested); });
 }
 
 void GraphEditorPanel::setView (ModeToggle::View newView, bool animate)
@@ -1010,34 +1008,20 @@ void GraphEditorPanel::applyView()
 
 void GraphEditorPanel::regenerateTextFromGraph()
 {
-    textEditor.setText (gallium::serializeGraphToText (currentGraph()), juce::dontSendNotification);
+    textAsShown = gallium::serializeGraphToText (currentGraph());
+    textEditor.setText (textAsShown, juce::dontSendNotification);
+    textAsShown = textEditor.getText(); // as the editor gives it back
 }
 
-void GraphEditorPanel::requestSave()
-{
-    confirmOverlay.show (
-        "Save and apply changes?",
-        "This rebuilds the node graph from the text below and applies it "
-        "immediately. If the text doesn't parse, nothing changes and you'll "
-        "see why below instead. If it does parse, node layout is regenerated "
-        "-- any manual arrangement from before switching to text view is "
-        "replaced.",
-        "Save and apply",
-        [this] (bool confirmed)
-        {
-            if (confirmed)
-                performSave();
-        });
-}
-
-void GraphEditorPanel::performSave()
+void GraphEditorPanel::applyText()
 {
     // Drafts' stored content must match their live instances before the
     // text is re-parsed: a Subgraph node in the text is rebuilt from the
     // library, not from the node it replaces.
     project.syncDrafts();
 
-    auto parsed = gallium::parseGraphFromText (textEditor.getText(), project.makeParseContext());
+    const auto text = textEditor.getText();
+    auto parsed = gallium::parseGraphFromText (text, project.makeParseContext());
 
     if (! parsed.success)
     {
@@ -1062,12 +1046,22 @@ void GraphEditorPanel::performSave()
 
     errorLabel.setVisible (false);
 
+    // Nodes that were there stay where they were.
+    gallium::arrangeAsBefore (*parsed.graph, currentGraph());
+    gallium::fitVoiceBoxes (*parsed.graph, juce::JSON::parse (text));
+
+    // Nor do macros change places in the DAW's list of parameters.
+    for (auto& m : parsed.graph->getMacros())
+        if (const auto* before = currentGraph().findMacro (m->id))
+            m->hostSlot = before->hostSlot;
+
     replaceGraphContents (currentGraph(), *parsed.graph, ! isInSubgraph());
     project.ensureDraftsHaveSingleOwner();
     project.removeOrphanedDrafts();
 
     handleGraphEdited();
     showGraph (currentPath);
+    setStatus ("Applied the text. " + undoHint);
 }
 
 void GraphEditorPanel::replaceGraphContents (gallium::NodeGraph& target, const gallium::NodeGraph& parsedGraph, bool isRoot)
@@ -1531,7 +1525,7 @@ void GraphEditorPanel::showGraphMenu (const gallium::GraphPath& path, juce::Poin
 
             switch (result)
             {
-                case 1: safeThis->showGraph (path); break;
+                case 1: safeThis->leaveText ([safeThis, path] { safeThis->showGraph (path); }); break;
                 case 2: safeThis->requestSaveGraph (path); break;
                 case 3: safeThis->requestRevert (path); break;
                 case 4: safeThis->requestExportGraph (path); break;

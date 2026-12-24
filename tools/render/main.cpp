@@ -17,6 +17,7 @@
        gallium-render --arp-check
        gallium-render --macros-check
        gallium-render --filter-check
+       gallium-render --text-check
 
     This is a developer tool: its options and the fingerprint format may
     change as Gallium does (the fingerprint carries a version number).
@@ -36,6 +37,7 @@
 #include "Nodes/SamplerNode.h"
 #include "ArpCheck.h"
 #include "FilterCheck.h"
+#include "TextCheck.h"
 #include "MacroCheck.h"
 #include "PackCheck.h"
 #include "RealtimeCheck.h"
@@ -133,6 +135,9 @@ Options:
   --filter-check           Check that a Filter sounds the way the curve on its
                            node says, and that the curve follows its Cutoff.
                            Needs no patch.
+  --text-check             Check that applying each demo patch's own text (the
+                           Text view) changes nothing, and that voice boxes
+                           keep their nodes. Needs no patch.
   --build-info             Print the compiler and platform this was built with
                            (what tests/audio/run.py --cpu checks before
                            comparing instruction counts) and exit.
@@ -145,7 +150,7 @@ difference, 5 --rt-check found the audio thread allocating, freeing or
 locking, 6 --tail-check found the reported tail too short, 7
 --newer-state-check failed, 8 --effects-check failed, 9 --switch-check
 failed, 10 --packs-check failed, 11 --arp-check failed, 12 --macros-check
-failed, 13 --filter-check failed.
+failed, 13 --filter-check failed, 14 --text-check failed.
 )";
 }
 
@@ -156,7 +161,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, arpCheck = false, macrosCheck = false, filterCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, arpCheck = false, macrosCheck = false, filterCheck = false, textCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -205,6 +210,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--arp-check")               args.arpCheck = true;
         else if (k == "--macros-check")            args.macrosCheck = true;
         else if (k == "--filter-check")            args.filterCheck = true;
+        else if (k == "--text-check")              args.textCheck = true;
         else if (k == "-o" || k == "--out")        args.out = file (value());
         else if (k == "--midi")                    args.midi = file (value());
         else if (k == "--input")                   args.input = file (value());
@@ -229,7 +235,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck || args.macrosCheck || args.filterCheck) return true;
+    if (args.arpCheck || args.macrosCheck || args.filterCheck || args.textCheck) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -383,6 +389,14 @@ int main (int argc, char* argv[])
         if (! checkFilter())
             return 13;
         say ("OK: a Filter sounds the way its curve says, and the curve follows it");
+        return 0;
+    }
+
+    if (args.textCheck)
+    {
+        if (! checkText())
+            return 14;
+        say ("OK: applying a patch's own text changes nothing");
         return 0;
     }
 

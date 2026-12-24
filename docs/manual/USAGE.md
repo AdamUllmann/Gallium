@@ -397,7 +397,7 @@ Some patches to try:
   Oscillator's and Sampler's **Poly** switches don't matter there.
 
 In the [text view](#text-view), voice boxes are listed under `voiceboxes`
-(each with its position, size, `voices` and `restrike`, true if a repeated
+(each with the `nodes` in it, `voices`, and `restrike`, true if a repeated
 note gets a new voice), and a per-note Subgraph node has `pernote`, `voices`
 and `restrike`.
 
@@ -717,8 +717,9 @@ flanger use the **Feedback** node, which has its feedback built in.
 Click the **Text** side of the toggle to see the graph you're in as JSON. Edit it,
 or paste in a patch someone shared, then click **Save and apply**. If the text has a mistake, the error is shown and nothing changes.
 
-Applying text lays the nodes out fresh, so it replaces your arrangement on the
-canvas.
+Nodes that were already there stay where you put them, and new ones find a free
+place beside what they're wired to. A whole new patch is laid out from left to
+right.
 
 A patch looks like this:
 

@@ -14,8 +14,9 @@ namespace gallium
       2. Add a case in nodeTypeToString(), nodeTypeToIdentifier(),
          nodeTypeFromIdentifier(), and createNode() (NodeTypes.cpp).
       3. Write the Nodes/YourNode.h/.cpp pair (see any existing node for the shape).
-      4. Add a case in GraphText.cpp's identifyNodeType() and, if it has any
-         settable properties beyond its ports, its property (de)serialisation.
+      4. Add a case in identifyNodeType() (NodeTypes.cpp) and, if it has any
+         settable properties beyond its ports, its property (de)serialisation
+         in GraphText.cpp.
       5. Add it to the `types` list in NodeGraphEditor.cpp's
          showAddNodeMenu() -- easy to miss, since everything through step 4
          works fine on its own (a hand-written or pasted text patch using
@@ -50,6 +51,9 @@ enum class NodeType
     comment,
     subgraph // never created by createNode() -- a Subgraph node needs a graph definition; see Graph/Project.h
 };
+
+/** What type a node is. */
+NodeType identifyNodeType (const Node& node);
 
 /** Human-readable name for UI display (e.g. "Audio Out", with a space). */
 juce::String nodeTypeToString (NodeType type);

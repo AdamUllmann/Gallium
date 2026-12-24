@@ -1,0 +1,112 @@
+#include <JuceHeader.h>
+
+#include "TextCheck.h"
+#include "Graph/Arrange.h"
+#include "Graph/GraphState.h"
+#include "Graph/GraphText.h"
+#include "Graph/NodeGraph.h"
+#include "Graph/PatchLibrary.h"
+#include "Graph/Project.h"
+
+#include <iostream>
+#include <set>
+
+namespace
+{
+    std::vector<std::set<juce::String>> boxMembers (const gallium::NodeGraph& graph)
+    {
+        std::vector<std::set<juce::String>> all;
+        for (auto& box : graph.voiceBoxes)
+        {
+            std::set<juce::String> ids;
+            for (auto* n : graph.nodesInVoiceBox (box))
+                ids.insert (n->id);
+            all.push_back (ids);
+        }
+        return all;
+    }
+
+    /** The first two nodes drawn over each other, or an empty string. */
+    juce::String overlap (const gallium::NodeGraph& graph, const juce::StringArray& onlyThese = {})
+    {
+        auto& nodes = graph.getNodes();
+        for (size_t a = 0; a < nodes.size(); ++a)
+            for (size_t b = a + 1; b < nodes.size(); ++b)
+                if (onlyThese.isEmpty() || onlyThese.contains (nodes[a]->id) || onlyThese.contains (nodes[b]->id))
+                    if (gallium::roughBounds (*nodes[a]).intersects (gallium::roughBounds (*nodes[b])))
+                        return nodes[a]->id + " and " + nodes[b]->id;
+        return {};
+    }
+}
+
+bool checkText()
+{
+    bool ok = true;
+    int graphs = 0, boxes = 0;
+
+    for (auto& demo : gallium::patches::demos())
+    {
+        auto loaded = gallium::Project::load (demo.builtInText, {});
+        if (! loaded.success)
+        {
+            std::cerr << "text check: " << demo.name << " doesn't load: " << loaded.error << "\n";
+            ok = false;
+            continue;
+        }
+        gallium::NodeGraph& root = *loaded.root;
+        gallium::Project project (root);
+        project.adopt (loaded);
+
+        const auto expect = [&] (bool condition, const juce::String& what)
+        {
+            if (! condition)
+            {
+                std::cerr << "text check: " << demo.name << ": " << what << "\n";
+                ok = false;
+            }
+        };
+
+        ++graphs;
+        boxes += (int) root.voiceBoxes.size();
+        const auto text = gallium::serializeGraphToText (root);
+
+        // On its own, as pasted into another project: laid out afresh.
+        auto alone = gallium::parseGraphFromText (text, project.makeParseContext());
+        expect (alone.success, "its text doesn't parse: " + alone.error);
+        if (! alone.success)
+            continue;
+        expect (boxMembers (*alone.graph) == boxMembers (root), "laid out afresh, a voice box holds other nodes than before");
+        expect (overlap (*alone.graph).isEmpty(), "laid out afresh, " + overlap (*alone.graph) + " overlap");
+
+        // Applied to the patch it came from: no change at all.
+        auto same = gallium::parseGraphFromText (text, project.makeParseContext());
+        gallium::arrangeAsBefore (*same.graph, root);
+        gallium::fitVoiceBoxes (*same.graph, juce::JSON::parse (text));
+        expect (gallium::computeGraphSignature (*same.graph) == gallium::computeGraphSignature (root), "applying its own text changes it");
+
+        // With one node given another name: that one finds a place, the rest stay.
+        const auto oldId = root.getNodes()[root.getNodes().size() / 2]->id;
+        const auto newText = text.replace ("\"" + oldId + "\"", "\"something-new\"").replace ("\"" + oldId + ".", "\"something-new.");
+        auto edited = gallium::parseGraphFromText (newText, project.makeParseContext());
+        expect (edited.success, "with a node renamed, it doesn't parse: " + edited.error);
+        if (edited.success)
+        {
+            gallium::arrangeAsBefore (*edited.graph, root);
+            expect (overlap (*edited.graph, { "something-new" }).isEmpty(), "a new node lands on another: " + overlap (*edited.graph, { "something-new" }));
+            for (auto& n : edited.graph->getNodes())
+                if (const auto* before = root.findNode (n->id))
+                    expect (n->editorPosition == before->editorPosition, n->id + " moved when another node was added");
+
+            gallium::fitVoiceBoxes (*edited.graph, juce::JSON::parse (newText));
+            auto wanted = boxMembers (root);
+            for (auto& ids : wanted)
+                if (ids.erase (oldId) > 0)
+                    ids.insert ("something-new");
+            expect (boxMembers (*edited.graph) == wanted, "a new node listed in a voice box isn't in it");
+        }
+    }
+
+    if (ok)
+        std::cout << graphs << " patches, " << boxes << " voice boxes\n";
+    return ok && graphs > 0;
+}

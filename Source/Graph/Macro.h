@@ -51,7 +51,7 @@ namespace gallium
     a state restore whose own hostslot data is missing or conflicts with
     another macro's (Graph/GraphState.cpp), or a plain-text Save & Apply,
     whose format doesn't carry hostSlot at all (GraphEditorPanel::
-    performSave()). A macro whose hostSlot is -1 because every slot was
+    applyText()). A macro whose hostSlot is -1 because every slot was
     already taken when it needed one still works exactly like a macro
     always did before this feature existed -- settable from its own UI
     knob, attachable to any InputPort -- just not host-automatable until

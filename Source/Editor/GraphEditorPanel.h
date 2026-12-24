@@ -145,9 +145,10 @@ private:
     void applyView();
     ModeToggle::View view = ModeToggle::View::graph;
 
-    void requestSwitchToTextMode();
-    void switchToTextModeConfirmed();
-    void switchToNodeMode();
+    void switchToTextMode();
+    /** Calls `then`, asking first if the text view has changes in it that haven't been applied. */
+    void leaveText (std::function<void()> then);
+    juce::String textAsShown; // what the text view was given to show
 
     // -- Effects (Graph/EffectLibrary.h) and the chain before Audio Out (Graph/EffectChain.h) --
 
@@ -162,8 +163,7 @@ private:
     /** After the board (or Add Effect) rewired the main graph: the engine, the hidden canvas, the explorer and the board catch up. */
     void afterChainEdit();
     int pendingChainIndex = -1;
-    void requestSave();
-    void performSave();
+    void applyText();
     void regenerateTextFromGraph();
     void requestDeleteMacro (const juce::String& macroId, const juce::String& macroName);
     void requestDeleteNode (const juce::String& nodeId, const juce::String& nodeName);
