@@ -33,7 +33,8 @@ footswitches: the drive in front of the amp is for solos.
 | Macro | Does |
 |---|---|
 | **Gain** | Clean, through crunch, to high gain |
-| **Bass**, **Middle**, **Treble**, **Presence** | The amp's tone controls |
+| **Voice** | The kind of amp: scooped and glassy, to thick and barking |
+| **Bass**, **Middle**, **Treble** | The amp's tone controls |
 | **Master** | How hard the power amp works: higher is thicker and more squashed |
 | **Echo** | How much of the tape delay you hear |
 | **Reverb** | How much of the reverb you hear |

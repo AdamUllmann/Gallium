@@ -444,12 +444,15 @@ audio interface. Don't put another amp or cabinet plugin after it.
 
 - **Gain** goes from clean, through crunch, to high gain. **Tight** thins out
   the lows before the distortion, which keeps fast low riffs clear.
+- **Voice** is what kind of amp it is: glassy, with the middle scooped out, at
+  one end, and thick and barking at the other.
 - **Bass**, **Middle**, **Treble** and **Presence** set the tone. **Master** is
   how hard the power amp works: turned up, it squashes and thickens.
 - **Gate** cuts the hum and hiss between notes. Turn it down if it cuts the ends
   of notes off, or to 0 to switch it off.
 - **Cabinet** is the speaker's size, **Mic** goes from dark to bright, and
-  **Room** adds the room it stands in.
+  **Room** adds the room it stands in. **Width** spreads it across both
+  speakers, like the same part played twice.
 - **Level** is only volume, and the other knobs leave the volume about where it
   was, so you can compare settings fairly.
 

@@ -577,7 +577,7 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     row.removeFromLeft (14);
 
     // What just happened, if there's room to say it: the patch's name comes first.
-    statusLabel.setBounds (row.removeFromRight (row.getWidth() >= 270 ? juce::jmin (260, row.getWidth() / 3) : 0));
+    statusLabel.setBounds (row.removeFromRight (row.getWidth() >= 270 ? juce::jmin (260, row.getWidth() / 3) : 0).withTrimmedRight (8));
     breadcrumb->setBounds (row);
 }
 
