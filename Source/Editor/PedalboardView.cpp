@@ -852,10 +852,12 @@ void PedalboardView::later (std::function<void (PedalboardView&)> fn)
 
 int PedalboardView::dropIndexFor (const Pedal& pedal) const
 {
-    const int centre = pedal.getBounds().getCentreX();
+    // Past a pedal once its leading edge is over the middle of that one,
+    // however wide either of them is.
+    const int edge = pedal.getX() > pedal.dragHomeX ? pedal.getRight() : pedal.getX();
     int index = 0;
     for (auto& p : pedals)
-        if (p.get() != &pedal && p->getBounds().getCentreX() < centre)
+        if (p.get() != &pedal && p->getBounds().getCentreX() < edge)
             ++index;
     return index;
 }

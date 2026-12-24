@@ -760,6 +760,7 @@ every node sits.
 To save to a file, use **Save ▸ Save project…**. It starts in your patches
 folder, `Documents/Gallium/Patches`, and writes the patch twice, side by side:
 as one `.json` file, and as a folder with a separate file for each subgraph.
+The patch then goes by the name you saved it under.
 **Load** opens either one, a single subgraph file, or a patch from an older
 version of Gallium. **New** clears everything back to an empty patch.
 
