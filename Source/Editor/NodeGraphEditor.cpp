@@ -36,6 +36,19 @@ NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::funct
             onRequestDeleteNodeConfirmation (nodeId, nodeName);
     };
 
+    canvas.onInserted = [this]
+    {
+        const auto inView = juce::Rectangle<float> (screenToWorld ({}), screenToWorld (getLocalBounds().getBottomRight().toFloat()));
+        if (! inView.contains (canvas.getSelectionBounds().getCentre()))
+            fitToContent();
+    };
+
+    canvas.onRequestDeleteSelection = [this]
+    {
+        if (onRequestDeleteSelection)
+            onRequestDeleteSelection (canvas.getSelectedNodeIds());
+    };
+
     // Needed for keyPressed() (Ctrl+C/Ctrl+V) to ever actually fire --
     // grabbed explicitly in mouseDown() below, since JUCE doesn't hand a
     // component keyboard focus just for being clicked on unless it asks.
@@ -407,6 +420,30 @@ bool NodeGraphEditor::keyPressed (const juce::KeyPress& key)
     if (key.getModifiers().isCommandDown() && code == 'C')
     {
         canvas.copySelectedToClipboard();
+        return true;
+    }
+
+    if (key.getModifiers().isCommandDown() && ! key.getModifiers().isShiftDown() && code == 'X')
+    {
+        canvas.cutSelected();
+        return true;
+    }
+
+    if (key.getModifiers().isCommandDown() && ! key.getModifiers().isShiftDown() && code == 'D')
+    {
+        canvas.duplicateSelected();
+        return true;
+    }
+
+    if (key.getModifiers().isCommandDown() && ! key.getModifiers().isShiftDown() && code == 'A')
+    {
+        canvas.selectAll();
+        return true;
+    }
+
+    if (key.isKeyCode (juce::KeyPress::escapeKey) && canvas.hasSelection())
+    {
+        canvas.clearSelection();
         return true;
     }
 

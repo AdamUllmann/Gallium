@@ -2,11 +2,13 @@
 #include "MenuPlacement.h"
 #include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/MidiInNode.h"
+#include "../Nodes/SubgraphNode.h"
 #include "Skin.h"
 #include "Settings.h"
 #include "NodeComponentFactory.h"
 #include "CommentNodeComponent.h"
 #include "../Nodes/AudioOutputNode.h"
+#include "../Graph/GraphState.h"
 #include "../Graph/GraphText.h"
 #include "../Graph/Project.h"
 
@@ -1213,6 +1215,76 @@ void NodeGraphCanvas::deleteNodeRequested (NodeComponent& source)
         onRequestDeleteNodeConfirmation (n.id, n.displayName);
 }
 
+void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
+{
+    if (! isNodeSelected (source))
+        selectOnlyNode (source);
+
+    auto* sub = selectedNodes.size() == 1 ? dynamic_cast<gallium::SubgraphNode*> (selectedNodes.front()) : nullptr;
+
+    enum { open = 1, bypass, cut, copy, duplicate, disconnect, remove };
+    const auto withKeys = [] (int id, const juce::String& text, const juce::String& keys)
+    {
+        juce::PopupMenu::Item item (text);
+        item.itemID = id;
+        item.shortcutKeyDescription = keys;
+        return item;
+    };
+    const auto command = [] (const char* letter)
+    {
+       #if JUCE_MAC
+        return "Cmd+" + juce::String (letter);
+       #else
+        return "Ctrl+" + juce::String (letter);
+       #endif
+    };
+
+    juce::PopupMenu menu;
+    if (selectedNodes.size() > 1)
+        menu.addSectionHeader (juce::String ((int) selectedNodes.size()) + " nodes");
+    if (sub != nullptr)
+    {
+        menu.addItem (open, "Open", componentContext.openSubgraph != nullptr);
+        menu.addItem (bypass, "Bypass", true, sub->bypassed.load());
+        menu.addSeparator();
+    }
+    menu.addItem (withKeys (cut, "Cut", command ("X")));
+    menu.addItem (withKeys (copy, "Copy", command ("C")));
+    menu.addItem (withKeys (duplicate, "Duplicate", command ("D")));
+    menu.addSeparator();
+    menu.addItem (disconnect, "Disconnect cables");
+    menu.addItem (withKeys (remove, "Delete", "Delete"));
+
+    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
+        [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), id = selectedNodes.front()->id] (int result)
+        {
+            if (safeThis == nullptr)
+                return;
+            auto& canvas = *safeThis;
+            switch (result)
+            {
+                case open:
+                    if (canvas.componentContext.openSubgraph) canvas.componentContext.openSubgraph (id);
+                    break;
+                case bypass:
+                    if (auto* s = dynamic_cast<gallium::SubgraphNode*> (canvas.graph.findNode (id)))
+                    {
+                        s->bypassed = ! s->bypassed.load();
+                        canvas.refreshFromGraph();
+                    }
+                    break;
+                case cut:        canvas.cutSelected(); break;
+                case copy:       canvas.copySelectedToClipboard(); break;
+                case duplicate:  canvas.duplicateSelected(); break;
+                case disconnect: canvas.disconnectSelected(); break;
+                case remove:
+                    if (canvas.onRequestDeleteSelection && ! canvas.selectedNodes.empty()) canvas.onRequestDeleteSelection();
+                    break;
+                default: break;
+            }
+        });
+}
+
 void NodeGraphCanvas::setViewZoom (float zoom)
 {
     viewZoom = zoom;
@@ -1324,6 +1396,15 @@ void NodeGraphCanvas::updateMarqueeSelect (juce::Rectangle<float> worldRect)
     syncSelectionVisuals();
 }
 
+juce::Rectangle<float> NodeGraphCanvas::getSelectionBounds() const
+{
+    juce::Rectangle<float> area;
+    for (auto* n : selectedNodes)
+        if (auto* comp = findComponentFor (n))
+            area = area.isEmpty() ? comp->getBounds().toFloat() : area.getUnion (comp->getBounds().toFloat());
+    return area;
+}
+
 juce::Rectangle<float> NodeGraphCanvas::getContentBounds() const
 {
     // The canvas sits at the world origin, so its children's bounds are
@@ -1339,9 +1420,59 @@ juce::Rectangle<float> NodeGraphCanvas::getContentBounds() const
 
 void NodeGraphCanvas::copySelectedToClipboard() const
 {
+    if (! selectedNodes.empty())
+        juce::SystemClipboard::copyTextToClipboard (getSelectionAsText());
+}
+
+void NodeGraphCanvas::cutSelected()
+{
     if (selectedNodes.empty())
         return;
+    copySelectedToClipboard();
+    deleteNodesConfirmed (getSelectedNodeIds());
+}
 
+void NodeGraphCanvas::duplicateSelected()
+{
+    if (! selectedNodes.empty())
+        insertFromText (getSelectionAsText(), std::nullopt);
+}
+
+void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
+{
+    insertFromText (juce::SystemClipboard::getTextFromClipboard(), worldPos);
+}
+
+void NodeGraphCanvas::selectAll()
+{
+    selectedNodes.clear();
+    for (auto& n : graph.getNodes())
+        selectedNodes.push_back (n.get());
+    syncSelectionVisuals();
+}
+
+void NodeGraphCanvas::disconnectSelected()
+{
+    const auto isSelected = [this] (const gallium::Node* n)
+    {
+        return std::find (selectedNodes.begin(), selectedNodes.end(), n) != selectedNodes.end();
+    };
+
+    for (auto& n : graph.getNodes())
+        for (int i = 0; i < (int) n->inputs.size(); ++i)
+        {
+            const auto& in = *n->inputs[(size_t) i];
+            if (in.mode.load() == gallium::InputSourceMode::connection && (isSelected (n.get()) || isSelected (in.sourceNode.load())))
+                graph.disconnect (n->id, i);
+        }
+
+    if (onGraphChanged)
+        onGraphChanged();
+    repaint();
+}
+
+juce::String NodeGraphCanvas::getSelectionAsText() const
+{
     std::vector<juce::String> ids;
     for (auto* n : selectedNodes)
         ids.push_back (n->id);
@@ -1362,14 +1493,58 @@ void NodeGraphCanvas::copySelectedToClipboard() const
         return dot >= 0 ? portRef.substring (0, dot) : portRef;
     };
 
-    const juce::String fullJson = gallium::serializeGraphToText (graph);
-    auto parsed = juce::JSON::parse (fullJson);
+    const auto parsed = gallium::graphStateToVar (graph); // positions and sizes too
 
     juce::Array<juce::var> filteredNodes;
     if (auto* nodesArray = parsed.getProperty ("nodes", juce::var()).getArray())
         for (auto& nodeVar : *nodesArray)
             if (containsId (nodeVar.getProperty ("id", juce::var()).toString()))
                 filteredNodes.add (nodeVar);
+
+    // Inputs on a macro: where they're pasted, the macro may not exist, so
+    // each keeps the number it has now, and which macro it was on goes
+    // beside the nodes ("macros" would make new macros).
+    juce::Array<juce::var> macroLinks;
+    for (auto& nodeVar : filteredNodes)
+    {
+        const auto* n = graph.findNode (nodeVar.getProperty ("id", juce::var()).toString());
+        if (n == nullptr)
+            continue;
+
+        for (auto& in : n->inputs)
+        {
+            const auto* macro = in->mode.load() == gallium::InputSourceMode::macro ? in->macroSource.load() : nullptr;
+            if (macro == nullptr)
+                continue;
+
+            juce::DynamicObject::Ptr link = new juce::DynamicObject();
+            link->setProperty ("macro", macro->id);
+            link->setProperty ("name", macro->name);
+            link->setProperty ("node", n->id);
+            link->setProperty ("input", in->name);
+            link->setProperty ("min", (double) in->macroRangeMin.load());
+            link->setProperty ("max", (double) in->macroRangeMax.load());
+            macroLinks.add (juce::var (link.get()));
+
+            auto* obj = nodeVar.getDynamicObject();
+            if (! obj->getProperty ("properties").isObject())
+                obj->setProperty ("properties", juce::var (new juce::DynamicObject()));
+            obj->getProperty ("properties").getDynamicObject()->setProperty (in->name, (double) in->getShown().now);
+        }
+    }
+
+    // A voice box comes along if every node in it does.
+    juce::Array<juce::var> boxes;
+    if (auto* boxesArray = parsed.getProperty ("voiceboxes", juce::var()).getArray())
+        for (auto& boxVar : *boxesArray)
+            for (auto& box : graph.voiceBoxes)
+            {
+                if (box.id != boxVar.getProperty ("id", juce::var()).toString())
+                    continue;
+                const auto members = graph.nodesInVoiceBox (box);
+                if (! members.empty() && std::all_of (members.begin(), members.end(), [&] (gallium::Node* n) { return containsId (n->id); }))
+                    boxes.add (boxVar);
+            }
 
     // Only a connection where *both* ends are in the copied set -- a
     // reference to a node outside the selection wouldn't exist once
@@ -1392,22 +1567,17 @@ void NodeGraphCanvas::copySelectedToClipboard() const
     juce::DynamicObject::Ptr root = new juce::DynamicObject();
     root->setProperty ("nodes", filteredNodes);
     root->setProperty ("connections", filteredConns);
-    // Deliberately no "macros" -- a macro is graph-wide, not part of a
-    // node selection conceptually, and a target outside the copied set
-    // would raise the same "what should this even mean" question a
-    // connection to one does; simplest and most predictable to just never
-    // carry macro attachments across a copy at all.
+    if (! boxes.isEmpty())
+        root->setProperty ("voiceboxes", boxes);
+    if (! macroLinks.isEmpty())
+        root->setProperty ("macrolinks", macroLinks);
 
-    juce::SystemClipboard::copyTextToClipboard (juce::JSON::toString (juce::var (root.get())));
+    return juce::JSON::toString (juce::var (root.get()));
 }
 
-void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
+void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<juce::Point<float>> worldPos)
 {
-    const juce::String clip = juce::SystemClipboard::getTextFromClipboard();
-    if (clip.isEmpty())
-        return;
-
-    auto clipVar = juce::JSON::parse (clip);
+    auto clipVar = juce::JSON::parse (text);
     auto* nodesArray = clipVar.getProperty ("nodes", juce::var()).getArray();
     if (nodesArray == nullptr || nodesArray->isEmpty())
         return; // not a recognisable Gallium graph snippet -- silently do nothing rather than a scary error for e.g. pasting unrelated text
@@ -1530,7 +1700,13 @@ void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
 
     const auto parseContext = componentContext.project != nullptr ? componentContext.project->makeParseContext()
                                                                   : gallium::GraphParseContext();
-    auto parsed = gallium::parseGraphFromText (juce::JSON::toString (clipVar), parseContext);
+
+    // Laid out as it was copied. Text written by hand has no positions, and
+    // gets a layout of its own.
+    const bool hasPositions = std::all_of (nodesArray->begin(), nodesArray->end(),
+                                           [] (const juce::var& n) { return n.hasProperty ("x") && n.hasProperty ("y"); });
+    auto parsed = hasPositions ? gallium::parseGraphStateVar (clipVar, parseContext)
+                               : gallium::parseGraphFromVar (clipVar, parseContext);
     if (! parsed.success || parsed.graph == nullptr)
         return;
 
@@ -1538,37 +1714,86 @@ void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
     if (pastedNodes.empty())
         return;
 
-    // Re-centre the whole pasted block on worldPos. Node::editorPosition is
-    // deliberately not part of the text format at all (see GraphText.h's
-    // own comment on serializeGraphToText()), so parseGraphFromText() has
-    // already arranged these nodes into a fresh left-to-right layered
-    // layout via layoutNodesInLayers() by this point -- what gets
-    // preserved here is that layout's own shape, not the original
-    // selection's on-screen arrangement (a paste doesn't reproduce the
-    // exact layout a copy was made from, only a JSON-round-trippable set
-    // of nodes/connections, which is everything the format itself was
-    // ever designed to carry).
-    float minX = std::numeric_limits<float>::max();
-    float minY = std::numeric_limits<float>::max();
-    float maxX = std::numeric_limits<float>::lowest();
-    float maxY = std::numeric_limits<float>::lowest();
-    for (auto& n : pastedNodes)
+    juce::Point<float> offset;
+    if (worldPos.has_value())
     {
-        minX = juce::jmin (minX, n->editorPosition.x);
-        minY = juce::jmin (minY, n->editorPosition.y);
-        maxX = juce::jmax (maxX, n->editorPosition.x);
-        maxY = juce::jmax (maxY, n->editorPosition.y);
+        float minX = std::numeric_limits<float>::max(), minY = minX;
+        float maxX = std::numeric_limits<float>::lowest(), maxY = maxX;
+        for (auto& n : pastedNodes)
+        {
+            minX = juce::jmin (minX, n->editorPosition.x);
+            minY = juce::jmin (minY, n->editorPosition.y);
+            maxX = juce::jmax (maxX, n->editorPosition.x);
+            maxY = juce::jmax (maxY, n->editorPosition.y);
+        }
+        offset = *worldPos - juce::Point<float> ((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
     }
-    const juce::Point<float> offset = worldPos - juce::Point<float> ((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
+
+    // Never exactly on top of a node that's already there, such as the last
+    // paste of the same thing.
+    const auto isCovered = [this, &pastedNodes, &offset]
+    {
+        const auto first = pastedNodes.front()->editorPosition + offset;
+        for (auto& n : graph.getNodes())
+            if (n->editorPosition.getDistanceFrom (first) < 4.0f)
+                return true;
+        return false;
+    };
+    while (isCovered())
+        offset += { 32.0f, 32.0f };
+
+    // A voice box takes in whatever is inside it, so one that's pasted goes
+    // below what's in its way.
+    const auto boxInTheWay = [this, &parsed, &offset]
+    {
+        for (auto& pasted : parsed.graph->voiceBoxes)
+        {
+            const auto area = pasted.bounds + offset;
+            for (auto& box : graph.voiceBoxes)
+                if (box.bounds.intersects (area))
+                    return true;
+            for (auto& comp : nodeComponents)
+                if (comp->getBounds().toFloat().intersects (area))
+                    return true;
+        }
+        return false;
+    };
+    while (hasPositions && boxInTheWay())
+        offset.y += 64.0f;
 
     for (auto& n : pastedNodes)
     {
         // n->id is already correct -- generated and written into the JSON
-        // before parseGraphFromText() ever constructed this Node (see
-        // above); there's nothing left to rename here.
+        // before any Node was constructed (see above).
         n->editorPosition += offset;
         graph.addNode (n);
     }
+
+    if (hasPositions)
+        for (auto box : parsed.graph->voiceBoxes)
+        {
+            int k = 1;
+            while (findVoiceBox ("voicebox-" + juce::String (k)) != nullptr)
+                ++k;
+            box.id = "voicebox-" + juce::String (k);
+            box.bounds += offset;
+            graph.voiceBoxes.push_back (box);
+        }
+
+    // Back on the macros they were on, where those are here.
+    if (auto* links = clipVar.getProperty ("macrolinks", juce::var()).getArray())
+        for (auto& link : *links)
+        {
+            const auto it = idRemap.find (link.getProperty ("node", juce::var()).toString());
+            auto* macro = graph.findMacro (link.getProperty ("macro", juce::var()).toString());
+            auto* n = it != idRemap.end() ? graph.findNode (it->second) : nullptr;
+            if (n == nullptr || macro == nullptr || macro->name != link.getProperty ("name", juce::var()).toString())
+                continue;
+
+            for (int i = 0; i < (int) n->inputs.size(); ++i)
+                if (n->inputs[(size_t) i]->name == link.getProperty ("input", juce::var()).toString())
+                    graph.attachMacroToPort (macro->id, n->id, i, (float) (double) link.getProperty ("min", 0.0), (float) (double) link.getProperty ("max", 1.0));
+        }
 
     if (onGraphChanged)
         onGraphChanged();
@@ -1581,6 +1806,9 @@ void NodeGraphCanvas::pasteFromClipboard (juce::Point<float> worldPos)
     for (auto& n : pastedNodes)
         selectedNodes.push_back (n.get());
     syncSelectionVisuals();
+
+    if (onInserted)
+        onInserted();
 }
 
 // ---------------------------------------------------------------------------

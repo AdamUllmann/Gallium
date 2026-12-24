@@ -17,6 +17,10 @@ release workflow puts that version's section on the release page.
 
 **Improved**
 
+- Right-click a node to cut, copy, duplicate or delete it, or take off its
+  cables. Ctrl+X, Ctrl+D and Ctrl+A work too.
+- Pasted nodes keep the arrangement they were copied in, along with their voice
+  box and the macros that turn them.
 - A knob on the board that's on a macro turns the macro, instead of being
   greyed out.
 
