@@ -9,8 +9,8 @@
       {
         "id": "note",
         "type": "Comment",
-        "x": 50000.0,
-        "y": 49855.0,
+        "x": 25000.0,
+        "y": 24855.0,
         "properties": {
           "text": "Put Gallium on a guitar track and plug straight in. Press Board to see this as a row of pedals: the Compressor, Drive and Chorus are switched off until you press their footswitches."
         },
@@ -20,14 +20,14 @@
       {
         "id": "in",
         "type": "AudioInput",
-        "x": 50000.0,
-        "y": 50000.0
+        "x": 25000.0,
+        "y": 25000.0
       },
       {
         "id": "comp",
         "type": "Subgraph",
-        "x": 50270.0,
-        "y": 50000.0,
+        "x": 25270.0,
+        "y": 25000.0,
         "properties": {
           "graph": "compressor",
           "threshold": 0.25,
@@ -40,8 +40,8 @@
       {
         "id": "drive",
         "type": "Subgraph",
-        "x": 50540.0,
-        "y": 50000.0,
+        "x": 25540.0,
+        "y": 25000.0,
         "properties": {
           "graph": "drive",
           "drive": 0.3,
@@ -54,8 +54,8 @@
       {
         "id": "amp",
         "type": "Subgraph",
-        "x": 50810.0,
-        "y": 50000.0,
+        "x": 25810.0,
+        "y": 25000.0,
         "properties": {
           "graph": "guitar-amp",
           "width": 0.4
@@ -64,8 +64,8 @@
       {
         "id": "chorus",
         "type": "Subgraph",
-        "x": 51080.0,
-        "y": 50000.0,
+        "x": 26080.0,
+        "y": 25000.0,
         "properties": {
           "graph": "chorus",
           "rate": 0.2,
@@ -77,8 +77,8 @@
       {
         "id": "echo",
         "type": "Subgraph",
-        "x": 51350.0,
-        "y": 50000.0,
+        "x": 26350.0,
+        "y": 25000.0,
         "properties": {
           "graph": "tape-delay",
           "time": 0.35,
@@ -92,8 +92,8 @@
       {
         "id": "space",
         "type": "Subgraph",
-        "x": 51620.0,
-        "y": 50000.0,
+        "x": 26620.0,
+        "y": 25000.0,
         "properties": {
           "graph": "reverb",
           "size": 0.35,
@@ -107,8 +107,8 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 51890.0,
-        "y": 50000.0
+        "x": 26890.0,
+        "y": 25000.0
       }
     ],
     "connections": [

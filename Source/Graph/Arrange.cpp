@@ -1,8 +1,10 @@
 #include "Arrange.h"
+#include "CanvasGeometry.h"
 #include "../Nodes/SubgraphNode.h"
 #include "NodeTypes.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace gallium
 {
@@ -207,6 +209,28 @@ void fitVoiceBoxes (NodeGraph& graph, const juce::var& text)
         }
         taken.push_back (box->bounds);
     }
+}
+
+void keepOnCanvas (NodeGraph& graph)
+{
+    const juce::Rectangle<float> canvas (0.0f, 0.0f, canvasWorldExtent, canvasWorldExtent);
+    const auto& nodes = graph.getNodes();
+    for (auto& n : nodes)
+        if (! std::isfinite (n->editorPosition.x) || ! std::isfinite (n->editorPosition.y))
+            n->editorPosition = { canvasWorldCenter, canvasWorldCenter };
+
+    if (std::all_of (nodes.begin(), nodes.end(), [&canvas] (const auto& n) { return canvas.contains (roughBounds (*n)); }))
+        return;
+
+    auto all = roughBounds (*nodes.front());
+    for (auto& n : nodes)
+        all = all.getUnion (roughBounds (*n));
+
+    const juce::Point<float> offset (std::round (canvasWorldCenter - all.getCentreX()), std::round (canvasWorldCenter - all.getCentreY()));
+    for (auto& n : nodes)
+        n->editorPosition += offset;
+    for (auto& box : graph.voiceBoxes)
+        box.bounds += offset;
 }
 
 } // namespace gallium

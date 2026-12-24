@@ -1,4 +1,5 @@
 #include "GraphState.h"
+#include "Arrange.h"
 #include "MidiMigration.h"
 
 namespace gallium
@@ -183,6 +184,7 @@ ParsedGraphResult parseGraphStateVar (const juce::var& parsed, const GraphParseC
     if (result.addedMidiInId.isNotEmpty())
         placeMidiInBesideListeners (*result.graph, result.addedMidiInId);
 
+    keepOnCanvas (*result.graph);
     return result;
 }
 
