@@ -43,6 +43,11 @@ release workflow puts that version's section on the release page.
 
 **Fixed**
 
+- The built-in Tape Delay could run away when the sound going in was loud: a
+  deafening noise that went on until you reloaded the patch. It can't any more,
+  and otherwise sounds the same. A patch you made before still has its own copy
+  of the old one: delete it and add Tape Delay again.
+- A feedback loop that runs away, in any patch, is silenced and starts again.
 - Clearing the patch browser's search could crash Gallium.
 - Zoomed out, dragging a node could turn a control hidden inside it.
 - Scrolling to zoom or pan turned any slider under the pointer. Now it always

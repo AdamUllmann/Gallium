@@ -1000,9 +1000,16 @@ juce::String Project::findIdenticalSaved (const juce::String& name, const juce::
     const auto ctx = makeParseContext();
     juce::String wanted;
 
+    // "Reverb 2" is a Reverb too: what a second, different one was called when it came in.
+    const auto isNamed = [&name] (const juce::String& other)
+    {
+        return other.equalsIgnoreCase (name)
+            || (other.startsWithIgnoreCase (name + " ") && other.substring (name.length() + 1).containsOnly ("0123456789"));
+    };
+
     for (auto* def : library.getSavedSortedByName())
     {
-        if (! def->name.equalsIgnoreCase (name))
+        if (! isNamed (def->name))
             continue;
 
         if (wanted.isEmpty())

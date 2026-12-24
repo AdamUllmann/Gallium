@@ -203,6 +203,16 @@ void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         float previous = slot.load (std::memory_order_relaxed);
         while (peak > previous && ! slot.compare_exchange_weak (previous, peak, std::memory_order_relaxed)) {}
     }
+
+    // No sound is 40 dB over full scale: a feedback loop has run away. It
+    // would stay there, so it's silenced and starts again from nothing.
+    constexpr float runaway = 100.0f;
+    if (buffer.getMagnitude (0, buffer.getNumSamples()) > runaway)
+    {
+        buffer.clear();
+        engine.restartLoops();
+        runaways.fetch_add (1, std::memory_order_relaxed);
+    }
 }
 
 juce::AudioProcessorEditor* GalliumAudioProcessor::createEditor()

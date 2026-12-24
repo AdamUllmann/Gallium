@@ -1,5 +1,8 @@
 #include "GraphEngine.h"
 #include "RecentEdits.h"
+#include "../Nodes/DelayNode.h"
+#include "../Nodes/FeedbackNode.h"
+#include "../Nodes/FilterNode.h"
 
 #include <algorithm>
 
@@ -290,6 +293,15 @@ void GraphEngine::reset()
 
     midiState.reset();
     samplesProcessed = 0;
+}
+
+void GraphEngine::restartLoops()
+{
+    if (auto* seq = acquireForAudio())
+        for (auto& n : seq->order)
+            if (dynamic_cast<DelayNode*> (n.get()) != nullptr || dynamic_cast<FeedbackNode*> (n.get()) != nullptr || dynamic_cast<FilterNode*> (n.get()) != nullptr)
+                n->reset();
+    releaseFromAudio();
 }
 
 void GraphEngine::timerCallback()

@@ -38,6 +38,7 @@
 #include "ArpCheck.h"
 #include "FilterCheck.h"
 #include "TextCheck.h"
+#include "LoudCheck.h"
 #include "MacroCheck.h"
 #include "PackCheck.h"
 #include "RealtimeCheck.h"
@@ -112,7 +113,8 @@ Options:
   --effects-check          Check the built-in effects and the effect chain
                            before Audio Out, with this patch as the source:
                            every effect loads, follows the Left/Right
-                           convention and plays without NaN; adding one
+                           convention, plays without NaN and doesn't run away
+                           when the sound going in is far too loud; adding one
                            twice links to one saved graph; adding, moving
                            and removing keep the chain joined up; bypassed
                            effects pass the source through unchanged; and
@@ -792,10 +794,13 @@ int main (int argc, char* argv[])
                 fail ("with every effect bypassed the sound isn't the source's (largest difference " + juce::String (worst) + ")");
         }
 
+        if (! runLoudCheck())
+            ok = false;
+
         if (! ok)
             return 8;
         say ("OK: " + juce::String ((int) effects.size()) + " built-in effects load, chain, move, bypass and reopen after "
-             + args.patch.getFileName());
+             + args.patch.getFileName() + ", and none runs away");
         return 0;
     }
 
@@ -1071,6 +1076,8 @@ int main (int argc, char* argv[])
     if (args.fingerprint != juce::File())
         args.fingerprint.replaceWithText (fingerprint (out, args.sampleRate, nonFinite, renderSeconds));
 
+    if (processor.getRunaways() > 0)
+        std::cerr << "warning: a feedback loop ran away in this patch, and was silenced\n";
     say (args.patch.getFileName() + ": " + juce::String (seconds, 2) + " s rendered in " + juce::String (renderSeconds, 2)
          + " s (" + juce::String (seconds / juce::jmax (1.0e-6, renderSeconds), 1) + "x real time), peak "
          + juce::String (juce::Decibels::gainToDecibels (out.getMagnitude (0, out.getNumSamples()), -120.0f), 1) + " dBFS");
