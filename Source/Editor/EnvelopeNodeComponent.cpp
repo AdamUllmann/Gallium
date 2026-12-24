@@ -565,6 +565,7 @@ EnvelopeNodeComponent::EnvelopeNodeComponent (gallium::EnvelopeNode& envelopeNod
     sustainSlider.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
     sustainSlider.valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("0123456789.-").getDoubleValue() / 100.0; };
     sustainSlider.setValue (envelope.sustainInput.constantValue.load(), juce::dontSendNotification);
+    sustainSlider.updateText(); // 0 was its value already, so setting it wrote nothing
     sustainSlider.onValueChange = [this] { envelope.sustainInput.constantValue = (float) sustainSlider.getValue(); };
     addAndMakeVisible (sustainSlider);
 
@@ -594,6 +595,7 @@ void EnvelopeNodeComponent::setUpTimeSlider (MacroLinkableSlider& slider, galliu
         return t.endsWith ("ms") || ! t.endsWith ("s") ? v : v * 1000.0;
     };
     slider.setValue (port.constantValue.load(), juce::dontSendNotification);
+    slider.updateText();
     slider.onValueChange = [&slider, &port] { port.constantValue = (float) slider.getValue(); };
     addAndMakeVisible (slider);
 }

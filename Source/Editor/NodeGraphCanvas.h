@@ -149,6 +149,9 @@ public:
         coordinates; empty when there's nothing. For framing the view. */
     juce::Rectangle<float> getContentBounds() const;
 
+    /** Whether there's no more here than in a new patch, comments aside. */
+    bool isNearlyEmpty() const;
+
     /** The selected nodes, in world coordinates; empty when there are none. */
     juce::Rectangle<float> getSelectionBounds() const;
 

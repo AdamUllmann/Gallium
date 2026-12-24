@@ -20,6 +20,10 @@ about any app that isn't signed).
 
 Runs on 64-bit Windows 10 or newer.
 
+First steps: put Gallium on an instrument track and play some notes, then
+click Patches at the top to try the sounds it comes with. The tutorials are in
+there too: start with "1 First Sound".
+
 How to use Gallium:
 https://github.com/AdamUllmann/Gallium/blob/main/docs/manual/USAGE.md
 

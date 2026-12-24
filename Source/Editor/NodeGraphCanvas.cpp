@@ -1411,6 +1411,12 @@ void NodeGraphCanvas::updateMarqueeSelect (juce::Rectangle<float> worldRect)
     syncSelectionVisuals();
 }
 
+bool NodeGraphCanvas::isNearlyEmpty() const
+{
+    const auto& nodes = graph.getNodes();
+    return std::count_if (nodes.begin(), nodes.end(), [] (const auto& n) { return dynamic_cast<const gallium::CommentNode*> (n.get()) == nullptr; }) <= 4;
+}
+
 juce::Rectangle<float> NodeGraphCanvas::getSelectionBounds() const
 {
     juce::Rectangle<float> area;
