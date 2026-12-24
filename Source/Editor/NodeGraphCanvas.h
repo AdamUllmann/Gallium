@@ -10,6 +10,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace gallium::editor
@@ -130,24 +131,40 @@ public:
     /** No-op if nothing is currently selected. */
     void copySelectedToClipboard() const;
 
+    /** Copies the selection, then deletes it without asking: it's on the clipboard, and undo brings it back. */
+    void cutSelected();
+
+    /** A copy of the selection just beside it, left out of the clipboard. */
+    void duplicateSelected();
+
+    void selectAll();
+
+    /** Fired after a paste or duplicate, for the view to follow where it went. */
+    std::function<void()> onInserted;
+
+    /** Takes every cable off the selected nodes. */
+    void disconnectSelected();
+
     /** Everything on the canvas -- nodes and voice boxes -- in world
         coordinates; empty when there's nothing. For framing the view. */
     juce::Rectangle<float> getContentBounds() const;
 
+    /** The selected nodes, in world coordinates; empty when there are none. */
+    juce::Rectangle<float> getSelectionBounds() const;
+
     /**
-        worldPos is where the pasted group's own centre lands, and it
-        lands already selected, ready to drag into place. Doesn't
-        reproduce the copied selection's original on-screen arrangement --
-        Node::editorPosition isn't part of the text format this goes
-        through at all (see GraphText.h's own comment on
-        serializeGraphToText()), so what actually gets re-centred here is
-        whatever fresh layered layout parseGraphFromText() already laid
-        the pasted nodes out into, not their original relative positions.
+        Pastes with the group's centre at worldPos, arranged and sized as it
+        was copied (text without positions, written by hand, gets a fresh
+        layout), and selected, ready to drag into place. An input that was on
+        one of this graph's macros is on it again.
     */
     void pasteFromClipboard (juce::Point<float> worldPos);
 
     /** Fired when a node's own delete button (or a future "delete selection" affordance) is clicked, before anything is actually removed -- GraphEditorPanel shows its own ConfirmationOverlay and calls deleteNodeConfirmed() only if the user confirms. */
     std::function<void (const juce::String& nodeId, const juce::String& nodeName)> onRequestDeleteNodeConfirmation;
+
+    /** "Delete" was chosen for the selection: asks as above, then deleteNodesConfirmed(). */
+    std::function<void()> onRequestDeleteSelection;
 
     /** Actually removes the node (scrubbing it from the current selection first) -- called by GraphEditorPanel once the user has confirmed. */
     void deleteNodeConfirmed (const juce::String& nodeId);
@@ -200,6 +217,16 @@ private:
     void groupDragStarted() override;
     void groupDragged (juce::Point<float> canvasDelta) override;
     void deleteNodeRequested (NodeComponent& source) override;
+    void nodeMenuRequested (NodeComponent& source) override;
+
+    /** The selected nodes, the cables between them and any voice box that's
+        all among them, as text: the format patches are saved in, plus which
+        macros drove their inputs. */
+    juce::String getSelectionAsText() const;
+
+    /** Adds what getSelectionAsText() gave (or a graph written by hand), with
+        its centre at worldPos, or just beside where it was. */
+    void insertFromText (const juce::String& text, std::optional<juce::Point<float>> worldPos);
 
     void syncSelectionVisuals();
     void removeFromSelection (gallium::Node* n);

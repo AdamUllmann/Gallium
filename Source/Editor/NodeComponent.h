@@ -68,6 +68,9 @@ public:
         /** The node's own delete button (top-right of its title bar) was clicked. */
         virtual void deleteNodeRequested (NodeComponent& source) = 0;
 
+        /** A right-click on the node, away from its inputs and controls. */
+        virtual void nodeMenuRequested (NodeComponent& source) = 0;
+
         /** An empty MIDI socket was clicked (not dragged): offer to connect it to a MIDI In. */
         virtual void midiSocketClicked (NodeComponent& source, int inputPortIndex) = 0;
     };

@@ -61,9 +61,10 @@ the board, ready for effects.
 | Connect two nodes | Drag from an output dot (right side, blue) to an input dot (left side). |
 | Rewire or disconnect | Drag a cable away from the input it's plugged into, then drop it on another input, or on empty space to remove it. |
 | Move nodes | Drag a node. Dragging any selected node moves the whole selection. |
-| Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. |
-| Copy and paste | Ctrl+C / Ctrl+V. Pasted nodes keep the cables between them. |
+| Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. Ctrl+A selects everything, Escape nothing. |
+| Copy, cut, paste, duplicate | Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D, or right-click a node. The copies keep their arrangement, the cables between them, their voice box if all of it was selected, and the macros that turn them. |
 | Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
+| Unplug a node | Right-click it and choose **Disconnect cables**. |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS), or the arrows beside Save. |
 | Pan / zoom | Drag empty canvas, or scroll with two fingers on a trackpad / scroll the mouse wheel, or pinch on a trackpad. (A trackpad that pans when you'd rather it zoomed, or the other way round: see **Scroll wheel** in [Settings](#settings).) The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names, so a big patch still reads as a map (turn this off with **Simplify nodes when zoomed out** in [Settings](#settings)). |
 

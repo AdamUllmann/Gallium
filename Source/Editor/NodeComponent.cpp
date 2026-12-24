@@ -549,8 +549,10 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
-        if (outIdx < 0)
-            showPortContextMenu (getInputAt (e.position));
+        if (const int input = outIdx < 0 ? getInputAt (e.position) : -1; input >= 0)
+            showPortContextMenu (input);
+        else if (outIdx < 0 && listener != nullptr)
+            listener->nodeMenuRequested (*this);
         return;
     }
 
