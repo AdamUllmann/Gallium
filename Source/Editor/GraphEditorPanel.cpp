@@ -1425,7 +1425,8 @@ void GraphEditorPanel::requestSavePackFile (const gallium::packs::Pack& pack)
         "Save the pack as...",
         juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile (pack.name + gallium::packs::fileExtension),
         "*" + gallium::packs::fileExtension);
-    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting;
+    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                           | juce::FileBrowserComponent::warnAboutOverwriting;
     const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
 
     fileChooser->launchAsync (chooserFlags, [safeThis, pack] (const juce::FileChooser& fc)
@@ -1592,7 +1593,8 @@ void GraphEditorPanel::requestSaveProject()
         start = gallium::patches::userFolder().getChildFile (juce::File::createLegalFileName (project.getRootName()) + ".json");
 
     fileChooser = std::make_unique<juce::FileChooser> ("Save project as...", start, "*.json");
-    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting;
+    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                           | juce::FileBrowserComponent::warnAboutOverwriting;
     const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
 
     fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
@@ -1696,7 +1698,8 @@ void GraphEditorPanel::requestExportGraph (const gallium::GraphPath& path)
                      .getChildFile (gallium::GraphLibrary::slugify (project.getDisplayName (path)) + ".json");
 
     fileChooser = std::make_unique<juce::FileChooser> ("Export graph as...", start, "*.json");
-    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting;
+    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                           | juce::FileBrowserComponent::warnAboutOverwriting;
     const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
 
     fileChooser->launchAsync (chooserFlags, [safeThis, path] (const juce::FileChooser& fc)
