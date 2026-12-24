@@ -3,6 +3,7 @@
 
 #include "GalliumLookAndFeel.h"
 #include "Skin.h"
+#include "ValueFormat.h"
 
 #include <cmath>
 
@@ -34,7 +35,7 @@ namespace
     juce::String formatMs (double ms)
     {
         if (ms < 1000.0)
-            return juce::String (ms, ms < 10.0 ? 1 : 0) + " ms";
+            return valueformat::number (ms, ms < 10.0 ? 1 : 0) + " ms";
         return juce::String (ms / 1000.0, ms < 10000.0 ? 2 : 1) + " s";
     }
 
@@ -584,7 +585,7 @@ void EnvelopeNodeComponent::setUpTimeSlider (MacroLinkableSlider& slider, galliu
     // Milliseconds up to a second, then seconds.
     slider.textFromValueFunction = [] (double ms)
     {
-        return ms < 1000.0 ? juce::String (ms, ms < 10.0 ? 1 : 0) + " ms" : juce::String (ms / 1000.0, 2) + " s";
+        return ms < 1000.0 ? valueformat::number (ms, ms < 10.0 ? 1 : 0) + " ms" : juce::String (ms / 1000.0, 2) + " s";
     };
     slider.valueFromTextFunction = [] (const juce::String& text)
     {
