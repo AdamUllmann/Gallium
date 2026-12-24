@@ -316,6 +316,8 @@ def cpu_check(renderer, cases, stimuli, work, update, out_path):
     if out_path:
         json.dump(record, open(out_path, "w"), indent=2)
     if update and measured:
+        if comparable:   # some cases measured (--case): the others keep their numbers
+            record["cases"] = {**base["cases"], **measured}
         json.dump(record, open(CPU_BASELINE, "w"), indent=2)
         print("Stored %s" % os.path.relpath(CPU_BASELINE, REPO))
     elif any(v == "faster" for v, *_ in rows):
