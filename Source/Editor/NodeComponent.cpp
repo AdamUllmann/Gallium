@@ -489,7 +489,7 @@ macrolinks::Target NodeComponent::getMacroTarget (int inputIndex)
 
 const gallium::Macro* NodeComponent::armedMacroFor (int inputIndex) const
 {
-    const auto* macro = linkController != nullptr && ! overview ? linkController->getArmedMacro() : nullptr;
+    const auto* macro = canvasLinks != nullptr && ! overview ? canvasLinks->getArmedMacro() : nullptr;
     return macro != nullptr && canTakeMacro (inputIndex) ? macro : nullptr;
 }
 
@@ -558,8 +558,8 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
     if (const int input = outIdx < 0 ? getInputAt (e.position) : -1; input >= 0 && armedMacroFor (input) != nullptr)
     {
         justLinkedInput = input;
-        macrolinks::link (*node.inputs[(size_t) input], *linkController->getArmedMacro(), getMacroTarget (input).range);
-        linkController->setArmedMacro (nullptr);
+        macrolinks::link (*node.inputs[(size_t) input], *canvasLinks->getArmedMacro(), getMacroTarget (input).range);
+        canvasLinks->setArmedMacro (nullptr);
         repaint();
         return;
     }
@@ -602,8 +602,8 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
 
 void NodeComponent::showPortContextMenu (int inputPortIndex)
 {
-    if (linkController != nullptr && juce::isPositiveAndBelow (inputPortIndex, (int) node.inputs.size()) && canTakeMacro (inputPortIndex))
-        macrolinks::showMenu (getMacroTarget (inputPortIndex), *linkController);
+    if (canvasLinks != nullptr && juce::isPositiveAndBelow (inputPortIndex, (int) node.inputs.size()) && canTakeMacro (inputPortIndex))
+        macrolinks::showMenu (getMacroTarget (inputPortIndex), *canvasLinks);
 }
 
 void NodeComponent::mouseDrag (const juce::MouseEvent& e)

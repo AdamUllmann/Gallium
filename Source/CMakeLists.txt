@@ -97,6 +97,8 @@ set(GALLIUM_SOURCES
         Editor/StartingPatch.h
         Editor/Skin.cpp
         Editor/Skin.h
+        Editor/ShaperNodeComponent.cpp
+        Editor/ShaperNodeComponent.h
         Editor/SkinManager.cpp
         Editor/SkinManager.h
         Editor/VisualizerNodeComponent.cpp
@@ -189,6 +191,8 @@ set(GALLIUM_SOURCES
         Nodes/RangeNode.h
         Nodes/SamplerNode.cpp
         Nodes/SamplerNode.h
+        Nodes/ShaperNode.cpp
+        Nodes/ShaperNode.h
         Nodes/SubgraphNode.cpp
         Nodes/SubgraphNode.h
         Nodes/VisualizerNode.cpp

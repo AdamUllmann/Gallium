@@ -8,6 +8,7 @@
 #include "ConstantNodeComponent.h"
 #include "CommentNodeComponent.h"
 #include "FilterNodeComponent.h"
+#include "ShaperNodeComponent.h"
 #include "RangeNodeComponent.h"
 #include "VisualizerNodeComponent.h"
 #include "SamplerNodeComponent.h"
@@ -65,6 +66,9 @@ std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLi
 
     if (auto* filter = dynamic_cast<gallium::FilterNode*> (&node))
         return std::make_unique<FilterNodeComponent> (*filter, linkController);
+
+    if (auto* shaper = dynamic_cast<gallium::ShaperNode*> (&node))
+        return std::make_unique<ShaperNodeComponent> (*shaper, linkController);
 
     if (auto* arp = dynamic_cast<gallium::ArpeggiatorNode*> (&node))
         return std::make_unique<ArpeggiatorNodeComponent> (*arp, linkController);
