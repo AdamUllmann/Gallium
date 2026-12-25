@@ -387,6 +387,14 @@ void MacroToolbar::paint (juce::Graphics& g)
     }
 }
 
+void MacroToolbar::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // A Viewport only hears the wheel over what's in it, so not over the
+    // space around the macros: that comes here.
+    if (! viewport.useMouseWheelMoveIfNeeded (e, wheel))
+        juce::Component::mouseWheelMove (e, wheel);
+}
+
 void MacroToolbar::resized()
 {
     viewport.setBounds (getLocalBounds().withTrimmedBottom (1)); // above the line
@@ -407,6 +415,11 @@ void MacroToolbar::resized()
     const int width = addButton.getRight() + 6;
     const bool scrolls = width > viewport.getWidth();
     strip.setSize (juce::jmax (viewport.getWidth(), width), viewport.getHeight() - (scrolls ? viewport.getScrollBarThickness() : 0));
+
+    // While there's more to scroll to, the wheel only does that: the knobs
+    // slide past under the pointer, and would be turned on the way.
+    for (auto& w : widgets)
+        w->setWheelTurnsKnob (! scrolls);
 }
 
 } // namespace gallium::editor

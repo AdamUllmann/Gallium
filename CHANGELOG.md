@@ -54,6 +54,7 @@ release workflow puts that version's section on the release page.
 - A feedback loop that runs away, in any patch, is silenced and starts again.
 - Clearing the patch browser's search could crash Gallium.
 - Zoomed out, dragging a node could turn a control hidden inside it.
+- The board scrolls with the pointer anywhere on it, not only over a pedal.
 - Scrolling to zoom or pan turned any slider under the pointer. Now it always
   moves the canvas.
 - Undoing a patch you loaded could leave the canvas looking empty, with the

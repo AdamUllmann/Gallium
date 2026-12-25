@@ -49,6 +49,9 @@ public:
     /** Re-reads name/colour/value from the underlying Macro -- e.g. after a colour picked from the palette menu. */
     void refreshFromMacro();
 
+    /** Whether scrolling over the knob turns it. If not, it scrolls the bar. */
+    void setWheelTurnsKnob (bool turns) { valueSlider.setScrollWheelEnabled (turns); }
+
     void resized() override;
     void paint (juce::Graphics& g) override;
     /** The macro's value (as a percentage) in the middle of its knob. */
@@ -107,6 +110,7 @@ public:
 
     void paint (juce::Graphics& g) override;
     void resized() override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
 
     /** How tall the strip wants to be: a full row of knobs, or a slim bar with just "Add macro" while there are none. */
     int getPreferredHeight() const noexcept { return widgets.empty() ? emptyHeight : fullHeight; }

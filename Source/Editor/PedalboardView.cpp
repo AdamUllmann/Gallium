@@ -784,6 +784,14 @@ void PedalboardView::layoutStrip()
     strip->repaint();
 }
 
+void PedalboardView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // A Viewport only hears the wheel over what's in it, so not over the
+    // space around the pedals: that comes here.
+    if (! viewport.useMouseWheelMoveIfNeeded (e, wheel))
+        juce::Component::mouseWheelMove (e, wheel);
+}
+
 void PedalboardView::resized()
 {
     auto area = getLocalBounds();
