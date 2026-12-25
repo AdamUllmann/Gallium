@@ -139,7 +139,8 @@ private:
     std::atomic<float> seenNow { 0.0f }, seenLow { 0.0f }, seenHigh { 0.0f };
     bool watching = false; // audio thread's own, for the stretch it's in the middle of
     juce::uint32 watchStart = 0;
-    float watchFirst = 0.0f, watchLow = 0.0f, watchHigh = 0.0f;
+    float watchLow = 0.0f, watchHigh = 0.0f;
+    float watchLast = 0.0f, watchTravel = 0.0f; // where it was last, and how far it has gone in all, there and back
 
     /** `value` held for n samples, in scratch: filled in only when it isn't already there. */
     const float* steady (float value, int n) noexcept;

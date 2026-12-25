@@ -62,7 +62,7 @@ InputPort::Shown InputPort::getShown() const noexcept
 
 void InputPort::watch (const InputPort& running, int numSamples, juce::uint32 nowMs) noexcept
 {
-    float first = running.steadyValue, last = first;
+    float first = running.steadyValue, last = first, travel = 0.0f;
     juce::Range<float> range (first, first);
 
     const auto runningMode = running.mode.load (std::memory_order_relaxed);
@@ -79,6 +79,8 @@ void InputPort::watch (const InputPort& running, int numSamples, juce::uint32 no
         first = values[0];
         last = values[numSamples - 1];
         range = juce::FloatVectorOperations::findMinAndMax (values, numSamples);
+        for (int i = 1; i < numSamples; ++i)
+            travel += std::abs (values[i] - values[i - 1]);
     }
     else if (runningMode != InputSourceMode::midi)
     {
@@ -91,19 +93,24 @@ void InputPort::watch (const InputPort& running, int numSamples, juce::uint32 no
     if (! std::exchange (watching, true))
     {
         watchStart = nowMs;
-        watchFirst = first;
+        watchLast = first;
+        watchTravel = 0.0f;
         watchLow = range.getStart();
         watchHigh = range.getEnd();
     }
     watchLow = juce::jmin (watchLow, range.getStart());
     watchHigh = juce::jmax (watchHigh, range.getEnd());
+    watchTravel += std::abs (first - watchLast) + travel;
+    watchLast = last;
 
     if (nowMs - watchStart < watchMs)
         return;
     watching = false;
 
-    // Gone from one place to another, or back and forth on the way?
-    const bool wobbles = watchHigh - watchLow > 2.0f * std::abs (last - watchFirst);
+    // Gone from one place to another, or back and forth on the way? One way
+    // only, it has travelled just as far as its ends are apart. (Where it
+    // started and stopped says nothing: a fast wave can do that anywhere.)
+    const bool wobbles = watchTravel > 1.5f * (watchHigh - watchLow);
     seenNow.store (last, std::memory_order_relaxed);
     seenLow.store (wobbles ? watchLow : last, std::memory_order_relaxed);
     seenHigh.store (wobbles ? watchHigh : last, std::memory_order_relaxed);

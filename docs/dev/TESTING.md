@@ -363,4 +363,6 @@ puts a click through every Type and Slope at several cutoffs, resonances and
 sample rates, and compares the gain at eight frequencies with what
 `FilterNode::getResponseDb()` says the editor should draw: within 0.1 dB. It
 also drives a Cutoff with a slow wave and with an audio-rate one, in and out of
-a voice box, and checks what the editor is told (`InputPort::getShown()`).
+a voice box, and checks what the editor is told (`InputPort::getShown()`), then
+does the same at several speeds with a clock of its own, so a slow computer
+can't change the result.
