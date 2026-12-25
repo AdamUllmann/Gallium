@@ -128,6 +128,39 @@ namespace
         }
         return filter->cutoffInput.getShown();
     }
+
+    /** The same for a wave of any speed, starting anywhere, with the clock
+        turned by hand: how long a block really takes can't change the answer. */
+    void checkShownAt (double hz, juce::uint32 msPerBlock)
+    {
+        constexpr int block = 512;
+        SourceNode wave ("wave", hz, 200.0f, 5000.0f);
+        FilterNode filter ("filter");
+        wave.prepare (48000.0, block);
+        filter.prepare (48000.0, block);
+        auto& cutoff = filter.cutoffInput;
+        cutoff.sourceNode = &wave;
+        cutoff.sourceOutputIndex = 0;
+        cutoff.mode = gallium::InputSourceMode::connection;
+
+        gallium::BlockContext ctx;
+        ctx.numSamples = block;
+        ctx.sampleRate = 48000.0;
+        int wrong = 0;
+        gallium::InputPort::Shown example;
+        for (juce::uint32 i = 0; i < 400; ++i)
+        {
+            wave.process (ctx);
+            cutoff.watch (cutoff, block, 1000 + i * msPerBlock);
+            if (const auto shown = cutoff.getShown(); i >= 4 && ! (shown.low < 300.0f && shown.high > 4900.0f))
+            {
+                ++wrong;
+                example = shown;
+            }
+        }
+        expect (wrong == 0, "a cutoff sweeping 200 to 5000 Hz " + juce::String (hz) + " times a second, with " + juce::String (msPerBlock) + " ms a block, is shown wrongly "
+                                + juce::String (wrong) + " times in 400: from " + juce::String (example.low) + " to " + juce::String (example.high));
+    }
 }
 
 bool checkFilter()
@@ -151,5 +184,9 @@ bool checkFilter()
                 "a cutoff sweeping 200 to 5000 Hz at audio rate" + where + " is shown from " + juce::String (fast.low) + " to " + juce::String (fast.high));
     }
     --gallium::OutputPort::watchers;
+
+    for (const double hz : { 100.0, 137.0, 440.0, 900.0, 3331.0 })
+        for (const juce::uint32 ms : { 5u, 11u, 16u, 40u })
+            checkShownAt (hz, ms);
     return ok;
 }
