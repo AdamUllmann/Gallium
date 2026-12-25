@@ -6,6 +6,11 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+## 0.1.3
+
+Update if you use the built-in Tape Delay: a loud sound could make it blow up
+(see Fixed).
+
 **New**
 
 - Guitar Amp: a whole amplifier for a guitar plugged straight in, with a noise

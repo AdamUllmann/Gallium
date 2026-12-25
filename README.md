@@ -10,10 +10,11 @@ play them with MIDI and automate them from your DAW.
 
 ![A Gallium patch: two detuned saws through a filter and echo, with macros and a live spectrum](docs/manual/images/overview.png)
 
-- **Modular** — a dozen node types, and any input can be set by a knob, a cable, MIDI, or a macro.
+- **Modular** — more than a dozen node types, and any input can be set by a knob, a cable, MIDI, or a macro.
 - **Playable** — MIDI pitch, polyphonic chords, detune for unison stacks, a MIDI-triggered sampler, and an arpeggiator whose patterns you draw.
 - **DAW-friendly** — VST3, AU (macOS) and Standalone; up to 16 macros show up as automatable parameters; oscillators and delays sync to the host tempo.
 - **Sample-accurate and real-time safe** — notes start on the exact sample, feedback loops are exactly as long as their delay, a patch sounds the same at any buffer size, and the audio thread never allocates or locks. Tested on every change, along with saving and reopening, tail length, CPU cost and [pluginval](https://github.com/Tracktion/pluginval); see [Testing](docs/dev/TESTING.md).
+- **Effects** — line up 12 built-in effects like pedals on a board, from a compressor and reverb to a whole guitar amp, and open any of them to see how it's made.
 - **Subgraphs** — package part of a patch as a reusable node with its own inputs, outputs and knobs.
 - **Plain-text patches** — every patch is JSON you can read, edit, paste or share.
 - **Packs** — drop a `.galliumpack` file onto Gallium to add a whole set of patches, or save a folder of your own as one.
