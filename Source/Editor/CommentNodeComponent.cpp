@@ -1,4 +1,5 @@
 #include "CommentNodeComponent.h"
+#include "NodeGraphEditor.h"
 #include "Skin.h"
 
 namespace gallium::editor
@@ -41,6 +42,14 @@ void CommentNodeComponent::lookAndFeelChanged()
 {
     NodeComponent::lookAndFeelChanged();
     useSkinColours(); // the skin changed while the comment is open
+}
+
+void CommentNodeComponent::Editor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (const auto* view = findParentComponentOfClass<NodeGraphEditor>(); view != nullptr && view->isBeingScrolled())
+        juce::Component::mouseWheelMove (e, wheel);
+    else
+        juce::TextEditor::mouseWheelMove (e, wheel);
 }
 
 void CommentNodeComponent::startTyping()

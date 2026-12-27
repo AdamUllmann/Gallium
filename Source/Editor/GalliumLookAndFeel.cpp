@@ -681,12 +681,38 @@ void GalliumLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int 
     }
 }
 
+namespace
+{
+    /** The number beside a slider. JUCE's own ignores the scroll wheel, so
+        scrolling stopped dead wherever the pointer met one. This passes it on
+        to what's behind the slider: over the number, it never turns it. */
+    class ValueBox : public juce::Label
+    {
+    public:
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
+        {
+            auto* slider = getParentComponent();
+            if (auto* behind = slider != nullptr ? slider->getParentComponent() : nullptr)
+                behind->mouseWheelMove (e.getEventRelativeTo (behind), wheel);
+        }
+
+        std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+        {
+            return createIgnoredAccessibilityHandler (*this); // the slider speaks for it
+        }
+    };
+}
+
 juce::Label* GalliumLookAndFeel::createSliderTextBox (juce::Slider& slider)
 {
-    auto* label = LookAndFeel_V4::createSliderTextBox (slider);
+    const std::unique_ptr<juce::Label> plain (LookAndFeel_V4::createSliderTextBox (slider));
+    auto* box = new ValueBox();
+    plain->copyAllExplicitColoursTo (*box);
+    box->setJustificationType (plain->getJustificationType());
+    box->setKeyboardType (juce::TextInputTarget::decimalKeyboard);
     // Squeeze a long value a little before it's cut short with "...".
-    label->setMinimumHorizontalScale (0.8f);
-    return label;
+    box->setMinimumHorizontalScale (0.8f);
+    return box;
 }
 
 juce::Slider::SliderLayout GalliumLookAndFeel::getSliderLayout (juce::Slider& slider)

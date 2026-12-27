@@ -322,6 +322,7 @@ void NodeGraphEditor::mouseDoubleClick (const juce::MouseEvent& e)
 void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     fitPending = false;
+    lastScrollMs = juce::Time::getMillisecondCounterHiRes();
     const auto& prefs = gallium::settings::get();
 
     // Scrolling pans or zooms (Settings > Navigation > Scroll wheel). On
@@ -384,6 +385,11 @@ void NodeGraphEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
             advanceZoom (dt);
         });
     }
+}
+
+bool NodeGraphEditor::isBeingScrolled() const
+{
+    return juce::Time::getMillisecondCounterHiRes() - lastScrollMs < 300.0;
 }
 
 bool NodeGraphEditor::isTrackpadScroll (const juce::MouseWheelDetails& wheel)
