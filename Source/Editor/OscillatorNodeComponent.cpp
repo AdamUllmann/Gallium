@@ -370,7 +370,7 @@ void OscillatorNodeComponent::openWaveEditor()
 void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
     // The waveform's picture sits beside the input sockets, below Out, in
-    // space the node already has -- rows 1 to 4 (Frequency to Volume),
+    // space the node already has -- rows 1 to 5 (Frequency to Volume),
     // right of their names.
     for (int i = 0; i < (int) osc.inputs.size(); ++i)
         if (osc.inputs[(size_t) i].get() == &osc.volumeInput)

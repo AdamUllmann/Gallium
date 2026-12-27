@@ -14,8 +14,8 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       frequencyInput (addInput ("Frequency")),
       detuneInput (addInput ("Detune")),
       phaseInput (addInput ("Phase")),
-      volumeInput (addInput ("Volume")),
       fmInput (addSignalInput ("FM")),
+      volumeInput (addInput ("Volume")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
     frequencyInput.constantValue = 440.0f;

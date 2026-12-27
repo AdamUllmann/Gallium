@@ -10,7 +10,7 @@
         "id": "note0",
         "type": "Comment",
         "x": 25000.0,
-        "y": 22490.0,
+        "y": 25481.0,
         "properties": {
           "text": "The Oscillator set to BPM turns the next one up and down in time with the song. That one makes no sound of its own: it pushes a third through its FM socket, and the harder it pushes, the harder the third one growls. For another rhythm, change the first one's Rate."
         },
@@ -21,13 +21,13 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25000.0,
-        "y": 23478.0
+        "y": 26336.0
       },
       {
         "id": "wobble",
         "type": "Oscillator",
         "x": 25250.0,
-        "y": 22903.0,
+        "y": 25781.0,
         "properties": {
           "waveform": "sine",
           "freqmode": "bpm",
@@ -38,7 +38,7 @@
         "id": "push",
         "type": "Oscillator",
         "x": 25500.0,
-        "y": 23169.0,
+        "y": 26088.0,
         "properties": {
           "waveform": "sine",
           "detune": 2400.0
@@ -48,7 +48,7 @@
         "id": "env",
         "type": "Envelope",
         "x": 25500.0,
-        "y": 23587.0,
+        "y": 26601.0,
         "properties": {
           "attack": 4.0,
           "decay": 100.0,
@@ -60,7 +60,7 @@
         "id": "voice",
         "type": "Oscillator",
         "x": 25825.0,
-        "y": 22651.0,
+        "y": 25642.0,
         "properties": {
           "waveform": "sine"
         }
@@ -69,7 +69,7 @@
         "id": "sub",
         "type": "Oscillator",
         "x": 25825.0,
-        "y": 23530.0,
+        "y": 26527.0,
         "properties": {
           "waveform": "sine"
         }
@@ -78,7 +78,7 @@
         "id": "bite",
         "type": "Shaper",
         "x": 26075.0,
-        "y": 22782.0,
+        "y": 25654.0,
         "properties": {
           "curve": "tube",
           "drive": 19.0,
@@ -89,7 +89,7 @@
         "id": "mouth",
         "type": "Range",
         "x": 25825.0,
-        "y": 23049.0,
+        "y": 26042.0,
         "properties": {
           "min": 350.0,
           "max": 2600.0,
@@ -101,7 +101,7 @@
         "id": "throat",
         "type": "Filter",
         "x": 26325.0,
-        "y": 23028.0,
+        "y": 25941.0,
         "properties": {
           "filtertype": "bandpass",
           "slope": 12,
@@ -112,7 +112,7 @@
         "id": "vowel",
         "type": "Math",
         "x": 26575.0,
-        "y": 23028.0,
+        "y": 25876.0,
         "properties": {
           "operation": "multiply",
           "b": 5.0
@@ -122,7 +122,7 @@
         "id": "mix",
         "type": "Math",
         "x": 26800.0,
-        "y": 22972.0,
+        "y": 25679.0,
         "properties": {
           "operation": "add"
         }
@@ -131,7 +131,7 @@
         "id": "low",
         "type": "Math",
         "x": 26575.0,
-        "y": 23450.0,
+        "y": 26280.0,
         "properties": {
           "operation": "multiply",
           "b": 2.0
@@ -141,7 +141,7 @@
         "id": "mixsub",
         "type": "Math",
         "x": 27025.0,
-        "y": 23419.0,
+        "y": 26078.0,
         "properties": {
           "operation": "add"
         }
@@ -150,7 +150,7 @@
         "id": "level",
         "type": "Math",
         "x": 27250.0,
-        "y": 23419.0,
+        "y": 26096.0,
         "properties": {
           "operation": "multiply",
           "b": 0.15
@@ -160,7 +160,7 @@
         "id": "out",
         "type": "AudioOutput",
         "x": 27500.0,
-        "y": 23418.0
+        "y": 26098.0
       }
     ],
     "connections": [
