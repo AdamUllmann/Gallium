@@ -340,13 +340,6 @@ public:
     // RandomNode instance.
     InputPort& phaseInput;
 
-    // The output level, 1 by default. Wired
-    // straight from an Envelope while this plays MIDI notes, every note
-    // runs its own copy of that Envelope's shape instead -- its own attack
-    // when it starts, and it keeps sounding through its own release after
-    // the key is let go. Anything else wired here just scales the output.
-    InputPort& volumeInput;
-
     // A sound that pushes the wave's phase while it plays: FM as the DX7 and
     // everything after it does it (strictly, phase modulation). The louder
     // the sound, the further it pushes and the harsher the result: with fmDepth
@@ -364,6 +357,13 @@ public:
     // BandLimitedWaves.h).
     InputPort& fmInput;
     static constexpr float fmDepth = 1.0f / outputGain;
+
+    // The output level, 1 by default. Wired
+    // straight from an Envelope while this plays MIDI notes, every note
+    // runs its own copy of that Envelope's shape instead -- its own attack
+    // when it starts, and it keeps sounding through its own release after
+    // the key is let go. Anything else wired here just scales the output.
+    InputPort& volumeInput;
 
     /** Its own copy of a Volume envelope is still releasing. */
     bool isStillSounding() const noexcept override { return monoEnv.stage != EnvelopeNode::Stage::idle; }
