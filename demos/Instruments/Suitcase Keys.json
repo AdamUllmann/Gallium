@@ -1138,7 +1138,7 @@
           "id": "in-r",
           "type": "GraphInput",
           "x": 25000.0,
-          "y": 25600.0,
+          "y": 25620.0,
           "properties": {
             "name": "Right",
             "order": 1,

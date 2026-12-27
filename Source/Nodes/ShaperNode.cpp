@@ -8,10 +8,6 @@ namespace gallium
 
 namespace
 {
-    // A steep half-band filter: flat to 0.45 of the lower sample rate, 69 dB down from 0.55.
-    constexpr double chainA[4] = { 0.07711507983241622, 0.4820706250610472, 0.7968204713315797, 0.9412514277740471 };
-    constexpr double chainB[4] = { 0.2659685265210946, 0.6651041532634957, 0.8841015085506159, 0.9820054141886075 };
-
     // Each curve, and its integral.
     struct Soft
     {
@@ -62,7 +58,7 @@ ShaperNode::ShaperNode (juce::String nodeId)
 
 void ShaperNode::reset()
 {
-    upA = upB = downA = downB = {};
+    halfBand = {};
     fresh = silent = true;
 }
 
@@ -112,8 +108,8 @@ void ShaperNode::run (const BlockContext& ctx, const Shape&) noexcept
         }
 
         const double x = std::isfinite (in[i]) ? (double) in[i] : 0.0;
-        double bent[2];
-        const double up[2] = { upA.run (chainA, x), upB.run (chainB, x) };
+        double bent[2], up[2];
+        halfBand.up (x, up);
         for (int k = 0; k < 2; ++k)
         {
             const double u = up[k] * gain + b;
@@ -128,7 +124,7 @@ void ShaperNode::run (const BlockContext& ctx, const Shape&) noexcept
             lastBent = u;
             lastIntegral = integral;
         }
-        out[i] = (float) (0.5 * (downB.run (chainB, bent[0]) + downA.run (chainA, bent[1])));
+        out[i] = (float) halfBand.down (bent);
     }
 }
 

@@ -178,6 +178,7 @@ set(GALLIUM_SOURCES
         Nodes/FilterNode.h
         Nodes/GraphIONodes.cpp
         Nodes/GraphIONodes.h
+        Nodes/HalfBand.h
         Nodes/MathNode.cpp
         Nodes/MathNode.h
         Nodes/CustomWave.cpp

@@ -1,7 +1,7 @@
 # Demo patches
 
-Thirty-three patches that show what Gallium can do: six effects and
-twenty-seven instruments. They're built into Gallium: click **Patches** in the toolbar
+Thirty-four patches that show what Gallium can do: six effects and
+twenty-eight instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
 
@@ -213,6 +213,27 @@ the LFO Oscillator (it's tempo-synced: 1/4, 1/8, 1/16, triplets...).
 
 *Shows:* a tempo-synced LFO, formant filtering, a one-voice voice box, a
 subgraph shared with Bit Mangler.
+
+### FM Growl
+
+![FM Growl](images/fm-growl.png)
+
+One sine pushing another through its **FM** socket. How hard it pushes follows
+an LFO locked to the tempo, so the bass opens up from a plain hum to a growl
+and closes again, twice a beat. A Shaper gives it teeth, a bandpass filter
+moving with the same LFO makes it talk, and a clean sine holds the bottom.
+
+**Play it:** low notes, held, one at a time. For another rhythm, change the
+**Rate** of the Oscillator set to BPM.
+
+| Macro | Does |
+|---|---|
+| **Growl** | How hard it's pushed: from a hum to a roar |
+| **Throat** | How far the vowel opens |
+| **Bite** | How hard it hits the Shaper |
+| **Sub** | The clean sine underneath |
+
+*Shows:* [FM](../docs/manual/USAGE.md#fm), with a tempo-synced LFO on how much.
 
 ### Drum Kit
 

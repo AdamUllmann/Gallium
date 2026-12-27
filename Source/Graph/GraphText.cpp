@@ -1155,6 +1155,10 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         switch (in->mode.load())
         {
             case InputSourceMode::constant:
+                // An Oscillator's FM (new in 0.1.4) is left out while it's unused, so 0.1.3 can still open the patch.
+                if (auto* osc = dynamic_cast<OscillatorNode*> (n); osc != nullptr && in.get() == &osc->fmInput
+                                                                   && juce::exactlyEqual (in->constantValue.load(), 0.0f))
+                    break;
                 propsObj->setProperty (key, (double) in->constantValue.load());
                 hasProps = true;
                 break;

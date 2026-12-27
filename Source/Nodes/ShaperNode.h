@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Graph/Node.h"
+#include "HalfBand.h"
 
 namespace gallium
 {
@@ -22,12 +23,10 @@ namespace gallium
 
     Bending a wave makes harmonics without end, and the ones above half the
     sample rate would fold back down as an unmusical fizz. So the curve runs
-    at twice the sample rate, between two steep half-band filters (each a
-    pair of allpass chains, which costs little and adds next to no latency),
-    and each step along it is the curve's average between two samples rather
-    than its value at one (first-order antiderivative antialiasing). Together
-    that's cleaner than four times oversampling alone. The sound comes out about
-    three samples late.
+    at twice the sample rate (see HalfBand.h), and each step along it is the
+    curve's average between two samples rather than its value at one
+    (first-order antiderivative antialiasing). Together that's cleaner than
+    four times oversampling alone. The sound comes out about three samples late.
 */
 class ShaperNode : public Node
 {
@@ -57,29 +56,12 @@ public:
     OutputPort& audioOutput;
 
 private:
-    /** Four allpass sections in a row; two such chains make a half-band filter. */
-    struct Allpasses
-    {
-        double x1[4] {}, y1[4] {};
-        double run (const double (&coefficients)[4], double x) noexcept
-        {
-            for (int i = 0; i < 4; ++i)
-            {
-                const double y = coefficients[i] * (x - y1[i]) + x1[i];
-                x1[i] = x;
-                y1[i] = y;
-                x = y;
-            }
-            return x;
-        }
-    };
-
     template <typename Shape> void run (const BlockContext& ctx, const Shape& shape) noexcept;
 
     std::atomic<int> curve { (int) Curve::soft };
 
     // Audio thread's own.
-    Allpasses upA, upB, downA, downB;
+    HalfBand halfBand;
     double lastBent = 0.0;     // the previous point along the curve...
     double lastIntegral = 0.0; // ...and the curve's integral there
     Curve lastCurve = Curve::soft;

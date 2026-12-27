@@ -372,14 +372,14 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     // The waveform's picture sits beside the input sockets, below Out, in
     // space the node already has -- rows 1 to 4 (Frequency to Volume),
     // right of their names.
-    {
-        const auto rows = getPortRowArea (1).getUnion (getPortRowArea (juce::jmax (1, (int) osc.inputs.size() - 1)));
-        wavePreview.setBounds (rows.withTrimmedLeft (juce::jmax (92, getWidth() / 2)).withTrimmedRight (10).reduced (0, 2));
-    }
-
     for (int i = 0; i < (int) osc.inputs.size(); ++i)
         if (osc.inputs[(size_t) i].get() == &osc.volumeInput)
-            volumeBox.setBounds (getPortRowArea (i).withX (59).withWidth (34).withSizeKeepingCentre (34, PortNumberBox::height));
+        {
+            const auto row = getPortRowArea (i);
+            wavePreview.setBounds (getPortRowArea (1).getUnion (row).withTrimmedLeft (juce::jmax (92, getWidth() / 2))
+                                       .withTrimmedRight (10).reduced (0, 2));
+            volumeBox.setBounds (row.withX (59).withWidth (34).withSizeKeepingCentre (34, PortNumberBox::height));
+        }
 
     area.reduce (8, 6);
 

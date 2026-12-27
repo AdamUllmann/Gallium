@@ -38,11 +38,51 @@ namespace
                         return nodes[a]->id + " and " + nodes[b]->id;
         return {};
     }
+
+    /** An Oscillator's FM needs Gallium 0.1.4, but a patch that doesn't use
+        it must still open in the versions before (docs/dev/COMPATIBILITY.md). */
+    bool checkFmFormat()
+    {
+        const auto patch = [] (const juce::String& cable, const juce::String& macros, const juce::String& property)
+        {
+            return R"({ "format": "gallium-project", "version": 1, "name": "t", "graphs": {}, "root": { "id": "main", "name": "t", "nodes": [
+                { "id": "a", "type": "Oscillator" }, { "id": "b", "type": "Oscillator", "properties": { "volume": 0.5)" + property + R"( } },
+                { "id": "out", "type": "AudioOutput" } ],
+                "connections": [ { "from": "b.Out", "to": "out.Left" })" + cable + R"( ], "macros": [)" + macros + R"(] } })";
+        };
+        const juce::String macro = R"({ "id": "m", "name": "m", "color": "#ffffff", "value": 0.5, "targets": [ { "node": "b", "input": "FM", "min": 0, "max": 1 } ] })";
+
+        bool ok = true;
+        const auto expect = [&ok] (const juce::String& text, int version, bool written, const char* what)
+        {
+            auto loaded = gallium::Project::load (text, {});
+            if (! loaded.success)
+            {
+                std::cerr << "text check: " << what << " doesn't load: " << loaded.error << "\n";
+                ok = false;
+                return;
+            }
+            gallium::NodeGraph& root = *loaded.root;
+            gallium::Project project (root);
+            project.adopt (loaded);
+            const auto saved = project.toUndoSnapshotText();
+            if ((int) juce::JSON::parse (saved)["version"] != version || saved.contains ("\"fm\"") != written)
+            {
+                std::cerr << "text check: " << what << " isn't saved as format " << version << "\n";
+                ok = false;
+            }
+        };
+        expect (patch ({}, {}, {}), 4, false, "an Oscillator with nothing in FM");
+        expect (patch (R"(, { "from": "a.Out", "to": "b.FM" })", {}, {}), 7, false, "a cable into FM");
+        expect (patch ({}, macro, {}), 7, false, "a macro on FM");
+        expect (patch ({}, {}, R"(, "fm": 0.25)"), 7, true, "a number written into FM");
+        return ok;
+    }
 }
 
 bool checkText()
 {
-    bool ok = true;
+    bool ok = checkFmFormat();
     int graphs = 0, boxes = 0;
 
     for (auto& demo : gallium::patches::demos())

@@ -33,7 +33,43 @@ namespace
     //    per note; the built-in samples Grand Piano Loud and Soft;
     //    Arpeggiator nodes
     // 6: Shaper nodes
-    constexpr int projectFormatVersion = 6;
+    // 7: an Oscillator's FM
+    constexpr int projectFormatVersion = 7;
+
+    /** Whether a graph uses anything from version 7, first written by 0.1.4:
+        an Oscillator with something in its FM. */
+    bool needsVersion7 (const juce::var& graph)
+    {
+        const auto each = [] (const juce::var& list, auto&& fn)
+        {
+            if (const auto* items = list.getArray())
+                for (const auto& item : *items)
+                    fn (item);
+        };
+
+        juce::StringArray sockets; // "osc.FM"
+        bool used = false;
+        each (graph.getProperty ("nodes", juce::var()), [&] (const juce::var& node)
+        {
+            if (! node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Oscillator"))
+                return;
+            sockets.add (node.getProperty ("id", juce::var()).toString() + ".FM");
+            used = used || node.getProperty ("properties", juce::var()).hasProperty ("fm");
+        });
+        each (graph.getProperty ("connections", juce::var()), [&] (const juce::var& cable)
+        {
+            used = used || sockets.contains (cable.getProperty ("to", juce::var()).toString(), true);
+        });
+        each (graph.getProperty ("macros", juce::var()), [&] (const juce::var& macro)
+        {
+            each (macro.getProperty ("targets", juce::var()), [&] (const juce::var& target)
+            {
+                used = used || sockets.contains (target.getProperty ("node", juce::var()).toString() + "."
+                                                 + target.getProperty ("input", juce::var()).toString(), true);
+            });
+        });
+        return used;
+    }
 
     /** Whether a node uses anything from version 6, first written by 0.1.3. */
     bool needsVersion6 (const juce::var& node)
@@ -63,7 +99,8 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return any ("nodes", needsVersion6) ? 6
+            return needsVersion7 (g) ? 7
+                 : any ("nodes", needsVersion6) ? 6
                  : any ("nodes", needsVersion5)
                        || any ("voiceboxes", [] (const juce::var& box) { return (bool) box.getProperty ("restrike", false); }) ? 5
                  : 4;

@@ -77,7 +77,7 @@
         "id": "n3",
         "type": "Comment",
         "x": 25620.0,
-        "y": 25366.0,
+        "y": 25386.0,
         "properties": {
           "text": "Oscillator: wired to MIDI, it plays your notes. Poly lets it play chords.\n\nIts Volume socket takes the Envelope, so every note gets its own fade in and out."
         },
