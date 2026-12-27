@@ -131,6 +131,11 @@ public:
     void mouseDoubleClick (const juce::MouseEvent& e) override; // the "add a node" menu too
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
     void mouseMagnify (const juce::MouseEvent& e, float scaleFactor) override;
+
+    /** Whether the canvas has just been scrolled: what comes next is most
+        likely the same swipe, so something passing under the pointer mustn't
+        take it over. */
+    bool isBeingScrolled() const;
     bool keyPressed (const juce::KeyPress& key) override;
 
 private:
@@ -172,6 +177,7 @@ private:
     /** Whether this scroll seems to come from a trackpad rather than a mouse wheel -- see mouseWheelMove(). */
     bool isTrackpadScroll (const juce::MouseWheelDetails& wheel);
     double lastTrackpadScrollMs = -1.0e9;
+    double lastScrollMs = -1.0e9; // any scroll that got here
 
     NodeGraphCanvas canvas;
 

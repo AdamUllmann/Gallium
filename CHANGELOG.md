@@ -6,6 +6,11 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+**Fixed**
+
+- Scrolling the canvas, the board or the macro bar no longer stops when the
+  pointer reaches a number or a comment.
+
 ## 0.1.3
 
 Update if you use the built-in Tape Delay: a loud sound could make it blow up

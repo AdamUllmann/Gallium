@@ -27,8 +27,17 @@ protected:
 private:
     void lookAndFeelChanged() override;
     void useSkinColours();
+
+    /** A long comment scrolls its own text, but not while the canvas is being
+        scrolled and the comment only happens to pass under the pointer. */
+    class Editor : public juce::TextEditor
+    {
+    public:
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    };
+
     gallium::CommentNode& comment;
-    juce::TextEditor editor;
+    Editor editor;
     NodeResizeGrip resizeGrip;
 };
 
