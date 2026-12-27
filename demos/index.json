@@ -33,6 +33,11 @@
       "description": "A talking bass: folded saw and square through tempo-locked vowel filters."
     },
     {
+      "file": "FM Growl.json",
+      "category": "Instruments",
+      "description": "One Oscillator pushing another in time with the song: a bass that growls and talks."
+    },
+    {
       "file": "Nylon Pluck.json",
       "category": "Instruments",
       "description": "A plucked string, modelled from a burst of noise ringing in a tuned delay."

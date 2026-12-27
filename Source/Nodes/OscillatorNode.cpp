@@ -1,5 +1,4 @@
 #include "OscillatorNode.h"
-#include "BandLimitedWaves.h"
 #include "../Graph/MidiState.h"
 #include "../Graph/TempoSync.h"
 #include "../Graph/TransportState.h"
@@ -16,6 +15,7 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       detuneInput (addInput ("Detune")),
       phaseInput (addInput ("Phase")),
       volumeInput (addInput ("Volume")),
+      fmInput (addSignalInput ("FM")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
     frequencyInput.constantValue = 440.0f;
@@ -50,12 +50,12 @@ void OscillatorNode::reset()
     }
     for (auto& s : stolen)
         s.fade = 0.0f;
+    push = {};
 }
 
-float OscillatorNode::renderSample (Waveform w, double phase01, double increment, double sampleRate) noexcept
+float OscillatorNode::renderSample (Waveform w, double phase01, double increment, float amount) noexcept
 {
     float raw = 0.0f;
-    const float amount = (w == Waveform::sine) ? 0.0f : bandlimited::amountFor (increment * sampleRate);
 
     switch (w)
     {
@@ -80,6 +80,20 @@ float OscillatorNode::renderSample (Waveform w, double phase01, double increment
     }
 
     return raw * outputGain; // see outputGain's own comment in OscillatorNode.h
+}
+
+float OscillatorNode::pushedWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment,
+                                  Push::Step step, double sampleRate) noexcept
+{
+    phase01 += step.by;
+    phase01 -= std::floor (phase01);
+
+    // Band-limited for how fast the phase is really moving just now, which can
+    // be backwards. Past half a cycle per sample there's nothing left of it.
+    const double moving = juce::jlimit (-0.5, 0.5, increment + step.moved);
+    if (w == Waveform::custom)
+        return sampleWave (w, tables, phase01, std::abs (moving), sampleRate);
+    return renderSample (w, phase01, moving, w == Waveform::sine ? 0.0f : bandlimited::amountFor (juce::jmax (increment, std::abs (moving)) * sampleRate));
 }
 
 void OscillatorNode::setCustomWave (const CustomWave::Shape& shape)
@@ -172,10 +186,13 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     const bool perNoteEnvelope = volumeEnvelope != nullptr && trackingMidiNote && ctx.midi != nullptr;
     const EnvelopeNode::Shape envShape = perNoteEnvelope ? volumeEnvelope->getShape() : EnvelopeNode::Shape();
     const float* volume = perNoteEnvelope ? nullptr : volumeInput.resolve (ctx);
+    const bool pushed = fmInput.mode.load (std::memory_order_relaxed) != InputSourceMode::constant
+                        || ! juce::exactlyEqual (fmInput.constantValue.load (std::memory_order_relaxed), 0.0f);
+    const float* fm = pushed ? fmInput.resolve (ctx) : nullptr;
 
     if (trackingMidiNote && mode == FrequencyMode::hz && getPolyMode() && ctx.midi != nullptr)
     {
-        processPoly (ctx, w, detuneRatio, detunePerSample, perNoteEnvelope ? &envShape : nullptr, volume);
+        processPoly (ctx, w, detuneRatio, detunePerSample, perNoteEnvelope ? &envShape : nullptr, volume, fm);
         return;
     }
 
@@ -207,6 +224,8 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     // old hard mute used to be, which is the discontinuity this whole
     // mechanism exists to remove.
     const bool silent = trackingMidiNote && ! noteCurrentlyHeld && gateEnvelope <= 0.0;
+    if (silent)
+        push = {};
 
     const float* freqHz = frequencyInput.resolve (ctx);
     if (notesFromSocket && ctx.midi != nullptr && midiFrequency.getNumSamples() >= ctx.numSamples)
@@ -315,10 +334,23 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         const float level = perNoteEnvelope
             ? EnvelopeNode::advance (monoEnv, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
             : volume[i];
-        out[i] = silent ? 0.0f
-                        : sampleWave (w, wave, phase, (double) effectiveFreq / ctx.sampleRate, ctx.sampleRate) * (float) gateEnvelope * level;
+        const double increment = (double) effectiveFreq / ctx.sampleRate;
+        const auto waveNow = [&]
+        {
+            if (fm == nullptr)
+                return sampleWave (w, wave, phase, increment, ctx.sampleRate);
+            if (mode == FrequencyMode::bpm)
+                return pushedWave (w, wave, phase, increment, push.step (Push::cycles (fm[i])), ctx.sampleRate);
 
-        phase += (double) effectiveFreq / ctx.sampleRate;
+            Push::Step steps[2];
+            push.next (fm[i], steps);
+            const double halves[2] = { pushedHalf (w, wave, phase, increment, 0, steps[0], ctx.sampleRate),
+                                       pushedHalf (w, wave, phase, increment, 1, steps[1], ctx.sampleRate) };
+            return (float) push.halfBand.down (halves);
+        };
+        out[i] = silent ? 0.0f : waveNow() * (float) gateEnvelope * level;
+
+        phase += increment;
         phase -= std::floor (phase); // wrap back into [0, 1)
 
         if (i == ctx.numSamples - 1)
@@ -431,7 +463,7 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
 }
 
 void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float detuneRatio, const float* detunePerSample,
-                                  const EnvelopeNode::Shape* voiceEnvelope, const float* volume) noexcept
+                                  const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm) noexcept
 {
     // A custom shape's tables, held for this block.
     const RealtimeShared<CustomWave::Tables>::ScopedRead waveTables (customTables);
@@ -476,6 +508,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
 
     if (! anyVoiceActive)
     {
+        push = {};
         audioOutput.buffer.clear (0, ctx.numSamples);
         return;
     }
@@ -504,12 +537,33 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
             stolenFreqHz[v] = MidiState::noteNumberToFrequencyHz (stolen[v].voice.noteNumber, pitchBendSemitones);
     const float fadeStep = (float) (1.0 / (stolenFadeSeconds * ctx.sampleRate));
 
+    // Adds one voice's wave for this sample, at `gain`, and moves it on: to
+    // `sum`, or with something in FM to `halves`, at twice the sample rate.
+    float sum = 0.0f;
+    double halves[2];
+    Push::Step steps[2];
+    const auto addVoice = [&] (Voice& voice, float freqHz, float gate, float gain)
+    {
+        const double increment = (double) juce::jlimit (minHz, maxHz, freqHz) / ctx.sampleRate;
+        if (fm == nullptr)
+            sum += sampleWave (w, wave, voice.phase, increment, ctx.sampleRate) * gate * gain;
+        else
+            for (int k = 0; k < 2; ++k)
+                halves[k] += pushedHalf (w, wave, voice.phase, increment, k, steps[k], ctx.sampleRate) * gate * gain;
+
+        voice.phase += increment;
+        voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)
+    };
+
     for (int i = 0; i < ctx.numSamples; ++i)
     {
         const float ratio = detunePerSample != nullptr
                               ? centsToRatio (juce::jlimit (minDetuneCents, maxDetuneCents, detunePerSample[i]))
                               : detuneRatio;
-        float sum = 0.0f;
+        sum = 0.0f;
+        halves[0] = halves[1] = 0.0;
+        if (fm != nullptr)
+            push.next (fm[i], steps);
 
         for (int v = 0; v < maxPolyVoices; ++v)
         {
@@ -532,11 +586,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
                 voice.envRetrigger = false;
             }
 
-            const double increment = (double) juce::jlimit (minHz, maxHz, voiceFreqHz[(size_t) v] * ratio) / ctx.sampleRate;
-            sum += sampleWave (w, wave, voice.phase, increment, ctx.sampleRate) * (float) voice.gateEnvelope * env;
-
-            voice.phase += increment;
-            voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)
+            addVoice (voice, voiceFreqHz[(size_t) v] * ratio, (float) voice.gateEnvelope, env);
         }
 
         if (anyStolen)
@@ -548,12 +598,11 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
 
                 fade -= fadeStep;
                 const float gain = juce::jmax (0.0f, fade) * (voiceEnvelope != nullptr ? voice.env.level : 1.0f);
-                const double increment = (double) juce::jlimit (minHz, maxHz, stolenFreqHz[v] * ratio) / ctx.sampleRate;
-                sum += sampleWave (w, wave, voice.phase, increment, ctx.sampleRate) * (float) voice.gateEnvelope * gain;
-                voice.phase += increment;
-                voice.phase -= std::floor (voice.phase);
+                addVoice (voice, stolenFreqHz[v] * ratio, (float) voice.gateEnvelope, gain);
             }
 
+        if (fm != nullptr)
+            sum = (float) push.halfBand.down (halves);
         out[i] = sum * (volume != nullptr ? volume[i] : 1.0f); // unscaled by voice count -- see this class's own header comment
     }
 

@@ -1,0 +1,386 @@
+{
+  "format": "gallium-project",
+  "version": 7,
+  "name": "FM",
+  "root": {
+    "id": "main",
+    "name": "FM",
+    "nodes": [
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {}
+      },
+      {
+        "id": "wobble",
+        "type": "Oscillator",
+        "x": 25280.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "sine",
+          "freqmode": "bpm",
+          "notelength": 0.5
+        }
+      },
+      {
+        "id": "mod",
+        "type": "Oscillator",
+        "x": 25520.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "sine"
+        }
+      },
+      {
+        "id": "sine",
+        "type": "Oscillator",
+        "x": 25760.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "sine"
+        }
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25280.0,
+        "y": 25390.0,
+        "properties": {
+          "attack": 5.0,
+          "decay": 200.0,
+          "sustain": 0.5,
+          "release": 150.0
+        }
+      },
+      {
+        "id": "mod2",
+        "type": "Oscillator",
+        "x": 25560.0,
+        "y": 25390.0,
+        "properties": {
+          "waveform": "square",
+          "frequency": 93.0,
+          "volume": 0.6
+        }
+      },
+      {
+        "id": "chord",
+        "type": "Oscillator",
+        "x": 25800.0,
+        "y": 25390.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true,
+          "detune": -1200.0
+        }
+      },
+      {
+        "id": "mod3",
+        "type": "Oscillator",
+        "x": 25280.0,
+        "y": 25930.0,
+        "properties": {
+          "waveform": "saw",
+          "detune": 702.0,
+          "volume": 0.35
+        }
+      },
+      {
+        "id": "drawn",
+        "type": "Oscillator",
+        "x": 25520.0,
+        "y": 25930.0,
+        "properties": {
+          "waveform": "custom",
+          "wave": [
+            0.0,
+            0.2432,
+            0.4729,
+            0.6768,
+            0.8446,
+            0.969,
+            1.046,
+            1.0754,
+            1.0607,
+            1.0087,
+            0.929,
+            0.8329,
+            0.7325,
+            0.6397,
+            0.5651,
+            0.5167,
+            0.5,
+            0.5167,
+            0.5651,
+            0.6397,
+            0.7325,
+            0.8329,
+            0.929,
+            1.0087,
+            1.0607,
+            1.0754,
+            1.046,
+            0.969,
+            0.8446,
+            0.6768,
+            0.4729,
+            0.2432,
+            0.0,
+            -0.2432,
+            -0.4729,
+            -0.6768,
+            -0.8446,
+            -0.969,
+            -1.046,
+            -1.0754,
+            -1.0607,
+            -1.0087,
+            -0.929,
+            -0.8329,
+            -0.7325,
+            -0.6397,
+            -0.5651,
+            -0.5167,
+            -0.5,
+            -0.5167,
+            -0.5651,
+            -0.6397,
+            -0.7325,
+            -0.8329,
+            -0.929,
+            -1.0087,
+            -1.0607,
+            -1.0754,
+            -1.046,
+            -0.969,
+            -0.8446,
+            -0.6768,
+            -0.4729,
+            -0.2432
+          ]
+        }
+      },
+      {
+        "id": "env3",
+        "type": "Envelope",
+        "x": 25760.0,
+        "y": 25930.0,
+        "properties": {
+          "attack": 20.0,
+          "decay": 300.0,
+          "sustain": 0.6,
+          "release": 250.0
+        }
+      },
+      {
+        "id": "vca",
+        "type": "Math",
+        "x": 26060.0,
+        "y": 25930.0,
+        "properties": {
+          "operation": "multiply",
+          "a": 0.0,
+          "b": 0.0
+        }
+      },
+      {
+        "id": "clock",
+        "type": "Oscillator",
+        "x": 25280.0,
+        "y": 26490.0,
+        "properties": {
+          "waveform": "square",
+          "freqmode": "bpm",
+          "notelength": 1.0,
+          "volume": 0.8
+        }
+      },
+      {
+        "id": "slow",
+        "type": "Oscillator",
+        "x": 25520.0,
+        "y": 26490.0,
+        "properties": {
+          "waveform": "saw",
+          "frequency": 3.0,
+          "volume": 2.0
+        }
+      },
+      {
+        "id": "tri",
+        "type": "Oscillator",
+        "x": 25760.0,
+        "y": 26490.0,
+        "properties": {
+          "waveform": "triangle",
+          "frequency": 1245.0,
+          "volume": 0.5
+        }
+      },
+      {
+        "id": "gate",
+        "type": "Math",
+        "x": 26000.0,
+        "y": 26490.0,
+        "properties": {
+          "operation": "multiply",
+          "a": 0.0,
+          "b": 0.0
+        }
+      },
+      {
+        "id": "left",
+        "type": "Math",
+        "x": 26300.0,
+        "y": 25200.0,
+        "properties": {
+          "operation": "add",
+          "a": 0.0,
+          "b": 0.0
+        }
+      },
+      {
+        "id": "right",
+        "type": "Math",
+        "x": 26300.0,
+        "y": 25900.0,
+        "properties": {
+          "operation": "add",
+          "a": 0.0,
+          "b": 0.0
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26540.0,
+        "y": 25400.0,
+        "properties": {}
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "mod.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "sine.MIDI"
+      },
+      {
+        "from": "wobble.Out",
+        "to": "mod.Volume"
+      },
+      {
+        "from": "mod.Out",
+        "to": "sine.FM"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "chord.MIDI"
+      },
+      {
+        "from": "env.Out",
+        "to": "chord.Volume"
+      },
+      {
+        "from": "mod2.Out",
+        "to": "chord.FM"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "mod3.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "drawn.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "env3.MIDI"
+      },
+      {
+        "from": "mod3.Out",
+        "to": "drawn.FM"
+      },
+      {
+        "from": "drawn.Out",
+        "to": "vca.A"
+      },
+      {
+        "from": "env3.Out",
+        "to": "vca.B"
+      },
+      {
+        "from": "slow.Out",
+        "to": "tri.FM"
+      },
+      {
+        "from": "tri.Out",
+        "to": "gate.A"
+      },
+      {
+        "from": "clock.Out",
+        "to": "gate.B"
+      },
+      {
+        "from": "sine.Out",
+        "to": "left.A"
+      },
+      {
+        "from": "chord.Out",
+        "to": "left.B"
+      },
+      {
+        "from": "vca.Result",
+        "to": "right.A"
+      },
+      {
+        "from": "gate.Result",
+        "to": "right.B"
+      },
+      {
+        "from": "left.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "right.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Shift",
+        "color": "#4fa3e0",
+        "value": 0.3,
+        "targets": [
+          {
+            "node": "clock",
+            "input": "FM",
+            "min": 0.0,
+            "max": 0.2
+          }
+        ]
+      }
+    ],
+    "voiceboxes": [
+      {
+        "id": "voicebox-1",
+        "x": 25240.0,
+        "y": 25870.0,
+        "w": 1050.0,
+        "h": 590.0,
+        "voices": 4,
+        "restrike": true
+      }
+    ]
+  },
+  "graphs": {}
+}

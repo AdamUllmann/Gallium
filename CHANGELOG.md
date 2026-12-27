@@ -6,6 +6,12 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+**New**
+
+- FM: every Oscillator has an FM socket. Wire another Oscillator into it for
+  growling basses, bells and electric pianos that stay in tune however far you
+  push them. The new FM Growl patch shows it.
+
 **Fixed**
 
 - Scrolling the canvas, the board or the macro bar no longer stops when the

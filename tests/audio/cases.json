@@ -159,6 +159,11 @@
       "notes": "bass"
     },
     {
+      "name": "fm-growl",
+      "patch": "demos/Instruments/FM Growl.json",
+      "notes": "bass"
+    },
+    {
       "name": "nylon-pluck",
       "patch": "demos/Instruments/Nylon Pluck.json",
       "notes": "arp"
@@ -353,6 +358,12 @@
       "name": "shapers",
       "comment": "every Shaper curve, with Bias and a moving Drive",
       "patch": "tests/audio/patches/shapers.json"
+    },
+    {
+      "name": "fm",
+      "comment": "Oscillators pushing each other through FM: one note at a time with a synced wobble, chords, a drawn wave in a voice box, an LFO on a macro",
+      "patch": "tests/audio/patches/fm.json",
+      "notes": "chord-melody"
     }
   ]
 }

@@ -2,11 +2,15 @@
 
 #include "../Graph/Node.h"
 #include "../Graph/RealtimeShared.h"
+#include "BandLimitedWaves.h"
 #include "EnvelopeNode.h"
 #include "CustomWave.h"
+#include "HalfBand.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
+#include <utility>
 
 namespace gallium
 {
@@ -106,6 +110,10 @@ namespace gallium
     Saw, square and triangle are band-limited, so high notes don't alias --
     see BandLimitedWaves.h. Custom waves use band-limited tables instead
     (CustomWave.h), and a sine needs neither.
+
+    **FM** pushes the wave's phase back and forth by whatever sound is wired
+    into it (see fmInput), which gives it new harmonics without moving its
+    pitch.
 
     renderSample()'s raw waveform math is full-scale (a +-1.0 peak for
     every shape), then scaled down by outputGain before ever leaving this
@@ -339,6 +347,24 @@ public:
     // the key is let go. Anything else wired here just scales the output.
     InputPort& volumeInput;
 
+    // A sound that pushes the wave's phase while it plays: FM as the DX7 and
+    // everything after it does it (strictly, phase modulation). The louder
+    // the sound, the further it pushes and the harsher the result: with fmDepth
+    // an Oscillator at Volume 1 pushes a whole cycle each way. The pitch stays
+    // put however deep it goes, which FM through Frequency can't do: the pitch
+    // stops at 0 Hz on the way down, and any offset in the cable detunes it.
+    //
+    // One signal for the whole node: Poly voices all share it, so for chords
+    // both Oscillators belong in a voice box, like anything else per note.
+    // Unwired, none of this runs and the wave is exactly what it always was.
+    //
+    // While something is wired here the wave runs at twice the sample rate, to
+    // keep the new harmonics clean (see HalfBand.h). Except in BPM mode, where
+    // it's an LFO or a clock and its edges must stay exact (see
+    // BandLimitedWaves.h).
+    InputPort& fmInput;
+    static constexpr float fmDepth = 1.0f / outputGain;
+
     /** Its own copy of a Volume envelope is still releasing. */
     bool isStillSounding() const noexcept override { return monoEnv.stage != EnvelopeNode::Stage::idle; }
 
@@ -356,7 +382,8 @@ public:
     OutputPort& audioOutput;
 
 private:
-    static float renderSample (Waveform w, double phase01, double increment, double sampleRate) noexcept;
+    /** `amount`: how much band-limiting it gets (see bandlimited::amountFor()). */
+    static float renderSample (Waveform w, double phase01, double increment, float amount) noexcept;
 
     // cents -> a plain multiplicative frequency ratio (2^(cents/1200)) --
     // the same equal-tempered-cents math noteNumberToSpeedRatio() uses
@@ -374,7 +401,7 @@ private:
     // passed through: detuneRatio for a plain value, or detunePerSample
     // (cents per sample) when a cable drives it.
     void processPoly (const BlockContext& ctx, Waveform w, float detuneRatio, const float* detunePerSample,
-                      const EnvelopeNode::Shape* voiceEnvelope, const float* volume) noexcept;
+                      const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm) noexcept;
 
     /** process(), with ctx.midi being the wired MIDI In's notes when notesFromSocket. */
     void render (const BlockContext& ctx, bool notesFromSocket);
@@ -414,7 +441,46 @@ private:
     {
         if (w == Waveform::custom)
             return tables != nullptr ? tables->sample (phase01, increment) * outputGain : 0.0f;
-        return renderSample (w, phase01, increment, sampleRate);
+        return renderSample (w, phase01, increment, w == Waveform::sine ? 0.0f : bandlimited::amountFor (increment * sampleRate));
+    }
+
+    /** What's wired into FM, going into the wave one sample at a time. */
+    struct Push
+    {
+        HalfBand halfBand;
+        double last = 0.0; // cycles
+
+        /** How far to push the wave (`by`), and how far that is from the sample before (`moved`). */
+        struct Step { double by = 0.0, moved = 0.0; };
+        Step step (double by) noexcept { return { by, by - std::exchange (last, by) }; }
+
+        /** The two half-samples of FM's next value. */
+        void next (float fm, Step (&halves)[2]) noexcept
+        {
+            double x[2];
+            halfBand.up (cycles (fm), x);
+            for (int k = 0; k < 2; ++k)
+                halves[k] = step (x[k]);
+        }
+
+        static double cycles (float fm) noexcept
+        {
+            return std::isfinite (fm) ? (double) (juce::jlimit (-100.0f, 100.0f, fm) * fmDepth) : 0.0;
+        }
+    };
+    Push push; // audio thread's own
+
+    /** sampleWave(), pushed. `increment` is what the phase moves per sample on its own. */
+    static float pushedWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment,
+                             Push::Step step, double sampleRate) noexcept;
+
+    /** The same at twice the sample rate: the first (0) or second (1) half of
+        a sample, as late as the push it gets, so the two stay lined up and a
+        patch has the same tone all along the keyboard. */
+    static float pushedHalf (Waveform w, const CustomWave::Tables* tables, double phase01, double increment, int half,
+                             Push::Step step, double sampleRate) noexcept
+    {
+        return pushedWave (w, tables, phase01 + (0.5 * half - HalfBand::upDelay) * increment, 0.5 * increment, step, 2.0 * sampleRate);
     }
     std::atomic<int> frequencyMode { (int) FrequencyMode::hz };
     std::atomic<bool> syncStraight { true };

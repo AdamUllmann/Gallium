@@ -1,0 +1,312 @@
+{
+  "format": "gallium-project",
+  "version": 7,
+  "name": "FM Growl",
+  "root": {
+    "id": "main",
+    "name": "FM Growl",
+    "nodes": [
+      {
+        "id": "note0",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 22490.0,
+        "properties": {
+          "text": "The Oscillator set to BPM turns the next one up and down in time with the song. That one makes no sound of its own: it pushes a third through its FM socket, and the harder it pushes, the harder the third one growls. For another rhythm, change the first one's Rate."
+        },
+        "editorwidth": 620,
+        "editorheight": 101
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 23478.0
+      },
+      {
+        "id": "wobble",
+        "type": "Oscillator",
+        "x": 25250.0,
+        "y": 22903.0,
+        "properties": {
+          "waveform": "sine",
+          "freqmode": "bpm",
+          "notelength": 1.0
+        }
+      },
+      {
+        "id": "push",
+        "type": "Oscillator",
+        "x": 25500.0,
+        "y": 23169.0,
+        "properties": {
+          "waveform": "sine",
+          "detune": 2400.0
+        }
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25500.0,
+        "y": 23587.0,
+        "properties": {
+          "attack": 4.0,
+          "decay": 100.0,
+          "sustain": 1.0,
+          "release": 90.0
+        }
+      },
+      {
+        "id": "voice",
+        "type": "Oscillator",
+        "x": 25825.0,
+        "y": 22651.0,
+        "properties": {
+          "waveform": "sine"
+        }
+      },
+      {
+        "id": "sub",
+        "type": "Oscillator",
+        "x": 25825.0,
+        "y": 23530.0,
+        "properties": {
+          "waveform": "sine"
+        }
+      },
+      {
+        "id": "bite",
+        "type": "Shaper",
+        "x": 26075.0,
+        "y": 22782.0,
+        "properties": {
+          "curve": "tube",
+          "drive": 19.0,
+          "bias": 0.2
+        }
+      },
+      {
+        "id": "mouth",
+        "type": "Range",
+        "x": 25825.0,
+        "y": 23049.0,
+        "properties": {
+          "min": 350.0,
+          "max": 2600.0,
+          "mid": 950.0,
+          "log": true
+        }
+      },
+      {
+        "id": "throat",
+        "type": "Filter",
+        "x": 26325.0,
+        "y": 23028.0,
+        "properties": {
+          "filtertype": "bandpass",
+          "slope": 12,
+          "resonance": 3.2
+        }
+      },
+      {
+        "id": "vowel",
+        "type": "Math",
+        "x": 26575.0,
+        "y": 23028.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 5.0
+        }
+      },
+      {
+        "id": "mix",
+        "type": "Math",
+        "x": 26800.0,
+        "y": 22972.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "low",
+        "type": "Math",
+        "x": 26575.0,
+        "y": 23450.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 2.0
+        }
+      },
+      {
+        "id": "mixsub",
+        "type": "Math",
+        "x": 27025.0,
+        "y": 23419.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "level",
+        "type": "Math",
+        "x": 27250.0,
+        "y": 23419.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.15
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 27500.0,
+        "y": 23418.0
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "push.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "voice.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "sub.MIDI"
+      },
+      {
+        "from": "wobble.Out",
+        "to": "push.Volume"
+      },
+      {
+        "from": "push.Out",
+        "to": "voice.FM"
+      },
+      {
+        "from": "env.Out",
+        "to": "voice.Volume"
+      },
+      {
+        "from": "env.Out",
+        "to": "sub.Volume"
+      },
+      {
+        "from": "voice.Out",
+        "to": "bite.Audio In"
+      },
+      {
+        "from": "wobble.Out",
+        "to": "mouth.Input"
+      },
+      {
+        "from": "bite.Out",
+        "to": "throat.Audio In"
+      },
+      {
+        "from": "mouth.Out",
+        "to": "throat.Cutoff"
+      },
+      {
+        "from": "throat.Out",
+        "to": "vowel.A"
+      },
+      {
+        "from": "bite.Out",
+        "to": "mix.A"
+      },
+      {
+        "from": "vowel.Result",
+        "to": "mix.B"
+      },
+      {
+        "from": "sub.Out",
+        "to": "low.A"
+      },
+      {
+        "from": "mix.Result",
+        "to": "mixsub.A"
+      },
+      {
+        "from": "low.Result",
+        "to": "mixsub.B"
+      },
+      {
+        "from": "mixsub.Result",
+        "to": "level.A"
+      },
+      {
+        "from": "level.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "level.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Growl",
+        "color": "#4fa3e0",
+        "value": 0.7,
+        "targets": [
+          {
+            "node": "wobble",
+            "input": "Volume",
+            "min": 0.0,
+            "max": 6.0
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Throat",
+        "color": "#e0a030",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "mouth",
+            "input": "Max",
+            "min": 1200.0,
+            "max": 4000.0
+          }
+        ]
+      },
+      {
+        "id": "macro-3",
+        "name": "Bite",
+        "color": "#5fbf77",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "bite",
+            "input": "Drive",
+            "min": 4.0,
+            "max": 34.0
+          }
+        ]
+      },
+      {
+        "id": "macro-4",
+        "name": "Sub",
+        "color": "#d8607a",
+        "value": 0.5,
+        "targets": [
+          {
+            "node": "low",
+            "input": "B",
+            "min": 0.0,
+            "max": 4.5
+          }
+        ]
+      }
+    ]
+  },
+  "graphs": {}
+}

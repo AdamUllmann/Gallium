@@ -171,7 +171,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start; **Volume** is its level, a number in the box beside the socket until you wire something in. Wire its **MIDI** socket to play notes. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
+| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start; **Volume** is its level, a number in the box beside the socket until you wire something in; **FM** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)). Wire its **MIDI** socket to play notes. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its slider goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. An input with no cable uses the number in the box beside it: click it to type, or drag it up and down (Shift for fine steps). So a Multiply with only **A** wired and 0.5 in **B** halves its input. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph shows what it does to each frequency from 20 Hz to 20 kHz, and moves with anything that moves the filter. Drag the dot sideways for Cutoff, up or down for Resonance. |
@@ -218,6 +218,36 @@ The two views are the same waveform: draw something, then switch to
 Harmonics to see (and change) what it's made of. Custom waveforms are
 band-limited, so they stay clean on high notes instead of turning harsh,
 and they're saved with the patch.
+
+## FM
+
+![One Oscillator pushing another through FM](images/fm.png)
+
+Wire one Oscillator into another's **FM** socket and it pushes the second one's
+wave back and forth as it plays. That adds harmonics, so the tone turns
+brighter and harsher, but the note stays in tune however far you go. It's how
+growling basses, bells and electric pianos are made.
+
+- **How much**: the first Oscillator's **Volume**. At 0 you hear the second one
+  as it is; around 0.1 it has a little bite; at 1 it's a full growl.
+- **Movement**: wire an LFO, an Envelope or a macro into that Volume and the
+  tone moves with it. A BPM-mode Oscillator gives a wobble in time with the
+  song, and its own Volume is how deep the wobble goes: mild at 1, all the way
+  at about 4.5. It pushes as hard below 0 as above, so you hear it growl twice
+  in each cycle.
+- **Character**: the first Oscillator's pitch. Wire both to the same MIDI In,
+  then use the first one's **Detune**: the same note or an octave up (1200) is
+  solid, a fifth (702) is rougher, and anything in between rings like metal.
+- **More**: use a saw or a drawn wave instead of a sine, or push the first
+  Oscillator with a third one.
+
+Any sound can go into FM, not just an Oscillator's. Much louder ones, like a
+sample or the track Gallium is on, usually need turning down with a Math
+multiply first.
+
+For chords, put both Oscillators in a [voice box](#playing-once-per-note),
+so each note is pushed by its own. Otherwise every note is pushed by all of
+them at once.
 
 ## Playing with MIDI
 
