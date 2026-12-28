@@ -44,7 +44,7 @@ namespace gallium
     Uses: noise as sound (Time 1 sample), sample-and-hold style stepped
     modulation (Time in ms or BPM, Smooth 0), smooth random drift (Smooth
     high), or decorrelating each unison layer's Phase (see
-    OscillatorNode.h's phaseInput).
+    OscillatorNode.h's startPhaseInput).
 
     Deliberately uncalibrated, unlike Oscillator's -13 dB output: scale
     it with a Math multiply if it's too loud.

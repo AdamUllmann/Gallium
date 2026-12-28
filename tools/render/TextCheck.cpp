@@ -8,6 +8,8 @@
 #include "Graph/NodeGraph.h"
 #include "Graph/PatchLibrary.h"
 #include "Graph/Project.h"
+#include "Nodes/OscillatorNode.h"
+#include "Nodes/SubgraphNode.h"
 
 #include <iostream>
 #include <set>
@@ -39,51 +41,118 @@ namespace
         return {};
     }
 
-    /** An Oscillator's FM and Audio to MIDI need Gallium 0.1.4, but a patch that uses neither
-        must still open in the versions before (docs/dev/COMPATIBILITY.md). */
-    bool checkFormat7()
+    /** Loads `text` and gives back what it's saved as, and the graph to look at. */
+    struct Reopened
     {
-        const auto patch = [] (const juce::String& cable, const juce::String& macros, const juce::String& property, const juce::String& nodes = {})
+        explicit Reopened (const juce::String& text) : loaded (gallium::Project::load (text, {}))
         {
-            return R"({ "format": "gallium-project", "version": 1, "name": "t", "graphs": {}, "root": { "id": "main", "name": "t", "nodes": [
-                { "id": "a", "type": "Oscillator" }, { "id": "b", "type": "Oscillator", "properties": { "volume": 0.5)" + property + R"( } },
-                { "id": "out", "type": "AudioOutput" })" + nodes + R"( ],
-                "connections": [ { "from": "b.Out", "to": "out.Left" })" + cable + R"( ], "macros": [)" + macros + R"(] } })";
+            if (! loaded.success)
+                return;
+            project = std::make_unique<gallium::Project> (*loaded.root);
+            project->adopt (loaded);
+            saved = project->toUndoSnapshotText();
+            version = (int) juce::JSON::parse (saved)["version"];
+        }
+
+        gallium::OscillatorNode* oscillator (const juce::String& id) const
+        {
+            return loaded.success ? dynamic_cast<gallium::OscillatorNode*> (loaded.root->findNode (id)) : nullptr;
+        }
+
+        gallium::Project::LoadResult loaded;
+        std::unique_ptr<gallium::Project> project;
+        juce::String saved;
+        int version = 0;
+    };
+
+    /** A patch says which Gallium it needs, and one that uses nothing new must still
+        open in the versions before (docs/dev/COMPATIBILITY.md). An Oscillator's Start
+        Phase was called Phase until file version 9: patches from before then must
+        still find it, whatever is now called Phase. */
+    bool checkVersions()
+    {
+        struct Extra { juce::String cables, macros, properties, nodes; };
+        const auto patch = [] (int version, const Extra& extra)
+        {
+            return R"({ "format": "gallium-project", "version": )" + juce::String (version) + R"(, "name": "t", "graphs": {}, "root": { "id": "main", "name": "t", "nodes": [
+                { "id": "a", "type": "Oscillator" }, { "id": "b", "type": "Oscillator", "properties": { "volume": 0.5)" + extra.properties + R"( } },
+                { "id": "out", "type": "AudioOutput" })" + extra.nodes + R"( ],
+                "connections": [ { "from": "b.Out", "to": "out.Left" })" + extra.cables + R"( ], "macros": [)" + extra.macros + R"(] } })";
         };
-        const juce::String macro = R"({ "id": "m", "name": "m", "color": "#ffffff", "value": 0.5, "targets": [ { "node": "b", "input": "FM", "min": 0, "max": 1 } ] })";
+        const auto cable = [] (const char* input) { return R"(, { "from": "a.Out", "to": "b.)" + juce::String (input) + R"(" })"; };
+        const auto macro = [] (const char* input)
+        {
+            return R"({ "id": "m", "name": "m", "color": "#ffffff", "value": 0.5, "targets": [ { "node": "b", "input": ")" + juce::String (input) + R"(", "min": 0, "max": 1 } ] })";
+        };
 
         bool ok = true;
-        const auto expect = [&ok] (const juce::String& text, int version, bool written, const char* what)
+        const auto expect = [&ok] (bool condition, const juce::String& what)
         {
-            auto loaded = gallium::Project::load (text, {});
-            if (! loaded.success)
-            {
-                std::cerr << "text check: " << what << " doesn't load: " << loaded.error << "\n";
-                ok = false;
-                return;
-            }
-            gallium::NodeGraph& root = *loaded.root;
-            gallium::Project project (root);
-            project.adopt (loaded);
-            const auto saved = project.toUndoSnapshotText();
-            if ((int) juce::JSON::parse (saved)["version"] != version || saved.contains ("\"fm\"") != written)
-            {
-                std::cerr << "text check: " << what << " isn't saved as format " << version << "\n";
-                ok = false;
-            }
+            if (! condition)
+                std::cerr << "text check: " << what << "\n";
+            ok = ok && condition;
         };
-        expect (patch ({}, {}, {}), 4, false, "an Oscillator with nothing in FM");
-        expect (patch (R"(, { "from": "a.Out", "to": "b.FM" })", {}, {}), 7, false, "a cable into FM");
-        expect (patch ({}, macro, {}), 7, false, "a macro on FM");
-        expect (patch ({}, {}, R"(, "fm": 0.25)"), 7, true, "a number written into FM");
-        expect (patch ({}, {}, {}, R"(, { "id": "c", "type": "AudioToMidi" })"), 7, false, "an Audio to MIDI");
+
+        using Mode = gallium::InputSourceMode;
+        // What's in b's Phase and Start Phase once it's open, the version it's saved as, and that this opens the same.
+        const auto opens = [&] (const juce::String& text, Mode phase, Mode startPhase, float startsAt, int version, const juce::String& what)
+        {
+            const Reopened first (text);
+            const auto* b = first.oscillator ("b");
+            if (b == nullptr)
+                return expect (false, what + " doesn't load: " + first.loaded.error);
+            expect (b->phaseInput.mode.load() == phase && b->startPhaseInput.mode.load() == startPhase
+                        && juce::approximatelyEqual (b->startPhaseInput.constantValue.load(), startsAt), what + " doesn't go where it should");
+            expect (first.version == version, what + " is saved as version " + juce::String (first.version) + ", not " + juce::String (version));
+            expect (! first.saved.contains ("\"phase\"") && ! first.saved.contains (".FM"), what + " is saved under an old name");
+            const Reopened again (first.saved);
+            expect (again.loaded.success && again.saved == first.saved, what + " isn't the same once it's saved and opened again");
+        };
+
+        opens (patch (4, {}), Mode::constant, Mode::constant, 0.0f, 4, "an Oscillator with nothing in Phase");
+        opens (patch (4, { {}, {}, R"(, "phase": 0)", {} }), Mode::constant, Mode::constant, 0.0f, 4, "an old Oscillator with Phase at 0");
+        opens (patch (4, { {}, {}, {}, R"(, { "id": "c", "type": "AudioToMidi" })" }), Mode::constant, Mode::constant, 0.0f, 7, "an Audio to MIDI");
+
+        opens (patch (9, { cable ("Phase"), {}, {}, {} }), Mode::connection, Mode::constant, 0.0f, 9, "a cable into Phase");
+        opens (patch (9, { {}, macro ("Phase"), {}, {} }), Mode::macro, Mode::constant, 0.0f, 9, "a macro on Phase");
+        opens (patch (9, { cable ("FM"), {}, {}, {} }), Mode::connection, Mode::constant, 0.0f, 9, "a cable into FM");
+        opens (patch (9, { cable ("Phase (FM)"), {}, {}, {} }), Mode::connection, Mode::constant, 0.0f, 9, "a cable into Phase (FM)");
+        opens (patch (9, { cable ("Start Phase"), {}, {}, {} }), Mode::constant, Mode::connection, 0.0f, 9, "a cable into Start Phase");
+        opens (patch (9, { {}, {}, R"(, "startphase": 0.25)", {} }), Mode::constant, Mode::constant, 0.25f, 9, "a Start Phase of 0.25");
+
+        opens (patch (6, { cable ("Phase"), {}, {}, {} }), Mode::constant, Mode::connection, 0.0f, 9, "an old cable into Phase");
+        opens (patch (6, { {}, macro ("Phase"), {}, {} }), Mode::constant, Mode::macro, 0.0f, 9, "an old macro on Phase");
+        opens (patch (6, { {}, {}, R"(, "phase": 0.25)", {} }), Mode::constant, Mode::constant, 0.25f, 9, "an old Phase of 0.25");
+
+        // The same in a graph the patch uses, with and without a version of its own.
+        for (const auto* own : { "", R"("version": 6, )" })
+        {
+            const Reopened used (R"({ "format": "gallium-project", "version": 6, "name": "t", "root": { "id": "main", "name": "t",
+                "nodes": [ { "id": "s", "type": "Subgraph", "properties": { "graph": "g" } }, { "id": "out", "type": "AudioOutput" } ], "connections": [ { "from": "s.Out", "to": "out.Left" } ] },
+                "graphs": { "g": { "format": "gallium-graph", )" + juce::String (own) + R"("id": "g", "name": "g", "nodes": [ { "id": "a", "type": "Random" }, { "id": "b", "type": "Oscillator" },
+                { "id": "o", "type": "GraphOutput" } ], "connections": [ { "from": "a.Out", "to": "b.Phase" }, { "from": "b.Out", "to": "o.In" } ] } } })");
+            const auto* sub = used.loaded.success ? dynamic_cast<gallium::SubgraphNode*> (used.loaded.root->findNode ("s")) : nullptr;
+            const auto* inside = sub != nullptr ? dynamic_cast<gallium::OscillatorNode*> (sub->getInnerGraph().findNode ("b")) : nullptr;
+            expect (inside != nullptr && inside->startPhaseInput.mode.load() == Mode::connection && inside->phaseInput.mode.load() == Mode::constant && used.version == 9,
+                    "an old cable into Phase inside a subgraph doesn't go where it should " + used.loaded.error);
+        }
+
+        // Text without a version: copied out of an older Gallium if it has positions, or else written by hand, today.
+        for (const bool copied : { true, false })
+        {
+            auto text = juce::String (R"({ "nodes": [ { "id": "a", "type": "Oscillator" POS }, { "id": "b", "type": "Oscillator" POS } ], "connections": [ { "from": "a.Out", "to": "b.Phase" } ] })")
+                            .replace ("POS", copied ? R"(, "x": 10, "y": 10)" : "");
+            const auto parsed = gallium::parseGraphFromText (text);
+            const auto* b = parsed.success ? dynamic_cast<gallium::OscillatorNode*> (parsed.graph->findNode ("b")) : nullptr;
+            expect (b != nullptr && (copied ? b->startPhaseInput : b->phaseInput).mode.load() == Mode::connection, copied ? "nodes copied out of an older Gallium lose their Phase" : "text written by hand can't wire into Phase");
+        }
         return ok;
     }
 }
 
 bool checkText()
 {
-    bool ok = checkFormat7();
+    bool ok = checkVersions();
     int graphs = 0, boxes = 0;
 
     for (auto& demo : gallium::patches::demos())

@@ -52,6 +52,22 @@ struct ParsedGraphResult
 */
 ParsedGraphResult parseGraphFromText (const juce::String& text, const GraphParseContext& context = {});
 
+/** The first file version with an Oscillator's Phase and Start Phase under those names. */
+constexpr int newSocketNamesVersion = 9;
+
+/**
+    Until 0.1.4 an Oscillator's Start Phase was called Phase, which is now the
+    name of another socket: the one for FM. Renames the cables and macros into
+    it in a graph's JSON from before then, so the patch sounds as it did.
+
+    `fileVersion` is that of the file it's in, for a graph that doesn't say its
+    own. One without any version is text: nodes copied out of an older Gallium,
+    if they have positions, or else written by hand, with the names as they are
+    now. (A number for "phase" needs none of this: applyNodeProperty() always
+    takes it as the Start Phase.)
+*/
+void useNewSocketNames (const juce::var& graph, int fileVersion = 0);
+
 /** parseGraphFromText() for an already-parsed JSON object. applyLayout == false skips the fresh layered layout (for callers that overlay saved positions anyway -- see Graph/GraphState.h). */
 ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseContext& context, bool applyLayout = true);
 

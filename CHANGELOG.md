@@ -13,14 +13,19 @@ release workflow puts that version's section on the release page.
   Tutorial 11 shows how, and the new Resampled Growl what it's good for.
 - Keep that: a button that goes back over what you've just heard, from 30 seconds
   to an hour. Pick any note of it to make a Sampler, or drag it out as a WAV.
-- FM: every Oscillator has an FM socket. Wire another Oscillator into it for
-  growling basses, bells and electric pianos that stay in tune however far you
-  push them. The new FM Growl patch shows it.
+- FM: every Oscillator has a Phase (FM) socket. Wire another Oscillator into it
+  for growling basses, bells and electric pianos that stay in tune however far
+  you push them. The new FM Growl patch shows it.
 - Audio to MIDI: a node that turns sound into notes. The kick in a drum loop can
   play a bass, or you can hum a line and have a synth play it, kept in a key if
   you like. Tutorial 10 shows how.
 - Pitch Correction: an effect that tunes a voice to the song's key, from a light
   touch to the hard, robotic sound.
+
+**Changed**
+
+- An Oscillator's old Phase is now called Start Phase, and its socket shows when
+  Poly is on. Your patches are updated when they open.
 
 **Fixed**
 

@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 8,
+  "version": 9,
   "name": "Resampled Growl",
   "root": {
     "id": "main",
@@ -279,7 +279,7 @@
       },
       {
         "from": "push.Out",
-        "to": "body.FM"
+        "to": "body.Phase"
       },
       {
         "from": "body.Out",

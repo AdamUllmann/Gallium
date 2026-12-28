@@ -382,7 +382,7 @@ void NodeComponent::paint (juce::Graphics& g)
                                         in.mode.load() != gallium::InputSourceMode::constant);
             g.setColour ((armedMacro != nullptr ? armedMacro->colour : c.textSecondary).withMultipliedAlpha (alpha));
         }
-        g.drawText (in.name, portLabelBounds (true, i), juce::Justification::centredLeft);
+        g.drawText (in.getLabel(), portLabelBounds (true, i), juce::Justification::centredLeft);
     }
 
     for (int i = 0; i < getVisibleOutputCount(); ++i)
@@ -425,17 +425,17 @@ void NodeComponent::paint (juce::Graphics& g)
     }
 }
 
-juce::Rectangle<float> NodeComponent::portDotBounds (bool isInput, int rowIndex) const
+juce::Rectangle<float> NodeComponent::portDotBounds (bool isInput, int portIndex) const
 {
-    const float y = (float) titleHeight + (float) rowsTopMargin + (float) rowIndex * (float) rowHeight
+    const float y = (float) titleHeight + (float) rowsTopMargin + (float) rowFor (isInput, portIndex) * (float) rowHeight
                      + ((float) rowHeight - 8.0f) * 0.5f;
     const float x = isInput ? 4.0f : (float) getWidth() - 12.0f;
     return { x, y, 8.0f, 8.0f };
 }
 
-juce::Rectangle<float> NodeComponent::portLabelBounds (bool isInput, int rowIndex) const
+juce::Rectangle<float> NodeComponent::portLabelBounds (bool isInput, int portIndex) const
 {
-    const float y = (float) titleHeight + (float) rowsTopMargin + (float) rowIndex * (float) rowHeight;
+    const float y = (float) titleHeight + (float) rowsTopMargin + (float) rowFor (isInput, portIndex) * (float) rowHeight;
     const float labelWidth = (float) getWidth() * 0.62f;
     const float x = isInput ? 16.0f : (float) getWidth() - 16.0f - labelWidth;
     return { x, y, labelWidth, (float) rowHeight };
@@ -471,7 +471,7 @@ int NodeComponent::getInputAt (juce::Point<float> localPos) const
     for (int i = 0; i < juce::jmin (getConnectableInputCount(), (int) node.inputs.size()) && ! overview; ++i)
     {
         const auto socket = getInputPortCenter (i);
-        const float nameWidth = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (12.5f)), node.inputs[(size_t) i]->name);
+        const float nameWidth = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (12.5f)), node.inputs[(size_t) i]->getLabel());
         if (juce::Rectangle<float> (socket.x, socket.y - rowHeight * 0.5f, nameWidth + 20.0f, rowHeight).contains (localPos))
             return i;
     }

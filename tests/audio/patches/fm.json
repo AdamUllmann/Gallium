@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 7,
+  "version": 9,
   "name": "FM",
   "root": {
     "id": "main",
@@ -275,7 +275,7 @@
       },
       {
         "from": "mod.Out",
-        "to": "sine.FM"
+        "to": "sine.Phase"
       },
       {
         "from": "midi.MIDI",
@@ -291,7 +291,7 @@
       },
       {
         "from": "mod2.Out",
-        "to": "chord.FM"
+        "to": "chord.Phase"
       },
       {
         "from": "midi.MIDI",
@@ -307,7 +307,7 @@
       },
       {
         "from": "mod3.Out",
-        "to": "drawn.FM"
+        "to": "drawn.Phase"
       },
       {
         "from": "drawn.Out",
@@ -319,7 +319,7 @@
       },
       {
         "from": "slow.Out",
-        "to": "tri.FM"
+        "to": "tri.Phase"
       },
       {
         "from": "tri.Out",

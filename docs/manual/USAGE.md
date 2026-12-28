@@ -175,7 +175,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase** sets where new voices start; **FM** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level, a number in the box beside the socket until you wire something in. Wire its **MIDI** socket to play notes. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
+| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level, a number in the box beside the socket until you wire something in. Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its slider goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. An input with no cable uses the number in the box beside it: click it to type, or drag it up and down (Shift for fine steps). So a Multiply with only **A** wired and 0.5 in **B** halves its input. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph shows what it does to each frequency from 20 Hz to 20 kHz, and moves with anything that moves the filter. Drag the dot sideways for Cutoff, up or down for Resonance. |
@@ -226,10 +226,10 @@ and they're saved with the patch.
 
 ## FM
 
-![One Oscillator pushing another through FM](images/fm.png)
+![One Oscillator pushing another through Phase (FM)](images/fm.png)
 
-Wire one Oscillator into another's **FM** socket and it pushes the second one's
-wave back and forth as it plays. That adds harmonics, so the tone turns
+Wire one Oscillator into another's **Phase (FM)** socket and it pushes the second
+one's wave back and forth as it plays. That adds harmonics, so the tone turns
 brighter and harsher, but the note stays in tune however far you go. It's how
 growling basses, bells and electric pianos are made.
 
@@ -246,8 +246,8 @@ growling basses, bells and electric pianos are made.
 - **More**: use a saw or a drawn wave instead of a sine, or push the first
   Oscillator with a third one.
 
-Any sound can go into FM, not just an Oscillator's. Much louder ones, like a
-sample or the track Gallium is on, usually need turning down with a Math
+Any sound can go into Phase (FM), not just an Oscillator's. Much louder ones, like
+a sample or the track Gallium is on, usually need turning down with a Math
 multiply first.
 
 For chords, put both Oscillators in a [voice box](#playing-once-per-note),
@@ -255,9 +255,9 @@ so each note is pushed by its own. Otherwise every note is pushed by all of
 them at once.
 
 Strictly speaking this is phase modulation, which is what the Yamaha DX7 and most
-synths since have called FM. For frequency modulation to the letter, wire into
-**Frequency** instead, which takes a pitch in Hz. That goes out of tune as you push
-it harder.
+synths since have called FM, so the socket has both names. For frequency modulation
+to the letter, wire into **Frequency** instead, which takes a pitch in Hz. That goes
+out of tune as you push it harder.
 
 ## Playing with MIDI
 

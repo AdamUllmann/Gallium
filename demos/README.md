@@ -237,10 +237,10 @@ subgraph shared with Bit Mangler.
 
 ![FM Growl](images/fm-growl.png)
 
-One sine pushing another through its **FM** socket. How hard it pushes follows
-an Envelope, so every note opens up into a growl and closes again, and an LFO
-locked to the tempo keeps long ones moving. A Shaper gives it teeth. Then it goes
-through a **Throat** for each side: three filters that make the vowels, heavy
+One sine pushing another through its **Phase (FM)** socket. How hard it pushes
+follows an Envelope, so every note opens up into a growl and closes again, and an
+LFO locked to the tempo keeps long ones moving. A Shaper gives it teeth. Then it
+goes through a **Throat** for each side: three filters that make the vowels, heavy
 drive, and a squash in three bands that brings everything up to the front. A
 clean sine holds the bottom.
 

@@ -150,6 +150,11 @@ public:
     */
     virtual int getVisibleInputCount() const { return (int) node.inputs.size(); }
 
+    /** Which row a visible input is drawn in, from the top: normally its place
+        in the list. For a node whose last input, the one it can hide, belongs
+        higher up when it's shown. */
+    virtual int getInputRow (int index) const { return index; }
+
     /** How many outputs are drawn (the first ones): a MIDI In hides its values until asked. */
     virtual int getVisibleOutputCount() const { return (int) node.outputs.size(); }
 
@@ -229,8 +234,9 @@ protected:
     int minHeight = minCustomHeight; // a type that can usefully be shorter (a Comment) lowers it
 
 private:
-    juce::Rectangle<float> portDotBounds (bool isInput, int rowIndex) const;
-    juce::Rectangle<float> portLabelBounds (bool isInput, int rowIndex) const;
+    juce::Rectangle<float> portDotBounds (bool isInput, int portIndex) const;
+    juce::Rectangle<float> portLabelBounds (bool isInput, int portIndex) const;
+    int rowFor (bool isInput, int portIndex) const { return isInput ? getInputRow (portIndex) : portIndex; }
     int getInputPortIndexAt (juce::Point<float> localPos) const;
     int getOutputPortIndexAt (juce::Point<float> localPos) const;
     int getInputAt (juce::Point<float> localPos) const; // by its socket or its name

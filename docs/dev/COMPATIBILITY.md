@@ -93,6 +93,14 @@ node's seed worked out from the take. A sound that can't be made again is saved
 whole, under `recordings` at the top of the file, as FLAC in base64 with its
 `rate`, `peak` and `after`. Keep reading that for good.
 
+**An Oscillator's Phase** (from 0.1.4, file version 9) is its FM. Until then that
+was the name of what is now its Start Phase, so when an older file opens,
+`useNewSocketNames()` (`Source/Graph/GraphText.cpp`) renames the cables and macros
+into it. A number for `phase` is always the Start Phase, in any file: the new
+Phase has none. It's the one saved name that ever got another meaning. Don't do
+that again: to call a socket something else, change what the node shows
+(`InputPort::otherName`, as in "Phase (FM)") and leave its name.
+
 **Packs** (from 0.1.2) are sold and shared as files, so the format outlives
 any one release. A `.galliumpack` is a zip of one folder, or of several, each
 holding patches and perhaps a `pack.json` (`Source/Graph/PackLibrary.h`).

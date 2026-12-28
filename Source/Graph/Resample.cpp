@@ -90,6 +90,7 @@ namespace
 
             juce::DynamicObject::Ptr all = new juce::DynamicObject();
             all->setProperty ("format", "gallium-project");
+            all->setProperty ("version", Project::formatVersion);
             all->setProperty ("name", "Recording");
             all->setProperty ("root", contentOf (0, *graphs));
             all->setProperty ("graphs", juce::var (graphs.get()));

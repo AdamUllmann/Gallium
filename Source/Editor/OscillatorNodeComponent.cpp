@@ -8,7 +8,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     : NodeComponent (oscillatorNode), osc (oscillatorNode),
       freqSlider (osc.frequencyInput, linkController),
       detuneSlider (osc.detuneInput, linkController),
-      phaseSlider (osc.phaseInput, linkController),
+      startPhaseSlider (osc.startPhaseInput, linkController),
       wavePreview (osc),
       volumeBox (oscillatorNode.volumeInput, linkController)
 {
@@ -75,6 +75,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     // Wired to a MIDI In, the note sets the frequency: the slider steps
     // aside, and Poly appears. Wiring changes from the canvas, so watch for it.
     playsMidi = isPlayingMidi();
+    startPhaseShown = needsStartPhase();
     freqSlider.setOverridden (playsMidi);
     if (playsMidi && osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
         setSliderCaption (freqSlider, "Freq (set by MIDI)");
@@ -86,18 +87,19 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     polyToggle.onClick = [this]
     {
         osc.setPolyMode (polyToggle.getToggleState());
-        updateSize(); // phaseSlider's own visibility depends on this same state -- see layoutExtraContent()
+        startPhaseShown = needsStartPhase();
+        updateSize(); // startPhaseSlider's own visibility depends on this same state -- see layoutExtraContent()
     };
     addChildComponent (polyToggle); // added, but hidden until MIDI-follow is on -- see layoutExtraContent()
 
-    phaseSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    phaseSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-    setSliderCaption (phaseSlider, "Phase");
-    phaseSlider.setRange (0.0, 1.0, 0.001);
-    phaseSlider.setTooltip ("Where in its cycle each new note starts, from 0 to 1 (one whole cycle)");
-    phaseSlider.setValue (osc.phaseInput.constantValue.load(), juce::dontSendNotification);
-    phaseSlider.onValueChange = [this] { osc.phaseInput.constantValue = (float) phaseSlider.getValue(); };
-    addChildComponent (phaseSlider); // added, but hidden until Poly is actually on -- see layoutExtraContent()
+    startPhaseSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    startPhaseSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
+    setSliderCaption (startPhaseSlider, "Start Phase");
+    startPhaseSlider.setRange (0.0, 1.0, 0.001);
+    startPhaseSlider.setTooltip ("Where in its cycle each new note starts, from 0 to 1 (one whole cycle)");
+    startPhaseSlider.setValue (osc.startPhaseInput.constantValue.load(), juce::dontSendNotification);
+    startPhaseSlider.onValueChange = [this] { osc.startPhaseInput.constantValue = (float) startPhaseSlider.getValue(); };
+    addChildComponent (startPhaseSlider); // added, but hidden until Poly is actually on -- see layoutExtraContent()
 
     followLiveTempoToggle.setButtonText ("Live tempo");
     followLiveTempoToggle.setToggleState (osc.getFollowLiveTempo(), juce::dontSendNotification);
@@ -306,15 +308,32 @@ bool OscillatorNodeComponent::isPlayingMidi() const
         || osc.frequencyInput.mode.load() == gallium::InputSourceMode::midi; // a patch from before MIDI sockets
 }
 
+bool OscillatorNodeComponent::needsStartPhase() const
+{
+    return (isPlayingMidi() && osc.getPolyMode()) || osc.startPhaseInput.mode.load() != gallium::InputSourceMode::constant;
+}
+
+int OscillatorNodeComponent::getInputRow (int index) const
+{
+    // Start Phase is the last of the inputs, but Volume goes at the bottom.
+    const int last = (int) osc.inputs.size() - 1;
+    if (! startPhaseShown || index < last - 1)
+        return index;
+    return index == last ? last - 1 : last;
+}
+
 void OscillatorNodeComponent::checkWiring()
 {
-    const bool now = isPlayingMidi();
-    if (now == playsMidi)
+    const bool now = isPlayingMidi(), startPhase = needsStartPhase();
+    if (now == playsMidi && startPhase == startPhaseShown)
         return;
-    playsMidi = now;
-    freqSlider.setOverridden (now);
-    if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
-        setSliderCaption (freqSlider, now ? "Freq (set by MIDI)" : "Freq");
+    startPhaseShown = startPhase;
+    if (std::exchange (playsMidi, now) != now)
+    {
+        freqSlider.setOverridden (now);
+        if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
+            setSliderCaption (freqSlider, now ? "Freq (set by MIDI)" : "Freq");
+    }
     updateSize(); // Poly shows only while it plays MIDI
 }
 
@@ -332,7 +351,7 @@ int OscillatorNodeComponent::getExtraContentHeight() const
         height += 20 + 6; // poly toggle
 
         if (osc.getPolyMode())
-            height += sliderRowHeight + 6; // phase slider -- see phaseSlider's own comment on why Poly-only
+            height += sliderRowHeight + 6; // phase slider -- see startPhaseSlider's own comment on why Poly-only
     }
 
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm)
@@ -370,12 +389,12 @@ void OscillatorNodeComponent::openWaveEditor()
 void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
     // The waveform's picture sits beside the input sockets, below Out, in
-    // space the node already has -- rows 1 to 5 (Frequency to Volume),
+    // space the node already has -- row 1 to the last (Frequency to Volume),
     // right of their names.
     for (int i = 0; i < (int) osc.inputs.size(); ++i)
         if (osc.inputs[(size_t) i].get() == &osc.volumeInput)
         {
-            const auto row = getPortRowArea (i);
+            const auto row = getPortRowArea (getInputRow (i));
             wavePreview.setBounds (getPortRowArea (1).getUnion (row).withTrimmedLeft (juce::jmax (92, getWidth() / 2))
                                        .withTrimmedRight (10).reduced (0, 2));
             volumeBox.setBounds (row.withX (59).withWidth (34).withSizeKeepingCentre (34, PortNumberBox::height));
@@ -407,16 +426,16 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
         polyToggle.setBounds (area.removeFromTop (20));
 
         const bool polyOn = osc.getPolyMode();
-        phaseSlider.setVisible (polyOn);
+        startPhaseSlider.setVisible (polyOn);
         if (polyOn)
         {
             area.removeFromTop (6);
-            phaseSlider.setBounds (area.removeFromTop (sliderRowHeight));
+            startPhaseSlider.setBounds (area.removeFromTop (sliderRowHeight));
         }
     }
     else
     {
-        phaseSlider.setVisible (false);
+        startPhaseSlider.setVisible (false);
     }
 
     const bool bpmMode = osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm;

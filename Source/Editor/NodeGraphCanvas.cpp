@@ -1797,6 +1797,8 @@ juce::String NodeGraphCanvas::getSelectionAsText() const
             link->setProperty ("max", (double) in->macroRangeMax.load());
             macroLinks.add (juce::var (link.get()));
 
+            if (in->signalOnly)
+                continue; // no number of its own: without the macro, it's as it was, unwired
             auto* obj = nodeVar.getDynamicObject();
             if (! obj->getProperty ("properties").isObject())
                 obj->setProperty ("properties", juce::var (new juce::DynamicObject()));
@@ -1867,6 +1869,7 @@ juce::String NodeGraphCanvas::getSelectionAsText() const
     }
 
     juce::DynamicObject::Ptr root = new juce::DynamicObject();
+    root->setProperty ("version", gallium::Project::formatVersion);
     root->setProperty ("nodes", filteredNodes);
     root->setProperty ("connections", filteredConns);
     if (! boxes.isEmpty())
@@ -1883,6 +1886,8 @@ void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<ju
     auto* nodesArray = clipVar.getProperty ("nodes", juce::var()).getArray();
     if (nodesArray == nullptr || nodesArray->isEmpty())
         return; // not a recognisable Gallium graph snippet -- silently do nothing rather than a scary error for e.g. pasting unrelated text
+
+    gallium::useNewSocketNames (clipVar); // copied out of an older Gallium
 
     const auto kept = gallium::recordings::fromVar (clipVar.getProperty ("recordings", juce::var())); // until the Samplers that play them are here
 

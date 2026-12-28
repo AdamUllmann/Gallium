@@ -62,7 +62,14 @@ enum class MidiSourceType : int
 */
 struct InputPort
 {
-    juce::String name;
+    juce::String name; // as saved patches have it, so permanent: see docs/dev/COMPATIBILITY.md
+
+    // What else people call it. The node shows both ("Phase (FM)") and text may
+    // use either, but it's always saved as `name`. Fixed once the port exists.
+    juce::String otherName;
+
+    /** What the node shows. */
+    juce::String getLabel() const { return otherName.isEmpty() ? name : name + " (" + otherName + ")"; }
 
     // A MIDI socket (see Node::addMidiInput()): takes only a cable from a
     // MIDI output (a MIDI In node's, or a MIDI Graph Input's), never a
