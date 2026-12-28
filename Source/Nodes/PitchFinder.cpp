@@ -114,24 +114,28 @@ double PitchFinder::look (int window, int maxLag, double& best, bool& stayed) no
         const auto m = match[(size_t) lag];
         return m > 0.0f && m >= match[(size_t) (lag - 1)] && m > match[(size_t) (lag + 1)];
     };
-    float highest = 0.0f;
-    for (int lag = juce::jmax (first, minLag); lag <= maxLag; ++lag)
-        if (isPeak (lag))
-            highest = juce::jmax (highest, match[(size_t) lag]);
-    if (highest <= 0.0f)
-        return 0.0;
 
-    // Between samples: the top of the curve through the three round a peak.
-    const auto peakAt = [this] (int lag)
+    // Where a peak really is, and how high: the top of the wave through the
+    // three samples round it. A high note's cycle is only a few of them long.
+    struct Top { double lag, height; };
+    const auto topOf = [this] (int lag) -> Top
     {
         const double a = match[(size_t) (lag - 1)], b = match[(size_t) lag], c = match[(size_t) (lag + 1)];
-        const double bend = a - 2.0 * b + c;
-        return (double) lag + (bend < 0.0 ? juce::jlimit (-0.5, 0.5, 0.5 * (a - c) / bend) : 0.0);
+        const double w = std::acos (juce::jlimit (-0.2, 0.9999, (a + c) / (2.0 * b))); // no quicker than maxHz: three and a bit samples
+        const double offset = juce::jlimit (-0.5, 0.5, std::atan ((c - a) / (2.0 * b * std::sin (w))) / w);
+        return { lag + offset, juce::jmin (1.0, b / std::cos (w * offset)) };
     };
+
+    double highest = 0.0;
+    for (int lag = juce::jmax (first, minLag); lag <= maxLag; ++lag)
+        if (isPeak (lag))
+            highest = juce::jmax (highest, topOf (lag).height);
+    if (highest <= 0.0)
+        return 0.0;
 
     // The shortest shift that's nearly as good as the best...
     int chosen = juce::jmax (first, minLag);
-    while (chosen <= maxLag && ! (isPeak (chosen) && match[(size_t) chosen] >= 0.93f * highest))
+    while (chosen <= maxLag && ! (isPeak (chosen) && topOf (chosen).height >= 0.95 * highest))
         ++chosen;
     if (chosen > maxLag)
         return 0.0;
@@ -142,18 +146,18 @@ double PitchFinder::look (int window, int maxLag, double& best, bool& stayed) no
         {
             int nearby = 0;
             for (int lag = juce::jmax (first, minLag, (int) (0.87 * wanted)); lag <= juce::jmin (maxLag, (int) (1.15 * wanted) + 1); ++lag)
-                if (isPeak (lag) && (nearby == 0 || match[(size_t) lag] > match[(size_t) nearby]))
+                if (isPeak (lag) && (nearby == 0 || topOf (lag).height > topOf (nearby).height))
                     nearby = lag;
-            if (nearby > 0 && match[(size_t) nearby] >= 0.8f * highest
-                && (nearby < chosen || match[(size_t) chosen] < 0.985f * match[(size_t) nearby]))
+            if (nearby > 0 && topOf (nearby).height >= 0.8 * highest
+                && (nearby < chosen || topOf (chosen).height < 0.985 * topOf (nearby).height))
             {
                 chosen = nearby;
                 stayed = true;
             }
         }
 
-    best = juce::jmin (1.0, (double) match[(size_t) chosen]);
-    double period = peakAt (chosen);
+    best = topOf (chosen).height;
+    double period = topOf (chosen).lag;
     for (int cycles = 2; ; ++cycles)
     {
         const int expected = juce::roundToInt (period * cycles);
@@ -163,9 +167,9 @@ double PitchFinder::look (int window, int maxLag, double& best, bool& stayed) no
         for (int l = expected - 1; l <= expected + 1; ++l)
             if (match[(size_t) l] > match[(size_t) at])
                 at = l;
-        if (! isPeak (at) || match[(size_t) at] < 0.9 * best)
+        if (! isPeak (at) || topOf (at).height < 0.9 * best)
             break;
-        period = peakAt (at) / cycles;
+        period = topOf (at).lag / cycles;
     }
     return lowRate / period;
 }

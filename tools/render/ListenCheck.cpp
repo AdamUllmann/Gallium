@@ -383,6 +383,20 @@ namespace
         expect (std::abs (1200.0 * std::log2 (v[40000] / 233.0)) < 3.0, "233 Hz heard as " + juce::String (v[40000]));
     }
 
+    void checkEveryPitch()
+    {
+        // Every semitone from a bass's low E to a high whistle, each heard as it is.
+        const auto step = [] (double t) { return 440.0 * std::exp2 ((juce::jlimit (0, 72, (int) (t / 0.15)) + 28 - 69 + 0.2) / 12.0); };
+        Rig rig (singing (step), 5);
+        rig.node->followPitch = true;
+        rig.run (73 * 0.15);
+        for (int k = 0; k <= 72; ++k)
+        {
+            const double t = (k + 1) * 0.15 - 0.002, off = 1200.0 * std::log2 (rig.list->values[(size_t) (t * sampleRate)] / step (t));
+            expect (std::abs (off) < 5.0, juce::String (step (t), 1) + " Hz was heard " + juce::String (off, 1) + " cents off");
+        }
+    }
+
     void checkNothingSticks()
     {
         // Changing how it listens in the middle of a note, or taking the signal away.
@@ -466,6 +480,7 @@ bool checkListening()
     checkValue();
     checkWhichNote();
     checkFollowing();
+    checkEveryPitch();
     checkNothingSticks();
     checkVoices();
     return ok;
