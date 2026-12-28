@@ -1,8 +1,11 @@
 #pragma once
 
 #include "NodeComponent.h"
+#include "NodeComponentFactory.h"
 #include "MacroLinkableSlider.h"
 #include "SampleWaveformDisplay.h"
+#include "DragOutButton.h"
+#include "NoteBox.h"
 #include "../Nodes/SamplerNode.h"
 
 #include <memory>
@@ -42,11 +45,22 @@ namespace gallium::editor
     already uses for its own async popup, since this component (and the
     node it's attached to) could be deleted while the OS file dialog is
     still open.
+
+    A recording (see "Recordings" in SamplerNode.h) has a row of its own under
+    the waveform: the note and, while it's linked, the length it's made at,
+    and another take if there's anything random in it. What it records goes in
+    at two sockets on the waveform's left edge.
 */
 class SamplerNodeComponent : public NodeComponent
 {
 public:
-    SamplerNodeComponent (gallium::SamplerNode& samplerNode, MacroLinkController& linkController);
+    SamplerNodeComponent (gallium::SamplerNode& samplerNode, MacroLinkController& linkController, const NodeComponentContext& nodeContext);
+
+    // Its last two inputs are drawn on the waveform.
+    int getVisibleInputCount() const override { return (int) sampler.inputs.size() - 2; }
+    int getConnectableInputCount() const override { return (int) sampler.inputs.size(); }
+    juce::Point<float> getInputPortCenter (int index) const override;
+    void paint (juce::Graphics& g) override;
 
 protected:
     int getExtraContentHeight() const override;
@@ -55,11 +69,18 @@ protected:
 private:
     void chooseFile();
     void refreshFileLabel();
+    void afterLoading(); // a file or a built-in sample, in place of whatever was there
+
+    /** Whether it plays a recording, or will when it's made. */
+    bool showsRecording() const;
+    void checkRecording();
 
     gallium::SamplerNode& sampler;
+    const NodeComponentContext context;
 
     juce::TextButton loadButton { "Load..." };
     juce::Label fileLabel;
+    DragOutButton dragOutButton;
 
     // Declared before waveformDisplay -- it holds references to these
     // two, constructed in member-declaration order, so they have to
@@ -68,6 +89,13 @@ private:
     MacroLinkableSlider endSlider;
 
     SampleWaveformDisplay waveformDisplay;
+
+    // Only for a recording.
+    NoteBox noteBox { sampler.rootNote };
+    juce::ComboBox lengthBox;
+    juce::TextButton takeButton { "New take" };
+    bool recordingRow = false;
+    juce::String shownState; // what the label and the row were last made for
 
     MacroLinkableSlider speedSlider;
     MacroLinkableSlider volumeSlider;
@@ -79,7 +107,7 @@ private:
     bool isPlayingMidi() const;
     void checkWiring();
     bool playsMidi = false;
-    juce::TimedCallback wiringWatch { [this] { checkWiring(); } };
+    juce::TimedCallback wiringWatch { [this] { checkWiring(); checkRecording(); } };
 
     // Only shown/laid out while it plays MIDI -- see
     // SamplerNode.h's own comments on what each actually does.

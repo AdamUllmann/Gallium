@@ -1,6 +1,7 @@
 #include "ArpeggiatorNodeComponent.h"
 
 #include "NodeGraphCanvas.h"
+#include "NoteBox.h"
 #include "Skin.h"
 #include "../Graph/TempoSync.h"
 
@@ -386,7 +387,7 @@ void ArpPatternView::paint (juce::Graphics& g)
         }
         g.setColour (c.displayText.withMultipliedAlpha (inChord ? 1.0f : 0.6f));
         const int note = numHeld > 0 ? ArpeggiatorNode::noteForRow (held.data(), numHeld, r) : -1;
-        g.drawText (note >= 0 && note < 128 ? juce::MidiMessage::getMidiNoteName (note, true, true, 3) : juce::String (r + 1),
+        g.drawText (note >= 0 && note < 128 ? noteName (note) : juce::String (r + 1),
                     juce::Rectangle<float> (3.0f, line.getY(), 22.0f, h), juce::Justification::centredRight, false);
     }
 

@@ -59,7 +59,6 @@ void SamplerNode::setRecording (std::shared_ptr<const LoadedSample> sound, const
 
     lastTake.publish (currentSample.get()); // first, so it's there once the new one plays
     currentSample.publish (std::move (sound));
-    lastLoadSucceeded = true;
 }
 
 bool SamplerNode::hasRecording() const
@@ -68,40 +67,35 @@ bool SamplerNode::hasRecording() const
     return sample != nullptr && sample->recording;
 }
 
-void SamplerNode::loadBuiltIn (const juce::String& name)
+bool SamplerNode::loadBuiltIn (const juce::String& name)
 {
     auto loaded = samples::load (name);
     if (loaded == nullptr)
-    {
-        lastLoadSucceeded = false;
-        return; // like a file that won't load: whatever was there stays
-    }
+        return false; // like a file that won't load: whatever was there stays
 
     builtInName = name;
     recordingId = {};
     sampleFile = juce::File();
     currentSample.publish (std::move (loaded));
     lastTake.publish (nullptr);
-    lastLoadSucceeded = true;
+    return true;
 }
 
-void SamplerNode::loadFile (const juce::File& file)
+bool SamplerNode::loadFile (const juce::File& file)
 {
+    auto loaded = samples::loadFile (file);
+    if (loaded == nullptr && hasRecording())
+        return false; // still a recording
+
     sampleFile = file;
     builtInName = {};
     recordingId = {};
-
-    auto loaded = samples::loadFile (file);
     if (loaded == nullptr)
-    {
-        lastLoadSucceeded = false;
-        return; // leave whatever was already loaded (if anything) in place -- see this method's own header comment
-    }
+        return false; // leave whatever was already loaded (if anything) in place -- see this method's own header comment
 
     currentSample.publish (std::move (loaded)); // see this class's own header comment on the handoff
     lastTake.publish (nullptr);
-
-    lastLoadSucceeded = true;
+    return true;
 }
 
 bool SamplerNode::hasLoadedSample() const noexcept

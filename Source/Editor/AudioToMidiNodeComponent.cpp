@@ -1,6 +1,7 @@
 #include "AudioToMidiNodeComponent.h"
 
 #include "GalliumLookAndFeel.h"
+#include "NoteBox.h"
 #include "NodeGraphCanvas.h"
 #include "Skin.h"
 
@@ -15,26 +16,6 @@ using Scale = AudioToMidiNode::Scale;
 
 namespace
 {
-    // Middle C as C3, as most DAWs name it.
-    juce::String noteName (int note) { return juce::MidiMessage::getMidiNoteName (note, true, true, 3); }
-
-    /** "C3", "f#2", "Bb-1" or "60"; -1 if it's none of those. */
-    int noteFromText (const juce::String& text)
-    {
-        const auto t = text.trim();
-        if (t.isEmpty())
-            return -1;
-        if (t.containsOnly ("0123456789."))
-            return juce::jlimit (0, 127, juce::roundToInt (t.getDoubleValue()));
-
-        const int nameLength = t.length() > 1 && (t[1] == '#' || t[1] == 'b') ? 2 : 1;
-        const int key = AudioToMidiNode::keyFromText (t.substring (0, nameLength));
-        const auto octave = t.substring (nameLength).trim();
-        if (key < 0 || ! octave.containsOnly ("-0123456789"))
-            return -1;
-        return juce::jlimit (0, 127, key + 12 * ((octave.isEmpty() ? 3 : octave.getIntValue()) + 2));
-    }
-
     float levelInDb (float gain) { return juce::Decibels::gainToDecibels (gain, -100.0f); }
 
     /** The next of 0.25, 0.5, 1, 2, 5, 10, 20, 50, ... that holds `size`. */
@@ -451,16 +432,8 @@ void AudioToMidiNodeComponent::paint (juce::Graphics& g)
     if (isOverview())
         return;
 
-    // Captions like the sliders' own (see drawSliderCaption()).
-    const auto& s = gallium::skin::get();
-    const bool upper = s.style.captions == gallium::skin::CaptionStyle::upper;
-    auto font = juce::Font (juce::FontOptions (s.shape.captionFontSize, upper ? juce::Font::bold : juce::Font::plain));
-    if (upper)
-        font = font.withExtraKerningFactor (0.06f);
-    g.setFont (font);
-    g.setColour (s.colours.textDim);
-    g.drawText (upper ? "NOTE" : "Note", noteCaption, juce::Justification::centredLeft, true);
-    g.drawText (upper ? "KEEP NOTES IN" : "Keep notes in", scaleCaption, juce::Justification::centredLeft, true);
+    drawCaption (g, "Note", noteCaption);
+    drawCaption (g, "Keep notes in", scaleCaption);
 }
 
 int AudioToMidiNodeComponent::getExtraContentHeight() const

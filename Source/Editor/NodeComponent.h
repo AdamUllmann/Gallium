@@ -68,8 +68,11 @@ public:
         /** The node's own delete button (top-right of its title bar) was clicked. */
         virtual void deleteNodeRequested (NodeComponent& source) = 0;
 
-        /** A right-click on the node, away from its inputs and controls. */
+        /** A right-click on the node, away from its sockets and controls. */
         virtual void nodeMenuRequested (NodeComponent& source) = 0;
+
+        /** A right-click on an output, or its name. */
+        virtual void outputMenuRequested (NodeComponent& source, int outputIndex) = 0;
 
         /** An empty MIDI socket was clicked (not dragged): offer to connect it to a MIDI In. */
         virtual void midiSocketClicked (NodeComponent& source, int inputPortIndex) = 0;
@@ -162,6 +165,11 @@ protected:
     /** An input for the macro menu, and the range it gets when it's linked. */
     virtual macrolinks::Target getMacroTarget (int inputIndex);
 
+    /** An input's socket, wherever getInputPortCenter() says it is: for a node
+        that draws some of its own. Fades and lights up with the cable being
+        dragged as the others do. */
+    void drawSocket (juce::Graphics& g, int inputIndex) const;
+
     /** The macro whose Link button is lit, if this input could take it. */
     const gallium::Macro* armedMacroFor (int inputIndex) const;
 
@@ -226,6 +234,7 @@ private:
     int getInputPortIndexAt (juce::Point<float> localPos) const;
     int getOutputPortIndexAt (juce::Point<float> localPos) const;
     int getInputAt (juce::Point<float> localPos) const; // by its socket or its name
+    int getOutputAt (juce::Point<float> localPos) const; // the same
     int portAreaHeight() const;
     juce::Point<float> localToCanvas (juce::Point<float> localPos) const;
 

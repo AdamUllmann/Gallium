@@ -70,7 +70,10 @@ void addTo (juce::var& file, const juce::StringArray& ids);
 /** 16 hex digits standing for some data: the same for the same data. */
 juce::String idFor (const void* data, size_t size);
 
-/** `sound` in a new WAV file: 32-bit float when it goes over full scale, else 24-bit. */
+/** A new WAV file to write to, or nullptr if there can't be one: 32-bit float for something that goes over full scale, else 24-bit. */
+std::unique_ptr<juce::AudioFormatWriter> newWav (const juce::File& file, double sampleRate, int numChannels, bool overFullScale);
+
+/** Part of `sound` in a new WAV file. */
 bool writeWav (const Audio& sound, double startFraction, double endFraction, const juce::File& file);
 
 } // namespace gallium::recordings

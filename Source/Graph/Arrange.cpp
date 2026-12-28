@@ -158,6 +158,8 @@ void placeAfter (NodeGraph& graph, Node& fresh, const Node& source, bool perNote
     const auto corner = [] (const Node& n) { return n.editorPosition + juce::Point<float> (1.0f, 1.0f); }; // what a voice box goes by
     const auto space = gap * 1.5f;
     fresh.editorPosition = { from.getRight() + space, from.getY() };
+    if (perNote)
+        fresh.editorPosition.y -= 62.0f; // so the cable with its notes, which comes from further left, passes over the source and not behind it
 
     std::vector<const Node*> others;
     for (auto& n : graph.getNodes())

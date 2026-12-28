@@ -107,7 +107,13 @@ namespace
         /** What Resample on Audio Out does. */
         SamplerNode& resampleAll (int key)
         {
-            auto& sampler = resample::insertSampler (plugin.graph, resample::soundInto (*audioOut(), 0), key);
+            return put (plugin.graph, resample::soundInto (*audioOut(), 0), key);
+        }
+
+        SamplerNode& put (NodeGraph& graph, const resample::Sound& sound, int key)
+        {
+            auto& sampler = resample::insertSampler (graph, sound, key);
+            resample::playInstead (sound, sampler);
             settle();
             return sampler;
         }
@@ -392,12 +398,11 @@ namespace
             auto& inner = sub->getInnerGraph();
             const auto sound = resample::soundFrom (inner, *inner.findNode ("filter"), 0);
             expect (sound.into.size() == 2 && resample::whyNot (host.plugin.project, { id }, sound).isEmpty(), "a sound in a subgraph can't be resampled");
-            samplers.push_back (&resample::insertSampler (inner, sound, 53));
+            samplers.push_back (&host.put (inner, sound, 53));
             expect (samplers.back()->midiInput.mode.load() == InputSourceMode::connection && samplers.back()->rootNote.load() == 53, "in a subgraph, a Sampler isn't wired to the MIDI input");
         }
         host.settle();
         expect (samplers[0]->hasRecording() && samplers[1]->hasRecording() && samplers[0]->madeFrom != samplers[1]->madeFrom, "two of the same graph with their knobs apart share a recording");
-        juce::File ("/tmp/rs/sub.json").replaceWithText (host.plugin.project.toHostStateText()); juce::File ("/tmp/rs/sub0.json").replaceWithText (live.plugin.project.toHostStateText());
         expect (apart (a, host.play (key, bar * 2, bar, 3)) < -60.0, "recorded in subgraphs, it's " + juce::String (apart (a, host.play (key, bar * 2, bar, 3)), 1) + " dB off");
 
         // The knob outside.
@@ -441,7 +446,7 @@ namespace
             auto* osc = dynamic_cast<OscillatorNode*> (n);
             if (osc == nullptr || osc->midiInput.mode.load() != InputSourceMode::connection || sound.into.empty())
                 continue;
-            auto& inBox = resample::insertSampler (graph, sound, 60);
+            auto& inBox = boxed.put (graph, sound, 60);
             const auto members = graph.nodesInVoiceBox (graph.voiceBoxes.front());
             expect (std::find (members.begin(), members.end(), &inBox) != members.end(), "a Sampler after a node in a voice box isn't in it");
             auto* first = inBox.recordLeft.sourceNode.load();
@@ -466,8 +471,7 @@ namespace
 
         // An echo's loop stays as it is.
         const auto before = host.play (48);
-        auto& sampler = resample::insertSampler (graph, resample::soundFrom (graph, *graph.findNode ("add"), 0), 48);
-        host.settle();
+        auto& sampler = host.put (graph, resample::soundFrom (graph, *graph.findNode ("add"), 0), 48);
         expect (graph.findNode ("echo")->inputs[0]->sourceNode.load() == graph.findNode ("add"), "resampling an echo took its loop apart");
         expect (sampler.recordingState == SamplerNode::RecordingState::ready && apart (before, host.play (48)) < -60.0, "an echo's recording is different");
 
@@ -514,6 +518,57 @@ namespace
         expect (levelOf (played, bar * 2) > levelOf (played, 4800, bar) - 1.0, "it dies away when it loops");
     }
 
+    void keepsWhatWasHeard()
+    {
+        // Two notes, and the second made into a Sampler: its key plays it again.
+        Host host;
+        host.open (demo ("FM Growl"));
+        host.plugin.getHeard().startListening();
+        (void) host.play ({ 36 }, bar / 4, bar / 2);
+        const auto before = host.play ({ 41 }, bar * 2, bar);
+        const auto take = host.plugin.getHeard().take();
+        const auto& pieces = take->getPieces();
+        expect (pieces.size() == 2 && pieces.back().keys == std::vector<int> { 41 }, "the notes that were played weren't heard");
+        if (pieces.empty())
+            return;
+
+        const auto sound = take->getSound (pieces.back().range);
+        auto& graph = host.plugin.graph;
+        auto* sampler = sound != nullptr ? resample::insertKept (host.plugin.project, graph, *sound, take->keyFor (pieces.back().range)) : nullptr;
+        expect (sampler != nullptr, "what was heard couldn't be made into a Sampler");
+        if (sampler == nullptr)
+            return;
+        host.settle();
+        expect (! sampler->isLinked() && ! sampler->loop.load() && sampler->rootNote.load() == 41 && sampler->midiInput.mode.load() == InputSourceMode::connection, "the Sampler isn't set up right");
+        expect (host.audioOut()->inputs[0]->sourceNode.load() == sampler && host.audioOut()->inputs[1]->sourceNode.load() == sampler, "the Sampler isn't what's heard");
+        const auto again = host.play ({ 41 }, bar * 2, bar);
+        expect (apart (before, again, bar - 960) < -80.0, "a kept note is " + juce::String (apart (before, again, bar - 960), 1) + " dB off");
+        Host reopened;
+        reopened.open (host.save());
+        expect (apart (again, reopened.play ({ 41 }, bar * 2, bar)) < -90.0, "reopened, a kept note is different");
+
+        // Of something else: into a patch that passes its input on, one with nothing wired up, and a drone.
+        Host effect;
+        effect.open (R"({ "nodes": [ { "id": "in", "type": "AudioInput" }, { "id": "out", "type": "AudioOutput" } ],
+                          "connections": [ { "from": "in.Left", "to": "out.Left" }, { "from": "in.Right", "to": "out.Right" } ] })");
+        auto* aside = resample::insertKept (effect.plugin.project, effect.plugin.graph, *sound, 50);
+        effect.settle();
+        expect (aside != nullptr && effect.audioOut()->inputs[0]->sourceNode.load() == effect.find ("in") && ! aside->loop.load() && ! aside->playOnLoad.load(), "a kept sound took the place of an effect's input");
+
+        Host empty;
+        empty.open (R"({ "nodes": [ { "id": "midi", "type": "MidiIn" }, { "id": "out", "type": "AudioOutput" } ], "connections": [] })");
+        expect (resample::insertKept (empty.plugin.project, empty.plugin.graph, *sound, 41) != nullptr, "a kept sound can't go in an empty patch");
+        empty.settle();
+        expect (apart (again, empty.play ({ 41 }, bar * 2, bar)) < -90.0, "in an empty patch, a kept note is different");
+
+        Host drone;
+        drone.open (R"({ "nodes": [ { "id": "osc", "type": "Oscillator", "properties": { "volume": 0.5 } }, { "id": "out", "type": "AudioOutput" } ],
+                         "connections": [ { "from": "osc.Out", "to": "out.Left" }, { "from": "osc.Out", "to": "out.Right" } ] })");
+        auto* on = resample::insertKept (drone.plugin.project, drone.plugin.graph, *sound, 60);
+        drone.settle();
+        expect (on != nullptr && on->loop.load() && on->playOnLoad.load(), "in place of a drone, a kept sound doesn't go on");
+    }
+
     void survivesBadFiles()
     {
         Host host;
@@ -541,6 +596,7 @@ bool checkResampling()
     refusesWhatItCant();
     isTheSameEveryTime();
     loopsWithoutAClick();
+    keepsWhatWasHeard();
     survivesBadFiles();
     return ok;
 }

@@ -1,12 +1,22 @@
 #include "SamplerNodeComponent.h"
+#include "NodeGraphCanvas.h"
+#include "Skin.h"
 #include "ValueFormat.h"
+#include "../Graph/Project.h"
+#include "../Graph/Recordings.h"
 #include "../Graph/SampleLibrary.h"
 
 namespace gallium::editor
 {
 
-SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, MacroLinkController& linkController)
-    : NodeComponent (samplerNode), sampler (samplerNode),
+namespace
+{
+    struct Length { const char* name; double beats; };
+    constexpr Length lengths[] = { { "1 beat", 1.0 }, { "2 beats", 2.0 }, { "1 bar", 4.0 }, { "2 bars", 8.0 }, { "4 bars", 16.0 }, { "8 bars", 32.0 } };
+}
+
+SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, MacroLinkController& linkController, const NodeComponentContext& nodeContext)
+    : NodeComponent (samplerNode), sampler (samplerNode), context (nodeContext),
       startSlider (sampler.startInput, linkController),
       endSlider (sampler.endInput, linkController),
       waveformDisplay (samplerNode, startSlider, endSlider),
@@ -45,9 +55,8 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
                 safeThis->chooseFile();
                 return;
             }
-            safeThis->sampler.loadBuiltIn (builtIn[result - 100]);
-            safeThis->refreshFileLabel();
-            safeThis->waveformDisplay.refreshSample();
+            if (safeThis->sampler.loadBuiltIn (builtIn[result - 100]))
+                safeThis->afterLoading();
         });
     };
     addAndMakeVisible (loadButton);
@@ -59,7 +68,39 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     addAndMakeVisible (fileLabel);
     refreshFileLabel();
 
+    dragOutButton.getProperties().set ("skinRole", "toolbar");
+    dragOutButton.getProperties().set ("icon", "dragOut");
+    dragOutButton.setTooltip ("Drag this into your DAW, or a folder, as a WAV file. Or click to save it");
+    dragOutButton.getName = [this]
+    {
+        const auto graphName = context.project != nullptr ? context.project->getDisplayName (context.path) : juce::String ("Recording");
+        return graphName + " " + noteName (sampler.rootNote.load());
+    };
+    dragOutButton.writeTo = [this] (const juce::File& file)
+    {
+        const auto sound = sampler.getCurrentSample();
+        return sound != nullptr && gallium::recordings::writeWav (*sound, startSlider.getValue(), endSlider.getValue(), file);
+    };
+    addChildComponent (dragOutButton);
+
     addAndMakeVisible (waveformDisplay);
+
+    addChildComponent (noteBox);
+
+    for (int i = 0; i < (int) std::size (lengths); ++i)
+        lengthBox.addItem (lengths[i].name, i + 1);
+    lengthBox.getProperties().set ("fontSize", 12.0);
+    lengthBox.setTooltip ("How long it's recorded for, at your DAW's tempo");
+    lengthBox.onChange = [this]
+    {
+        if (const int i = lengthBox.getSelectedId() - 1; juce::isPositiveAndBelow (i, (int) std::size (lengths)))
+            sampler.recordBeats = lengths[i].beats;
+    };
+    addChildComponent (lengthBox);
+
+    takeButton.setTooltip ("Part of this is random: record it again until you like it");
+    takeButton.onClick = [this] { ++sampler.recordTake; };
+    addChildComponent (takeButton);
 
     // Fractional 0..1 across the whole file -- see SamplerNode.h's own
     // comment on startInput/endInput for why. Percentage display via
@@ -131,6 +172,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // The note options show while its MIDI socket is wired; that changes
     // on the canvas, so watch for it.
     playsMidi = isPlayingMidi();
+    recordingRow = showsRecording();
     wiringWatch.startTimerHz (8);
 
     polyToggle.setButtonText ("Poly");
@@ -170,6 +212,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // waveform is correct even if this component somehow gets its
     // bounds set before its very first layout pass runs.
     waveformDisplay.refreshSample();
+    checkRecording();
 }
 
 void SamplerNodeComponent::chooseFile()
@@ -195,17 +238,122 @@ void SamplerNodeComponent::chooseFile()
         // Message-thread decode -- see SamplerNode::loadFile()'s
         // own comment on why that's an accepted trade-off here
         // rather than a background-thread loader.
-        safeThis->sampler.loadFile (file);
-        safeThis->refreshFileLabel();
-        safeThis->waveformDisplay.refreshSample();
+        if (safeThis->sampler.loadFile (file))
+            safeThis->afterLoading();
+        else
+            safeThis->refreshFileLabel();
     });
+}
+
+void SamplerNodeComponent::afterLoading()
+{
+    // It isn't a recording any more: C3 plays it as it is, and nothing's wired in to record.
+    sampler.rootNote = gallium::SamplerNode::midiRootNote;
+    sampler.madeFrom = {};
+    const bool wasLinked = sampler.isLinked();
+    if (auto* canvas = findParentComponentOfClass<NodeGraphCanvas>(); canvas != nullptr && wasLinked)
+        for (int i = getVisibleInputCount(); i < (int) sampler.inputs.size(); ++i)
+            canvas->getGraph().disconnect (sampler.id, i);
+
+    refreshFileLabel();
+    waveformDisplay.refreshSample();
+    checkRecording();
+
+    if (auto* canvas = findParentComponentOfClass<NodeGraphCanvas>(); canvas != nullptr && wasLinked)
+        canvas->graphChangedByNode(); // last: it makes this component again
+}
+
+bool SamplerNodeComponent::showsRecording() const
+{
+    return sampler.isLinked() || sampler.hasRecording();
+}
+
+void SamplerNodeComponent::checkRecording()
+{
+    const bool linked = sampler.isLinked();
+    const auto state = juce::String ((int) linked) + juce::String ((int) showsRecording()) + juce::String ((int) sampler.recordingState)
+                       + juce::String ((int) sampler.recordingIsRandom) + "/" + juce::String (sampler.rootNote.load()) + "/" + juce::String (sampler.recordBeats)
+                       + "/" + sampler.getRecordingId();
+    if (state == shownState)
+        return;
+    shownState = state;
+
+    refreshFileLabel();
+    noteBox.showNumber();
+    noteBox.setTooltip (linked ? "The note it's recorded at. That key plays it back as it is; the others play it higher or lower. Click to type, or drag up and down"
+                               : "The key that plays it back as it is; the others play it higher or lower. Click to type, or drag up and down");
+    lengthBox.setVisible (linked);
+    takeButton.setVisible (linked && sampler.recordingIsRandom);
+    lengthBox.setSelectedId (0, juce::dontSendNotification);
+    for (int i = 0; i < (int) std::size (lengths); ++i)
+        if (juce::approximatelyEqual (lengths[i].beats, sampler.recordBeats))
+            lengthBox.setSelectedId (i + 1, juce::dontSendNotification);
+    if (lengthBox.getSelectedId() == 0)
+        lengthBox.setText (valueformat::number (sampler.recordBeats, 2) + " beats", juce::dontSendNotification);
+
+    recordingRow = showsRecording();
+    updateSize();
+}
+
+juce::Point<float> SamplerNodeComponent::getInputPortCenter (int index) const
+{
+    const int row = index - getVisibleInputCount();
+    if (row < 0)
+        return NodeComponent::getInputPortCenter (index);
+    const auto wave = waveformDisplay.getBounds().toFloat();
+    return { 8.0f, wave.getY() + wave.getHeight() * (row == 0 ? 0.3f : 0.7f) };
+}
+
+void SamplerNodeComponent::paint (juce::Graphics& g)
+{
+    NodeComponent::paint (g);
+    for (int i = getVisibleInputCount(); i < (int) sampler.inputs.size(); ++i)
+        drawSocket (g, i);
+
+    if (! recordingRow || isOverview())
+        return;
+    const auto captionOver = [&g] (const juce::String& caption, const juce::Component& box)
+    {
+        drawCaption (g, caption, box.getBounds().withHeight (sliderCaptionHeight).translated (3, -sliderCaptionHeight));
+    };
+    captionOver ("Note", noteBox);
+    if (lengthBox.isVisible())
+        captionOver ("Length", lengthBox);
 }
 
 void SamplerNodeComponent::refreshFileLabel()
 {
     const auto& file = sampler.getFile();
 
-    if (sampler.getBuiltInName().isNotEmpty())
+    using State = gallium::SamplerNode::RecordingState;
+    const auto state = sampler.recordingState;
+    const bool linked = sampler.isLinked();
+    fileLabel.getProperties().set ("skinColour", linked && (state == State::goesRound || state == State::failed) ? "danger" : "textSecondary");
+    dragOutButton.setEnabled (sampler.hasRecording());
+    dragOutButton.setVisible (showsRecording());
+
+    if (linked)
+    {
+        fileLabel.setText (state == State::goesRound ? "Can't record itself"
+                               : state == State::failed ? "Couldn't be recorded"
+                               : state == State::hearsInput ? "Recording, no audio in"
+                               : state == State::making && ! sampler.hasRecording() ? "Recording..."
+                               : "Recording", juce::dontSendNotification);
+        fileLabel.setTooltip (state == State::goesRound ? "What's wired into it is made from this same Sampler. Unplug one or the other"
+                                  : state == State::hearsInput ? "Audio In is silent in a recording: only what Gallium plays itself can be played again. Keep that catches everything"
+                                  : "Made from what's wired into it. Change anything behind it, and it's recorded again");
+    }
+    else if (sampler.hasRecording())
+    {
+        fileLabel.setText ("Recording", juce::dontSendNotification);
+        fileLabel.setTooltip ("Saved inside the patch");
+    }
+    else if (sampler.getRecordingId().isNotEmpty())
+    {
+        fileLabel.setText ("Recording missing", juce::dontSendNotification);
+        fileLabel.setTooltip ("This patch came without the recording this Sampler plays");
+    }
+    else if (sampler.getBuiltInName().isNotEmpty())
     {
         fileLabel.setText (sampler.getBuiltInName(), juce::dontSendNotification);
         fileLabel.setTooltip ("A sample built into Gallium");
@@ -226,6 +374,7 @@ int SamplerNodeComponent::getExtraContentHeight() const
 {
     int height = 8 + 22 + 6   // load button + file label row
                 + 56 + 6      // waveform display
+                + (recordingRow ? sliderRowHeight + 6 : 0) // a recording's note and length
                 + sliderRowHeight + 6 // start/end crop slider row
                 + sliderRowHeight + 6 // speed slider
                 + sliderRowHeight + 6 // volume slider
@@ -261,11 +410,25 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     auto loadRow = area.removeFromTop (22);
     loadButton.setBounds (loadRow.removeFromLeft (60));
     loadRow.removeFromLeft (4);
+    if (recordingRow)
+        dragOutButton.setBounds (loadRow.removeFromRight (24));
     fileLabel.setBounds (loadRow);
     area.removeFromTop (6);
 
-    waveformDisplay.setBounds (area.removeFromTop (56));
+    waveformDisplay.setBounds (area.removeFromTop (56).withTrimmedLeft (10)); // beside its sockets
     area.removeFromTop (6);
+
+    noteBox.setVisible (recordingRow);
+    if (recordingRow)
+    {
+        auto row = area.removeFromTop (sliderRowHeight).withTrimmedTop (sliderCaptionHeight);
+        noteBox.setBounds (row.removeFromLeft (44));
+        row.removeFromLeft (6);
+        takeButton.setBounds (row.removeFromRight (64));
+        row.removeFromRight (6);
+        lengthBox.setBounds (row);
+        area.removeFromTop (6);
+    }
 
     auto cropRow = area.removeFromTop (sliderRowHeight);
     startSlider.setBounds (cropRow.removeFromLeft (cropRow.getWidth() / 2 - 3));

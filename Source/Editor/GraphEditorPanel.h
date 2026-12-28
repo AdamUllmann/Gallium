@@ -7,6 +7,7 @@
 #include "ConfirmationOverlay.h"
 #include "OutputMeter.h"
 #include "GraphExplorer.h"
+#include "KeepPanel.h"
 #include "Logo.h"
 #include "SkinManager.h"
 #include "SettingsPanel.h"
@@ -14,6 +15,7 @@
 #include "PedalboardView.h"
 #include "EffectBrowser.h"
 #include "../Graph/Project.h"
+#include "../Graph/Resample.h"
 #include "../MacroParameterPool.h"
 
 #include <functional>
@@ -100,6 +102,14 @@ public:
     void setUndoState (const juce::String& undoWhat, bool canUndo, const juce::String& redoWhat, bool canRedo);
     std::function<void()> onUndo, onRedo;
 
+    /** For Resample: the last key played (-1: none yet), and making whatever
+        recordings the patch needs before returning. The editor says how. */
+    std::function<int()> getLastKey;
+    std::function<void()> makeRecordings;
+
+    /** Keep that -- the editor connects it to what's been heard. */
+    KeepPanel& getKeepPanel() noexcept { return keepPanel; }
+
     /** The toolbar's output meter -- the editor gives it a source of readings. */
     OutputMeter& getOutputMeter() noexcept { return outputMeter; }
 
@@ -132,6 +142,13 @@ private:
     void handleGraphEdited();
     void afterEditCheck (const gallium::Project::EditCheck& check);
     void showGraphAsync (const gallium::GraphPath& path);
+
+    /** "Resample" was chosen: a Sampler takes the place of `sound`, playing a recording of it. */
+    void resampleSound (const gallium::resample::Sound& sound);
+
+    /** Keep that made a Sampler of `sound`: into the main graph with it. */
+    void addKept (const KeepPanel::Take::Audio& sound, int key);
+
     void setStatus (const juce::String& text, bool lasting = false);
     int statusNumber = 0; // which setStatus() is showing, so an old one's timer doesn't clear a newer one
 
@@ -250,6 +267,8 @@ private:
     SettingsPanel settingsPanel;
     juce::TextButton patchesButton { "Patches" };
     PatchBrowser patchBrowser;
+    juce::TextButton keepButton { "Keep that" };
+    KeepPanel keepPanel;
 
     juce::SharedResourcePointer<gallium::skin::SkinManager> skins;
     bool showingSkinWarning = false;

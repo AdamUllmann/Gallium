@@ -21,7 +21,7 @@ void arrangeAsBefore (NodeGraph& edited, const NodeGraph& before);
 
 /** Puts `fresh` straight after `source`: to its right, moving what's there
     further right if there isn't room. It's in no voice box but, with
-    `perNote`, the one `source` is in. */
+    `perNote` (it's played by notes, as `source` is), the one `source` is in. */
 void placeAfter (NodeGraph& graph, Node& fresh, const Node& source, bool perNote);
 
 /** For text that says which nodes a voice box holds ("nodes", as the text

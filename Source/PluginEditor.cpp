@@ -41,6 +41,11 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
         graphEditorPanel.showView ((gallium::editor::ModeToggle::View) juce::jlimit (0, 1, view)); // never straight into Text: what was typed there went with the window
         graphEditorPanel.onViewChanged = [this] (gallium::editor::ModeToggle::View v) { processor.editorView = (int) v; };
     }
+    graphEditorPanel.getLastKey = [this] { return processor.getLastNotePlayed(); };
+    graphEditorPanel.makeRecordings = [this] { processor.getRecordings().makeNow(); };
+    processor.getHeard().setLength (settings->get().keepSeconds);
+    processor.getHeard().startListening();
+    graphEditorPanel.getKeepPanel().connect (processor.getHeard(), processor.getTakePlayer());
     graphEditorPanel.onUndo = [this] { undo(); };
     graphEditorPanel.onRedo = [this] { redo(); };
     graphEditorPanel.getOutputMeter().source = [this]
@@ -152,6 +157,7 @@ void GalliumAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaste
     {
         updateTooltipWindow();
         applyInterfaceScale();
+        processor.getHeard().setLength (settings->get().keepSeconds);
         repaint(); // settings that change how things are drawn (the logo behind the canvas)
         return;
     }

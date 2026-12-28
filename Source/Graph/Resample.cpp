@@ -5,6 +5,7 @@
 #include "Recordings.h"
 #include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioInputNode.h"
+#include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/CommentNode.h"
 #include "../Nodes/ConstantNode.h"
@@ -554,15 +555,20 @@ Sound soundInto (Node& node, int inputIndex)
     return sound;
 }
 
-juce::String whyNot (const Project& project, const GraphPath& path, const Sound& sound)
+bool isSound (const Sound& sound)
 {
-    const auto isSound = [] (const Node* n, int output)
+    const auto is = [] (const Node* n, int output)
     {
         return n != nullptr && juce::isPositiveAndBelow (output, (int) n->outputs.size()) && n->outputs[(size_t) output]->kind.load() != SignalKind::midi
             && dynamic_cast<const MidiInNode*> (n) == nullptr && dynamic_cast<const ArpeggiatorNode*> (n) == nullptr
             && dynamic_cast<const AudioToMidiNode*> (n) == nullptr && dynamic_cast<const ConstantNode*> (n) == nullptr;
     };
-    if (! isSound (sound.left, sound.leftOutput) || (sound.right != nullptr && ! isSound (sound.right, sound.rightOutput)))
+    return is (sound.left, sound.leftOutput) && (sound.right == nullptr || is (sound.right, sound.rightOutput));
+}
+
+juce::String whyNot (const Project& project, const GraphPath& path, const Sound& sound)
+{
+    if (! isSound (sound))
         return "There's no sound here to record";
 
     Behind behind (project, path);
@@ -606,21 +612,77 @@ SamplerNode& insertSampler (NodeGraph& graph, const Sound& sound, int key)
     {
         // Nothing plays it: it goes on by itself, and so does this.
         sampler.playOnLoad = true;
+        if (key >= 0)
+            sampler.rootNote = juce::jmin (127, key);
     }
 
-    // It has the sound's place from here on.
-    for (auto* in : sound.into)
-    {
-        const bool right = sound.right != nullptr && in->sourceNode.load() == sound.right && in->sourceOutputIndex.load() == sound.rightOutput;
-        in->sourceOutputIndex = right ? 1 : 0;
-        in->sourceNode = &sampler;
-    }
     const int left = (int) sampler.inputs.size() - 2;
     graph.connect (sound.left->id, sound.leftOutput, sampler.id, left);
     if (sound.right != nullptr)
         graph.connect (sound.right->id, sound.rightOutput, sampler.id, left + 1);
 
     placeAfter (graph, sampler, *sound.left, notes != nullptr);
+    return sampler;
+}
+
+void playInstead (const Sound& sound, SamplerNode& sampler)
+{
+    // The audio thread may read it as soon as something's wired to it.
+    sampler.prepare (sound.left->getSampleRate(), sound.left->getMaxBlockSize());
+    for (auto* in : sound.into)
+    {
+        const bool right = sound.right != nullptr && in->sourceNode.load() == sound.right && in->sourceOutputIndex.load() == sound.rightOutput;
+        in->sourceOutputIndex = right ? 1 : 0;
+        in->sourceNode = &sampler;
+    }
+}
+
+SamplerNode* insertKept (const Project& project, NodeGraph& root, const Audio& audio, int key)
+{
+    recordings::Kept kept;
+    const auto id = recordings::keep (audio, kept);
+    if (id.isEmpty())
+        return nullptr;
+
+    const auto& nodes = root.getNodes();
+    const auto isOutput = [] (const auto& n) { return dynamic_cast<AudioOutputNode*> (n.get()) != nullptr; };
+    const auto output = std::find_if (nodes.begin(), nodes.end(), isOutput);
+    const auto before = output != nodes.end() ? soundInto (**output, 0) : Sound {};
+    const bool instead = before.left != nullptr && whyNot (project, {}, before).isEmpty();
+
+    SamplerNode* sampler = nullptr;
+    if (before.left != nullptr)
+    {
+        sampler = &insertSampler (root, before, key);
+        for (int i = 0; i < (int) sampler->inputs.size(); ++i)
+            if (sampler->inputs[(size_t) i]->recorded)
+                root.disconnect (sampler->id, i); // it's a recording already
+    }
+    else
+    {
+        // Nothing went out just now: it goes in front of Audio Out.
+        const auto out = output != nodes.end() ? *output : nullptr;
+        sampler = dynamic_cast<SamplerNode*> (&root.addNode (std::make_shared<SamplerNode> (root.generateUniqueId ("sampler"))));
+        sampler->rootNote = juce::jlimit (0, 127, key);
+        const auto notes = std::find_if (nodes.begin(), nodes.end(), [] (const auto& n) { return dynamic_cast<MidiInNode*> (n.get()) != nullptr; });
+        if (notes != nodes.end())
+            root.connect ((*notes)->id, 0, sampler->id, 0);
+        sampler->playOnlyWhileMidiHeld = sampler->retriggerOnMidi = true;
+        if (out != nullptr)
+        {
+            sampler->editorPosition = out->editorPosition - juce::Point<float> (300.0f, 0.0f);
+            sampler->prepare (out->getSampleRate(), out->getMaxBlockSize());
+            root.connect (sampler->id, 0, out->id, 0);
+            root.connect (sampler->id, 1, out->id, 1);
+        }
+    }
+
+    // Played by a key, it's what it was, once. By none, it goes on as that did.
+    const bool byKey = sampler->midiInput.mode.load() == InputSourceMode::connection;
+    sampler->loop = sampler->playOnLoad = ! byKey && instead;
+    sampler->setRecording (recordings::find (id), id);
+    if (instead)
+        playInstead (before, *sampler);
     return sampler;
 }
 

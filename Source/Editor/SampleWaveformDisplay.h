@@ -113,6 +113,8 @@ private:
     float heldPlayheadValue = 0.0f; // where a grabbed playhead is drawn while dragged
     int timerRate = 0;
 
+    const void* summaryOf = nullptr; // the sample it's a picture of: a recording can be made again at any time
+
     // One {min, max} pair per horizontal pixel column, at whatever
     // width rebuildSummary() last actually ran for -- see
     // rebuildSummary()'s own comment. Empty whenever nothing's loaded.

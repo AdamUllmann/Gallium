@@ -1,5 +1,6 @@
 #include "NodeGraphCanvas.h"
 #include "MenuPlacement.h"
+#include "NoteBox.h"
 #include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/MidiInNode.h"
@@ -12,6 +13,7 @@
 #include "../Graph/GraphState.h"
 #include "../Graph/GraphText.h"
 #include "../Graph/Project.h"
+#include "../Graph/Recordings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -252,6 +254,7 @@ void NodeGraphCanvas::refreshFromGraph()
         comp->setOverview (isOverview(), viewZoom);
         letWheelThrough (*comp);
         comp->setUpDoubleClicks();
+        comp->setAlpha (n->idle ? idleAlpha : 1.0f);
         addAndMakeVisible (*comp);
         nodeComponents.push_back (std::move (comp));
     }
@@ -452,7 +455,7 @@ juce::String NodeGraphCanvas::describeNoteSource (const gallium::Node& node)
     parts.add (ch == 0 ? "all channels" : "channel " + juce::String (ch));
     const int lo = midiIn->lowNote.load(), hi = midiIn->highNote.load();
     if (lo > 0 || hi < 127)
-        parts.add (juce::MidiMessage::getMidiNoteName (lo, true, true, 3) + " to " + juce::MidiMessage::getMidiNoteName (hi, true, true, 3));
+        parts.add (noteName (lo) + " to " + noteName (hi));
     const int t = midiIn->transpose.load();
     if (t != 0)
         parts.add ((t > 0 ? "+" : "") + juce::String (t) + " semitones");
@@ -529,6 +532,11 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
     {
         if (! cableClip.intersects (roughCableBounds (from, to)))
             return;
+        if (in.recorded)
+        {
+            drawRecordingCable (g, from, to);
+            return;
+        }
 
         static const CableState silent;
         static const CableState silentMidi { 0.0f, 0.0f, false, true };
@@ -877,6 +885,8 @@ void NodeGraphCanvas::timerCallback()
         }
     }
 
+    showIdleNodes();
+
     // The overview setting changed: nodes switch at once.
     if (gallium::settings::get().simplifyZoomedOut != shownOverviewSetting)
         setViewZoom (viewZoom);
@@ -911,6 +921,9 @@ void NodeGraphCanvas::timerCallback()
 
     forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort& out)
     {
+        if (in.recorded)
+            return; // it carries nothing as the patch plays
+
         // A level that hasn't been measured lately means the audio stopped.
         const bool fresh = nowMs - out.levelTimeMs.load (std::memory_order_relaxed) < 250;
         const float target = fresh ? out.level.load (std::memory_order_relaxed) : 0.0f;
@@ -1007,6 +1020,19 @@ void NodeGraphCanvas::drawCable (juce::Graphics& g, juce::Point<float> from, juc
     }
 }
 
+void NodeGraphCanvas::drawRecordingCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to) const
+{
+    const auto& skin = gallium::skin::get();
+    const float width = skin.shape.cableWidth * (float) gallium::settings::get().cableThickness;
+    const float drawn = viewZoom < overviewBelow ? juce::jmax (width, 0.7f / viewZoom) : width;
+
+    const float dashes[] = { 6.0f, 5.0f };
+    juce::Path dashed;
+    juce::PathStrokeType (drawn).createDashedStroke (dashed, cablePath (from, to), dashes, 2);
+    g.setColour (skin.colours.portIn.withMultipliedAlpha (0.85f));
+    g.fillPath (dashed);
+}
+
 void NodeGraphCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     if (auto* parent = getParentComponent())
@@ -1093,7 +1119,7 @@ void NodeGraphCanvas::showDragTargets()
         comp->setDragKind (kind);
         const bool isAnchor = &comp->getNode() == pending.anchorNode;
         const bool useful = kind == NodeComponent::DragKind::none || isAnchor || comp->hasPortFor (kind, pending.anchorIsOutput);
-        comp->setAlpha (useful ? 1.0f : 0.45f);
+        comp->setAlpha (useful ? (comp->getNode().idle ? idleAlpha : 1.0f) : 0.45f);
     }
 }
 
@@ -1102,8 +1128,17 @@ void NodeGraphCanvas::clearDragTargets()
     for (auto& comp : nodeComponents)
     {
         comp->setDragKind (NodeComponent::DragKind::none);
-        comp->setAlpha (1.0f);
+        comp->setAlpha (comp->getNode().idle ? idleAlpha : 1.0f);
     }
+}
+
+void NodeGraphCanvas::showIdleNodes()
+{
+    if (pending.active)
+        return; // faded for another reason meanwhile: see showDragTargets()
+    for (auto& comp : nodeComponents)
+        if (const float wanted = comp->getNode().idle ? idleAlpha : 1.0f; ! juce::approximatelyEqual (comp->getAlpha(), wanted))
+            comp->setAlpha (wanted);
 }
 
 void NodeGraphCanvas::portDragged (juce::Point<float> canvasPos)
@@ -1149,7 +1184,7 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
                     continue; // can't take this cable: look past it
                 const auto portPos = comp.getPosition().toFloat() + comp.getInputPortCenter (i);
                 if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
-                    connected = graph.connect (pending.anchorNode->id, pending.anchorPortIndex, targetNode.id, i);
+                    connected = connect (*pending.anchorNode, pending.anchorPortIndex, targetNode, i);
             }
         }
         else
@@ -1160,7 +1195,7 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
                     continue;
                 const auto portPos = comp.getPosition().toFloat() + comp.getOutputPortCenter (i);
                 if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
-                    connected = graph.connect (targetNode.id, i, pending.anchorNode->id, pending.anchorPortIndex);
+                    connected = connect (targetNode, i, *pending.anchorNode, pending.anchorPortIndex);
             }
         }
     }
@@ -1174,6 +1209,20 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
     repaint();
 }
 
+bool NodeGraphCanvas::connect (const gallium::Node& from, int output, gallium::Node& to, int input)
+{
+    // A Sampler that's only now to be a recording is made at the key you last
+    // played, as when Resample makes one.
+    auto* sampler = to.inputs[(size_t) input]->recorded ? dynamic_cast<gallium::SamplerNode*> (&to) : nullptr;
+    const bool isNew = sampler != nullptr && ! sampler->isLinked() && ! sampler->hasRecording();
+
+    if (! graph.connect (from.id, output, to.id, input))
+        return false;
+    if (const int key = isNew && componentContext.getLastKey ? componentContext.getLastKey() : -1; key >= 0)
+        sampler->rootNote = key;
+    return true;
+}
+
 bool NodeGraphCanvas::isNodeSelected (NodeComponent& source) const
 {
     auto* n = &source.getNode();
@@ -1185,6 +1234,26 @@ void NodeGraphCanvas::selectOnlyNode (NodeComponent& source)
     selectedNodes.clear();
     selectedNodes.push_back (&source.getNode());
     syncSelectionVisuals();
+}
+
+juce::Rectangle<float> NodeGraphCanvas::selectNode (const juce::String& nodeId)
+{
+    auto* component = findComponentFor (graph.findNode (nodeId));
+    if (component == nullptr)
+        return {};
+    selectOnlyNode (*component);
+    return component->getBounds().toFloat();
+}
+
+juce::Rectangle<float> NodeGraphCanvas::getBoundsOfFed (const juce::String& nodeId) const
+{
+    const auto* node = graph.findNode (nodeId);
+    juce::Rectangle<float> all;
+    for (const auto& comp : nodeComponents)
+        for (const auto& in : comp->getNode().inputs)
+            if (in->mode.load() == gallium::InputSourceMode::connection && in->sourceNode.load() == node)
+                all = all.isEmpty() ? comp->getBounds().toFloat() : all.getUnion (comp->getBounds().toFloat());
+    return all;
 }
 
 void NodeGraphCanvas::toggleNodeSelected (NodeComponent& source)
@@ -1255,7 +1324,31 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
 
     auto* sub = selectedNodes.size() == 1 ? dynamic_cast<gallium::SubgraphNode*> (selectedNodes.front()) : nullptr;
 
-    enum { open = 1, bypass, cut, copy, duplicate, disconnect, remove };
+    enum { open = 1, bypass, cut, copy, duplicate, disconnect, remove, firstSound = 100 };
+
+    // What it sounds like, or what goes into an Audio Out: one sound, or one for each output that isn't half of a pair.
+    std::vector<gallium::resample::Sound> sounds;
+    juce::StringArray soundNames;
+    if (selectedNodes.size() == 1)
+    {
+        auto& n = *selectedNodes.front();
+        if (dynamic_cast<gallium::AudioOutputNode*> (&n) != nullptr)
+            sounds.push_back (gallium::resample::soundInto (n, 0));
+        for (int i = 0; i < (int) n.outputs.size(); ++i)
+        {
+            if (n.outputs[(size_t) i]->kind.load() == gallium::SignalKind::midi)
+                continue;
+            auto sound = gallium::resample::soundFrom (graph, n, i);
+            if (std::any_of (sounds.begin(), sounds.end(), [&sound] (const auto& s) { return s.leftOutput == sound.leftOutput; }))
+                continue; // the other side of one it has already
+            sounds.push_back (std::move (sound));
+            soundNames.add (n.outputs[(size_t) i]->name);
+        }
+        if (! sounds.empty() && sounds.front().left == nullptr)
+            sounds.clear();
+        if (std::all_of (sounds.begin(), sounds.end(), [] (const auto& s) { return ! gallium::resample::isSound (s); }))
+            sounds.clear(); // a MIDI In, a Constant: nothing to say about it
+    }
     const auto withKeys = [] (int id, const juce::String& text, const juce::String& keys)
     {
         juce::PopupMenu::Item item (text);
@@ -1281,6 +1374,19 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
         menu.addItem (bypass, "Bypass", true, sub->bypassed.load());
         menu.addSeparator();
     }
+    if (sounds.size() == 1)
+    {
+        addResampleItem (menu, firstSound, sounds.front());
+        menu.addSeparator();
+    }
+    else if (! sounds.empty())
+    {
+        juce::PopupMenu each;
+        for (size_t i = 0; i < sounds.size(); ++i)
+            addResampleItem (each, firstSound + (int) i, sounds[i], soundNames[(int) i]);
+        menu.addSubMenu ("Resample", each);
+        menu.addSeparator();
+    }
     menu.addItem (withKeys (cut, "Cut", command ("X")));
     menu.addItem (withKeys (copy, "Copy", command ("C")));
     menu.addItem (withKeys (duplicate, "Duplicate", command ("D")));
@@ -1289,11 +1395,16 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
     menu.addItem (withKeys (remove, "Delete", "Delete"));
 
     menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
-        [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), id = selectedNodes.front()->id] (int result)
+        [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), id = selectedNodes.front()->id, sounds] (int result)
         {
             if (safeThis == nullptr)
                 return;
             auto& canvas = *safeThis;
+            if (juce::isPositiveAndBelow (result - firstSound, (int) sounds.size()))
+            {
+                canvas.resample (sounds[(size_t) (result - firstSound)]);
+                return;
+            }
             switch (result)
             {
                 case open:
@@ -1316,6 +1427,124 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
                 default: break;
             }
         });
+}
+
+void NodeGraphCanvas::outputMenuRequested (NodeComponent& source, int outputIndex)
+{
+    auto& n = source.getNode();
+    const auto sound = gallium::resample::soundFrom (graph, n, outputIndex);
+
+    juce::Array<gallium::InputPort*> fed;
+    for (auto& other : graph.getNodes())
+        for (auto& in : other->inputs)
+            if (in->mode.load() == gallium::InputSourceMode::connection && in->sourceNode.load() == &n && in->sourceOutputIndex.load() == outputIndex)
+                fed.add (in.get());
+
+    juce::PopupMenu menu;
+    if (gallium::resample::isSound (sound))
+    {
+        addResampleItem (menu, 1, sound);
+        menu.addSeparator();
+    }
+    menu.addItem (2, fed.size() > 1 ? "Disconnect its cables" : "Disconnect", ! fed.isEmpty());
+
+    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
+        [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), id = n.id, outputIndex, sound] (int result)
+        {
+            if (safeThis == nullptr || result == 0)
+                return;
+            auto& canvas = *safeThis;
+            if (result == 1)
+            {
+                canvas.resample (sound);
+                return;
+            }
+            for (auto& other : canvas.graph.getNodes())
+                for (int i = 0; i < (int) other->inputs.size(); ++i)
+                    if (auto& in = *other->inputs[(size_t) i]; in.mode.load() == gallium::InputSourceMode::connection && in.sourceNode.load() != nullptr
+                                                               && in.sourceNode.load()->id == id && in.sourceOutputIndex.load() == outputIndex)
+                        canvas.graph.disconnect (other->id, i);
+            canvas.graphChangedByNode();
+        });
+}
+
+bool NodeGraphCanvas::showCableMenu (juce::Point<float> worldPos, float reach)
+{
+    // The nearest cable, if there's one close enough.
+    const gallium::InputPort* nearest = nullptr;
+    forEachCable ([&] (juce::Point<float> from, juce::Point<float> to, const gallium::InputPort& in, const gallium::OutputPort&)
+    {
+        if (! roughCableBounds (from, to).contains (worldPos))
+            return;
+        juce::Point<float> onCable;
+        cablePath (from, to).getNearestPoint (worldPos, onCable);
+        if (const float distance = onCable.getDistanceFrom (worldPos); distance <= reach)
+        {
+            reach = distance;
+            nearest = &in;
+        }
+    });
+    if (nearest == nullptr)
+        return false;
+
+    gallium::Node* into = nullptr;
+    int input = -1;
+    for (auto& n : graph.getNodes())
+        for (int i = 0; i < (int) n->inputs.size(); ++i)
+            if (n->inputs[(size_t) i].get() == nearest)
+            {
+                into = n.get();
+                input = i;
+            }
+    if (into == nullptr)
+        return false;
+
+    const auto sound = gallium::resample::soundInto (*into, input);
+    juce::PopupMenu menu;
+    if (! nearest->recorded && gallium::resample::isSound (sound))
+    {
+        addResampleItem (menu, 1, sound);
+        menu.addSeparator();
+    }
+    menu.addItem (2, nearest->recorded ? "Disconnect (keeps the recording)" : "Disconnect");
+
+    menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
+        [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), id = into->id, input, sound] (int result)
+        {
+            if (safeThis == nullptr || result == 0)
+                return;
+            if (result == 1)
+            {
+                safeThis->resample (sound);
+                return;
+            }
+            safeThis->graph.disconnect (id, input);
+            safeThis->graphChangedByNode();
+        });
+    return true;
+}
+
+void NodeGraphCanvas::addResampleItem (juce::PopupMenu& menu, int itemId, const gallium::resample::Sound& sound, const juce::String& text) const
+{
+    const auto why = componentContext.project != nullptr && componentContext.onResample
+                         ? gallium::resample::whyNot (*componentContext.project, componentContext.path, sound) : juce::String();
+    menu.addItem (itemId, why.isEmpty() ? text : text + " (" + why.toLowerCase().replace ("gallium", "Gallium") + ")", why.isEmpty() && componentContext.onResample != nullptr);
+}
+
+void NodeGraphCanvas::resample (const gallium::resample::Sound& sound)
+{
+    // The menu was open a while: only if all of it's still there.
+    const auto isHere = [this] (const gallium::Node* n) { return n == nullptr || std::any_of (graph.getNodes().begin(), graph.getNodes().end(), [n] (const auto& other) { return other.get() == n; }); };
+    if (sound.left == nullptr || ! isHere (sound.left) || ! isHere (sound.right) || ! componentContext.onResample)
+        return;
+    auto still = sound;
+    still.into.clear();
+    for (auto* in : sound.into)
+        for (auto& n : graph.getNodes())
+            for (auto& other : n->inputs)
+                if (other.get() == in)
+                    still.into.push_back (in);
+    componentContext.onResample (still);
 }
 
 void NodeGraphCanvas::setViewZoom (float zoom)
@@ -1540,6 +1769,9 @@ juce::String NodeGraphCanvas::getSelectionAsText() const
             if (containsId (nodeVar.getProperty ("id", juce::var()).toString()))
                 filteredNodes.add (nodeVar);
 
+    std::vector<gallium::recordings::Kept> kept; // held on to until they're written down
+    std::vector<juce::String> unplugged;
+
     // Inputs on a macro: where they're pasted, the macro may not exist, so
     // each keeps the number it has now, and which macro it was on goes
     // beside the nodes ("macros" would make new macros).
@@ -1585,6 +1817,31 @@ juce::String NodeGraphCanvas::getSelectionAsText() const
                     boxes.add (boxVar);
             }
 
+    // A recording whose source stays behind is copied as it sounds now, as if
+    // it had been unplugged.
+    for (auto& nodeVar : filteredNodes)
+    {
+        const auto* sampler = dynamic_cast<const gallium::SamplerNode*> (graph.findNode (nodeVar.getProperty ("id", juce::var()).toString()));
+        if (sampler == nullptr || ! sampler->isLinked() || ! sampler->hasRecording())
+            continue;
+
+        const auto staysBehind = [&containsId] (const gallium::InputPort& in)
+        {
+            const auto* source = in.mode.load() == gallium::InputSourceMode::connection ? in.sourceNode.load() : nullptr;
+            return source != nullptr && ! containsId (source->id);
+        };
+        if (! staysBehind (sampler->recordLeft) && ! staysBehind (sampler->recordRight))
+            continue;
+
+        kept.emplace_back();
+        const auto id = gallium::recordings::keep (*sampler->getCurrentSample(), kept.back());
+        auto* obj = nodeVar.getDynamicObject();
+        if (! obj->getProperty ("properties").isObject())
+            obj->setProperty ("properties", juce::var (new juce::DynamicObject()));
+        obj->getProperty ("properties").getDynamicObject()->setProperty ("recording", id);
+        unplugged.push_back (sampler->id);
+    }
+
     // Only a connection where *both* ends are in the copied set -- a
     // reference to a node outside the selection wouldn't exist once
     // pasted, and would otherwise make the whole paste fail to parse
@@ -1596,10 +1853,16 @@ juce::String NodeGraphCanvas::getSelectionAsText() const
         for (auto& connVar : *connsArray)
         {
             const juce::String fromId = extractNodeId (connVar.getProperty ("from", juce::var()).toString());
-            const juce::String toId = extractNodeId (connVar.getProperty ("to", juce::var()).toString());
+            const juce::String toPort = connVar.getProperty ("to", juce::var()).toString();
+            const juce::String toId = extractNodeId (toPort);
 
-            if (containsId (fromId) && containsId (toId))
-                filteredConns.add (connVar);
+            if (! containsId (fromId) || ! containsId (toId))
+                continue;
+            if (std::find (unplugged.begin(), unplugged.end(), toId) != unplugged.end())
+                if (const auto* to = graph.findNode (toId); std::any_of (to->inputs.begin(), to->inputs.end(), [&] (const auto& in)
+                    { return in->recorded && toPort == toId + "." + in->name; }))
+                    continue; // one side of a recording, without the other
+            filteredConns.add (connVar);
         }
     }
 
@@ -1611,7 +1874,9 @@ juce::String NodeGraphCanvas::getSelectionAsText() const
     if (! macroLinks.isEmpty())
         root->setProperty ("macrolinks", macroLinks);
 
-    return juce::JSON::toString (juce::var (root.get()));
+    juce::var copied (root.get());
+    gallium::recordings::addTo (copied, gallium::recordings::idsIn (copied));
+    return juce::JSON::toString (copied);
 }
 
 void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<juce::Point<float>> worldPos)
@@ -1620,6 +1885,8 @@ void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<ju
     auto* nodesArray = clipVar.getProperty ("nodes", juce::var()).getArray();
     if (nodesArray == nullptr || nodesArray->isEmpty())
         return; // not a recognisable Gallium graph snippet -- silently do nothing rather than a scary error for e.g. pasting unrelated text
+
+    const auto kept = gallium::recordings::fromVar (clipVar.getProperty ("recordings", juce::var())); // until the Samplers that play them are here
 
     // A fresh, graph-unique id for every node in the clipboard, written
     // into this parsed JSON structure *before* any of it is handed to

@@ -135,10 +135,10 @@ public:
         working patch with silence; getFile() still updates to `file`
         either way, so the editor can show what was *attempted* (and,
         e.g., grey out or flag it) even when the load itself didn't
-        succeed. successfullyLoaded() -- read after calling this --
-        distinguishes the two outcomes.
+        succeed. (Except over a recording: a file that won't load isn't
+        taken instead of that.) Returns whether it loaded.
     */
-    void loadFile (const juce::File& file);
+    bool loadFile (const juce::File& file);
 
     /**
         Plays one of the samples built into Gallium (Graph/SampleLibrary.h)
@@ -147,7 +147,7 @@ public:
         Leaves the current sample in place if there's no such sample, the
         same as a file that won't load. Message thread.
     */
-    void loadBuiltIn (const juce::String& name);
+    bool loadBuiltIn (const juce::String& name);
 
     /** The built-in sample playing, or empty when it's a file (or nothing). */
     const juce::String& getBuiltInName() const noexcept { return builtInName; }
@@ -303,6 +303,7 @@ public:
     juce::String madeFrom;
     enum class RecordingState { ready, making, goesRound, hearsInput, failed };
     RecordingState recordingState = RecordingState::ready;
+    bool recordingIsRandom = false; // another take of it would be different
     static constexpr double minRecordBeats = 0.25, maxRecordBeats = 64.0;
 
     // See OscillatorNode.h's own gateRampSeconds for the full reasoning
@@ -491,7 +492,6 @@ private:
     juce::File sampleFile;                  // message-thread bookkeeping -- see getFile()
     juce::String builtInName;               // message-thread bookkeeping -- see getBuiltInName()
     juce::String recordingId;               // message-thread bookkeeping -- see getRecordingId()
-    std::atomic<bool> lastLoadSucceeded { false };
 
     // The decoded sample, handed to the audio thread without a lock -- see
     // this class's own header comment.

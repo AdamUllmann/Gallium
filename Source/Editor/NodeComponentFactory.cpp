@@ -90,7 +90,7 @@ std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLi
         return std::make_unique<VisualizerNodeComponent> (*viz);
 
     if (auto* sampler = dynamic_cast<gallium::SamplerNode*> (&node))
-        return std::make_unique<SamplerNodeComponent> (*sampler, linkController);
+        return std::make_unique<SamplerNodeComponent> (*sampler, linkController, context);
 
     // Generic fallback (title + ports, no special controls): AudioOutputNode,
     // AudioInputNode (nothing to configure -- see its own class comment).

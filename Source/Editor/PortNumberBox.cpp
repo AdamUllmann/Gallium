@@ -36,6 +36,13 @@ juce::String NumberBox::shortText (double value)              { return withDigit
 juce::String NumberBox::textToEdit (double number) const      { return withDigits (number, 7); }
 double NumberBox::numberFrom (const juce::String& text) const { return text.replaceCharacter (',', '.').getDoubleValue(); }
 
+double NumberBox::dragStepFor (double number) const
+{
+    // About a hundredth of the number, in a round step.
+    const double size = std::abs (number);
+    return size < 1.0 ? 0.01 : std::pow (10.0, std::floor (std::log10 (size))) * 0.01;
+}
+
 void NumberBox::editorShown (juce::TextEditor* editor)
 {
     textWhenOpened = textToEdit (getNumber());
@@ -56,10 +63,8 @@ void NumberBox::textWasEdited()
 
 void NumberBox::mouseDown (const juce::MouseEvent& e)
 {
-    // One pixel is about a hundredth of the number, in a round step.
     dragValue = getNumber();
-    const double size = std::abs (dragValue);
-    dragStep = size < 1.0 ? 0.01 : std::pow (10.0, std::floor (std::log10 (size))) * 0.01;
+    dragStep = dragStepFor (dragValue);
     lastDragY = e.getPosition().y;
     pressed = ! e.mods.isPopupMenu();
     dragged = false;

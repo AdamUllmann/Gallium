@@ -9,7 +9,7 @@ namespace gallium::editor::macrolinks
 bool canLink (const gallium::InputPort& port)
 {
     const auto mode = port.mode.load();
-    return ! port.acceptsMidi && (mode == gallium::InputSourceMode::constant || mode == gallium::InputSourceMode::macro);
+    return ! port.acceptsMidi && ! port.recorded && (mode == gallium::InputSourceMode::constant || mode == gallium::InputSourceMode::macro);
 }
 
 juce::Range<float> rangeAround (const gallium::InputPort& port)

@@ -3,6 +3,7 @@
 
 #include "GalliumLookAndFeel.h"
 #include "NodeGraphCanvas.h"
+#include "NoteBox.h"
 #include "Skin.h"
 
 namespace gallium::editor
@@ -11,7 +12,6 @@ namespace gallium::editor
 namespace
 {
     // Middle C as C3, as most DAWs name it.
-    juce::String noteName (int note) { return juce::MidiMessage::getMidiNoteName (note, true, true, 3); }
 
     bool isBlackKey (int note)
     {

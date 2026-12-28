@@ -99,6 +99,9 @@ void GalliumAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     liveRecordings.setSampleRate (sampleRate);
     liveRecordings.makeNow();
     engine.rebuild (graph);
+    if (! juce::approximatelyEqual (sampleRate, getSampleRate()))
+        takePlayer.stop();
+    heard.prepare (sampleRate);
     updateTailLength();
 
     // Pre-sized here so processBlock()'s setSize() call on inputCopy never
@@ -222,6 +225,13 @@ void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         buffer.clear();
         engine.restartLoops();
         runaways.fetch_add (1, std::memory_order_relaxed);
+    }
+
+    // What you hear, that is: not a render faster than that.
+    if (! isNonRealtime())
+    {
+        heard.write (buffer, midiMessages);
+        takePlayer.addTo (buffer);
     }
 }
 

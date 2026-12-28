@@ -191,7 +191,7 @@ namespace
         InputPort::recorded) and puts it in `leftOut`: a recording has
         already heard it. Everything else plays as it always has, wired to
         the output or not. */
-    void leaveOutRecorded (std::vector<FlatEntry>& flat, const std::vector<NodeGraph::VoiceGroupSpec>& groups, std::vector<const Node*>& leftOut)
+    void leaveOutRecorded (std::vector<FlatEntry>& flat, std::vector<const Node*>& leftOut)
     {
         const auto isWired = [] (const InputPort& in) { return in.mode.load (std::memory_order_relaxed) == InputSourceMode::connection; };
         const auto records = [&isWired] (const FlatEntry& e)
@@ -254,12 +254,6 @@ namespace
                 feed (flat[stage->second].node.get(), i);
         }
 
-        // Per-note nodes play together or not at all: they share their voices.
-        std::unordered_map<const Node*, const NodeGraph::VoiceGroupSpec*> groupOf;
-        for (const auto& g : groups)
-            for (const auto* m : g.members)
-                groupOf[m] = &g;
-
         const auto spread = [&] (std::vector<size_t> from, std::vector<bool>& reached)
         {
             while (! from.empty())
@@ -270,10 +264,6 @@ namespace
                     continue;
                 reached[i] = true;
                 from.insert (from.end(), worksFrom[i].begin(), worksFrom[i].end());
-                if (const auto g = groupOf.find (flat[i].node.get()); g != groupOf.end())
-                    for (const auto* m : g->second->members)
-                        if (const auto it = indexOf.find (m); it != indexOf.end())
-                            from.push_back (it->second);
             }
         };
 
@@ -453,7 +443,7 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     };
 
     const auto voiceGroupSpecs = collectVoiceGroups();
-    leaveOutRecorded (flat, voiceGroupSpecs, seq->leftOut);
+    leaveOutRecorded (flat, seq->leftOut);
     if (! seq->leftOut.empty())
     {
         indexOf.clear();

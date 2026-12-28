@@ -12,6 +12,7 @@
 #include "Graph/Project.h"
 #include "Graph/TransportState.h"
 #include "Nodes/AudioOutputNode.h"
+#include "HeardLately.h"
 #include "MacroParameterPool.h"
 
 /**
@@ -124,6 +125,10 @@ public:
     /** What Resample has recorded, kept up to date with the patch. */
     gallium::LiveRecordings& getRecordings() noexcept { return liveRecordings; }
 
+    /** What it has played lately, once its window has been opened, for Keep that; and what plays that back. */
+    gallium::HeardLately& getHeard() noexcept { return heard; }
+    gallium::TakePlayer& getTakePlayer() noexcept { return takePlayer; }
+
     /** The last key played, or -1 before there is one: what a new recording is made at. Any thread. */
     int getLastNotePlayed() const noexcept { return lastNotePlayed.load (std::memory_order_relaxed); }
 
@@ -180,6 +185,8 @@ private:
     gallium::TransportState transport;
     gallium::LiveRecordings liveRecordings { graph, project, engine };
     std::atomic<int> lastNotePlayed { -1 };
+    gallium::HeardLately heard;
+    gallium::TakePlayer takePlayer;
 
     // A genuine copy of the host's input bus, not an aliasing view into
     // the same buffer used for output -- see processBlock()'s own comment

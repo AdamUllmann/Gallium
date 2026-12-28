@@ -171,6 +171,7 @@ bool LiveRecordings::look (bool now)
             }
 
             const auto recipe = resample::describe (project, it->path, sampler, tempo, sampleRate);
+            sampler.recordingIsRandom = recipe.isRandom;
             const bool settled = std::all_of (recipe.madeFrom.begin(), recipe.madeFrom.end(), [&ready] (const auto* s)
             {
                 return std::find (ready.begin(), ready.end(), s) != ready.end();

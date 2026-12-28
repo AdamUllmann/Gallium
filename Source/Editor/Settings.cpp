@@ -148,6 +148,7 @@ void SettingsManager::load()
     current.canvasLogo     = juce::jlimit (0.0, maxCanvasLogo, f.getDoubleValue ("canvasLogo", d.canvasLogo));
     current.confirmDeletes = f.getBoolValue ("confirmDeletes", d.confirmDeletes);
     current.showExplorer   = f.getBoolValue ("showExplorer", d.showExplorer);
+    current.keepSeconds    = juce::jlimit (30, 3600, f.getIntValue ("keepSeconds", d.keepSeconds));
     current.patchesFolder  = f.getValue ("patchesFolder", d.patchesFolder);
     current.packsFolder    = f.getValue ("packsFolder", d.packsFolder);
     current.skinsFolder    = f.getValue ("skinsFolder", d.skinsFolder);
@@ -185,6 +186,7 @@ void SettingsManager::save()
     f.setValue ("canvasLogo", current.canvasLogo);
     f.setValue ("confirmDeletes", current.confirmDeletes);
     f.setValue ("showExplorer", current.showExplorer);
+    f.setValue ("keepSeconds", current.keepSeconds);
     f.setValue ("patchesFolder", current.patchesFolder);
     f.setValue ("packsFolder", current.packsFolder);
     f.setValue ("skinsFolder", current.skinsFolder);

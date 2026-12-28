@@ -10,16 +10,26 @@
 namespace gallium
 {
 class Project;
+namespace resample { struct Sound; }
 }
 
 namespace gallium::editor
 {
 
-/** What a node component may need beyond its own node -- currently only the Subgraph node uses it (its graph's name and status, and the "Open" button). */
+/** What a node component may need beyond its own node: the Subgraph node's graph, its name and status, and the "Open" button; and where a sound is, to resample it. */
 struct NodeComponentContext
 {
     gallium::Project* project = nullptr;
     std::function<void (const juce::String& subgraphNodeId)> openSubgraph;
+
+    /** The way to the graph shown, in `project` (a GraphPath). */
+    juce::StringArray path;
+
+    /** "Resample" was chosen for a sound in that graph. */
+    std::function<void (const gallium::resample::Sound&)> onResample;
+
+    /** The last key played, or -1: what a recording is made at to begin with. */
+    std::function<int()> getLastKey;
 };
 
 /**

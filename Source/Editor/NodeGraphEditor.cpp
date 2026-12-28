@@ -157,6 +157,41 @@ void NodeGraphEditor::fitIfOutOfView()
         fitToContent();
 }
 
+bool NodeGraphEditor::isShowingEverything() const
+{
+    const juce::Rectangle<float> view (screenToWorld ({}), screenToWorld (getLocalBounds().getBottomRight().toFloat()));
+    return view.contains (canvas.getContentBounds());
+}
+
+void NodeGraphEditor::showNewNode (const juce::String& nodeId, bool wasShowingEverything)
+{
+    auto area = canvas.selectNode (nodeId);
+    if (area.isEmpty())
+        return;
+    if (wasShowingEverything)
+    {
+        if (! isShowingEverything())
+            fitToContent();
+        return;
+    }
+
+    const juce::Rectangle<float> view (screenToWorld ({}), screenToWorld (getLocalBounds().getBottomRight().toFloat()));
+    const float space = 24.0f / targetZoom;
+    if (const auto more = area.getUnion (canvas.getBoundsOfFed (nodeId)); more.getWidth() + 2.0f * space <= view.getWidth() && more.getHeight() + 2.0f * space <= view.getHeight())
+        area = more;
+    area = area.expanded (space);
+
+    auto origin = targetOrigin;
+    const auto moveIn = [] (float& at, float shown, float from, float to)
+    {
+        at = juce::jmin (juce::jmax (at, to - shown), from); // its start, if it doesn't fit
+    };
+    moveIn (origin.x, view.getWidth(), area.getX(), area.getRight());
+    moveIn (origin.y, view.getHeight(), area.getY(), area.getBottom());
+    if (origin != targetOrigin)
+        setViewState ({ targetZoom, origin });
+}
+
 void NodeGraphEditor::refreshFromGraph()
 {
     canvas.refreshFromGraph();
@@ -241,7 +276,8 @@ void NodeGraphEditor::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
-        showAddNodeMenu (e.position);
+        if (! canvas.showCableMenu (screenToWorld (e.position), 7.0f / targetZoom))
+            showAddNodeMenu (e.position);
         return;
     }
 

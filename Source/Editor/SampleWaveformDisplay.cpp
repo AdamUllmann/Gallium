@@ -41,6 +41,7 @@ void SampleWaveformDisplay::rebuildSummary()
         return; // not laid out yet -- resized(), once it actually runs, calls this again
 
     auto sample = sampler.getCurrentSample();
+    summaryOf = sample.get();
     if (sample == nullptr || sample->numFrames <= 0)
         return; // nothing loaded -- paint() shows a placeholder instead
 
@@ -124,6 +125,9 @@ void SampleWaveformDisplay::timerCallback()
 {
     if (NodeComponent::isHiddenInOverview (*this))
         return; // not drawn: see NodeComponent::isHiddenInOverview()
+
+    if (sampler.getCurrentSample().get() != summaryOf)
+        refreshSample();
 
     // Smooth while a playhead moves, relaxed otherwise.
     const bool moving = updatePlayheads();

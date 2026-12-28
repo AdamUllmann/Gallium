@@ -54,6 +54,9 @@ namespace
         s.kept[entry->id] = entry;
     }
 
+    // What a damaged file could claim to hold, at most: over 16 minutes at 48 kHz.
+    constexpr juce::int64 maxFrames = 48000000;
+
     // The FLAC's own rate is always this: the format allows only some, and
     // the real one is saved beside it.
     constexpr double flacRate = 48000.0;
@@ -81,7 +84,7 @@ namespace
         if (reader == nullptr || reader->numChannels < 1 || reader->lengthInSamples < 1)
             return false;
 
-        const int frames = (int) reader->lengthInSamples;
+        const int frames = (int) juce::jmin (reader->lengthInSamples, maxFrames);
         auto& audio = entry.audio;
         audio.recording = true;
         audio.sampleRate = entry.rate;
@@ -259,25 +262,28 @@ void addTo (juce::var& file, const juce::StringArray& ids)
             object->setProperty ("recordings", saved);
 }
 
+std::unique_ptr<juce::AudioFormatWriter> newWav (const juce::File& file, double sampleRate, int numChannels, bool overFullScale)
+{
+    if (file.getParentDirectory().createDirectory().failed())
+        return nullptr;
+    file.deleteFile();
+    auto stream = std::make_unique<juce::FileOutputStream> (file);
+    if (! stream->openedOk())
+        return nullptr;
+
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (stream.get(), sampleRate, (unsigned int) numChannels, overFullScale ? 32 : 24, {}, 0));
+    if (writer != nullptr)
+        stream.release(); // the writer's now
+    return writer;
+}
+
 bool writeWav (const Audio& sound, double startFraction, double endFraction, const juce::File& file)
 {
     const int start = juce::jlimit (0, sound.numFrames - 1, juce::roundToInt (startFraction * sound.numFrames));
     const int length = juce::jlimit (1, sound.numFrames - start, juce::roundToInt (endFraction * sound.numFrames) - start);
-    const bool loud = sound.buffer.getMagnitude (start, length) > 1.0f;
-
-    if (file.getParentDirectory().createDirectory().failed())
-        return false;
-    file.deleteFile();
-    auto stream = std::make_unique<juce::FileOutputStream> (file);
-    if (! stream->openedOk())
-        return false;
-
-    juce::WavAudioFormat wav;
-    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (stream.get(), sound.sampleRate, (unsigned int) sound.numChannels, loud ? 32 : 24, {}, 0));
-    if (writer == nullptr)
-        return false;
-    stream.release(); // the writer's now
-    return writer->writeFromAudioSampleBuffer (sound.buffer, start, length);
+    const auto writer = newWav (file, sound.sampleRate, sound.numChannels, sound.buffer.getMagnitude (start, length) > 1.0f);
+    return writer != nullptr && writer->writeFromAudioSampleBuffer (sound.buffer, start, length);
 }
 
 } // namespace gallium::recordings

@@ -29,6 +29,9 @@ protected:
     virtual juce::String textToEdit (double number) const;
     virtual double numberFrom (const juce::String& text) const;
 
+    /** How far a pixel's drag moves it. */
+    virtual double dragStepFor (double number) const;
+
     /** Shows what the number is now. */
     virtual void showNumber() = 0;
 

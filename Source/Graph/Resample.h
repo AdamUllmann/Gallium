@@ -74,14 +74,27 @@ Sound soundFrom (const NodeGraph& graph, const Node& node, int outputIndex);
 /** The sound going into an input, with the other side if that's half of a pair, as an Audio Out's are. Its left is nullptr if nothing does. */
 Sound soundInto (Node& node, int inputIndex);
 
-/** Why a sound can't be resampled, or empty if it can: notes and values
-    aren't sound, and what comes from the audio input can't be played again. */
+/** Whether it's sound at all, rather than notes or a value. */
+bool isSound (const Sound& sound);
+
+/** Why a sound can't be resampled, or empty if it can: what comes from the
+    audio input can't be played again, and what isn't sound can't at all. */
 juce::String whyNot (const Project& project, const GraphPath& path, const Sound& sound);
 
-/** Adds a Sampler that records `sound` and plays instead of it, at the same
-    keys, wherever it went. `key`: the one to record at (or -1). It has no
-    recording yet: that's LiveRecordings::makeNow(). */
+/** Adds a Sampler that records `sound`, straight after it, played by the same
+    keys. `key`: the one to record at (or -1). It has no recording yet (that's
+    LiveRecordings::makeNow()), and nothing hears it: that's playInstead(). */
 SamplerNode& insertSampler (NodeGraph& graph, const Sound& sound, int key);
+
+/** Has the Sampler play wherever `sound` went. */
+void playInstead (const Sound& sound, SamplerNode& sampler);
+
+/** Adds a Sampler to the main graph that plays `audio`, which the patch keeps
+    (Graph/Recordings.h), as it is by `key` and the rest of the keyboard round
+    it: what Keep that makes. It plays instead of what went into Audio Out,
+    unless that comes from the audio input: then it isn't wired to it.
+    nullptr if the audio can't be kept. */
+SamplerNode* insertKept (const Project& project, NodeGraph& root, const Audio& audio, int key);
 
 /** Every Sampler that records what's wired into it, in the main graph and in
     subgraphs. */
