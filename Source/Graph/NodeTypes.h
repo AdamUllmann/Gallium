@@ -46,6 +46,7 @@ enum class NodeType
     envelope,
     midiIn,
     arpeggiator,
+    audioToMidi,
     graphInput,
     graphOutput,
     comment,

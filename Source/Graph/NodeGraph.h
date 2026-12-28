@@ -98,8 +98,9 @@ public:
         A voice box: a frame on the canvas. Every node whose
         top-left corner is inside it plays once per note, `voices` at a
         time -- except nodes that only make sense once (MIDI In, Audio
-        In/Out, Visualizer, Graph Input/Output, Subgraph), which stay
-        shared wherever they sit. World coordinates, like
+        In/Out, Visualizer, Graph Input/Output, Subgraph), and whatever an
+        Arpeggiator or an Audio to MIDI playing the box works from, which
+        stay shared wherever they sit. World coordinates, like
         Node::editorPosition. Message thread.
 
         restrike: a key struck again while its note still sounds gets a new

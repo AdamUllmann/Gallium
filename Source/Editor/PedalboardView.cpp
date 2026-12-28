@@ -28,6 +28,7 @@ namespace
                 if (fx.category == "Drive")      return s.colours.danger;
                 if (fx.category == "Amp")        return s.colours.accent;
                 if (fx.category == "Filter")     return s.categories.process;
+                if (fx.category == "Pitch")      return s.colours.portMidi;
                 if (fx.category == "Modulation") return s.categories.io;
                 if (fx.category == "Time")       return s.categories.source;
                 if (fx.category == "Dynamics")   return s.colours.warning;

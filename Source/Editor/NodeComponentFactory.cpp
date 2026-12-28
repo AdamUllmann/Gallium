@@ -1,5 +1,6 @@
 #include "NodeComponentFactory.h"
 #include "ArpeggiatorNodeComponent.h"
+#include "AudioToMidiNodeComponent.h"
 #include "OscillatorNodeComponent.h"
 #include "DelayNodeComponent.h"
 #include "RandomNodeComponent.h"
@@ -72,6 +73,9 @@ std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLi
 
     if (auto* arp = dynamic_cast<gallium::ArpeggiatorNode*> (&node))
         return std::make_unique<ArpeggiatorNodeComponent> (*arp, linkController);
+
+    if (auto* listener = dynamic_cast<gallium::AudioToMidiNode*> (&node))
+        return std::make_unique<AudioToMidiNodeComponent> (*listener, linkController);
 
     if (auto* midiIn = dynamic_cast<gallium::MidiInNode*> (&node))
         return std::make_unique<MidiInNodeComponent> (*midiIn);

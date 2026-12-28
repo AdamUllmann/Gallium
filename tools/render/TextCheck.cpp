@@ -39,15 +39,15 @@ namespace
         return {};
     }
 
-    /** An Oscillator's FM needs Gallium 0.1.4, but a patch that doesn't use
-        it must still open in the versions before (docs/dev/COMPATIBILITY.md). */
-    bool checkFmFormat()
+    /** An Oscillator's FM and Audio to MIDI need Gallium 0.1.4, but a patch that uses neither
+        must still open in the versions before (docs/dev/COMPATIBILITY.md). */
+    bool checkFormat7()
     {
-        const auto patch = [] (const juce::String& cable, const juce::String& macros, const juce::String& property)
+        const auto patch = [] (const juce::String& cable, const juce::String& macros, const juce::String& property, const juce::String& nodes = {})
         {
             return R"({ "format": "gallium-project", "version": 1, "name": "t", "graphs": {}, "root": { "id": "main", "name": "t", "nodes": [
                 { "id": "a", "type": "Oscillator" }, { "id": "b", "type": "Oscillator", "properties": { "volume": 0.5)" + property + R"( } },
-                { "id": "out", "type": "AudioOutput" } ],
+                { "id": "out", "type": "AudioOutput" })" + nodes + R"( ],
                 "connections": [ { "from": "b.Out", "to": "out.Left" })" + cable + R"( ], "macros": [)" + macros + R"(] } })";
         };
         const juce::String macro = R"({ "id": "m", "name": "m", "color": "#ffffff", "value": 0.5, "targets": [ { "node": "b", "input": "FM", "min": 0, "max": 1 } ] })";
@@ -76,13 +76,14 @@ namespace
         expect (patch (R"(, { "from": "a.Out", "to": "b.FM" })", {}, {}), 7, false, "a cable into FM");
         expect (patch ({}, macro, {}), 7, false, "a macro on FM");
         expect (patch ({}, {}, R"(, "fm": 0.25)"), 7, true, "a number written into FM");
+        expect (patch ({}, {}, {}, R"(, { "id": "c", "type": "AudioToMidi" })"), 7, false, "an Audio to MIDI");
         return ok;
     }
 }
 
 bool checkText()
 {
-    bool ok = checkFmFormat();
+    bool ok = checkFormat7();
     int graphs = 0, boxes = 0;
 
     for (auto& demo : gallium::patches::demos())

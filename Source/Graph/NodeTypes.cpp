@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "../Nodes/ArpeggiatorNode.h"
+#include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/ConstantNode.h"
@@ -44,6 +45,7 @@ NodeType identifyNodeType (const Node& node)
     if (dynamic_cast<const EnvelopeNode*> (&node) != nullptr)    return NodeType::envelope;
     if (dynamic_cast<const MidiInNode*> (&node) != nullptr)      return NodeType::midiIn;
     if (dynamic_cast<const ArpeggiatorNode*> (&node) != nullptr) return NodeType::arpeggiator;
+    if (dynamic_cast<const AudioToMidiNode*> (&node) != nullptr) return NodeType::audioToMidi;
     if (dynamic_cast<const GraphInputNode*> (&node) != nullptr)  return NodeType::graphInput;
     if (dynamic_cast<const GraphOutputNode*> (&node) != nullptr) return NodeType::graphOutput;
     if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)    return NodeType::subgraph;
@@ -73,6 +75,7 @@ juce::String nodeTypeToString (NodeType type)
         case NodeType::envelope:    return "Envelope";
         case NodeType::midiIn:      return "MIDI In";
         case NodeType::arpeggiator: return "Arpeggiator";
+        case NodeType::audioToMidi: return "Audio to MIDI";
         case NodeType::graphInput:  return "Graph Input";
         case NodeType::graphOutput: return "Graph Output";
         case NodeType::subgraph:    return "Subgraph";
@@ -103,6 +106,7 @@ juce::String nodeTypeToIdentifier (NodeType type)
         case NodeType::envelope:    return "Envelope";
         case NodeType::midiIn:      return "MidiIn";
         case NodeType::arpeggiator: return "Arpeggiator";
+        case NodeType::audioToMidi: return "AudioToMidi";
         case NodeType::graphInput:  return "GraphInput";
         case NodeType::graphOutput: return "GraphOutput";
         case NodeType::subgraph:    return "Subgraph";
@@ -133,6 +137,7 @@ std::optional<NodeType> nodeTypeFromIdentifier (const juce::String& identifier)
     if (id.equalsIgnoreCase ("Envelope") || id.equalsIgnoreCase ("ADSR"))         return NodeType::envelope;
     if (id.equalsIgnoreCase ("MidiIn") || id.equalsIgnoreCase ("MIDI In"))         return NodeType::midiIn;
     if (id.equalsIgnoreCase ("Arpeggiator") || id.equalsIgnoreCase ("Arp"))       return NodeType::arpeggiator;
+    if (id.equalsIgnoreCase ("AudioToMidi") || id.equalsIgnoreCase ("Audio to MIDI")) return NodeType::audioToMidi;
     if (id.equalsIgnoreCase ("GraphInput") || id.equalsIgnoreCase ("Graph Input"))   return NodeType::graphInput;
     if (id.equalsIgnoreCase ("GraphOutput") || id.equalsIgnoreCase ("Graph Output")) return NodeType::graphOutput;
     if (id.equalsIgnoreCase ("Subgraph"))                                         return NodeType::subgraph;
@@ -161,6 +166,7 @@ std::shared_ptr<Node> createNode (NodeType type, const juce::String& id)
         case NodeType::envelope:    return std::make_shared<EnvelopeNode> (id);
         case NodeType::midiIn:      return std::make_shared<MidiInNode> (id);
         case NodeType::arpeggiator: return std::make_shared<ArpeggiatorNode> (id);
+        case NodeType::audioToMidi: return std::make_shared<AudioToMidiNode> (id);
         case NodeType::graphInput:  return std::make_shared<GraphInputNode> (id);
         case NodeType::graphOutput: return std::make_shared<GraphOutputNode> (id);
         case NodeType::subgraph:    return nullptr; // needs a graph definition -- see this function's own comment

@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "../Nodes/ArpeggiatorNode.h"
+#include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/ConstantNode.h"
@@ -420,6 +421,36 @@ namespace
             if (key == "synctriplet")  { arp->syncTriplet = (bool) value;  return true; }
             if (key == "syncdotted")   { arp->syncDotted = (bool) value;   return true; }
             if (key == "values")  { arp->showValues = (bool) value; return true; }
+        }
+        else if (auto* listener = dynamic_cast<AudioToMidiNode*> (&node))
+        {
+            if (key == "measure")
+            {
+                const auto text = value.toString().toLowerCase();
+                if (text != "db" && text != "value")
+                {
+                    error = context + ": unknown measure \"" + value.toString() + "\" (try db or value).";
+                    return false;
+                }
+                listener->measure = text == "db" ? AudioToMidiNode::Measure::level : AudioToMidiNode::Measure::value;
+                return true;
+            }
+            if (key == "followpitch") { listener->followPitch = (bool) value; return true; }
+            if (key == "key")
+            {
+                const int k = AudioToMidiNode::keyFromText (value.toString());
+                if (k >= 0) { listener->key = k; return true; }
+                error = context + ": unknown key \"" + value.toString() + "\" (try C, C#, D, ... B).";
+                return false;
+            }
+            if (key == "scale")
+            {
+                AudioToMidiNode::Scale scale;
+                if (AudioToMidiNode::scaleFromText (value.toString(), scale)) { listener->scale = scale; return true; }
+                error = context + ": unknown scale \"" + value.toString() + "\" (try any, major, minor, or minorpentatonic).";
+                return false;
+            }
+            if (key == "values") { listener->showValues = (bool) value; return true; }
         }
         else if (auto* env = dynamic_cast<EnvelopeNode*> (&node))
         {
@@ -1324,6 +1355,15 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("synctriplet", arp->syncTriplet.load());
         propsObj->setProperty ("syncdotted", arp->syncDotted.load());
         propsObj->setProperty ("values", arp->showValues);
+        hasProps = true;
+    }
+    else if (auto* listener = dynamic_cast<AudioToMidiNode*> (n))
+    {
+        propsObj->setProperty ("measure", listener->measure.load() == AudioToMidiNode::Measure::level ? "db" : "value");
+        propsObj->setProperty ("followpitch", listener->followPitch.load());
+        propsObj->setProperty ("key", AudioToMidiNode::keyName (listener->key.load()));
+        propsObj->setProperty ("scale", AudioToMidiNode::scaleToText (listener->scale.load()));
+        propsObj->setProperty ("values", listener->showValues);
         hasProps = true;
     }
     else if (auto* env = dynamic_cast<EnvelopeNode*> (n))

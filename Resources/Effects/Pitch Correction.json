@@ -1,0 +1,759 @@
+{
+  "format": "gallium-project",
+  "version": 7,
+  "name": "Pitch Correction",
+  "root": {
+    "id": "pitch-correction",
+    "name": "Pitch Correction",
+    "nodes": [
+      {
+        "id": "note0",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 29065.0,
+        "properties": {
+          "text": "Tunes one voice. Choose the song's key on the Audio to MIDI, such as C# and Minor: it hears which note is being sung, and the two Pitch Shifts move each side of the voice onto it.\n\nWith Speed all the way up it's the hard, robotic effect. Turn it down and more of the natural voice comes through."
+        },
+        "editorwidth": 620,
+        "editorheight": 133
+      },
+      {
+        "id": "in-left",
+        "type": "GraphInput",
+        "x": 25000.0,
+        "y": 29258.0,
+        "properties": {
+          "name": "Left",
+          "order": 0,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "in-right",
+        "type": "GraphInput",
+        "x": 25000.0,
+        "y": 29785.0,
+        "properties": {
+          "name": "Right",
+          "order": 1,
+          "default": 0.0
+        }
+      },
+      {
+        "id": "listen",
+        "type": "AudioToMidi",
+        "x": 25550.0,
+        "y": 29316.0,
+        "properties": {
+          "threshold": -39.0,
+          "followpitch": true
+        }
+      },
+      {
+        "id": "both",
+        "type": "Math",
+        "x": 25275.0,
+        "y": 29317.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "shift-l",
+        "type": "Subgraph",
+        "x": 25850.0,
+        "y": 29258.0,
+        "properties": {
+          "graph": "pitch-shift",
+          "amount": 1.0,
+          "speed": 1.0
+        }
+      },
+      {
+        "id": "out-left",
+        "type": "GraphOutput",
+        "x": 26150.0,
+        "y": 29258.0,
+        "properties": {
+          "name": "Left",
+          "order": 0
+        }
+      },
+      {
+        "id": "shift-r",
+        "type": "Subgraph",
+        "x": 25850.0,
+        "y": 29728.0,
+        "properties": {
+          "graph": "pitch-shift",
+          "amount": 1.0,
+          "speed": 1.0
+        }
+      },
+      {
+        "id": "out-right",
+        "type": "GraphOutput",
+        "x": 26150.0,
+        "y": 29728.0,
+        "properties": {
+          "name": "Right",
+          "order": 1
+        }
+      }
+    ],
+    "connections": [
+      {
+        "from": "in-left.Out",
+        "to": "both.A"
+      },
+      {
+        "from": "in-right.Out",
+        "to": "both.B"
+      },
+      {
+        "from": "both.Result",
+        "to": "listen.In"
+      },
+      {
+        "from": "in-left.Out",
+        "to": "shift-l.In"
+      },
+      {
+        "from": "listen.Pitch",
+        "to": "shift-l.Pitch"
+      },
+      {
+        "from": "listen.Heard",
+        "to": "shift-l.Heard"
+      },
+      {
+        "from": "shift-l.Out",
+        "to": "out-left.In"
+      },
+      {
+        "from": "in-right.Out",
+        "to": "shift-r.In"
+      },
+      {
+        "from": "listen.Pitch",
+        "to": "shift-r.Pitch"
+      },
+      {
+        "from": "listen.Heard",
+        "to": "shift-r.Heard"
+      },
+      {
+        "from": "shift-r.Out",
+        "to": "out-right.In"
+      }
+    ],
+    "macros": [
+      {
+        "id": "macro-1",
+        "name": "Amount",
+        "color": "#4fa3e0",
+        "value": 1.0,
+        "targets": [
+          {
+            "node": "shift-l",
+            "input": "Amount",
+            "min": 0.0,
+            "max": 1.0
+          },
+          {
+            "node": "shift-r",
+            "input": "Amount",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      },
+      {
+        "id": "macro-2",
+        "name": "Speed",
+        "color": "#e0a030",
+        "value": 1.0,
+        "targets": [
+          {
+            "node": "shift-l",
+            "input": "Speed",
+            "min": 0.0,
+            "max": 1.0
+          },
+          {
+            "node": "shift-r",
+            "input": "Speed",
+            "min": 0.0,
+            "max": 1.0
+          }
+        ]
+      }
+    ]
+  },
+  "graphs": {
+    "pitch-shift": {
+      "id": "pitch-shift",
+      "name": "Pitch Shift",
+      "nodes": [
+        {
+          "id": "note0",
+          "type": "Comment",
+          "x": 25000.0,
+          "y": 27123.0,
+          "properties": {
+            "text": "Moves a voice from the pitch it has (Heard) to the one it should have (Pitch), both in Hz.\n\nTwo copies of it glide along a Delay, one wave of the voice apart, and it fades from one to the other before either runs out. As they're exactly a wave apart, they stay in step.\n\nWhile the voice is on its way to another note, more than a semitone or two from this one, it's left alone."
+          },
+          "editorwidth": 620,
+          "editorheight": 165
+        },
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 27353.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-pitch",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 27904.0,
+          "properties": {
+            "name": "Pitch",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-heard",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 27684.0,
+          "properties": {
+            "name": "Heard",
+            "order": 2,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "difference",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 27834.0,
+          "properties": {
+            "operation": "subtract"
+          }
+        },
+        {
+          "id": "out-by",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 27747.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "ten-times",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 27745.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 10.0
+          }
+        },
+        {
+          "id": "far",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 27749.0,
+          "properties": {
+            "operation": "power",
+            "b": 8.0
+          }
+        },
+        {
+          "id": "one-more",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 27749.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "near-only",
+          "type": "Math",
+          "x": 26500.0,
+          "y": 27833.0,
+          "properties": {
+            "operation": "divide"
+          }
+        },
+        {
+          "id": "speed",
+          "type": "Feedback",
+          "x": 26750.0,
+          "y": 27834.0,
+          "properties": {
+            "feedback": 0.9
+          }
+        },
+        {
+          "id": "rate",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 27834.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.05
+          }
+        },
+        {
+          "id": "glide",
+          "type": "Oscillator",
+          "x": 27500.0,
+          "y": 27772.0,
+          "properties": {
+            "waveform": "saw",
+            "volume": 2.2334
+          }
+        },
+        {
+          "id": "offset",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 27793.0,
+          "properties": {
+            "operation": "add",
+            "b": 10.0
+          }
+        },
+        {
+          "id": "still",
+          "type": "Oscillator",
+          "x": 27500.0,
+          "y": 27409.0,
+          "properties": {
+            "waveform": "saw",
+            "frequency": 10.0,
+            "volume": 2.2334
+          }
+        },
+        {
+          "id": "apart",
+          "type": "Math",
+          "x": 27750.0,
+          "y": 27619.0,
+          "properties": {
+            "operation": "subtract"
+          }
+        },
+        {
+          "id": "between",
+          "type": "Math",
+          "x": 28000.0,
+          "y": 27620.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "position",
+          "type": "Math",
+          "x": 28250.0,
+          "y": 27623.0,
+          "properties": {
+            "operation": "modulo",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "behind",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 27940.0,
+          "properties": {
+            "operation": "add",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "position2",
+          "type": "Math",
+          "x": 28750.0,
+          "y": 27986.0,
+          "properties": {
+            "operation": "modulo",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "two-waves",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 27690.0,
+          "properties": {
+            "operation": "divide",
+            "a": 2000.0
+          }
+        },
+        {
+          "id": "ease",
+          "type": "Filter",
+          "x": 28750.0,
+          "y": 27686.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 12,
+            "cutoff": 40.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "line-up",
+          "type": "Delay",
+          "x": 28750.0,
+          "y": 27348.0,
+          "properties": {
+            "timemode": "ms",
+            "time": 20.0
+          }
+        },
+        {
+          "id": "copy1",
+          "type": "Delay",
+          "x": 29250.0,
+          "y": 27392.0,
+          "properties": {
+            "timemode": "ms"
+          }
+        },
+        {
+          "id": "time1",
+          "type": "Math",
+          "x": 29000.0,
+          "y": 27623.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "copy2",
+          "type": "Delay",
+          "x": 29250.0,
+          "y": 27581.0,
+          "properties": {
+            "timemode": "ms"
+          }
+        },
+        {
+          "id": "time2",
+          "type": "Math",
+          "x": 29000.0,
+          "y": 27925.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "centre",
+          "type": "Math",
+          "x": 28500.0,
+          "y": 27539.0,
+          "properties": {
+            "operation": "subtract",
+            "b": 0.5
+          }
+        },
+        {
+          "id": "squared",
+          "type": "Math",
+          "x": 28750.0,
+          "y": 27536.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "fade",
+          "type": "Range",
+          "x": 29500.0,
+          "y": 27764.0,
+          "properties": {
+            "min": 0.0,
+            "max": 1.0
+          }
+        },
+        {
+          "id": "edge",
+          "type": "Math",
+          "x": 29000.0,
+          "y": 27773.0,
+          "properties": {
+            "operation": "subtract",
+            "b": 0.0625
+          }
+        },
+        {
+          "id": "steep",
+          "type": "Math",
+          "x": 29250.0,
+          "y": 27772.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 32.0
+          }
+        },
+        {
+          "id": "change",
+          "type": "Math",
+          "x": 29500.0,
+          "y": 27528.0,
+          "properties": {
+            "operation": "subtract"
+          }
+        },
+        {
+          "id": "swap",
+          "type": "Math",
+          "x": 29750.0,
+          "y": 27527.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "mix",
+          "type": "Math",
+          "x": 30000.0,
+          "y": 27441.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 30250.0,
+          "y": 27444.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-heard.Out",
+          "to": "difference.A"
+        },
+        {
+          "from": "in-pitch.Out",
+          "to": "difference.B"
+        },
+        {
+          "from": "difference.Result",
+          "to": "out-by.A"
+        },
+        {
+          "from": "in-heard.Out",
+          "to": "out-by.B"
+        },
+        {
+          "from": "out-by.Result",
+          "to": "ten-times.A"
+        },
+        {
+          "from": "ten-times.Result",
+          "to": "far.A"
+        },
+        {
+          "from": "far.Result",
+          "to": "one-more.A"
+        },
+        {
+          "from": "difference.Result",
+          "to": "near-only.A"
+        },
+        {
+          "from": "one-more.Result",
+          "to": "near-only.B"
+        },
+        {
+          "from": "near-only.Result",
+          "to": "speed.In"
+        },
+        {
+          "from": "speed.Out",
+          "to": "rate.A"
+        },
+        {
+          "from": "rate.Result",
+          "to": "offset.A"
+        },
+        {
+          "from": "offset.Result",
+          "to": "glide.Frequency"
+        },
+        {
+          "from": "glide.Out",
+          "to": "apart.A"
+        },
+        {
+          "from": "still.Out",
+          "to": "apart.B"
+        },
+        {
+          "from": "apart.Result",
+          "to": "between.A"
+        },
+        {
+          "from": "between.Result",
+          "to": "position.A"
+        },
+        {
+          "from": "position.Result",
+          "to": "behind.A"
+        },
+        {
+          "from": "behind.Result",
+          "to": "position2.A"
+        },
+        {
+          "from": "in-heard.Out",
+          "to": "two-waves.B"
+        },
+        {
+          "from": "two-waves.Result",
+          "to": "ease.Audio In"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "line-up.In"
+        },
+        {
+          "from": "line-up.Out",
+          "to": "copy1.In"
+        },
+        {
+          "from": "position.Result",
+          "to": "time1.A"
+        },
+        {
+          "from": "ease.Out",
+          "to": "time1.B"
+        },
+        {
+          "from": "time1.Result",
+          "to": "copy1.Time"
+        },
+        {
+          "from": "line-up.Out",
+          "to": "copy2.In"
+        },
+        {
+          "from": "position2.Result",
+          "to": "time2.A"
+        },
+        {
+          "from": "ease.Out",
+          "to": "time2.B"
+        },
+        {
+          "from": "time2.Result",
+          "to": "copy2.Time"
+        },
+        {
+          "from": "position.Result",
+          "to": "centre.A"
+        },
+        {
+          "from": "centre.Result",
+          "to": "squared.A"
+        },
+        {
+          "from": "centre.Result",
+          "to": "squared.B"
+        },
+        {
+          "from": "squared.Result",
+          "to": "edge.A"
+        },
+        {
+          "from": "edge.Result",
+          "to": "steep.A"
+        },
+        {
+          "from": "steep.Result",
+          "to": "fade.Input"
+        },
+        {
+          "from": "copy2.Out",
+          "to": "change.A"
+        },
+        {
+          "from": "copy1.Out",
+          "to": "change.B"
+        },
+        {
+          "from": "change.Result",
+          "to": "swap.A"
+        },
+        {
+          "from": "fade.Out",
+          "to": "swap.B"
+        },
+        {
+          "from": "copy1.Out",
+          "to": "mix.A"
+        },
+        {
+          "from": "swap.Result",
+          "to": "mix.B"
+        },
+        {
+          "from": "mix.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": [
+        {
+          "id": "macro-1",
+          "name": "Amount",
+          "color": "#4fa3e0",
+          "value": 1.0,
+          "targets": [
+            {
+              "node": "rate",
+              "input": "B",
+              "min": 0.0,
+              "max": 0.05
+            }
+          ]
+        },
+        {
+          "id": "macro-2",
+          "name": "Speed",
+          "color": "#e0a030",
+          "value": 1.0,
+          "targets": [
+            {
+              "node": "speed",
+              "input": "Time",
+              "min": 20.0,
+              "max": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

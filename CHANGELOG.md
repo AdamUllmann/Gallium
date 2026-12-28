@@ -11,11 +11,18 @@ release workflow puts that version's section on the release page.
 - FM: every Oscillator has an FM socket. Wire another Oscillator into it for
   growling basses, bells and electric pianos that stay in tune however far you
   push them. The new FM Growl patch shows it.
+- Audio to MIDI: a node that turns sound into notes. The kick in a drum loop can
+  play a bass, or you can hum a line and have a synth play it, kept in a key if
+  you like. Tutorial 10 shows how.
+- Pitch Correction: an effect that tunes a voice to the song's key, from a light
+  touch to the hard, robotic sound.
 
 **Fixed**
 
 - Scrolling the canvas, the board or the macro bar no longer stops when the
   pointer reaches a number or a comment.
+- An LFO on an Arpeggiator's Rate can be in the voice box the Arpeggiator plays.
+  Gallium took that for a loop and muted the patch.
 
 ## 0.1.3
 

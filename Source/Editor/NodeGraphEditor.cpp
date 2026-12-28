@@ -513,7 +513,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     const std::vector<Group> groups {
         { "Sound",         { gallium::NodeType::oscillator, gallium::NodeType::sampler } },
         { "Effects",       { gallium::NodeType::filter, gallium::NodeType::shaper, gallium::NodeType::delay, gallium::NodeType::feedback } },
-        { "Notes",         { gallium::NodeType::midiIn, gallium::NodeType::arpeggiator } },
+        { "Notes",         { gallium::NodeType::midiIn, gallium::NodeType::arpeggiator, gallium::NodeType::audioToMidi } },
         { "Modulation",    { gallium::NodeType::envelope, gallium::NodeType::random, gallium::NodeType::range } },
         { "Math & values", { gallium::NodeType::math, gallium::NodeType::constant } },
         { "In & out",      { gallium::NodeType::midiIn, gallium::NodeType::audioInput, gallium::NodeType::audioOutput } },

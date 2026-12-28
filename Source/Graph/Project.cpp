@@ -33,11 +33,11 @@ namespace
     //    per note; the built-in samples Grand Piano Loud and Soft;
     //    Arpeggiator nodes
     // 6: Shaper nodes
-    // 7: an Oscillator's FM
+    // 7: an Oscillator's FM; Audio to MIDI nodes
     constexpr int projectFormatVersion = 7;
 
     /** Whether a graph uses anything from version 7, first written by 0.1.4:
-        an Oscillator with something in its FM. */
+        an Oscillator with something in its FM, or an Audio to MIDI. */
     bool needsVersion7 (const juce::var& graph)
     {
         const auto each = [] (const juce::var& list, auto&& fn)
@@ -51,7 +51,9 @@ namespace
         bool used = false;
         each (graph.getProperty ("nodes", juce::var()), [&] (const juce::var& node)
         {
-            if (! node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Oscillator"))
+            const auto type = node.getProperty ("type", juce::var()).toString();
+            used = used || type.equalsIgnoreCase ("AudioToMidi");
+            if (! type.equalsIgnoreCase ("Oscillator"))
                 return;
             sockets.add (node.getProperty ("id", juce::var()).toString() + ".FM");
             used = used || node.getProperty ("properties", juce::var()).hasProperty ("fm");

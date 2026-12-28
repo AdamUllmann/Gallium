@@ -188,9 +188,19 @@
       "description": "Hold a chord and a drawn pattern plays it: steps, rows, long notes, velocity."
     },
     {
+      "file": "10 Audio to MIDI.json",
+      "category": "Tutorials",
+      "description": "A drum loop plays a bass: turning sound into notes, and choosing which sounds count."
+    },
+    {
       "file": "Guitar Rig.json",
       "category": "Effects",
       "description": "Plug in a guitar: a whole amp with a drive pedal, chorus, echo and reverb. Press Board."
+    },
+    {
+      "file": "Pitch Correction.json",
+      "category": "Effects",
+      "description": "Tunes a voice to the song's key: from a light touch to the hard, robotic effect."
     },
     {
       "file": "Robot Choir Vocoder.json",

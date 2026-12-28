@@ -575,6 +575,15 @@ namespace
         expect (box.playing->load() == 0, juce::String (box.playing->load()) + " voices left on");
         for (const auto& n : rig.probe->notes)
             expect (n.end >= 0 && n.end <= 48000, "a note was left on");
+
+        // An LFO in the same box turning its Rate runs once, before the voices; it isn't a loop.
+        auto lfo = std::make_shared<gallium::OscillatorNode> ("lfo");
+        lfo->frequencyInput.constantValue = 1.0f;
+        lfo->editorPosition = { 100.0f, 200.0f };
+        rig.graph.addNode (lfo);
+        rig.graph.connect ("lfo", 0, "arp", 1);
+        rig.engine.rebuild (rig.graph);
+        expect (rig.engine.getLastError().isEmpty(), "an LFO on its Rate, in the voice box it plays: " + rig.engine.getLastError());
     }
 
     void checkText()

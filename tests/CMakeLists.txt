@@ -49,6 +49,10 @@ add_test(NAME packs
 add_test(NAME arpeggiator
          COMMAND $<TARGET_FILE:GalliumRender> --arp-check)
 
+# Which notes an Audio to MIDI plays from what it hears, and exactly when (Nodes/AudioToMidiNode.h).
+add_test(NAME audio-to-midi
+         COMMAND $<TARGET_FILE:GalliumRender> --listen-check)
+
 # A macro turns every input of every node, and lets go of it without a jump (InputPort::releaseMacro()).
 add_test(NAME macros
          COMMAND $<TARGET_FILE:GalliumRender> --macros-check)

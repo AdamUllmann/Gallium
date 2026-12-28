@@ -1,0 +1,164 @@
+{
+  "format": "gallium-project",
+  "version": 7,
+  "name": "10 Audio to MIDI",
+  "root": {
+    "id": "main",
+    "name": "10 Audio to MIDI",
+    "nodes": [
+      {
+        "id": "intro",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24889.0,
+        "properties": {
+          "text": "Audio to MIDI turns sound into notes. Here it listens to a drum loop, which starts playing by itself, and plays a bass note along with the kick.\nTo use it on a track of your own, put Gallium FX on that track, and wire an Audio In where the Sampler is."
+        },
+        "editorwidth": 1810,
+        "editorheight": 85
+      },
+      {
+        "id": "drums",
+        "type": "Sampler",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {
+          "sample": "Drum Loop",
+          "loop": true,
+          "playonload": true
+        }
+      },
+      {
+        "id": "lows",
+        "type": "Filter",
+        "x": 25280.0,
+        "y": 25110.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "cutoff": 90.0,
+          "resonance": 0.707
+        }
+      },
+      {
+        "id": "listen",
+        "type": "AudioToMidi",
+        "x": 25530.0,
+        "y": 25110.0,
+        "properties": {
+          "threshold": -24.0,
+          "note": 33.0
+        }
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25810.0,
+        "y": 25200.0,
+        "properties": {
+          "attack": 2.0,
+          "decay": 300.0,
+          "sustain": 0.5,
+          "release": 180.0
+        }
+      },
+      {
+        "id": "bass",
+        "type": "Oscillator",
+        "x": 26130.0,
+        "y": 25110.0,
+        "properties": {
+          "waveform": "saw"
+        }
+      },
+      {
+        "id": "mix",
+        "type": "Math",
+        "x": 26380.0,
+        "y": 25000.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26620.0,
+        "y": 25000.0
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25280.0,
+        "y": 25398.0,
+        "properties": {
+          "text": "Filter: lets only the lows through, so Audio to MIDI hears the kick and not the rest. Click HP and set Cutoff to 8 kHz: now the bass follows the hats."
+        },
+        "editorwidth": 220,
+        "editorheight": 149
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25530.0,
+        "y": 25538.0,
+        "properties": {
+          "text": "Audio to MIDI: the picture is what it hears. A note starts when the sound passes the line (the Threshold) and ends when it drops back under it. The marks along the top are the notes; the long one is two kicks close together. Drag the line and watch them change.\n\nNote is what it plays. With Follow pitch it plays the note it hears instead, so you can sing a line and have a synth play it."
+        },
+        "editorwidth": 264,
+        "editorheight": 261
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 25810.0,
+        "y": 25692.0,
+        "properties": {
+          "text": "Audio to MIDI's MIDI output works just like a MIDI In's: wire it to anything that plays notes, here an Envelope and an Oscillator."
+        },
+        "editorwidth": 300,
+        "editorheight": 117
+      }
+    ],
+    "connections": [
+      {
+        "from": "drums.Left",
+        "to": "lows.Audio In"
+      },
+      {
+        "from": "drums.Left",
+        "to": "mix.A"
+      },
+      {
+        "from": "lows.Out",
+        "to": "listen.In"
+      },
+      {
+        "from": "listen.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "listen.MIDI",
+        "to": "bass.MIDI"
+      },
+      {
+        "from": "env.Out",
+        "to": "bass.Volume"
+      },
+      {
+        "from": "bass.Out",
+        "to": "mix.B"
+      },
+      {
+        "from": "mix.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "mix.Result",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

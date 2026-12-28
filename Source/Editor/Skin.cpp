@@ -165,7 +165,7 @@ std::optional<juce::Colour> Skin::colourNamed (juce::StringRef keyRef) const
 
 juce::Colour Skin::categoryColourFor (const juce::String& nodeName) const
 {
-    if (nodeName == "MIDI In" || nodeName == "Arpeggiator")
+    if (nodeName == "MIDI In" || nodeName == "Arpeggiator" || nodeName == "Audio to MIDI")
         return categories.io;
     if (nodeName == "Oscillator" || nodeName == "Sampler")
         return categories.source;
