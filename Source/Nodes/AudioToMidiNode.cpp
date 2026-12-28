@@ -39,11 +39,18 @@ namespace
 
     constexpr const char* keyNames[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
-    // How much nearer another note has to be before a sung one moves to it,
-    // in semitones, and for how many estimates (5 ms each): a wavering voice
-    // stays on its note.
+    // Following a pitch, in semitones and estimates (5 ms each). Another note
+    // has to be this much nearer before a sung one moves to it, so a wavering
+    // voice stays where it is.
     constexpr double stickiness = 0.3;
-    constexpr int estimatesToMove = 5, estimatesToStart = 2;
+    constexpr int estimatesToStart = 2, estimatesToMove = 4;
+
+    // And it waits while the voice slides (moves further than this in two
+    // estimates), or a slide would play every note on the way; but not for
+    // longer than this, enough for the 0.1 s or so a voice takes from one
+    // note to the next.
+    constexpr double sliding = 0.2;
+    constexpr int longestWait = 24;
 
     constexpr double picturedSeconds = 2.0;
 }
@@ -88,9 +95,8 @@ void AudioToMidiNode::reset()
     quietFor = 0;
     sinceChange = 1 << 30;
     finder.reset();
-    chosen = candidate = -1;
-    agreeing = 0;
-    lastHeard = heard = heardTarget = heardStep = 0.0;
+    forgetPitch();
+    heard = heardTarget = heardStep = 0.0;
     unclearFor = 0;
     lastNote = 60;
     lastVelocity = 0.0f;
@@ -200,34 +206,42 @@ void AudioToMidiNode::heardPitch (double hz, juce::int64 due) noexcept
 {
     const double note = 69.0 + 12.0 * std::log2 (hz / 440.0);
     const int nearest = nearestInScale (note, key.load (std::memory_order_relaxed), scale.load (std::memory_order_relaxed));
+    const double before = heardNotes[0], beforeThat = heardNotes[1];
+    heardNotes = { note, before };
+    ++numHeard;
 
     if (chosen < 0)
     {
         // The start of a sound: two estimates that agree.
-        agreeing = agreeing > 0 && std::abs (note - lastHeard) < 0.5 ? agreeing + 1 : 1;
-        lastHeard = note;
-        if (agreeing >= estimatesToStart)
-        {
-            chosen = nearest;
-            candidate = -1;
-            queue (due, true, chosen);
-        }
+        if (numHeard > 1 && std::abs (note - before) >= 0.5)
+            numHeard = 1;
+        if (numHeard >= estimatesToStart)
+            choose (nearest, due);
         return;
     }
 
     if (nearest == chosen || std::abs (note - chosen) <= std::abs (note - nearest) + stickiness)
     {
-        candidate = -1;
+        away = 0;
         return;
     }
-    agreeing = nearest == candidate ? agreeing + 1 : 1;
-    candidate = nearest;
-    if (agreeing >= estimatesToMove)
-    {
-        chosen = nearest;
-        candidate = -1;
-        queue (due, true, chosen);
-    }
+    ++away;
+    const bool settled = numHeard > 2 && std::abs (note - before) < sliding && std::abs (note - beforeThat) < sliding;
+    if ((settled && away >= estimatesToMove) || away >= longestWait)
+        choose (nearest, due);
+}
+
+void AudioToMidiNode::choose (int note, juce::int64 due) noexcept
+{
+    chosen = note;
+    away = 0;
+    queue (due, true, note);
+}
+
+void AudioToMidiNode::forgetPitch() noexcept
+{
+    chosen = -1;
+    away = numHeard = 0;
 }
 
 void AudioToMidiNode::process (const BlockContext& ctx)
@@ -291,25 +305,25 @@ void AudioToMidiNode::process (const BlockContext& ctx)
             sinceChange = 0;
             if (! following || ! above) // following, it starts once there's a pitch
                 queue (due, above, -1);
-            chosen = candidate = -1;
-            agreeing = 0;
+            forgetPitch();
         }
 
         if (following && finder.push (x))
         {
             const double hz = finder.getHz();
-            if (hz > 0.0)
+            if (hz > 0.0 && above)
             {
                 // A new sound's pitch at once; from there it glides.
                 heardTarget = hz;
                 heardStep = heard <= 0.0 || std::abs (std::log2 (hz / heard)) > 2.0 / 12.0 ? hz - heard : (hz - heard) / rampSamples;
                 unclearFor = 0;
-                if (above)
-                    heardPitch (hz, due);
+                heardPitch (hz, due);
             }
-            else if (++unclearFor > 10)
+            else
             {
-                heardShown.store (-1.0f, std::memory_order_relaxed);
+                numHeard = 0;
+                if (++unclearFor > 10)
+                    heardShown.store (-1.0f, std::memory_order_relaxed);
             }
         }
         if (! juce::exactlyEqual (heardStep, 0.0))

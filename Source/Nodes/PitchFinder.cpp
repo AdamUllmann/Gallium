@@ -5,6 +5,15 @@
 namespace gallium
 {
 
+namespace
+{
+    // See the end of PitchFinder's own comment. In estimates, 5 ms each.
+    constexpr int forgetAfter = 6, longestStay = 8, steadyAfter = 6;
+
+    /** Whether one pitch is a slide away from the other, not a leap: under about 2.5 semitones. */
+    bool isNearby (double a, double b) noexcept { return a > 0.87 * b && a < 1.15 * b; }
+}
+
 void PitchFinder::prepare (double sampleRate)
 {
     sampleRate = juce::jmax (8000.0, sampleRate);
@@ -37,7 +46,9 @@ void PitchFinder::reset() noexcept
     ring.fill (0.0f);
     write = untilLow = 0;
     untilEstimate = hop;
-    hz = clarity = 0.0;
+    hz = clarity = steadyHz = lastHz = 0.0;
+    sinceSteady = 1 << 20;
+    stays = agreeing = 0;
 }
 
 bool PitchFinder::push (float in) noexcept
@@ -66,7 +77,7 @@ bool PitchFinder::push (float in) noexcept
     return true;
 }
 
-double PitchFinder::look (int window, int maxLag, double& best) noexcept
+double PitchFinder::look (int window, int maxLag, double& best, bool& stayed) noexcept
 {
     // `now` points at the newest `window` samples; now[i - lag] is before them.
     const float* now = ring.data() + write + ringSize - window;
@@ -77,6 +88,7 @@ double PitchFinder::look (int window, int maxLag, double& best) noexcept
     for (int i = 0; i < window; ++i)
         power += now[i] * now[i];
     best = 0.0;
+    stayed = false;
     if (power < 1.0e-9f * (float) window) // under -90 dB
         return 0.0;
 
@@ -117,52 +129,75 @@ double PitchFinder::look (int window, int maxLag, double& best) noexcept
         return (double) lag + (bend < 0.0 ? juce::jlimit (-0.5, 0.5, 0.5 * (a - c) / bend) : 0.0);
     };
 
-    for (int lag = juce::jmax (first, minLag); lag <= maxLag; ++lag)
-    {
-        if (! isPeak (lag) || match[(size_t) lag] < 0.93f * highest)
-            continue;
+    // The shortest shift that's nearly as good as the best...
+    int chosen = juce::jmax (first, minLag);
+    while (chosen <= maxLag && ! (isPeak (chosen) && match[(size_t) chosen] >= 0.93f * highest))
+        ++chosen;
+    if (chosen > maxLag)
+        return 0.0;
 
-        best = juce::jmin (1.0, (double) match[(size_t) lag]);
-        double period = peakAt (lag);
-        for (int cycles = 2; ; ++cycles)
+    // ...or the one near the last pitch, if that's a leap away and not clearly better.
+    if (sinceSteady <= forgetAfter && stays < longestStay)
+        if (const double wanted = lowRate / steadyHz; ! isNearby (chosen, wanted))
         {
-            const int expected = juce::roundToInt (period * cycles);
-            if (expected + 1 > maxLag)
-                break;
-            int at = expected;
-            for (int l = expected - 1; l <= expected + 1; ++l)
-                if (match[(size_t) l] > match[(size_t) at])
-                    at = l;
-            if (! isPeak (at) || match[(size_t) at] < 0.9 * best)
-                break;
-            period = peakAt (at) / cycles;
+            int nearby = 0;
+            for (int lag = juce::jmax (first, minLag, (int) (0.87 * wanted)); lag <= juce::jmin (maxLag, (int) (1.15 * wanted) + 1); ++lag)
+                if (isPeak (lag) && (nearby == 0 || match[(size_t) lag] > match[(size_t) nearby]))
+                    nearby = lag;
+            if (nearby > 0 && match[(size_t) nearby] >= 0.8f * highest
+                && (nearby < chosen || match[(size_t) chosen] < 0.985f * match[(size_t) nearby]))
+            {
+                chosen = nearby;
+                stayed = true;
+            }
         }
-        return lowRate / period;
+
+    best = juce::jmin (1.0, (double) match[(size_t) chosen]);
+    double period = peakAt (chosen);
+    for (int cycles = 2; ; ++cycles)
+    {
+        const int expected = juce::roundToInt (period * cycles);
+        if (expected + 1 > maxLag)
+            break;
+        int at = expected;
+        for (int l = expected - 1; l <= expected + 1; ++l)
+            if (match[(size_t) l] > match[(size_t) at])
+                at = l;
+        if (! isPeak (at) || match[(size_t) at] < 0.9 * best)
+            break;
+        period = peakAt (at) / cycles;
     }
-    return 0.0;
+    return lowRate / period;
 }
 
 void PitchFinder::estimate() noexcept
 {
     const auto samples = [this] (double seconds) { return juce::roundToInt (seconds * lowRate); };
 
-    double matchLong = 0.0;
-    const double fromLong = look (samples (0.022), samples (1.0 / minHz), matchLong);
-    hz = fromLong;
-    clarity = matchLong;
-    if (clarity >= 0.8)
-        return;
-
-    // Not clear over the long stretch: it may have only just started.
-    double matchShort = 0.0;
-    const double fromShort = look (samples (0.008), samples (0.0065), matchShort);
-    if (matchShort >= 0.95)
+    bool stayed = false;
+    hz = look (samples (0.022), samples (1.0 / minHz), clarity, stayed);
+    if (clarity < 0.8)
     {
-        hz = fromShort;
-        clarity = matchShort;
+        // Not clear over the long stretch: it may have only just started.
+        hz = look (samples (0.008), samples (0.0065), clarity, stayed);
+        if (clarity < 0.95)
+            hz = 0.0;
+    }
+
+    ++sinceSteady;
+    if (hz <= 0.0)
+    {
+        agreeing = 0;
         return;
     }
-    hz = 0.0;
+    agreeing = isNearby (hz, lastHz) ? agreeing + 1 : 1;
+    lastHz = hz;
+    stays = stayed ? stays + 1 : 0;
+    if (agreeing >= steadyAfter || (sinceSteady <= forgetAfter + 1 && isNearby (hz, steadyHz)))
+    {
+        steadyHz = hz;
+        sinceSteady = 0;
+    }
 }
 
 } // namespace gallium

@@ -39,8 +39,8 @@ namespace
         return {};
     }
 
-    /** An Oscillator's FM needs Gallium 0.1.4, but a patch that doesn't use
-        it must still open in the versions before (docs/dev/COMPATIBILITY.md). */
+    /** An Oscillator's FM and Audio to MIDI need Gallium 0.1.4, but a patch that uses neither
+        must still open in the versions before (docs/dev/COMPATIBILITY.md). */
     bool checkFormat7()
     {
         const auto patch = [] (const juce::String& cable, const juce::String& macros, const juce::String& property, const juce::String& nodes = {})

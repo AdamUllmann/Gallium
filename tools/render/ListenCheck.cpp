@@ -219,7 +219,8 @@ namespace
 
         Rig quieter (drums);
         quieter.node->thresholdInput.constantValue = -1.0f;
-        expect (quieter.run (2.0).empty(), "nothing is louder than -1 dB, but it played " + describe (quieter.list->notes));
+        quieter.run (2.0);
+        expect (quieter.list->notes.empty(), "nothing is louder than -1 dB, but it played " + describe (quieter.list->notes));
 
         Rig silent ([] (juce::int64) { return 0.0; });
         silent.run (64.0 * 100.0 / sampleRate, 64);
@@ -248,7 +249,8 @@ namespace
         Rig below (lfo);
         below.node->measure = AudioToMidiNode::Measure::value;
         below.node->thresholdInput.constantValue = -0.5f;
-        expect (below.run (0.6).size() == 1 && below.list->notes[0].start == late && below.list->notes[0].end < 0, "a line below everything: got " + describe (below.list->notes));
+        const auto& always = below.run (0.6);
+        expect (always.size() == 1 && always[0].start == late && always[0].end < 0, "a line below everything: got " + describe (always));
 
         Rig tone ([] (juce::int64 n) { return std::sin (twoPi * 5000.0 * (double) n / sampleRate); });
         tone.node->measure = AudioToMidiNode::Measure::value;
@@ -317,8 +319,8 @@ namespace
                 expect (same (first, notes), "following a voice depends on the block size: " + describe (first) + " or " + describe (notes));
         }
 
-        // Low and high, and with vibrato: still one note.
-        for (const double hz : { 55.0, 98.0, 440.0, 1046.5 })
+        // Low, high and as high as a whistle, and with vibrato: still one note.
+        for (const double hz : { 55.0, 98.0, 440.0, 1046.5, 2093.0 })
         {
             Rig rig (singing ([hz] (double t) { return hz * std::exp2 (0.4 / 12.0 * std::sin (twoPi * 5.5 * t)); }, 0.1, 1.1));
             rig.node->followPitch = true;
@@ -327,19 +329,50 @@ namespace
             expect (notesOnly (notes) == juce::String (wanted), juce::String (hz) + " Hz with vibrato: expected one " + juce::String (wanted) + ", got " + describe (notes));
         }
 
+        // A slide from one note to another, a fifth away: those two, and none on the way.
+        {
+            Rig rig (singing ([] (double t) { return 220.0 * std::exp2 (7.0 / 12.0 * juce::jlimit (0.0, 1.0, (t - 0.5) / 0.1)); }, 0.1, 1.1));
+            rig.node->followPitch = true;
+            const auto& notes = rig.run (1.5);
+            expect (notesOnly (notes) == "57 64", "a slide from A3 to E4: got " + describe (notes));
+        }
+
+        // A swinging voice that thins out to one of its overtones for a moment, four times
+        // a second, as a real one does between sounds: Heard mustn't leap up to that overtone.
+        {
+            const auto swing = [] (double t) { return 150.0 * std::exp2 (3.0 / 12.0 * std::sin (twoPi * 2.0 * t)); };
+            auto phase = std::make_shared<double> (0.0);
+            Rig rig ([swing, phase] (juce::int64 n)
+            {
+                const double t = (double) n / sampleRate;
+                *phase += swing (t) / sampleRate;
+                const double p = twoPi * *phase, others = std::fmod (t, 0.25) < 0.02 ? 0.3 : 1.0;
+                return 0.3 * std::sin (3.0 * p)
+                     + others * (0.15 * std::sin (p) + 0.12 * std::sin (2.0 * p) + 0.1 * std::sin (4.0 * p) + 0.07 * std::sin (5.0 * p));
+            }, 5);
+            rig.node->followPitch = true;
+            rig.run (2.0);
+            double worst = 0.0;
+            for (int n = 9600; n < 96000; ++n)
+                worst = juce::jmax (worst, std::abs (12.0 * std::log2 (rig.list->values[(size_t) n] / swing ((n - 720) / sampleRate))));
+            expect (worst < 1.0, "a swinging voice was heard " + juce::String (worst, 1) + " semitones off");
+        }
+
         // Kept in a key: C#4 sung flat is C, sharp is D.
         for (const bool sharp : { false, true })
         {
             Rig rig (singing ([sharp] (double) { return sharp ? 281.0 : 274.0; }, 0.1, 0.6));
             rig.node->followPitch = true;
             rig.node->scale = Scale::major;
-            expect (notesOnly (rig.run (1.0)) == (sharp ? "62" : "60"), "C#4 in C major: got " + describe (rig.list->notes));
+            const auto& notes = rig.run (1.0);
+            expect (notesOnly (notes) == (sharp ? "62" : "60"), "C#4 in C major: got " + describe (notes));
         }
 
         juce::Random random (1);
         Rig noise ([&random] (juce::int64 n) { return n < 4800 ? 0.0 : random.nextDouble() - 0.5; });
         noise.node->followPitch = true;
-        expect (noise.run (2.0).size() <= 1, "noise has no pitch, but it played " + describe (noise.list->notes));
+        noise.run (2.0);
+        expect (noise.list->notes.size() <= 1, "noise has no pitch, but it played " + describe (noise.list->notes));
 
         // Heard: Pitch until there's something to hear, then what's sung.
         Rig heard (singing ([] (double) { return 233.0; }, 0.2, 1.0), 5);

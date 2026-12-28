@@ -112,6 +112,8 @@ private:
     void queue (juce::int64 due, bool on, int note) noexcept;
     void apply (const Change&, const BlockContext&);
     void heardPitch (double hz, juce::int64 due) noexcept;
+    void choose (int note, juce::int64 due) noexcept;
+    void forgetPitch() noexcept;
     void addToPicture (float x) noexcept;
 
     MidiState state;
@@ -128,11 +130,11 @@ private:
     float cachedThreshold = 1.0e9f, cachedGain = 1.0f;
     bool cachedInDb = true;
 
-    // Following the pitch: what's been sent for the sound going on now, and
-    // what it may be changing to.
+    // Following the pitch: the note chosen for the sound going on now, how
+    // many estimates it's been away from that, and the last two, as notes.
     PitchFinder finder;
-    int chosen = -1, candidate = -1, agreeing = 0;
-    double lastHeard = 0.0;
+    int chosen = -1, away = 0, numHeard = 0;
+    std::array<double, 2> heardNotes {};
     double heard = 0.0, heardTarget = 0.0, heardStep = 0.0;
     int rampSamples = 240;
     int unclearFor = 0;

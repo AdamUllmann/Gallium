@@ -19,17 +19,22 @@ namespace gallium
     the longest it can see and divides, which is what makes it exact to a few
     cents.
 
-    It works on the sound at about 12 kHz, more than enough for the cycle of
-    anything from 40 Hz to 1500 Hz, and a quarter of the work.
+    It works on the sound at about 12 kHz: a quarter of the work, and enough
+    for anything from 40 Hz, a low bass, to 3200 Hz, a high whistle.
 
     A low note needs a long look, a high one doesn't: it tries a short stretch
     first and trusts that only when the match is very good, so a high voice is
     found within about 12 ms of starting and a low one within about 50.
+
+    While a voice slides, its cycles match each other less and those of a
+    strong overtone can win for a moment, an octave or more too high. So a leap
+    has to be clearly better than staying near the pitch it was just at, or
+    last longer than such a moment does.
 */
 class PitchFinder
 {
 public:
-    static constexpr double minHz = 40.0, maxHz = 1500.0;
+    static constexpr double minHz = 40.0, maxHz = 3200.0;
 
     void prepare (double sampleRate);
     void reset() noexcept;
@@ -45,7 +50,7 @@ public:
 
 private:
     void estimate() noexcept;
-    double look (int window, int maxLag, double& match) noexcept;
+    double look (int window, int maxLag, double& match, bool& stayed) noexcept;
 
     static constexpr int ringSize = 1024; // at the low rate: over 80 ms
 
@@ -62,6 +67,12 @@ private:
     std::array<float, 640> match {};
 
     double hz = 0.0, clarity = 0.0;
+
+    double steadyHz = 0.0;       // the pitch it was at, once a few estimates in a row agreed on it,
+    int sinceSteady = 1 << 20;   // how many estimates ago that was,
+    int stays = 0;               // and how many in a row stayed near it rather than leap
+    double lastHz = 0.0;         // the last estimate that was clear, and how many in a row agreed with it
+    int agreeing = 0;
 };
 
 } // namespace gallium
