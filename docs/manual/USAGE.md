@@ -11,6 +11,7 @@ through everything you can do with one.
 - [Nodes](#nodes)
 - [Playing with MIDI](#playing-with-midi)
 - [Arpeggiator](#arpeggiator)
+- [Audio to MIDI](#audio-to-midi)
 - [Playing once per note](#playing-once-per-note)
 - [Getting audio in](#getting-audio-in)
 - [Effects and the board](#effects-and-the-board)
@@ -35,7 +36,7 @@ through everything you can do with one.
    Undo (Ctrl+Z, or Cmd+Z on macOS) brings anything back, even a patch you
    loaded another one over.
 3. **Learn to build.** In **Patches ▸ Tutorials**, open **1 First Sound**. There
-   are nine, a few minutes each, with the explanations on the canvas.
+   are ten, a few minutes each, with the explanations on the canvas.
 
 **Gallium FX** goes on a track that already has sound, like any effect. It opens
 on the [board](#the-board): click **Add effect** and pick one. Playing a guitar?
@@ -183,6 +184,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Envelope** | An ADSR envelope: a 0–1 signal that rises when a note starts and falls away when it ends. See [Envelope](#envelope). |
 | **MIDI In** | Brings notes from your keyboard or DAW into the patch, for any node with a MIDI socket. See [Playing with MIDI](#playing-with-midi). |
 | **Arpeggiator** | Plays the notes of a chord one after another, in a pattern you draw or a ready-made one. See [Arpeggiator](#arpeggiator). |
+| **Audio to MIDI** | Turns sound into notes: a drum that sets off a synth, or a voice that plays one. See [Audio to MIDI](#audio-to-midi). |
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
 | **Audio In** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
 | **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
@@ -391,6 +393,57 @@ you play, at the DAW's tempo.
 **Note** of the note it's playing, as ordinary signals, the same as a [MIDI
 In's](#playing-with-midi).
 
+## Audio to MIDI
+
+![An Audio to MIDI catching the kicks of a drum loop](images/audio-to-midi.png)
+
+Audio to MIDI listens to a sound and plays notes from it. Its **MIDI** output
+works like a MIDI In's, so the notes can play anything with a MIDI socket: an
+Oscillator, an Envelope, a Sampler, an [Arpeggiator](#arpeggiator), a
+[voice box](#playing-once-per-note) or a [subgraph](#subgraphs). In the
+**10 Audio to MIDI** tutorial, the kick of a drum loop plays a bass.
+
+To use what's on your track, put Gallium FX there and wire
+[Audio In](#getting-audio-in) into its **In**.
+
+**When a note starts.** The picture shows the last two seconds of what it hears,
+and the **Threshold** as a line across it. When the sound passes the line a note
+starts, and when it drops back under, the note ends. The marks along the top are
+the notes. Drag the line until only the sounds you want get past it.
+
+- **dB** goes by how loud the sound is. Use it for anything you can hear.
+- **Value** goes by the signal itself, for anything you can't: an LFO, a Random,
+  an Envelope. A slow Oscillator plays a note every time it rises past the line,
+  with nobody holding a key.
+
+To catch one drum out of a loop, put a Filter in front: a low-pass at 90 Hz lets
+the kick through, a band-pass around 3 kHz mostly the snare.
+
+**Which note it plays.**
+
+- **Fixed** plays the note you set. Wire something into the **Note** socket and
+  each note is whatever that says as it starts.
+- **Follow pitch** plays the note it hears, so you can hum a bassline and have a
+  bass play it. It follows one note at a time, from a low bass (40 Hz) to a high
+  whistle (3 kHz), but not a chord. It moves when the voice settles on another
+  note, with or without a breath between, and skips the notes a slide passes
+  through.
+- **Velocity** is how hard it plays them, as on a keyboard. At 0% it plays none.
+- **Keep notes in** moves every note to the nearest one in a key.
+
+Threshold, Note and Velocity have sockets, so a cable or a macro can set them.
+
+**How soon.** A note starts 1.3 ms after the sound passes the line. Following a
+pitch takes a little longer, because it has to hear the note first: 10 to 20 ms
+for a high voice, 30 ms for a low one, and up to 45 ms for the lowest bass.
+
+**Values**: tick **Show values** for the **Pitch**, **Gate**, **Velocity** and
+**Note** of the note it's playing, the same as a [MIDI In's](#playing-with-midi),
+and for **Heard**: with Follow pitch, the exact pitch of the sound in Hz. Wire
+Heard into an Oscillator's Frequency and it follows every slide and wobble.
+Pitch divided by Heard is how far a voice has to move to be in tune, which is all
+the **Pitch Correction** [effect](#effects-and-the-board) needs to know.
+
 ## Playing once per note
 
 Most nodes run once and are shared by every note: a filter after an
@@ -442,9 +495,9 @@ Some patches to try:
   shared by every note.
 - A note keeps sounding while anything in it is still releasing (an Envelope,
   or an Oscillator's Volume envelope); otherwise it stops when you let go.
-- Some nodes always run once wherever they are: MIDI In, Arpeggiator, Audio In
-  and Out, Visualizer, Graph Input and Output, and Subgraph nodes (a per-note subgraph
-  inside a voice box still plays per note on its own).
+- Some nodes always run once wherever they are: MIDI In, Arpeggiator, Audio to
+  MIDI, Audio In and Out, Visualizer, Graph Input and Output, and Subgraph nodes
+  (a per-note subgraph inside a voice box still plays per note on its own).
 - A voice box inside a per-note subgraph adds nothing: all of it plays per
   note already.
 - Inside a voice box or a per-note subgraph each voice plays one note, so the
@@ -475,9 +528,9 @@ starts like that.)
 ## Effects and the board
 
 Gallium comes with ready-made effects: **Drive**, **Bit Mangler**,
-**Guitar Amp**, **Filter**, **Chorus**, **Flanger**, **Tremolo**, **Tape Delay**,
-**Reverb**, **Compressor**, **Master Chain** and **Stereo Width**. Each is
-an ordinary [subgraph](#subgraphs) with **Left** and **Right** in and out,
+**Guitar Amp**, **Filter**, **Pitch Correction**, **Chorus**, **Flanger**,
+**Tremolo**, **Tape Delay**, **Reverb**, **Compressor**, **Master Chain** and
+**Stereo Width**. Each is an ordinary [subgraph](#subgraphs) with **Left** and **Right** in and out,
 and its controls are knobs on its node. Open one to see how it works, or
 change it.
 
@@ -512,6 +565,23 @@ audio interface. Don't put another amp or cabinet plugin after it.
 
 The **Guitar Rig** patch (Patches ▸ Effects) has it between a compressor, a
 drive pedal, a chorus, an echo and a reverb.
+
+**Pitch Correction** tunes a voice, or anything else that plays one note at a
+time. Choose the song's key first: open the effect (the arrow on its pedal) and
+set **Keep notes in** on the Audio to MIDI inside. Left on **Any note**, it pulls
+each note to the nearest semitone.
+
+- **Speed** is how quickly it does that. All the way up, every note snaps into
+  place, for the hard, robotic effect. Lower, more of the voice's own slides and
+  vibrato come through.
+- **Amount** is how far it goes: at 50%, a note 40 cents flat ends up 20 flat.
+
+Put it first in the chain, on a dry recording of a single voice; it can't tune a
+choir or a chord. What comes out is 20 to 30 ms behind what goes in. On a
+recorded track, move the recording that much earlier if it drags.
+
+The **Pitch Correction** patch (Patches ▸ Effects) is the same thing laid out on
+the canvas, with the key in view.
 
 ### The board
 
@@ -837,7 +907,7 @@ you've chosen in [Settings](#settings).
   a grand piano, an organ and an acid bass to a drum machine that plays itself
   and a vocoder, each with its own macros. See
   [the demos' guide](../../demos/README.md) for what each one shows.
-- **Tutorials** are nine small patches to learn from, each explained by
+- **Tutorials** are ten small patches to learn from, each explained by
   comments on the canvas. Start with **1 First Sound** and work down.
 - **Your patches** are the patches saved in your patches folder. **Open
   folder** shows it, so you can add or tidy patches there.

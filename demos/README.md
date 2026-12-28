@@ -1,6 +1,6 @@
 # Demo patches
 
-Thirty-four patches that show what Gallium can do: six effects and
+Thirty-five patches that show what Gallium can do: seven effects and
 twenty-eight instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
@@ -41,6 +41,25 @@ footswitches: the drive in front of the amp is for solos.
 
 *Shows:* the board, bypassed effects, an effect built from subgraphs inside a
 subgraph, and Shaper nodes at different settings one after another.
+
+### Pitch Correction
+
+![Pitch Correction](images/pitch-correction.png)
+
+Tunes a voice to the song's key. An **Audio to MIDI** hears which note is being
+sung and how far off it is, and a subgraph moves the voice that far. It's the same
+as the **Pitch Correction** effect, laid out so the key is in view.
+
+**Play it:** put Gallium FX on a track with one dry voice, and choose the song's
+key under **Keep notes in**.
+
+| Macro | Does |
+|---|---|
+| **Amount** | How far it pulls a note into tune |
+| **Speed** | How quickly: from a light touch to the hard, robotic effect |
+
+*Shows:* an [Audio to MIDI](../docs/manual/USAGE.md#audio-to-midi) following a
+pitch, and a pitch shifter built from two Delays and a pair of ramps.
 
 ### Jet Flanger
 

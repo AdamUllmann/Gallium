@@ -305,6 +305,7 @@ Source/
     RangeNode.*                                Fully implemented
     SamplerNode.*                               Fully implemented
     RandomNode.*                                Fully implemented
+    AudioToMidiNode.*, PitchFinder.*            Fully implemented
 ```
 
 ### The graph model
@@ -1091,7 +1092,8 @@ editor changed such a length to the nearest step as soon as it showed the node,
 so files using one are written as format version 5 and those versions ask for an
 update instead (`versionFor()` in `Project.cpp`; everything else is still
 written as version 4, which 0.1.1 opens). A project with a Shaper is version 6,
-and one with something in an Oscillator's FM version 7, for the same reason.
+and one with something in an Oscillator's FM, or with an Audio to MIDI,
+version 7, for the same reason.
 
 With all three on, that's up to 30 distinct steps, sorted by actual length
 rather than grouped by family (a fast triplet can land between two
@@ -1417,6 +1419,60 @@ joins them up again.
 
 `gallium-render --arp-check` (the CTest case `arpeggiator`) plays one from a
 simulated host and checks every note against the sample it should be on.
+
+## Audio to MIDI
+
+`Nodes/AudioToMidiNode.h`: a signal in, MIDI out. Like the Arpeggiator it has a
+`MidiState` of its own, so everything downstream reads it like a MIDI In, and its
+first five value outputs are in a MIDI In's order for `VoiceGroup`. It was going
+to be called Trigger; the name says both ends of it instead.
+
+**On the exact sample, always the same bit late.** A crossing is only seen while
+its piece is running, too late to cut the piece there. So each note goes out
+exactly `latency` samples after its crossing, as long as a piece can be
+(`GraphEngine::controlInterval`), and `samplesToNextNote()` has a piece cut
+there. Any less and the delay would depend on where in a piece the crossing fell,
+and on the buffer size.
+
+**By level or by value.** A wave spends half its time below any level, so in dB
+the note lasts until the sound has been 3 dB under the line for 20 ms (`quietFor`):
+long enough to span a 50 Hz wave. By value it's the plain comparison, sample by
+sample, but not more than one change a millisecond, or a high tone would play
+notes faster than anything could follow.
+
+**Following a pitch** (`Nodes/PitchFinder.h`, McLeod and Wyvill's method, at
+about 12 kHz). Every 5 ms it slides the last 22 ms over what came before and takes
+the shortest shift that matches nearly as well as the best. What it took to get
+that right:
+
+- The peaks are fitted between samples (`topOf()`). At 2.6 kHz a cycle is 4.5
+  samples long: without that, two cycles always seem to match better than one,
+  and it's heard an octave low.
+- A leap has to be clearly better than staying near the pitch it was just at, or
+  last 40 ms (`stays`). While a voice moves, its cycles match each other less,
+  and one of its overtones wins for a moment. On a real singer that took the time
+  spent on a wrong note from 5% to 1%.
+- 8 ms is tried when 22 ms isn't clear yet, but trusted only when it matches very
+  well. That's what finds a high voice 10 ms after it starts.
+
+**From a pitch to notes** (`heardPitch()`). Two estimates that agree start a note.
+Another note has to be 0.3 of a semitone nearer than the one playing, for 20 ms,
+and the voice has to have settled (moved less than 0.2 of a semitone in 10 ms),
+so a slide doesn't play every note on the way; after 120 ms it moves anyway. On
+four test voices that halved the notes shorter than 50 ms, compared with just
+waiting 25 ms.
+
+**Heard** is the raw pitch, not the note's, and moves the moment the voice does.
+That's what following a slide needs, but it means Pitch ÷ Heard is briefly far
+from 1 while a voice is between notes. The Pitch Shift subgraph in Pitch
+Correction fades itself out past a semitone or two because of that.
+
+**Tail.** Its notes are the host's only if what it hears is (`notesFromHost()` in
+`Graph/TailLength.cpp`): an LFO into one plays forever.
+
+`gallium-render --listen-check` (the CTest case `audio-to-midi`) checks its notes
+against the sample they should be on, and what it hears for every semitone from
+41 Hz to 2.7 kHz.
 
 ## Visualizer
 
@@ -1836,7 +1892,7 @@ Three pieces, each usable without the others:
   Outputs Left and Right, and its controls as macros (the knobs on its
   node). Seven are the effect demos with their Audio In/Out swapped for
   Graph Inputs/Outputs (and Visualizers dropped); Drive, Guitar Amp, Filter,
-  Chorus, Tremolo and Stereo Width are new. To add one: put its file there and
+  Pitch Correction, Chorus, Tremolo and Stereo Width are new. To add one: put its file there and
   list it in `index.json`; the `effects` ctest (`gallium-render
   --effects-check`) checks it loads, has the shape, plays without NaN, doesn't
   run away when the sound is 24 dB too loud, and
@@ -1860,6 +1916,17 @@ Three pieces, each usable without the others:
   and a second take for one side (a delay that sways, for Width). Gain and
   Master each turn a "make even" Math node too, so loudness stays within about
   a dB from Gain 25% up.
+
+  Pitch Correction is an Audio to MIDI and a Pitch Shift for each side. Two copies
+  of the voice glide along a Delay, one wave apart, and it fades from one to the
+  other before either runs out (the rate is half the difference in Hz, as each
+  glides over two waves). Three things made it clean: the voice is held back 20 ms
+  so that it lines up with the pitch found for it; the correction fades out while
+  the voice is far from its note, on the way to another; and the length of a wave
+  is smoothed, or the copies would jump when the pitch does. On recordings of
+  singers 20 to 37 cents off, it left them 5 to 7 off, with no clicks. The key is
+  a setting of the Audio to MIDI rather than a knob, as keys and scales aren't
+  numbers a macro could sweep.
 
 - **The effect chain** (`Graph/EffectChain.h`): the run of effect-shaped
   Subgraph nodes (two audio inputs, two outputs) just before the root's
@@ -1964,6 +2031,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. |
 | `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
 | `"Arpeggiator"` | `rate`: a note length (`"1/16"`, `"1/8 t"`, `"1/4."`, `"5/16"`), or a number, the steps in a whole note as a power of two (`4` is 1/16), which is what a macro's `min` and `max` are in. `gate`: `0.01`–`2`, the part of its length a note is held for. `swing`: `0`–`1`. `octaves`: `1`–`4`. `density`: `0`–`1`, how many of the steps play. `shape`: `up` \| `down` \| `updown` \| `asplayed` \| `random` \| `pattern`. `pattern`: a word per step, the rows it plays (`1` is the lowest note) joined with `+`, each with `:n` if it lasts `n` steps, or `-` for none: `"1 2 3:2 - 1+2+3"`. `steps`: `1`–`32`; after `pattern`, which also sets it. `velocities`: a percentage per step, `"100 60 80 60"`. `restart`: `true`/`false` — each new chord starts from the first step. `syncstraight`/`synctriplet`/`syncdotted`: which lengths a driven `rate` lands on. `values`: `true`/`false` — its value outputs are shown. See [Arpeggiator](#arpeggiator). |
+| `"AudioToMidi"` | `threshold`: in dB, or a value. `measure`: `db` \| `value`. `note`: `0`–`127`. `velocity`: `0`–`1`; at `0` it plays none. `followpitch`: `true`/`false` — it plays the note it hears instead of `note`. `key`: `C`, `C#` (or `Db`) … `B`. `scale`: `any` \| `major` \| `minor` \| `harmonicminor` \| `dorian` \| `phrygian` \| `lydian` \| `mixolydian` \| `majorpentatonic` \| `minorpentatonic` \| `blues`. `values`: `true`/`false` — its value outputs are shown. See [Audio to MIDI](#audio-to-midi). |
 | `"GraphInput"` | `name`: the socket's name on the Subgraph node using this graph. `default`: what it outputs when nothing feeds it (and a new Subgraph node's starting socket value). `order`: socket order (lower first). See [Subgraphs](#subgraphs). |
 | `"GraphOutput"` | `name`, `order`: as for `GraphInput`. Its one input is `In`. |
 | `"Subgraph"` | `graph`: the id of the graph it uses (from the project's `graphs`). Every other property sets a socket by name — Graph Input sockets and macro knobs alike. Needs a project file (see [Subgraphs](#subgraphs)); a plain graph pasted without one fails with a clear error. |

@@ -306,8 +306,9 @@ Add an entry to `cases` in `tests/audio/cases.json`:
 - `notes`: the name of a stimulus in `stimuli`, or a list of
   `[startSeconds, note, velocity, lengthSeconds]`, played as MIDI.
 - `input`: `"loop"` (saw-chord bursts, noise hits and a kick), `"voice"` (a
-  buzz whose vowel moves) or `"guitar"` (plucked strings, no amp), fed to the
-  patch's audio input, for effects.
+  buzz whose vowel moves), `"singing"` (that voice singing a line, slightly
+  out of tune) or `"guitar"` (plucked strings, no amp), fed to the patch's
+  audio input, for effects.
 - `seconds`, `bpm`, `sampleRate`, `tolerance`: override the defaults.
 - `comment`: what the case is for (not read by the tests).
 

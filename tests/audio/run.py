@@ -80,8 +80,10 @@ class Noise:
 
 def generate_input(kind, seconds, rate):
     """Test audio for effect patches. 'loop': a saw chord in bursts with noise
-    hits and a sine kick. 'voice': a buzzing voice whose vowel moves. 'guitar':
-    plucked strings straight from the pickup: a power chord, then single notes."""
+    hits and a sine kick. 'voice': a buzzing voice whose vowel moves. 'singing':
+    the same voice singing a line, a quarter of a semitone or so out of tune.
+    'guitar': plucked strings straight from the pickup: a power chord, then
+    single notes."""
     n = int(seconds * rate); L = [0.0] * n; R = [0.0] * n
     noise = Noise()
     if kind == "loop":
@@ -93,12 +95,19 @@ def generate_input(kind, seconds, rate):
             if int(beat) % 2 == 0: s += math.sin(2 * math.pi * 55 * t * (1 + 2 * math.exp(-ph * 30))) * math.exp(-ph * 8) * 0.5
             else: s += noise() * math.exp(-ph * 14) * 0.35
             L[i] = s; R[i] = s * 0.9 + 0.1 * (((t * 330.0) % 1.0) * 2 - 1) * env
-    elif kind == "voice":
+    elif kind in ("voice", "singing"):
         # a 110 Hz buzz through two resonators whose frequencies glide (a vowel moving)
         y1 = y2 = z1 = z2 = 0.0
+        # singing: a note every half second, each sung sharp or flat and slid into, with some vibrato
+        sung = [44.74, 48.22, 50.27, 51.76, 55.2, 51.78, 50.23, 45.25]; note = sung[0]; phase = 0.0
         for i in range(n):
             t = i / rate
-            src = ((t * 110.0) % 1.0) * 2 - 1
+            if kind == "voice":
+                src = ((t * 110.0) % 1.0) * 2 - 1
+            else:
+                note += (sung[int(t * 2) % len(sung)] - note) * 100.0 / rate
+                phase += 440.0 * 2 ** ((note + 0.12 * math.sin(2 * math.pi * 5.0 * t) - 69) / 12) / rate
+                src = (phase % 1.0) * 2 - 1
             f1 = 500 + 300 * math.sin(2 * math.pi * 0.7 * t); f2 = 1500 + 700 * math.sin(2 * math.pi * 0.45 * t)
             out = 0.0
             for f, st in ((f1, 0), (f2, 1)):
