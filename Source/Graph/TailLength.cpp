@@ -1,5 +1,6 @@
 #include "TailLength.h"
 #include "../Nodes/ArpeggiatorNode.h"
+#include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/DelayNode.h"
@@ -145,6 +146,23 @@ namespace
 
         // ---- driven by the host? ----------------------------------------
 
+        /** Whether a MIDI socket's notes are the host's: any are, but the
+            ones an Audio to MIDI makes from something that runs by itself. */
+        bool notesFromHost (const InputPort& midi, std::unordered_set<const Node*>& visiting) const
+        {
+            const Node* n = midi.sourceNode.load (std::memory_order_relaxed);
+            for (int i = 0; n != nullptr && i < 64; ++i)
+            {
+                if (auto it = outerInputFor.find (n); it != outerInputFor.end())
+                    n = it->second->sourceNode.load (std::memory_order_relaxed); // a Graph Input: what's wired to it outside
+                else if (auto* arp = dynamic_cast<const ArpeggiatorNode*> (n))
+                    n = arp->midiInput.sourceNode.load (std::memory_order_relaxed);
+                else
+                    break;
+            }
+            return dynamic_cast<const AudioToMidiNode*> (n) == nullptr || drivenByHost (n, visiting);
+        }
+
         // Silent unless the host plays notes or sends audio: the audio input,
         // MIDI, an Oscillator following MIDI, an Envelope triggered by MIDI
         // or by something itself driven by the host.
@@ -153,13 +171,17 @@ namespace
             if (n == nullptr || ! visiting.insert (n).second)
                 return false;
             if (dynamic_cast<const AudioInputNode*> (n) != nullptr || dynamic_cast<const MidiInNode*> (n) != nullptr
-                || dynamic_cast<const ArpeggiatorNode*> (n) != nullptr // plays only while the host holds keys
                 || dynamic_cast<const VoiceMidiNode*> (n) != nullptr)
                 return true;
+            if (auto* arp = dynamic_cast<const ArpeggiatorNode*> (n)) // plays only while something holds keys
+                return notesFromHost (arp->midiInput, visiting);
+            if (auto* listener = dynamic_cast<const AudioToMidiNode*> (n)) // plays only while there's something to hear
+                return ! isConnected (listener->audioInput)
+                    || drivenByHost (listener->audioInput.sourceNode.load (std::memory_order_relaxed), visiting);
             if (auto it = outerInputFor.find (n); it != outerInputFor.end())
                 return isConnected (*it->second) && drivenByHost (it->second->sourceNode.load (std::memory_order_relaxed), visiting);
             if (auto* osc = dynamic_cast<const OscillatorNode*> (n))
-                return isConnected (osc->midiInput)
+                return (isConnected (osc->midiInput) && notesFromHost (osc->midiInput, visiting))
                     || (osc->frequencyInput.mode.load (std::memory_order_relaxed) == InputSourceMode::midi
                         && osc->frequencyInput.midiType.load (std::memory_order_relaxed) == MidiSourceType::noteFrequencyHz);
             if (auto* env = dynamic_cast<const EnvelopeNode*> (n))
@@ -168,7 +190,7 @@ namespace
                 const bool gateWired = isConnected (env->gateInput);
                 if (gateWired && ! drivenByHost (env->gateInput.sourceNode.load (std::memory_order_relaxed), visiting))
                     return false;
-                return gateWired || isConnected (env->midiInput) || env->followMidi.load (std::memory_order_relaxed);
+                return gateWired || (isConnected (env->midiInput) && notesFromHost (env->midiInput, visiting)) || env->followMidi.load (std::memory_order_relaxed);
             }
             if (auto* sub = dynamic_cast<const SubgraphNode*> (n))
             {
@@ -319,6 +341,7 @@ namespace
                 return 0.0; // stops when the host stops
 
             if (dynamic_cast<const MidiInNode*> (n) != nullptr || dynamic_cast<const ArpeggiatorNode*> (n) != nullptr
+                || dynamic_cast<const AudioToMidiNode*> (n) != nullptr
                 || dynamic_cast<const VoiceMidiNode*> (n) != nullptr)
                 return constant; // pitch, velocity, CCs hold their last value (only Gate drops; counting it as held errs long)
 
@@ -365,6 +388,9 @@ namespace
                     note (*n, "looping sample", maxTailSeconds);
                     return isConnected (sampler->midiInput) ? maxTailSeconds : unlimited;
                 }
+                std::unordered_set<const Node*> visiting;
+                if (isConnected (sampler->midiInput) && ! a.notesFromHost (sampler->midiInput, visiting))
+                    return unlimited; // played again and again by something that never stops
                 const double length = sample->sampleRate > 0.0 ? sample->numFrames / sample->sampleRate : 0.0;
                 note (*n, "sample", length);
                 return length;

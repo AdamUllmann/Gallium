@@ -100,6 +100,10 @@ jobs:
       - name: Arpeggiator
         run: ctest --test-dir build -C Release --output-on-failure -R arpeggiator
 
+      # Which notes an Audio to MIDI plays from what it hears, and exactly when (docs/dev/TESTING.md, "Audio to MIDI").
+      - name: Audio to MIDI
+        run: ctest --test-dir build -C Release --output-on-failure -R audio-to-midi
+
       # A macro turns every input of every node (docs/dev/TESTING.md, "Macros").
       - name: Macros
         run: ctest --test-dir build -C Release --output-on-failure -R macros

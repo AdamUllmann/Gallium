@@ -220,6 +220,16 @@ early, late and one key at a time; a host that stops, starts, jumps and loops,
 splitting its blocks at the loop or not; one arpeggiator into another; and a
 voice box following one.
 
+## Audio to MIDI
+
+`gallium-render --listen-check` (the CTest case `audio-to-midi`, and no patch
+needed) plays signals into one and checks every note against the sample it
+should start and end on, at several block sizes: drums by level, an LFO by
+value, and made-up voices by pitch (a line without a breath, vibrato, low and
+high notes, a key to keep to, and noise, which has none). It also checks that no
+note is left on when its settings change or its cable goes, that a voice box
+follows it, and that one with nothing to hear costs no extra cuts.
+
 ## Macros
 
 `gallium-render --macros-check` (the CTest case `macros`, and no patch needed)

@@ -1,5 +1,6 @@
 #include "NodeGraph.h"
 #include "../Nodes/ArpeggiatorNode.h"
+#include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/GraphIONodes.h"
 #include "../Nodes/SubgraphNode.h"
@@ -136,7 +137,8 @@ void NodeGraph::takeOutArpeggiator (const juce::String& nodeId)
     if (source == nullptr)
         return;
 
-    const bool givesValues = dynamic_cast<MidiInNode*> (source) != nullptr || dynamic_cast<ArpeggiatorNode*> (source) != nullptr;
+    const bool givesValues = dynamic_cast<MidiInNode*> (source) != nullptr || dynamic_cast<ArpeggiatorNode*> (source) != nullptr
+                             || dynamic_cast<AudioToMidiNode*> (source) != nullptr;
     for (auto& n : nodes)
         for (auto& in : n->inputs)
             if (in->mode.load() == InputSourceMode::connection && in->sourceNode.load() == arp)
@@ -197,6 +199,7 @@ bool NodeGraph::canPlayPerNote (const Node& node)
 {
     return dynamic_cast<const MidiInNode*> (&node) == nullptr
         && dynamic_cast<const ArpeggiatorNode*> (&node) == nullptr
+        && dynamic_cast<const AudioToMidiNode*> (&node) == nullptr
         && dynamic_cast<const AudioOutputNode*> (&node) == nullptr
         && dynamic_cast<const AudioInputNode*> (&node) == nullptr
         && dynamic_cast<const VisualizerNode*> (&node) == nullptr

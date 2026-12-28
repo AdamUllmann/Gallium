@@ -13,6 +13,8 @@ set(GALLIUM_SOURCES
 
         Editor/ArpeggiatorNodeComponent.cpp
         Editor/ArpeggiatorNodeComponent.h
+        Editor/AudioToMidiNodeComponent.cpp
+        Editor/AudioToMidiNodeComponent.h
         Editor/CommentNodeComponent.cpp
         Editor/CommentNodeComponent.h
         Editor/ConfirmationOverlay.cpp
@@ -159,6 +161,8 @@ set(GALLIUM_SOURCES
 
         Nodes/ArpeggiatorNode.cpp
         Nodes/ArpeggiatorNode.h
+        Nodes/AudioToMidiNode.cpp
+        Nodes/AudioToMidiNode.h
         Nodes/AudioInputNode.cpp
         Nodes/AudioInputNode.h
         Nodes/AudioOutputNode.cpp
@@ -187,6 +191,8 @@ set(GALLIUM_SOURCES
         Nodes/BandLimitedWaves.cpp
         Nodes/BandLimitedWaves.h
         Nodes/OscillatorNode.h
+        Nodes/PitchFinder.cpp
+        Nodes/PitchFinder.h
         Nodes/RandomNode.cpp
         Nodes/RandomNode.h
         Nodes/RangeNode.cpp

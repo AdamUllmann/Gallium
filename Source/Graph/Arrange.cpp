@@ -24,6 +24,7 @@ namespace
         switch (identifyNodeType (node))
         {
             case NodeType::arpeggiator: return { 340.0f, 450.0f };
+            case NodeType::audioToMidi: return { 220.0f, 430.0f };
             case NodeType::envelope:    return { 260.0f, 480.0f };
             case NodeType::sampler:     return { 220.0f, 490.0f };
             case NodeType::visualizer:  return { 260.0f, 330.0f };

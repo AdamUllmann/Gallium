@@ -1,6 +1,7 @@
 #include "NodeGraphCanvas.h"
 #include "MenuPlacement.h"
 #include "../Nodes/ArpeggiatorNode.h"
+#include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/MidiInNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "Skin.h"
@@ -356,7 +357,8 @@ void NodeGraphCanvas::midiSocketClicked (NodeComponent& source, int inputPortInd
         return;
 
     // Every MIDI In in this graph, described by what it listens to, and
-    // every Arpeggiator that isn't itself played by this node.
+    // every Arpeggiator and Audio to MIDI that isn't itself played by this
+    // node.
     const auto isPlayedByTarget = [target] (const gallium::Node* n)
     {
         for (int i = 0; n != nullptr && i < 64; ++i)
@@ -368,11 +370,27 @@ void NodeGraphCanvas::midiSocketClicked (NodeComponent& source, int inputPortInd
         }
         return false;
     };
+    const auto listensToTarget = [target] (const gallium::Node* listener)
+    {
+        // Through anything on the way there: that would be a loop.
+        std::vector<const gallium::Node*> seen { listener };
+        for (size_t i = 0; i < seen.size(); ++i)
+        {
+            if (seen[i] == target)
+                return true;
+            for (auto& in : seen[i]->inputs)
+                if (in->mode.load() == gallium::InputSourceMode::connection)
+                    if (const auto* from = in->sourceNode.load(); from != nullptr && std::find (seen.begin(), seen.end(), from) == seen.end())
+                        seen.push_back (from);
+        }
+        return false;
+    };
     juce::PopupMenu menu;
     std::vector<gallium::Node*> midiIns;
     for (auto& n : graph.getNodes())
         if (dynamic_cast<const gallium::MidiInNode*> (n.get()) != nullptr
-            || (dynamic_cast<const gallium::ArpeggiatorNode*> (n.get()) != nullptr && ! isPlayedByTarget (n.get())))
+            || (dynamic_cast<const gallium::ArpeggiatorNode*> (n.get()) != nullptr && ! isPlayedByTarget (n.get()))
+            || (dynamic_cast<const gallium::AudioToMidiNode*> (n.get()) != nullptr && ! listensToTarget (n.get())))
         {
             midiIns.push_back (n.get());
             menu.addItem ((int) midiIns.size(), "Connect to " + describeNoteSource (*n));

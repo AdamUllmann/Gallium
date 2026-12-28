@@ -1,0 +1,385 @@
+#include "AudioToMidiNode.h"
+
+#include "../Graph/GraphEngine.h"
+
+#include <cmath>
+#include <limits>
+
+namespace gallium
+{
+
+static_assert (AudioToMidiNode::latency >= GraphEngine::controlInterval,
+               "a note can't be due before the piece its crossing is in has ended");
+
+namespace
+{
+    struct ScaleInfo { const char* name; int notes; }; // a bit for each semitone above the key
+
+    constexpr int bits (std::initializer_list<int> notes)
+    {
+        int b = 0;
+        for (const int n : notes)
+            b |= 1 << n;
+        return b;
+    }
+
+    constexpr ScaleInfo scales[AudioToMidiNode::numScales] = {
+        { "Any note",         0xfff },
+        { "Major",            bits ({ 0, 2, 4, 5, 7, 9, 11 }) },
+        { "Minor",            bits ({ 0, 2, 3, 5, 7, 8, 10 }) },
+        { "Harmonic minor",   bits ({ 0, 2, 3, 5, 7, 8, 11 }) },
+        { "Dorian",           bits ({ 0, 2, 3, 5, 7, 9, 10 }) },
+        { "Phrygian",         bits ({ 0, 1, 3, 5, 7, 8, 10 }) },
+        { "Lydian",           bits ({ 0, 2, 4, 6, 7, 9, 11 }) },
+        { "Mixolydian",       bits ({ 0, 2, 4, 5, 7, 9, 10 }) },
+        { "Major pentatonic", bits ({ 0, 2, 4, 7, 9 }) },
+        { "Minor pentatonic", bits ({ 0, 3, 5, 7, 10 }) },
+        { "Blues",            bits ({ 0, 3, 5, 6, 7, 10 }) },
+    };
+
+    constexpr const char* keyNames[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+
+    // How much nearer another note has to be before a sung one moves to it,
+    // in semitones, and for how many estimates (5 ms each): a wavering voice
+    // stays on its note.
+    constexpr double stickiness = 0.3;
+    constexpr int estimatesToMove = 5, estimatesToStart = 2;
+
+    constexpr double picturedSeconds = 2.0;
+}
+
+AudioToMidiNode::AudioToMidiNode (juce::String nodeId)
+    : Node (std::move (nodeId), "Audio to MIDI"),
+      audioInput (addSignalInput ("In")),
+      thresholdInput (addInput ("Threshold")),
+      noteInput (addInput ("Note")),
+      velocityInput (addInput ("Velocity")),
+      midiOutput (addOutput ("MIDI", SignalKind::midi)),
+      pitchOutput (addOutput ("Pitch", SignalKind::value)),
+      gateOutput (addOutput ("Gate", SignalKind::value)),
+      velocityOutput (addOutput ("Velocity", SignalKind::value)),
+      noteOutput (addOutput ("Note", SignalKind::value)),
+      heardOutput (addOutput ("Heard", SignalKind::value))
+{
+    midiOutput.midiData = &state;
+    thresholdInput.constantValue = defaultThresholdDb;
+    noteInput.constantValue = 60.0f;
+    velocityInput.constantValue = 0.8f;
+}
+
+void AudioToMidiNode::prepare (double newSampleRate, int newMaxBlockSize)
+{
+    Node::prepare (newSampleRate, newMaxBlockSize);
+    events.ensureSize (1024);
+    holdSamples = juce::jmax (1, juce::roundToInt (0.020 * newSampleRate));
+    shortestSamples = juce::jmax (1, juce::roundToInt (0.001 * newSampleRate));
+    rampSamples = juce::jmax (1, juce::roundToInt (0.005 * newSampleRate));
+    columnSamples = juce::jmax (1, juce::roundToInt (picturedSeconds * newSampleRate / numColumns));
+    finder.prepare (newSampleRate);
+}
+
+void AudioToMidiNode::reset()
+{
+    state.reset();
+    clock = 0;
+    numPending = 0;
+    sounding = -1;
+    above = false;
+    quietFor = 0;
+    sinceChange = 1 << 30;
+    finder.reset();
+    chosen = candidate = -1;
+    agreeing = 0;
+    lastHeard = heard = heardTarget = heardStep = 0.0;
+    unclearFor = 0;
+    lastNote = 60;
+    lastVelocity = 0.0f;
+    noteShown.store (-1, std::memory_order_relaxed);
+    heardShown.store (-1.0f, std::memory_order_relaxed);
+}
+
+// -- Keys and scales ----------------------------------------------------------------
+
+juce::String AudioToMidiNode::scaleName (Scale s)
+{
+    return scales[juce::jlimit (0, numScales - 1, (int) s)].name;
+}
+
+juce::String AudioToMidiNode::scaleToText (Scale s)
+{
+    return s == Scale::any ? juce::String ("any") : scaleName (s).toLowerCase().removeCharacters (" ");
+}
+
+bool AudioToMidiNode::scaleFromText (const juce::String& text, Scale& result)
+{
+    const auto wanted = text.toLowerCase().removeCharacters (" -_");
+    for (int i = 0; i < numScales; ++i)
+        if (wanted == scaleToText ((Scale) i) || (i == 0 && wanted == "anynote"))
+        {
+            result = (Scale) i;
+            return true;
+        }
+    return false;
+}
+
+juce::String AudioToMidiNode::keyName (int k)
+{
+    return keyNames[juce::jlimit (0, 11, k)];
+}
+
+int AudioToMidiNode::keyFromText (const juce::String& text)
+{
+    const auto wanted = text.trim().toUpperCase();
+    for (int k = 0; k < 12; ++k)
+        if (wanted == keyNames[k])
+            return k;
+    static constexpr const char* flats[5] = { "DB", "EB", "GB", "AB", "BB" };
+    static constexpr int flatKeys[5] = { 1, 3, 6, 8, 10 };
+    for (int i = 0; i < 5; ++i)
+        if (wanted == flats[i])
+            return flatKeys[i];
+    return -1;
+}
+
+int AudioToMidiNode::nearestInScale (double note, int k, Scale s) noexcept
+{
+    note = std::isfinite (note) ? juce::jlimit (0.0, 127.0, note) : 60.0;
+    const int notes = scales[juce::jlimit (0, numScales - 1, (int) s)].notes;
+    const int around = (int) std::floor (note + 0.5);
+
+    int best = around;
+    double nearest = 1.0e9;
+    for (int n = juce::jmax (0, around - 6); n <= juce::jmin (127, around + 6); ++n)
+        if (((notes >> ((n - k + 120) % 12)) & 1) != 0)
+            if (const double distance = std::abs (n - note); distance < nearest - 1.0e-6)
+            {
+                nearest = distance;
+                best = n;
+            }
+    return best;
+}
+
+// -- Notes -----------------------------------------------------------------------------
+
+int AudioToMidiNode::samplesToNextNote (const TransportState& transport) const noexcept
+{
+    juce::ignoreUnused (transport);
+    if (numPending == 0)
+        return std::numeric_limits<int>::max();
+    return (int) juce::jlimit ((juce::int64) 0, (juce::int64) 1000000, pending[0].due - clock);
+}
+
+void AudioToMidiNode::queue (juce::int64 due, bool on, int note) noexcept
+{
+    if (numPending < (int) pending.size())
+        pending[(size_t) numPending++] = { due, on, note };
+}
+
+void AudioToMidiNode::apply (const Change& change, const BlockContext& ctx)
+{
+    if (sounding >= 0)
+        events.addEvent (juce::MidiMessage::noteOff (1, sounding), 0);
+    sounding = -1;
+
+    if (! change.on)
+        return;
+
+    const float v = velocityInput.resolve (ctx)[0];
+    const int velocity = std::isfinite (v) ? juce::roundToInt (juce::jlimit (0.0f, 1.0f, v) * 127.0f) : 0;
+    if (velocity <= 0)
+        return;
+
+    sounding = change.note >= 0 ? change.note
+                                : nearestInScale ((double) noteInput.resolve (ctx)[0], key.load (std::memory_order_relaxed),
+                                                  scale.load (std::memory_order_relaxed));
+    events.addEvent (juce::MidiMessage::noteOn (1, sounding, (juce::uint8) velocity), 0);
+    columnStarts = true;
+}
+
+void AudioToMidiNode::heardPitch (double hz, juce::int64 due) noexcept
+{
+    const double note = 69.0 + 12.0 * std::log2 (hz / 440.0);
+    const int nearest = nearestInScale (note, key.load (std::memory_order_relaxed), scale.load (std::memory_order_relaxed));
+
+    if (chosen < 0)
+    {
+        // The start of a sound: two estimates that agree.
+        agreeing = agreeing > 0 && std::abs (note - lastHeard) < 0.5 ? agreeing + 1 : 1;
+        lastHeard = note;
+        if (agreeing >= estimatesToStart)
+        {
+            chosen = nearest;
+            candidate = -1;
+            queue (due, true, chosen);
+        }
+        return;
+    }
+
+    if (nearest == chosen || std::abs (note - chosen) <= std::abs (note - nearest) + stickiness)
+    {
+        candidate = -1;
+        return;
+    }
+    agreeing = nearest == candidate ? agreeing + 1 : 1;
+    candidate = nearest;
+    if (agreeing >= estimatesToMove)
+    {
+        chosen = nearest;
+        candidate = -1;
+        queue (due, true, chosen);
+    }
+}
+
+void AudioToMidiNode::process (const BlockContext& ctx)
+{
+    events.clear();
+
+    // What's due as this piece starts.
+    int done = 0;
+    while (done < numPending && pending[(size_t) done].due <= clock)
+        apply (pending[(size_t) done++], ctx);
+    if (done > 0)
+    {
+        std::copy (pending.begin() + done, pending.begin() + numPending, pending.begin());
+        numPending -= done;
+    }
+    state.processBlock (events);
+
+    // -- Listening --
+    const float* in = audioInput.resolve (ctx);
+    const float* threshold = thresholdInput.resolve (ctx);
+    float* heardOut = heardOutput.buffer.getWritePointer (0);
+    const bool following = followPitch.load (std::memory_order_relaxed);
+    const bool inDb = measure.load (std::memory_order_relaxed) == Measure::level;
+    const float untilHeard = MidiState::noteNumberToFrequencyHz (lastNote, 0.0f); // in tune, for now
+    const bool byLevel = inDb || following; // a pitch comes from a wave, which is below any value half the time
+
+    for (int i = 0; i < ctx.numSamples; ++i)
+    {
+        const float x = std::isfinite (in[i]) ? in[i] : 0.0f;
+        const juce::int64 due = clock + i + latency;
+
+        bool now = above;
+        if (byLevel)
+        {
+            if (! juce::exactlyEqual (threshold[i], cachedThreshold) || cachedInDb != inDb)
+            {
+                cachedThreshold = threshold[i];
+                cachedInDb = inDb;
+                cachedGain = inDb ? juce::Decibels::decibelsToGain (cachedThreshold, -200.0f) : juce::jmax (1.0e-6f, cachedThreshold);
+            }
+            const float level = std::abs (x);
+            if (level > cachedGain)
+                now = true;
+            quietFor = level > cachedGain * (above ? 0.7079f : 1.0f) ? 0 : quietFor + 1;
+            if (above && quietFor >= holdSamples)
+                now = false;
+        }
+        else
+        {
+            // Crossed faster than this by a sound, it would play notes
+            // faster than anything could follow.
+            if (sinceChange >= shortestSamples)
+                now = x > threshold[i];
+        }
+        sinceChange = juce::jmin (sinceChange + 1, 1 << 30);
+
+        if (now != above)
+        {
+            above = now;
+            quietFor = 0;
+            sinceChange = 0;
+            if (! following || ! above) // following, it starts once there's a pitch
+                queue (due, above, -1);
+            chosen = candidate = -1;
+            agreeing = 0;
+        }
+
+        if (following && finder.push (x))
+        {
+            const double hz = finder.getHz();
+            if (hz > 0.0)
+            {
+                // A new sound's pitch at once; from there it glides.
+                heardTarget = hz;
+                heardStep = heard <= 0.0 || std::abs (std::log2 (hz / heard)) > 2.0 / 12.0 ? hz - heard : (hz - heard) / rampSamples;
+                unclearFor = 0;
+                if (above)
+                    heardPitch (hz, due);
+            }
+            else if (++unclearFor > 10)
+            {
+                heardShown.store (-1.0f, std::memory_order_relaxed);
+            }
+        }
+        if (! juce::exactlyEqual (heardStep, 0.0))
+        {
+            heard += heardStep;
+            if ((heardStep > 0.0) == (heard >= heardTarget))
+            {
+                heard = heardTarget;
+                heardStep = 0.0;
+            }
+        }
+        heardOut[i] = heard > 0.0 ? (float) heard : untilHeard;
+
+        addToPicture (x);
+    }
+    if (following && unclearFor == 0 && heard > 0.0)
+        heardShown.store ((float) (69.0 + 12.0 * std::log2 (heard / 440.0)), std::memory_order_relaxed);
+    else if (! following)
+        heardShown.store (-1.0f, std::memory_order_relaxed);
+    thresholdShown.store (threshold[ctx.numSamples - 1], std::memory_order_relaxed);
+    noteShown.store (sounding, std::memory_order_relaxed);
+
+    // -- Values, as a MIDI In gives them --
+    const bool noteHeld = state.isNoteHeld();
+    if (noteHeld)
+    {
+        lastNote = state.getCurrentNote();
+        lastVelocity = state.getVelocity();
+    }
+    const auto fill = [&ctx] (OutputPort& out, float value)
+    {
+        juce::FloatVectorOperations::fill (out.buffer.getWritePointer (0), value, ctx.numSamples);
+    };
+    fill (midiOutput, noteHeld ? 1.0f : 0.0f);
+    fill (pitchOutput, MidiState::noteNumberToFrequencyHz (lastNote, 0.0f));
+    fill (gateOutput, noteHeld ? 1.0f : 0.0f);
+    fill (velocityOutput, lastVelocity);
+    fill (noteOutput, (float) lastNote);
+
+    clock += ctx.numSamples;
+}
+
+// -- For the editor --------------------------------------------------------------------
+
+void AudioToMidiNode::addToPicture (float x) noexcept
+{
+    columnLow = inColumn == 0 ? x : juce::jmin (columnLow, x);
+    columnHigh = inColumn == 0 ? x : juce::jmax (columnHigh, x);
+    columnNote = columnNote || sounding >= 0;
+    if (++inColumn < columnSamples)
+        return;
+
+    const auto count = columnCount.load (std::memory_order_relaxed);
+    const auto at = (size_t) (count % (juce::uint32) numColumns);
+    lows[at].store (columnLow, std::memory_order_relaxed);
+    highs[at].store (columnHigh, std::memory_order_relaxed);
+    marks[at].store ((juce::uint8) ((columnNote ? 1 : 0) | (columnStarts ? 2 : 0)), std::memory_order_relaxed);
+    columnCount.store (count + 1, std::memory_order_release);
+    inColumn = 0;
+    columnNote = columnStarts = false;
+}
+
+AudioToMidiNode::Column AudioToMidiNode::getColumn (int age) const noexcept
+{
+    const auto count = columnCount.load (std::memory_order_acquire);
+    if (! juce::isPositiveAndBelow (age, numColumns) || (juce::uint32) age >= count)
+        return {};
+    const auto at = (size_t) ((count - 1 - (juce::uint32) age) % (juce::uint32) numColumns);
+    const auto mark = marks[at].load (std::memory_order_relaxed);
+    return { lows[at].load (std::memory_order_relaxed), highs[at].load (std::memory_order_relaxed), (mark & 1) != 0, (mark & 2) != 0 };
+}
+
+} // namespace gallium

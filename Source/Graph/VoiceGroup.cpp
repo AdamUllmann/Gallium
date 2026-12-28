@@ -3,6 +3,7 @@
 #include "GraphText.h"
 
 #include "../Nodes/ArpeggiatorNode.h"
+#include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/EnvelopeNode.h"
 #include "../Nodes/MidiInNode.h"
 #include "../Nodes/OscillatorNode.h"
@@ -66,8 +67,8 @@ VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numV
     }
 
     // The notes: the first MIDI socket among the members that's wired, or
-    // failing that the first MIDI In or Arpeggiator any member reads a value
-    // from.
+    // failing that the first MIDI In, Arpeggiator or Audio to MIDI any member
+    // reads a value from.
     for (auto& m : members)
         for (auto& in : m.master->inputs)
             if (midiSourceNode == nullptr && in->acceptsMidi && in->mode.load() == InputSourceMode::connection)
@@ -80,7 +81,8 @@ VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numV
         for (auto& in : m.master->inputs)
             if (midiSourceNode == nullptr && in->mode.load() == InputSourceMode::connection)
                 if (auto* src = in->sourceNode.load();
-                    dynamic_cast<MidiInNode*> (src) != nullptr || dynamic_cast<ArpeggiatorNode*> (src) != nullptr)
+                    dynamic_cast<MidiInNode*> (src) != nullptr || dynamic_cast<ArpeggiatorNode*> (src) != nullptr
+                        || dynamic_cast<AudioToMidiNode*> (src) != nullptr)
                     midiSourceNode = src;
     midiSourceIn = dynamic_cast<MidiInNode*> (midiSourceNode);
 
