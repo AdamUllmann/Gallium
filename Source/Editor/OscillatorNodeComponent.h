@@ -55,7 +55,10 @@ public:
     OscillatorNodeComponent (gallium::OscillatorNode& oscillatorNode, MacroLinkController& linkController);
     ~OscillatorNodeComponent() override;
 
+    int getVisibleInputCount() const override { return (int) osc.inputs.size() - (startPhaseShown ? 0 : 1); }
+
 protected:
+    int getInputRow (int index) const override;
     int getExtraContentHeight() const override;
     void layoutExtraContent (juce::Rectangle<int> area) override;
 
@@ -95,6 +98,11 @@ private:
     bool isPlayingMidi() const;
     void checkWiring();
     bool playsMidi = false;
+
+    // Whether the Start Phase socket is there: only with its slider, or
+    // while something is still plugged into it.
+    bool needsStartPhase() const;
+    bool startPhaseShown = false;
     juce::TimedCallback wiringWatch { [this] { checkWiring(); } };
 
     // Only shown/laid out while it plays MIDI -- see
@@ -105,11 +113,11 @@ private:
 
     // Only shown/laid out while polyToggle is actually checked -- unlike
     // detuneSlider's Hz-mode gating (which merely excludes one mode
-    // where it's inert), phaseInput has no effect at all unless Poly
+    // where it's inert), startPhaseInput has no effect at all unless Poly
     // specifically is on, so it's fair to be stricter here than
     // polyToggle's own visibility condition is about itself -- see
-    // OscillatorNode.h's own comment on phaseInput.
-    MacroLinkableSlider phaseSlider;
+    // OscillatorNode.h's own comment on startPhaseInput.
+    MacroLinkableSlider startPhaseSlider;
 
     // Only shown/laid out when freqModeToggle selects BPM.
     juce::ToggleButton followLiveTempoToggle;

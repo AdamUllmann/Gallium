@@ -63,6 +63,10 @@ class Project
 public:
     explicit Project (NodeGraph& rootGraph);
 
+    /** The newest version of the file format: the newest it reads, and the most
+        it writes. Project.cpp lists what each one added. */
+    static constexpr int formatVersion = 9;
+
     NodeGraph& getRoot() noexcept { return root; }
     const NodeGraph& getRoot() const noexcept { return root; }
     GraphLibrary& getLibrary() noexcept { return library; }

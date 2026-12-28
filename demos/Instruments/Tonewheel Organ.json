@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 5,
+  "version": 9,
   "name": "Tonewheel Organ",
   "root": {
     "id": "main",
@@ -503,7 +503,7 @@
         "y": 25553.0,
         "properties": {
           "waveform": "sine",
-          "phase": 0.25
+          "startphase": 0.25
         }
       },
       {
@@ -553,7 +553,7 @@
         "y": 25893.0,
         "properties": {
           "waveform": "sine",
-          "phase": 0.25
+          "startphase": 0.25
         }
       },
       {

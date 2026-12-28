@@ -34,26 +34,16 @@ namespace
     //    per note; the built-in samples Grand Piano Loud and Soft;
     //    Arpeggiator nodes
     // 6: Shaper nodes
-    // 7: an Oscillator's FM; Audio to MIDI nodes
+    // 7: Audio to MIDI nodes
     // 8: a Sampler's recordings (what's wired into its Left and Right, with
     //    "beats" and "take", or "recording"), its "root"; "recordings"
-    constexpr int projectFormatVersion = 8;
+    // 9: an Oscillator's Phase (its FM), and its Start Phase, which was
+    //    called Phase before this
+    constexpr int projectFormatVersion = Project::formatVersion;
+    static_assert (projectFormatVersion >= newSocketNamesVersion);
 
-    /** Whether a graph uses anything from version 8, first written by 0.1.4. */
-    bool needsVersion8 (const juce::var& graph)
-    {
-        const auto* nodes = graph.getProperty ("nodes", juce::var()).getArray();
-        return nodes != nullptr && std::any_of (nodes->begin(), nodes->end(), [] (const juce::var& node)
-        {
-            const auto p = node.getProperty ("properties", juce::var());
-            return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Sampler")
-                && (p.hasProperty ("root") || p.hasProperty ("beats") || p.hasProperty ("take") || p.hasProperty ("recording"));
-        });
-    }
-
-    /** Whether a graph uses anything from version 7, first written by 0.1.4:
-        an Oscillator with something in its FM, or an Audio to MIDI. */
-    bool needsVersion7 (const juce::var& graph)
+    /** Whether a graph uses either of an Oscillator's sockets that got their names in version 9. */
+    bool needsVersion9 (const juce::var& graph)
     {
         const auto each = [] (const juce::var& list, auto&& fn)
         {
@@ -62,16 +52,15 @@ namespace
                     fn (item);
         };
 
-        juce::StringArray sockets; // "osc.FM"
+        juce::StringArray sockets; // "osc.Phase"
         bool used = false;
         each (graph.getProperty ("nodes", juce::var()), [&] (const juce::var& node)
         {
-            const auto type = node.getProperty ("type", juce::var()).toString();
-            used = used || type.equalsIgnoreCase ("AudioToMidi");
-            if (! type.equalsIgnoreCase ("Oscillator"))
+            if (! node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Oscillator"))
                 return;
-            sockets.add (node.getProperty ("id", juce::var()).toString() + ".FM");
-            used = used || node.getProperty ("properties", juce::var()).hasProperty ("fm");
+            for (const auto* name : { ".Phase", ".FM", ".Phase (FM)", ".Start Phase" })
+                sockets.add (node.getProperty ("id", juce::var()).toString() + name);
+            used = used || node.getProperty ("properties", juce::var()).hasProperty ("startphase");
         });
         each (graph.getProperty ("connections", juce::var()), [&] (const juce::var& cable)
         {
@@ -88,7 +77,25 @@ namespace
         return used;
     }
 
-    /** Whether a node uses anything from version 6, first written by 0.1.3. */
+    /** Whether a graph uses anything from version 8, first written by 0.1.4. */
+    bool needsVersion8 (const juce::var& graph)
+    {
+        const auto* nodes = graph.getProperty ("nodes", juce::var()).getArray();
+        return nodes != nullptr && std::any_of (nodes->begin(), nodes->end(), [] (const juce::var& node)
+        {
+            const auto p = node.getProperty ("properties", juce::var());
+            return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Sampler")
+                && (p.hasProperty ("root") || p.hasProperty ("beats") || p.hasProperty ("take") || p.hasProperty ("recording"));
+        });
+    }
+
+    /** Whether a node uses anything from version 7, first written by 0.1.4. */
+    bool needsVersion7 (const juce::var& node)
+    {
+        return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("AudioToMidi");
+    }
+
+    /** ...or from version 6, 0.1.3's. */
     bool needsVersion6 (const juce::var& node)
     {
         return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Shaper");
@@ -116,8 +123,9 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return needsVersion8 (g) ? 8
-                 : needsVersion7 (g) ? 7
+            return needsVersion9 (g) ? 9
+                 : needsVersion8 (g) ? 8
+                 : any ("nodes", needsVersion7) ? 7
                  : any ("nodes", needsVersion6) ? 6
                  : any ("nodes", needsVersion5)
                        || any ("voiceboxes", [] (const juce::var& box) { return (bool) box.getProperty ("restrike", false); }) ? 5
@@ -226,6 +234,7 @@ namespace
             if (! parseJsonFile (dir.getChildFile (id + ".json"), gv, ignored))
                 continue; // reported clearly later, by instantiateSubgraph(), as "uses graph X, which isn't in this project"
 
+            useNewSocketNames (gv);
             library.add (definitionFromVar (id, gv));
             for (auto& ref : subgraphRefsIn (gv))
                 pending.addIfNotAlreadyThere (ref);
@@ -947,6 +956,7 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
     const auto format = v.getProperty ("format", juce::var()).toString();
     packs::useOwnSamples (v, baseDirectory);
     r.recordings = recordings::fromVar (v.getProperty ("recordings", juce::var()));
+    const int version = (int) v.getProperty ("version", 0);
     juce::var rootVar;
 
     if (format.isNotEmpty() && isFromNewerVersion (v, r.error))
@@ -995,6 +1005,7 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
                     return r;
                 }
 
+                useNewSocketNames (gv, version);
                 r.library.add (definitionFromVar (entry.name.toString(), gv));
             }
         }
@@ -1017,6 +1028,7 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
         r.error = "The project has no root graph.";
         return r;
     }
+    useNewSocketNames (rootVar, version);
 
     GraphParseContext ctx;
     ctx.library = &r.library;

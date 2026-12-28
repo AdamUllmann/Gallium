@@ -98,6 +98,18 @@ namespace
         return -1;
     }
 
+    /** An input by its name, or by what else the node calls it: "Phase", "FM" or "Phase (FM)". */
+    int findInputIndexByName (const Node& node, const juce::String& name)
+    {
+        if (const int index = findPortIndexByName (node.inputs, name); index >= 0)
+            return index;
+        for (int i = 0; i < (int) node.inputs.size(); ++i)
+            if (const auto& in = *node.inputs[(size_t) i]; in.otherName.isNotEmpty()
+                                                           && (in.otherName.equalsIgnoreCase (name) || in.getLabel().equalsIgnoreCase (name)))
+                return i;
+        return -1;
+    }
+
     juce::String midiSourceToText (MidiSourceType type, int ccNumber)
     {
         switch (type)
@@ -187,6 +199,11 @@ namespace
                 arp->rateInput.constantValue = (float) ArpeggiatorNode::rateForLength (length);
                 return true;
             }
+
+        // An Oscillator's "phase" is its Start Phase, which had that name until
+        // 0.1.4. The socket called Phase now has no number of its own to write.
+        if (auto* osc = dynamic_cast<OscillatorNode*> (&node); osc != nullptr && key == "phase")
+            return applyPropertyToPort (osc->startPhaseInput, value, context, error);
 
         // Generic: does this key match one of the node's own input port names?
         // (Not a MIDI socket: it only ever takes a connection, and "midi"
@@ -587,7 +604,7 @@ namespace
         const int srcIdx = findPortIndexByName (srcNode->outputs, srcPort);
         if (srcIdx < 0) { error = "Node \"" + srcId + "\" has no output port named \"" + srcPort + "\"."; return false; }
 
-        const int dstIdx = findPortIndexByName (dstNode->inputs, dstPort);
+        const int dstIdx = findInputIndexByName (*dstNode, dstPort);
         if (dstIdx < 0) { error = "Node \"" + dstId + "\" has no input port named \"" + dstPort + "\"."; return false; }
 
         if (! graph.connect (srcId, srcIdx, dstId, dstIdx))
@@ -658,7 +675,7 @@ namespace
                     return false;
                 }
 
-                const int portIdx = findPortIndexByName (targetNode->inputs, targetInputName);
+                const int portIdx = findInputIndexByName (*targetNode, targetInputName);
                 if (portIdx < 0)
                 {
                     error = "Macro \"" + id + "\": node \"" + targetNodeId + "\" has no input named \"" + targetInputName + "\".";
@@ -1000,7 +1017,50 @@ ParsedGraphResult parseGraphFromText (const juce::String& text, const GraphParse
         return result;
     }
 
+    useNewSocketNames (parsed);
     return parseGraphFromVar (parsed, context, true);
+}
+
+void useNewSocketNames (const juce::var& graph, int fileVersion)
+{
+    const auto* nodes = graph.getProperty ("nodes", juce::var()).getArray();
+    if (nodes == nullptr)
+        return;
+
+    const int version = (int) graph.getProperty ("version", fileVersion);
+    if (version >= newSocketNamesVersion)
+        return;
+    if (version <= 0 && ! std::all_of (nodes->begin(), nodes->end(), [] (const juce::var& n) { return n.hasProperty ("x") && n.hasProperty ("y"); }))
+        return; // written by hand
+
+    juce::StringArray oscillators;
+    for (const auto& node : *nodes)
+        if (node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Oscillator"))
+            oscillators.add (node.getProperty ("id", juce::var()).toString());
+
+    const auto rename = [&oscillators] (const juce::var& item, const juce::String& nodeId, const juce::String& input, const char* key, const juce::String& newValue)
+    {
+        if (auto* object = item.getDynamicObject(); object != nullptr && input.equalsIgnoreCase ("Phase") && oscillators.contains (nodeId))
+            object->setProperty (key, newValue);
+    };
+    const auto renameTargets = [&rename] (const juce::var& list)
+    {
+        if (const auto* targets = list.getArray())
+            for (const auto& t : *targets)
+                rename (t, t.getProperty ("node", juce::var()).toString(), t.getProperty ("input", juce::var()).toString(), "input", "Start Phase");
+    };
+
+    if (const auto* cables = graph.getProperty ("connections", juce::var()).getArray())
+        for (const auto& cable : *cables)
+        {
+            const auto to = cable.getProperty ("to", juce::var()).toString();
+            const auto nodeId = to.upToLastOccurrenceOf (".", false, false);
+            rename (cable, nodeId, to.fromLastOccurrenceOf (".", false, false), "to", nodeId + ".Start Phase");
+        }
+    if (const auto* macros = graph.getProperty ("macros", juce::var()).getArray())
+        for (const auto& macro : *macros)
+            renameTargets (macro.getProperty ("targets", juce::var()));
+    renameTargets (graph.getProperty ("macrolinks", juce::var())); // copied nodes' (see NodeGraphCanvas::getSelectionAsText())
 }
 
 std::shared_ptr<SubgraphNode> instantiateSubgraph (const juce::String& nodeId, const juce::String& definitionId,
@@ -1213,9 +1273,10 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         switch (in->mode.load())
         {
             case InputSourceMode::constant:
-                // An Oscillator's FM (new in 0.1.4) is left out while it's unused, so 0.1.3 can still open the patch.
-                if (auto* osc = dynamic_cast<OscillatorNode*> (n); osc != nullptr && in.get() == &osc->fmInput
-                                                                   && juce::exactlyEqual (in->constantValue.load(), 0.0f))
+                // An Oscillator's Phase has no number. Its Start Phase is left out at 0, so 0.1.3 can still open the patch.
+                if (auto* osc = dynamic_cast<OscillatorNode*> (n); osc != nullptr
+                        && (in.get() == &osc->phaseInput
+                            || (in.get() == &osc->startPhaseInput && juce::exactlyEqual (in->constantValue.load(), 0.0f))))
                     break;
                 propsObj->setProperty (key, (double) in->constantValue.load());
                 hasProps = true;

@@ -111,9 +111,9 @@ namespace gallium
     see BandLimitedWaves.h. Custom waves use band-limited tables instead
     (CustomWave.h), and a sine needs neither.
 
-    **FM** pushes the wave's phase back and forth by whatever sound is wired
-    into it (see fmInput), which gives it new harmonics without moving its
-    pitch.
+    **Phase**, also known as FM, pushes the wave back and forth by whatever
+    sound is wired into it (see phaseInput), which gives it new harmonics
+    without moving its pitch.
 
     renderSample()'s raw waveform math is full-scale (a +-1.0 peak for
     every shape), then scaled down by outputGain before ever leaving this
@@ -302,6 +302,35 @@ public:
     InputPort& frequencyInput;
     InputPort& detuneInput;
 
+    // A sound that pushes the wave's phase while it plays: FM as the DX7 and
+    // everything after it does it (strictly, phase modulation). The louder
+    // the sound, the further it pushes and the harsher the result: with fmDepth
+    // an Oscillator at Volume 1 pushes a whole cycle each way. The pitch stays
+    // put however deep it goes, which FM through Frequency can't do: the pitch
+    // stops at 0 Hz on the way down, and any offset in the cable detunes it.
+    //
+    // One signal for the whole node: Poly voices all share it, so for chords
+    // both Oscillators belong in a voice box, like anything else per note.
+    // Unwired, none of this runs and the wave is exactly what it always was.
+    //
+    // While something is wired here the wave runs at twice the sample rate, to
+    // keep the new harmonics clean (see HalfBand.h). Except in BPM mode, where
+    // it's an LFO or a clock and its edges must stay exact (see
+    // BandLimitedWaves.h).
+    InputPort& phaseInput;
+    static constexpr float fmDepth = 1.0f / outputGain;
+
+    // The output level, 1 by default. Wired
+    // straight from an Envelope while this plays MIDI notes, every note
+    // runs its own copy of that Envelope's shape instead -- its own attack
+    // when it starts, and it keeps sounding through its own release after
+    // the key is let go. Anything else wired here just scales the output.
+    InputPort& volumeInput;
+
+    // **Start Phase** (called Phase before 0.1.4, see useNewSocketNames() in
+    // Graph/GraphText.h). Last in the list, so the editor can leave its socket
+    // out while there's no use for it: it's drawn above Volume when there is.
+    //
     // A starting-phase override for Poly voices ONLY -- 0..1, wrapped
     // defensively into that range before use regardless of what's
     // actually connected (see process.cpp's own comment on why: a
@@ -338,32 +367,7 @@ public:
     // (to rescale RandomNode's -1..1 into this input's expected 0..1)
     // and into this input, once per unison layer, each with its own
     // RandomNode instance.
-    InputPort& phaseInput;
-
-    // A sound that pushes the wave's phase while it plays: FM as the DX7 and
-    // everything after it does it (strictly, phase modulation). The louder
-    // the sound, the further it pushes and the harsher the result: with fmDepth
-    // an Oscillator at Volume 1 pushes a whole cycle each way. The pitch stays
-    // put however deep it goes, which FM through Frequency can't do: the pitch
-    // stops at 0 Hz on the way down, and any offset in the cable detunes it.
-    //
-    // One signal for the whole node: Poly voices all share it, so for chords
-    // both Oscillators belong in a voice box, like anything else per note.
-    // Unwired, none of this runs and the wave is exactly what it always was.
-    //
-    // While something is wired here the wave runs at twice the sample rate, to
-    // keep the new harmonics clean (see HalfBand.h). Except in BPM mode, where
-    // it's an LFO or a clock and its edges must stay exact (see
-    // BandLimitedWaves.h).
-    InputPort& fmInput;
-    static constexpr float fmDepth = 1.0f / outputGain;
-
-    // The output level, 1 by default. Wired
-    // straight from an Envelope while this plays MIDI notes, every note
-    // runs its own copy of that Envelope's shape instead -- its own attack
-    // when it starts, and it keeps sounding through its own release after
-    // the key is let go. Anything else wired here just scales the output.
-    InputPort& volumeInput;
+    InputPort& startPhaseInput;
 
     /** Its own copy of a Volume envelope is still releasing. */
     bool isStillSounding() const noexcept override { return monoEnv.stage != EnvelopeNode::Stage::idle; }
@@ -418,8 +422,8 @@ private:
     // note that already has a voice is never reassigned just because
     // some *other* note was released or newly pressed.
     //
-    // initialPhase: phaseInput's own resolved value for this block,
-    // already wrapped into [0, 1) -- see phaseInput's own comment.
+    // initialPhase: startPhaseInput's own resolved value for this block,
+    // already wrapped into [0, 1) -- see startPhaseInput's own comment.
     // Resolved once by processPoly() itself (the same block-rate
     // resolution point detuneRatio already uses) and passed in rather
     // than resolved again in here, since it only actually needs

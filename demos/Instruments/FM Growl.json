@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 7,
+  "version": 9,
   "name": "FM Growl",
   "root": {
     "id": "main",
@@ -12,7 +12,7 @@
         "x": 25000.0,
         "y": 25025.0,
         "properties": {
-          "text": "One Oscillator pushes another through its FM socket: the harder it pushes, the harder that one growls. An Envelope opens it up on every note, and the Oscillator set to BPM keeps it moving in time with the song. For another rhythm, change its Rate."
+          "text": "One Oscillator pushes another through its Phase (FM) socket: the harder it pushes, the harder that one growls. An Envelope opens it up on every note, and the Oscillator set to BPM keeps it moving in time with the song. For another rhythm, change its Rate."
         },
         "editorwidth": 560.0,
         "editorheight": 117.0
@@ -227,7 +227,7 @@
       },
       {
         "from": "push.Out",
-        "to": "voice.FM"
+        "to": "voice.Phase"
       },
       {
         "from": "voice.Out",

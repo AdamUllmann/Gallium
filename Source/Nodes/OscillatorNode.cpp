@@ -13,14 +13,15 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       midiInput (addMidiInput()),
       frequencyInput (addInput ("Frequency")),
       detuneInput (addInput ("Detune")),
-      phaseInput (addInput ("Phase")),
-      fmInput (addSignalInput ("FM")),
+      phaseInput (addSignalInput ("Phase")),
       volumeInput (addInput ("Volume")),
+      startPhaseInput (addInput ("Start Phase")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
     frequencyInput.constantValue = 440.0f;
     volumeInput.constantValue = 1.0f;
-    // detuneInput and phaseInput both deliberately left at InputPort's
+    phaseInput.otherName = "FM";
+    // detuneInput and startPhaseInput both deliberately left at InputPort's
     // own base default (0.0f) -- 0 cents / phase 0 are already each
     // one's correct "no effect" value, so there's nothing to override
     // here the way frequencyInput needs.
@@ -186,9 +187,9 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     const bool perNoteEnvelope = volumeEnvelope != nullptr && trackingMidiNote && ctx.midi != nullptr;
     const EnvelopeNode::Shape envShape = perNoteEnvelope ? volumeEnvelope->getShape() : EnvelopeNode::Shape();
     const float* volume = perNoteEnvelope ? nullptr : volumeInput.resolve (ctx);
-    const bool pushed = fmInput.mode.load (std::memory_order_relaxed) != InputSourceMode::constant
-                        || ! juce::exactlyEqual (fmInput.constantValue.load (std::memory_order_relaxed), 0.0f);
-    const float* fm = pushed ? fmInput.resolve (ctx) : nullptr;
+    const bool pushed = phaseInput.mode.load (std::memory_order_relaxed) != InputSourceMode::constant
+                        || ! juce::exactlyEqual (phaseInput.constantValue.load (std::memory_order_relaxed), 0.0f);
+    const float* fm = pushed ? phaseInput.resolve (ctx) : nullptr;
 
     if (trackingMidiNote && mode == FrequencyMode::hz && getPolyMode() && ctx.midi != nullptr)
     {
@@ -451,10 +452,10 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
         target->held = true;
 
         // Not a fixed 0 -- initialPhase, resolved by processPoly() from
-        // phaseInput (see that input's own header comment). Unpatched,
-        // phaseInput resolves to its own base default of 0.0, so this is
+        // startPhaseInput (see that input's own header comment). Unpatched,
+        // startPhaseInput resolves to its own base default of 0.0, so this is
         // functionally identical to the original, always-0 behavior
-        // unless something's actually been patched into Phase.
+        // unless something's actually been patched into Start Phase.
         target->phase = (double) initialPhase;
         target->gateEnvelope = 0.0; // fresh fade-in -- see this class's own header comment
         target->envRetrigger = true; // its Volume envelope (if any) starts again, from where it is
@@ -472,7 +473,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
 
     // Resolved once here, not inside updatePolyVoices() itself -- see
     // that function's own comment on why -- and wrapped defensively into
-    // [0, 1) regardless of what's actually connected, since phaseInput's
+    // [0, 1) regardless of what's actually connected, since startPhaseInput's
     // own comment documents that guarantee and renderSample() genuinely
     // relies on it (saw/triangle specifically produce out-of-range
     // output for a phase01 outside that range, not just a harmlessly
@@ -480,7 +481,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
     // accumulator itself already uses further down, extended to handle
     // negative inputs correctly too (e.g. -0.3 wraps to 0.7, not left
     // negative) the same way that accumulator's own wrap already does.
-    const float rawPhase = phaseInput.resolve (ctx)[0];
+    const float rawPhase = startPhaseInput.resolve (ctx)[0];
     const float initialPhase = rawPhase - std::floor (rawPhase);
 
     updatePolyVoices (*ctx.midi, initialPhase);
