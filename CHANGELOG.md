@@ -21,6 +21,8 @@ release workflow puts that version's section on the release page.
 
 - Scrolling the canvas, the board or the macro bar no longer stops when the
   pointer reaches a number or a comment.
+- An LFO on an Arpeggiator's Rate can be in the voice box the Arpeggiator plays.
+  Gallium took that for a loop and muted the patch.
 
 ## 0.1.3
 
