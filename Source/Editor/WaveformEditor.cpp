@@ -52,8 +52,16 @@ CustomWave::Shape WavePreview::shapeFor (const OscillatorNode& node)
     return CustomWave::basicShape ((int) w);
 }
 
+void WavePreview::setLit (bool shouldBeLit)
+{
+    if (std::exchange (lit, shouldBeLit) != shouldBeLit)
+        repaint();
+}
+
 void WavePreview::timerCallback()
 {
+    if (! isMouseOver())
+        setLit (false); // nothing says the mouse has left while the editor is open
     const int w = (int) osc.getWaveform();
     const int version = osc.getCustomWaveVersion();
     if (w != shownWaveform || version != shownVersion)
@@ -79,7 +87,7 @@ void WavePreview::paint (juce::Graphics& g)
     g.strokePath (shapePath (shapeFor (osc), area, true),
                   juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    if (isMouseOver())
+    if (lit)
     {
         g.setColour (skin.colours.accent.withAlpha (0.12f));
         g.fillRoundedRectangle (bounds, corner);

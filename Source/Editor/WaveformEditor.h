@@ -24,8 +24,8 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override { pressed = true; }
     void mouseUp (const juce::MouseEvent&) override;
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseEnter (const juce::MouseEvent&) override { setLit (true); }
+    void mouseExit (const juce::MouseEvent&) override { setLit (false); }
 
     std::function<void()> onClick;
 
@@ -34,10 +34,12 @@ public:
 
 private:
     void timerCallback() override;
+    void setLit (bool shouldBeLit);
 
     gallium::OscillatorNode& osc;
     int shownWaveform = -1;
     int shownVersion = -1;
+    bool lit = false; // under the mouse
     bool pressed = false; // here: a press that only closed the editor lets go here too
 };
 
