@@ -226,8 +226,9 @@ public:
     /** Back to an empty library and the default name -- for "New". Doesn't touch the root graph. */
     void clearForNew();
 
-    /** What the plugin stores in the host's session: the bundle, as text. */
-    juce::String toHostStateText();
+    /** What the plugin stores in the host's session: the bundle, as text, with
+        `extras` of its own beside it. */
+    juce::String toHostStateText (const juce::NamedValueSet& extras = {});
 
     /** The project as it is right now, in the same bundle format as
         toHostStateText(), for undo (see UndoHistory.h). Unlike that, it

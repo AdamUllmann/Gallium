@@ -36,6 +36,7 @@ void LiveRecordings::makeNow()
 {
     if (sampleRate <= 0.0)
         return; // the host hasn't said yet: it does before anything plays
+    const auto guard = hold();
     if (job != nullptr)
         std::exchange (job, nullptr)->stop = true;
     look (true);
@@ -49,6 +50,7 @@ void LiveRecordings::lookSoon()
 
 bool LiveRecordings::isUpToDate()
 {
+    const auto guard = hold();
     return job == nullptr && look (false);
 }
 
@@ -69,6 +71,10 @@ double LiveRecordings::tempoToUse (bool now)
 
 void LiveRecordings::timerCallback()
 {
+    const std::unique_lock<std::recursive_mutex> guard (lock, std::try_to_lock);
+    if (! guard.owns_lock())
+        return; // another thread is replacing the patch: next time
+
     if (job != nullptr)
     {
         if (job->done)

@@ -1874,9 +1874,7 @@ juce::String NodeGraphCanvas::getSelectionAsText() const
     if (! macroLinks.isEmpty())
         root->setProperty ("macrolinks", macroLinks);
 
-    juce::var copied (root.get());
-    gallium::recordings::addTo (copied, gallium::recordings::idsIn (copied));
-    return juce::JSON::toString (copied);
+    return gallium::recordings::toText (juce::var (root.get()));
 }
 
 void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<juce::Point<float>> worldPos)

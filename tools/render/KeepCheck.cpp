@@ -43,7 +43,12 @@ namespace
         std::vector<juce::int64> sounded; // which frames should be kept, in order
         juce::Random random { 7 };
 
-        Host() { heard.prepare (rate); heard.startListening(); }
+        Host()
+        {
+            HeardLately::setLength (HeardLately::shortest);
+            heard.prepare (rate);
+            heard.startListening();
+        }
 
         /** `level` 0: silence. Keys as (seconds from now, key, down). */
         struct Key { double after; int key; bool down; };
@@ -150,6 +155,18 @@ namespace
             take = nullptr;
             host.send (400.0, true);
             expect (host.heard.getFileSize() < seconds (400.0) * 8, "the file keeps growing: " + juce::File::descriptionOfSizeInBytes (host.heard.getFileSize()));
+        }
+        {
+            // Short enough for memory again: it goes, once nothing's left in it. The length is every Gallium's.
+            Host one, other;
+            HeardLately::setLength (180.0);
+            one.send (20.0, true);
+            other.send (20.0, true);
+            expect (one.heard.getFileSize() > 0 && other.heard.getFileSize() > 0, "the length isn't for every Gallium");
+            other.heard.setLength (30.0);
+            one.send (20.0, true);
+            const auto short1 = one.heard.take();
+            expect (one.heard.getFileSize() == 0 && short1->getLength() == seconds (30.0) && same (*short1, 0, seconds (30.0), one.at - seconds (30.0)), "a shorter length lost some of it");
         }
         expect (last->getLength() == seconds (180.0) && same (*last, seconds (100.0), 1000, takenAt + seconds (200.0 - 80.0)),
                 "a take didn't outlast what it was from");

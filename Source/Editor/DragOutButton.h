@@ -34,6 +34,7 @@ public:
     void clicked() override;
 
 private:
+    juce::File newFile() const;          // one that isn't there yet, for getName()
     bool write (const juce::File& file); // and says so if it can't
 
     bool dragged = false;

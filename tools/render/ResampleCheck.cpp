@@ -14,9 +14,11 @@
 #include "Nodes/SamplerNode.h"
 #include "Nodes/SubgraphNode.h"
 
+#include <atomic>
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <thread>
 
 using namespace gallium;
 
@@ -585,6 +587,33 @@ namespace
     }
 }
 
+namespace
+{
+    /** Some hosts restore a project on a thread of their own, while the message
+        thread looks through the patch in its own time. */
+    void opensOnAnotherThread()
+    {
+        Host first;
+        first.open (demo ("Velvet Strings"));
+        first.resampleAll (48);
+        const auto state = first.save();
+        const auto before = first.play (48);
+
+        Host host;
+        std::atomic<bool> done { false };
+        std::thread loader ([&]
+        {
+            for (int i = 0; i < 30; ++i)
+                host.open (state);
+            done = true;
+        });
+        while (! done)
+            juce::Timer::callPendingTimersSynchronously();
+        loader.join();
+        expect (host.wait() && apart (before, host.play (48)) < -100.0, "a project restored on another thread sounds different");
+    }
+}
+
 bool checkResampling()
 {
     playsTheSame();
@@ -598,5 +627,6 @@ bool checkResampling()
     loopsWithoutAClick();
     keepsWhatWasHeard();
     survivesBadFiles();
+    opensOnAnotherThread();
     return ok;
 }

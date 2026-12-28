@@ -8,6 +8,14 @@ juce::File DragOutButton::folder()
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Gallium").getChildFile ("Recordings");
 }
 
+juce::File DragOutButton::newFile() const
+{
+    // createLegalFileName() takes out the #, which would make a D1 of a D#1.
+    const juce::String sharp = juce::String::charToString (0xe000);
+    const auto name = getName != nullptr ? getName() : juce::String ("Gallium");
+    return folder().getNonexistentChildFile (juce::File::createLegalFileName (name.replace ("#", sharp)).replace (sharp, "#"), ".wav");
+}
+
 void DragOutButton::mouseDown (const juce::MouseEvent& e)
 {
     dragged = false;
@@ -21,9 +29,15 @@ void DragOutButton::mouseDrag (const juce::MouseEvent& e)
         return;
 
     dragged = true; // so letting go isn't a click as well
-    const auto file = folder().getNonexistentChildFile (juce::File::createLegalFileName (getName != nullptr ? getName() : juce::String ("Gallium")), ".wav");
-    if (write (file))
-        juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
+    const auto file = newFile();
+    if (! write (file))
+        return;
+   #if JUCE_LINUX || JUCE_BSD
+    const auto what = juce::URL (file).toString (false); // there it's handed over as a URL, and a path isn't made into a proper one
+   #else
+    const auto what = file.getFullPathName();
+   #endif
+    juce::DragAndDropContainer::performExternalDragDropOfFiles ({ what }, false, this);
 }
 
 bool DragOutButton::write (const juce::File& file)
@@ -39,7 +53,7 @@ void DragOutButton::clicked()
     if (std::exchange (dragged, false) || writeTo == nullptr)
         return;
 
-    const auto start = folder().getNonexistentChildFile (juce::File::createLegalFileName (getName != nullptr ? getName() : juce::String ("Gallium")), ".wav");
+    const auto start = newFile();
     start.getParentDirectory().createDirectory();
     chooser = std::make_unique<juce::FileChooser> ("Save the sound as...", start, "*.wav");
     const juce::Component::SafePointer<DragOutButton> safeThis (this);

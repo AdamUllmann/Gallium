@@ -49,6 +49,7 @@ void GraphEngine::rebuild (const NodeGraph& graph)
         n->idle = idle;
     }
 
+    const std::lock_guard<std::mutex> guard (handover);
     if (owned != nullptr)
         retired.push_back (owned);
     owned = seq;
@@ -74,7 +75,7 @@ RenderSequence* GraphEngine::acquireForAudio() noexcept
 
 void GraphEngine::freeRetired()
 {
-    // Message thread. Anything replaced that the audio thread isn't running
+    // With `handover` held. Anything replaced that the audio thread isn't running
     // can go -- it can't pick it up again, since `live` no longer holds it.
     RenderSequence* busy = inUse.load();
     retired.erase (std::remove_if (retired.begin(), retired.end(),
@@ -316,15 +317,20 @@ void GraphEngine::restartLoops()
 
 void GraphEngine::timerCallback()
 {
-    freeRetired();
+    std::shared_ptr<RenderSequence> current;
+    {
+        const std::lock_guard<std::mutex> guard (handover);
+        freeRetired();
+        current = owned;
+    }
 
     // Settings edited since: at once after an edit, else once a second.
     if (! RecentEdits::any() && ++quietTicks < timerHz)
         return;
     quietTicks = 0;
 
-    if (owned != nullptr)
-        for (auto& g : owned->voiceGroups)
+    if (current != nullptr)
+        for (auto& g : current->voiceGroups)
             g->syncSettings();
 }
 

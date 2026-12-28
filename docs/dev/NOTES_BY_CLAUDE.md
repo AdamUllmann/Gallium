@@ -1521,6 +1521,9 @@ all before anything plays (`makeNow()`), so a fast render has them too.
   put in order, and says so on the Sampler.
 - **In a loop**, `soundFrom()` leaves out the cables that go back into the sound,
   or taking an echo's place would take the echo apart.
+- **It looks through the graph by itself**, from a timer, with or without a window.
+  Some hosts restore a project on another thread, so whatever replaces the graph
+  holds it off meanwhile (`hold()`).
 
 **Playing it back** differs from a file: it's read with a 4-point curve instead of
 a straight line, loops with a 5 ms crossfade into what came next (`afterEnd`), and
@@ -1529,7 +1532,9 @@ a new take carries on where the last one was. Files play exactly as they did.
 **Unplugged, it's kept** (`Graph/Recordings.h`): FLAC in base64 in the patch, under
 an id made from the sound, so any number of Samplers can share one. The registry
 holds weak references: a recording lasts as long as a Sampler, an undo step or a
-file being read has it. Undo's own steps only hold ids.
+file being read has it. Undo's own steps only hold ids. `addTo()` puts them into a
+file as text: through `juce::JSON`, saving took 145 ms for every ten seconds of
+sound, and some hosts save at every step of their own undo. Now it's 4.
 
 ### Keep that
 
@@ -1539,7 +1544,9 @@ takes them from there: leaves out silence after a second of it, and stores the
 rest in chunks of 32768 frames, with a low and a high for every 256 to draw. Up to
 two minutes is in memory; for more, each chunk goes in a slot of a temporary file,
 reused when the chunk has gone. That's about 1.4 GB an hour at 48 kHz. With no
-room on the disk, the newest goes where the oldest was.
+room on the disk (it leaves 2 GB), the newest goes where the oldest was. The length
+is one for the whole process, so changing it reaches the Galliums whose windows
+are closed too.
 
 A `Take` holds on to the chunks themselves, so what the panel shows stays as it was
 while more is played. Notes are kept by the frame their key went down, which is

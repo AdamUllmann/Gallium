@@ -762,10 +762,7 @@ juce::var Project::toBundleVar()
     bundle->setProperty ("name", rootName);
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
-
-    juce::var all (bundle.get());
-    recordings::addTo (all, recordings::idsIn (all));
-    return all;
+    return juce::var (bundle.get());
 }
 
 juce::String Project::toUndoSnapshotText() const
@@ -807,24 +804,22 @@ juce::String Project::toUndoSnapshotText() const
 
 juce::String Project::withRecordings (const juce::String& snapshot)
 {
-    auto v = juce::JSON::parse (snapshot);
-    const auto ids = recordings::idsIn (v);
-    if (ids.isEmpty())
-        return snapshot;
-    recordings::addTo (v, ids);
-    return juce::JSON::toString (v, true);
+    return recordings::addTo (snapshot, recordings::idsIn (snapshot));
 }
 
-juce::String Project::toHostStateText()
+juce::String Project::toHostStateText (const juce::NamedValueSet& extras)
 {
-    return juce::JSON::toString (toBundleVar());
+    const auto bundle = toBundleVar();
+    for (const auto& extra : extras)
+        bundle.getDynamicObject()->setProperty (extra.name, extra.value);
+    return recordings::toText (bundle, true);
 }
 
 bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
 {
     const auto bundle = toBundleVar();
 
-    if (! bundleFile.replaceWithText (juce::JSON::toString (bundle)))
+    if (! bundleFile.replaceWithText (recordings::toText (bundle)))
     {
         error = "Couldn't write \"" + bundleFile.getFullPathName() + "\". Check that you can save to that folder.";
         return false;
@@ -863,9 +858,7 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
     for (auto& [id, def] : library.getAll())
     {
         const auto f = graphsDir.getChildFile (id + ".json");
-        auto graphFile = makeGraphFileVar (def);
-        recordings::addTo (graphFile, recordings::idsIn (graphFile));
-        if (! f.replaceWithText (juce::JSON::toString (graphFile)))
+        if (! f.replaceWithText (recordings::toText (makeGraphFileVar (def))))
         {
             error = "Couldn't write \"" + f.getFullPathName() + "\".";
             return false;
@@ -884,11 +877,8 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
     manifest->setProperty ("root", bundle.getProperty ("root", juce::var()));
     manifest->setProperty ("graphs", juce::var (refs.get()));
 
-    juce::var projectFile (manifest.get());
-    recordings::addTo (projectFile, recordings::idsIn (projectFile));
-
     const auto manifestFile = folder.getChildFile ("project.json");
-    if (! manifestFile.replaceWithText (juce::JSON::toString (projectFile)))
+    if (! manifestFile.replaceWithText (recordings::toText (juce::var (manifest.get()))))
     {
         error = "Couldn't write \"" + manifestFile.getFullPathName() + "\".";
         return false;
@@ -929,9 +919,7 @@ bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
 
-    juce::var all (bundle.get());
-    recordings::addTo (all, recordings::idsIn (all));
-    if (! file.replaceWithText (juce::JSON::toString (all)))
+    if (! file.replaceWithText (recordings::toText (juce::var (bundle.get()))))
     {
         error = "Couldn't write \"" + file.getFullPathName() + "\". Check that you can save to that folder.";
         return false;

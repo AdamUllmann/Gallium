@@ -43,15 +43,13 @@ namespace gallium
     Poly pairing as closely as a sampler's own, different needs allow:
     triggering (a note-on starts the sample playing, per
     retriggerOnMidi's/playOnlyWhileMidiHeld's own rules below) and
-    pitch (the held note transposes playback speed around a fixed
-    reference of midiRootNote (60, middle C) -- speed *= 2^((note +
-    pitchBend - 60) / 12), the same equal-tempered-semitone math
-    virtually every sampler uses for keyboard tracking). Both apply
-    together whenever followMidiPitch is on; there's no way to get
-    triggering without pitch-tracking or vice versa, since a sampler
-    this simple has no separate "root note" control to make the pitch
-    side optional independently -- see this class's own header comment
-    on why 60 is fixed rather than a further parameter here.
+    pitch (the held note transposes playback speed around rootNote --
+    speed *= 2^((note + pitchBend - rootNote) / 12), the same
+    equal-tempered-semitone math virtually every sampler uses for
+    keyboard tracking). Both apply together whenever followMidiPitch is
+    on; there's no way to get triggering without pitch-tracking or vice
+    versa. rootNote is middle C for a file, with no control of its own on
+    the node; for a recording it's the note that was recorded.
 
     **Manual Play and the MIDI-triggered voice(s) are genuinely
     independent, not the same voice wearing two hats.** "Stop any/all
@@ -282,7 +280,6 @@ public:
 
     // See this class's own header comment on Poly mode.
     static constexpr int maxPolyVoices = 8;
-
 
     // The note MIDI pitch-tracking treats as "unmodified speed" unless
     // rootNote says otherwise: middle C, as it always was for a file.

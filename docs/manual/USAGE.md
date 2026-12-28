@@ -815,11 +815,11 @@ heard, cut up by the notes you played, with long silences left out.
 - **Drag out as WAV** puts it on your DAW's playlist or in a folder. Click it
   instead to choose where to save it.
 
-To go further back, change **30 seconds** to anything up to an hour, which counts
-from then on. Scroll to move through a long one, and use − and + (or Ctrl+scroll)
-to see more or less of it. Up to two minutes is kept in memory. More goes in a
-temporary file, about 1.4 GB for an hour, that's deleted when you close the
-project.
+To go further back, change **30 seconds** to anything up to an hour. It counts
+from then on, in every Gallium you have. Scroll to move through a long one, and
+use − and + (or Ctrl+scroll) to see more or less of it. Up to two minutes is kept
+in memory. More goes in a temporary file for each Gallium, about 1.4 GB for an
+hour, that's deleted when you close the project.
 
 Gallium starts remembering when you first open its window, and only remembers
 what you hear, not what your DAW exports.

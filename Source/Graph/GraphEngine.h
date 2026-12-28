@@ -9,6 +9,7 @@
 #include <atomic>
 #include <vector>
 #include <memory>
+#include <mutex>
 
 namespace gallium
 {
@@ -74,6 +75,7 @@ public:
     juce::String getLastError() const;
 
 private:
+    std::mutex handover;                                   // for the next two: a host may restore a project off the message thread, where the timer runs. Never the audio thread
     std::shared_ptr<RenderSequence> owned;                 // message thread: the published sequence
     std::vector<std::shared_ptr<RenderSequence>> retired;  // message thread: replaced, freed once not in use
     std::atomic<RenderSequence*> live { nullptr };         // what the audio thread runs

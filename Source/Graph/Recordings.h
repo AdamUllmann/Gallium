@@ -56,16 +56,17 @@ juce::StringArray idsIn (const juce::String& text);
 /** Holds on to each of those that's kept. */
 std::vector<Kept> holdOn (const juce::StringArray& ids);
 
-/** What a file saves for them, or void if none is kept. */
-juce::var toVar (const juce::StringArray& ids);
+/** The text of a file in the patch format (one JSON object), with those of
+    them that are kept under "recordings". They go in as text: JUCE's JSON
+    takes a while over them, and some hosts save at every step of their undo. */
+juce::String addTo (const juce::String& file, const juce::StringArray& ids);
 
-/** Reads what toVar() made (anything else is ignored). Hold on to the result
-    until the Samplers that use them exist. */
+/** The same, from the object itself, with everything it refers to. */
+juce::String toText (const juce::var& file, bool onOneLine = false);
+
+/** Reads what addTo() put under "recordings" (anything else is ignored). Hold
+    on to the result until the Samplers that use them exist. */
 std::vector<Kept> fromVar (const juce::var& saved);
-
-/** `file` (an object in the patch format) with what it refers to under
-    "recordings", unless there's nothing to add. */
-void addTo (juce::var& file, const juce::StringArray& ids);
 
 /** 16 hex digits standing for some data: the same for the same data. */
 juce::String idFor (const void* data, size_t size);

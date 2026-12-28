@@ -209,20 +209,35 @@ std::vector<Kept> holdOn (const juce::StringArray& ids)
     return held;
 }
 
-juce::var toVar (const juce::StringArray& ids)
+juce::String addTo (const juce::String& file, const juce::StringArray& ids)
 {
-    juce::DynamicObject::Ptr all = new juce::DynamicObject();
+    std::vector<std::shared_ptr<const Entry>> entries;
+    size_t size = file.getNumBytesAsUTF8() + 64;
     for (const auto& id : ids)
-        if (const auto entry = entryFor (id))
+        if (auto entry = entryFor (id))
         {
-            juce::DynamicObject::Ptr one = new juce::DynamicObject();
-            one->setProperty ("rate", entry->rate);
-            one->setProperty ("peak", (double) entry->peak);
-            one->setProperty ("after", entry->after);
-            one->setProperty ("flac", entry->flac);
-            all->setProperty (id, juce::var (one.get()));
+            size += entry->flac.getNumBytesAsUTF8() + 160;
+            entries.push_back (std::move (entry));
         }
-    return all->getProperties().isEmpty() ? juce::var() : juce::var (all.get());
+
+    const int end = file.lastIndexOfChar ('}');
+    if (entries.empty() || end < 0)
+        return file;
+
+    const auto rest = file.substring (0, end).trimEnd();
+    const auto number = [] (double value) { return juce::JSON::toString (juce::var (value)); };
+    juce::MemoryOutputStream text (size);
+    text << rest << (rest.endsWithChar ('{') ? "" : ",") << "\n  \"recordings\": {";
+    for (const auto& entry : entries)
+        text << (entry == entries.front() ? "" : ",") << "\n    \"" << entry->id << "\": { \"rate\": " << number (entry->rate)
+             << ", \"peak\": " << number ((double) entry->peak) << ", \"after\": " << entry->after << ", \"flac\": \"" << entry->flac << "\" }";
+    text << "\n  }\n}";
+    return text.toUTF8();
+}
+
+juce::String toText (const juce::var& file, bool onOneLine)
+{
+    return addTo (juce::JSON::toString (file, onOneLine), idsIn (file));
 }
 
 std::vector<Kept> fromVar (const juce::var& saved)
@@ -253,13 +268,6 @@ std::vector<Kept> fromVar (const juce::var& saved)
             }
         }
     return held;
-}
-
-void addTo (juce::var& file, const juce::StringArray& ids)
-{
-    if (const auto saved = toVar (ids); ! saved.isVoid())
-        if (auto* object = file.getDynamicObject())
-            object->setProperty ("recordings", saved);
 }
 
 std::unique_ptr<juce::AudioFormatWriter> newWav (const juce::File& file, double sampleRate, int numChannels, bool overFullScale)

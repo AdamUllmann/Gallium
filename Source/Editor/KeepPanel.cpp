@@ -465,16 +465,14 @@ KeepPanel::KeepPanel()
 
     for (const auto& l : lengths)
         lengthBox.addItem (l.name, l.seconds);
-    lengthBox.setTooltip ("How much Gallium remembers, silence left out, from here on. Up to 2 minutes stays in memory; "
-                          "longer goes in a temporary file (an hour is about 1.4 GB) that's deleted when the project closes");
+    lengthBox.setTooltip ("How much every Gallium remembers from here on, silence left out. Up to 2 minutes stays in memory; "
+                          "longer goes in a temporary file for each (an hour is about 1.4 GB) that's deleted when the project closes");
     lengthBox.onChange = [this]
     {
         const int seconds = lengthBox.getSelectedId();
         if (seconds <= 0)
             return;
-        settings->update ([seconds] (auto& s) { s.keepSeconds = seconds; });
-        if (heard != nullptr)
-            heard->setLength (seconds);
+        settings->update ([seconds] (auto& s) { s.keepSeconds = seconds; }); // (which is where every Gallium gets it from)
         showHint (true);
     };
     addAndMakeVisible (lengthBox);

@@ -62,19 +62,16 @@ public:
         {
             slot = freeSlots.back();
         }
-        else if (numSlots % 64 == 0 && file.getBytesFreeOnVolume() < (juce::int64) 1 << 30) // leave a gigabyte alone
+        else if (numSlots % 64 == 0 && file.getBytesFreeOnVolume() < (juce::int64) 2 << 30) // leave the last two gigabytes alone
         {
             return -1;
         }
 
         if (! out->setPosition (slot * slotBytes))
             return -1;
-        for (int side = 0; side < 2; ++side)
+        for (int side = 0; side < 2; ++side) // (as much at once goes straight to the file: flush() would wait for the disk)
             if (! out->write (chunk.getReadPointer (side), sideBytes))
                 return -1;
-        out->flush();
-        if (out->getStatus().failed())
-            return -1;
 
         if (slot == numSlots)
             ++numSlots;
@@ -197,14 +194,15 @@ void HeardLately::openFifo()
     live = fifo.get();
 }
 
-void HeardLately::setLength (double seconds)
+void HeardLately::useLength()
 {
-    const std::lock_guard<std::mutex> guard (lock);
-    seconds = juce::jlimit (shortest, longest, seconds);
-    if (juce::approximatelyEqual (length, seconds))
+    const double wantedNow = wantedLength.load (std::memory_order_relaxed);
+    if (juce::approximatelyEqual (length, wantedNow))
         return;
-    length = seconds;
+    length = wantedNow;
     outOfDisk = false;
+    if (length <= inMemory)
+        scratch = nullptr; // what's still in it holds on to it
     dropOld();
 }
 
@@ -269,6 +267,7 @@ juce::int64 HeardLately::now() const
 
 void HeardLately::drain()
 {
+    useLength();
     if (fifo == nullptr)
         return;
 

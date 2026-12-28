@@ -99,8 +99,7 @@ void GalliumAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     liveRecordings.setSampleRate (sampleRate);
     liveRecordings.makeNow();
     engine.rebuild (graph);
-    if (! juce::approximatelyEqual (sampleRate, getSampleRate()))
-        takePlayer.stop();
+    takePlayer.stop(); // at another rate it would be out of tune
     heard.prepare (sampleRate);
     updateTailLength();
 
@@ -269,38 +268,34 @@ void GalliumAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
         }
     }
 
-    // The whole project -- root graph plus every graph its subgraphs use --
-    // as one self-contained bundle (see Graph/Project.h), so a DAW session
-    // never depends on any file outside itself.
-    juce::String json = project.toHostStateText();
-
-    // Plus every host parameter's value, macro or not: a host expects all of
-    // a plugin's parameters back after restoring its state, including the
+    // Every host parameter's value, macro or not: a host expects all of a
+    // plugin's parameters back after restoring its state, including the
     // slots no macro owns yet (see setStateInformation()).
-    auto state = juce::JSON::parse (json);
-    if (auto* object = state.getDynamicObject())
-    {
-        juce::Array<juce::var> values;
-        for (int slot = 0; slot < gallium::Macro::maxMacroSlots; ++slot)
-            if (auto* p = macroParameterPool.getParameter (slot))
-                values.add (p->get());
-        object->setProperty ("hostParameters", values);
-        if (! gallium::resample::findLinked (graph).empty()) // what they were made at, for when the project's opened again
-            object->setProperty ("tempo", liveRecordings.getTempo());
-        json = juce::JSON::toString (state, true);
-    }
+    juce::Array<juce::var> values;
+    for (int slot = 0; slot < gallium::Macro::maxMacroSlots; ++slot)
+        if (auto* p = macroParameterPool.getParameter (slot))
+            values.add (p->get());
 
+    juce::NamedValueSet extras;
+    extras.set ("hostParameters", values);
+    if (! gallium::resample::findLinked (graph).empty()) // what they were made at, for when the project's opened again
+        extras.set ("tempo", liveRecordings.getTempo());
+
+    // With them, the whole project -- root graph plus every graph its
+    // subgraphs use -- as one self-contained bundle (see Graph/Project.h), so
+    // a DAW session never depends on any file outside itself.
     juce::MemoryOutputStream stream (destData, true);
-    stream.writeString (json);
+    stream.writeString (project.toHostStateText (extras));
 }
 
 void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     juce::MemoryInputStream stream (data, (size_t) sizeInBytes, false);
     const juce::String json = stream.readString();
+    const auto state = juce::JSON::parse (json);
 
     // The host says its tempo only once it plays.
-    if (const double tempo = juce::JSON::parse (json).getProperty ("tempo", 0.0); tempo > 0.0)
+    if (const double tempo = state.getProperty ("tempo", 0.0); tempo > 0.0)
         liveRecordings.setTempo (tempo);
 
     juce::String error;
@@ -315,7 +310,7 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     // slot only assigned to a macro since. A macro's own value was taken from
     // its parameter when saving, so for an owned slot these agree, and the
     // macro follows its parameter from the next block either way.
-    const auto saved = juce::JSON::parse (json).getProperty ("hostParameters", {});   // kept alive: `values` points into it
+    const auto saved = state.getProperty ("hostParameters", {});   // kept alive: `values` points into it
     if (auto* values = saved.getArray())
         for (int slot = 0; slot < juce::jmin (values->size(), gallium::Macro::maxMacroSlots); ++slot)
             if (auto* p = macroParameterPool.getParameter (slot))
@@ -398,6 +393,8 @@ void GalliumAudioProcessor::adoptLoadedProject (gallium::Project::LoadResult& pa
         unopenedReason.clear();
         projectWhileUnopened.clear();
     }
+
+    const auto held = liveRecordings.hold(); // it looks through the graph in its own time
 
     // Before graph.clear() below destroys the current macros: clears
     // every slot in the pool first, so the audio thread's own

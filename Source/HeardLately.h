@@ -28,7 +28,8 @@ namespace gallium
     there and stores it in chunks of about a second: in memory, or, when more
     than `inMemory` seconds are to be remembered, in a temporary file that
     goes when this does (an hour is about 1.4 GB). What's older than the
-    length is dropped a chunk at a time.
+    length is dropped a chunk at a time. The length is the same for every
+    Gallium in the process.
 
     take() gives what's there at that moment as a Take. That holds on to the
     chunks themselves, so it stays as it was while more is played and older
@@ -53,8 +54,8 @@ public:
     void startListening();
     bool isListening() const noexcept { return live.load (std::memory_order_relaxed) != nullptr; }
 
-    /** How much to remember, in seconds. Any thread but the audio thread. */
-    void setLength (double seconds);
+    /** How much to remember, in seconds: this one and every other. Any thread. */
+    static void setLength (double seconds) noexcept { wantedLength.store (juce::jlimit (shortest, longest, seconds), std::memory_order_relaxed); }
 
     /** Whether the disk had no room for as much as that, so there's less. */
     bool isOutOfDisk() const noexcept { return outOfDisk.load (std::memory_order_relaxed); }
@@ -96,6 +97,7 @@ private:
 
     // All of these with `lock` held.
     void openFifo();
+    void useLength();
     void drain();
     void hear (const float* left, const float* right, int numFrames);
     void keep (const float* left, const float* right, int numFrames);
@@ -103,6 +105,8 @@ private:
     void finishChunk();
     void dropOld();
     juce::int64 now() const; // the time of day of what's being taken from the FIFO
+
+    inline static std::atomic<double> wantedLength { shortest };
 
     std::mutex lock; // the background thread and the message thread: never the audio thread
     double sampleRate = 0.0, length = shortest;
