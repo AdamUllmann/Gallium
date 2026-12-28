@@ -29,6 +29,7 @@
 #include "../Nodes/MidiInNode.h"
 #include "MidiMigration.h"
 #include "../Nodes/SamplerNode.h"
+#include "Recordings.h"
 #include "../Nodes/ShaperNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "../Nodes/VisualizerNode.h"
@@ -487,6 +488,16 @@ namespace
             if (key == "file") { sampler->loadFile (juce::File (value.toString())); return true; }
             if (key == "packsample") { sampler->loadFile (packs::fileFor (value.toString())); return true; }
             if (key == "sample") { sampler->loadBuiltIn (value.toString()); return true; }
+            if (key == "recording")
+            {
+                // One this Gallium hasn't got (a patch pasted without it, say): silent, like a missing file.
+                const auto id = value.toString();
+                sampler->setRecording (recordings::find (id), id);
+                return true;
+            }
+            if (key == "root") { sampler->rootNote = juce::jlimit (0, 127, (int) value); return true; }
+            if (key == "beats") { sampler->recordBeats = juce::jlimit (SamplerNode::minRecordBeats, SamplerNode::maxRecordBeats, (double) value); return true; }
+            if (key == "take") { sampler->recordTake = (int) value; return true; }
         }
         else if (auto* gin = dynamic_cast<GraphInputNode*> (&node))
         {
@@ -622,6 +633,7 @@ namespace
             macro->name = macroVar.getProperty ("name", id).toString();
             macro->colour = colourFromHexString (macroVar.getProperty ("color", juce::var()).toString(), juce::Colour (0xff4fa3e0));
             macro->value = (float) (double) macroVar.getProperty ("value", 0.0);
+            macro->byHand = (float) (double) macroVar.getProperty ("byhand", macroVar.getProperty ("value", 0.0));
             graph.addMacro (macro);
 
             auto* targetsArray = macroVar.getProperty ("targets", juce::var()).getArray();
@@ -663,7 +675,18 @@ namespace
         return true;
     }
 
-    juce::Array<juce::var> serializeMacros (const NodeGraph& graph)
+    bool hasLinkedRecording (const NodeGraph& graph)
+    {
+        return std::any_of (graph.getNodes().begin(), graph.getNodes().end(), [] (const auto& n)
+        {
+            if (auto* sub = dynamic_cast<const SubgraphNode*> (n.get()))
+                return hasLinkedRecording (sub->getInnerGraph());
+            auto* sampler = dynamic_cast<const SamplerNode*> (n.get());
+            return sampler != nullptr && sampler->isLinked();
+        });
+    }
+
+    juce::Array<juce::var> serializeMacros (const NodeGraph& graph, const std::function<bool (const Node&)>& only = {})
     {
         juce::Array<juce::var> macrosArray;
 
@@ -674,11 +697,15 @@ namespace
             macroObj->setProperty ("name", m->name);
             macroObj->setProperty ("color", colourToHexString (m->colour));
             macroObj->setProperty ("value", (double) m->value.load());
+            if (m->hostSlot >= 0 && std::abs (m->getValueByHand() - m->value.load()) > 1.0e-4f && hasLinkedRecording (graph))
+                macroObj->setProperty ("byhand", (double) m->getValueByHand()); // see Macro::byHand
 
             juce::Array<juce::var> targetsArray;
 
             for (auto& n : graph.getNodes())
             {
+                if (only != nullptr && ! only (*n))
+                    continue;
                 for (int i = 0; i < (int) n->inputs.size(); ++i)
                 {
                     auto& in = *n->inputs[(size_t) i];
@@ -1178,8 +1205,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
 
     for (auto& in : n->inputs)
     {
-        if (in->acceptsMidi)
-            continue; // a MIDI socket only ever has a connection, written with the connections below
+        if (in->acceptsMidi || in->recorded)
+            continue; // a MIDI socket only ever has a connection, written with the connections below, and so does a recording's
 
         const auto key = normaliseKey (in->name);
 
@@ -1419,6 +1446,18 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             propsObj->setProperty ("file", sampler->getFile().getFullPathName());
         else if (sampler->getBuiltInName().isNotEmpty())
             propsObj->setProperty ("sample", sampler->getBuiltInName()); // a built-in sample: its name, not the audio
+        else if (sampler->getRecordingId().isNotEmpty() && ! sampler->isLinked())
+            propsObj->setProperty ("recording", sampler->getRecordingId()); // kept in the same file: see Recordings.h
+
+        // New in 0.1.5: left out unless they matter, so 0.1.4 can open a patch that doesn't use them.
+        if (const int root = sampler->rootNote.load(); root != SamplerNode::midiRootNote)
+            propsObj->setProperty ("root", root);
+        if (sampler->isLinked())
+        {
+            propsObj->setProperty ("beats", sampler->recordBeats);
+            if (sampler->recordTake != 0)
+                propsObj->setProperty ("take", sampler->recordTake);
+        }
 
         hasProps = true;
     }
@@ -1502,94 +1541,128 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
         return nullptr;
 
     juce::String ignored;
-    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file", "packsample", "sample" });
+    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file", "packsample", "sample", "recording" });
 
     if (auto* s = dynamic_cast<SamplerNode*> (clone.get()))
         s->shareSampleFrom (dynamic_cast<const SamplerNode&> (master)); // one decoded copy, not one per voice
+    if (auto* r = dynamic_cast<RandomNode*> (clone.get()))
+        r->useSeedFrom (dynamic_cast<const RandomNode&> (master));
 
     return clone;
 }
 
-juce::String serializeGraphToText (const NodeGraph& graph)
+namespace
 {
-    // Without positions, a voice box is the nodes it holds (fitVoiceBoxes()).
-    auto text = serializeGraphToVar (graph);
-    if (auto* boxes = text.getProperty ("voiceboxes", juce::var()).getArray())
-        for (int i = 0; i < boxes->size(); ++i)
+    juce::var serializeNodes (const NodeGraph& graph, const std::function<bool (const Node&)>& only)
+    {
+        juce::DynamicObject::Ptr root = new juce::DynamicObject();
+        juce::Array<juce::var> nodesArray;
+        juce::Array<juce::var> connsArray;
+
+        for (auto& n : graph.getNodes())
         {
-            auto* o = (*boxes)[i].getDynamicObject();
-            for (auto* key : { "x", "y", "w", "h" })
-                o->removeProperty (key);
-            juce::Array<juce::var> ids;
-            for (auto* n : graph.nodesInVoiceBox (graph.voiceBoxes[(size_t) i]))
-                ids.add (n->id);
-            o->setProperty ("nodes", ids);
+            if (only != nullptr && ! only (*n))
+                continue;
+
+            juce::DynamicObject::Ptr nodeObj = new juce::DynamicObject();
+            nodeObj->setProperty ("id", n->id);
+            nodeObj->setProperty ("type", nodeTypeToIdentifier (identifyNodeType (*n)));
+
+            const auto props = serializeNodeProperties (*n);
+            if (props.isObject())
+                nodeObj->setProperty ("properties", props);
+
+            nodesArray.add (juce::var (nodeObj.get()));
+
+            for (auto& in : n->inputs)
+            {
+                if (in->mode.load() != InputSourceMode::connection)
+                    continue;
+
+                auto* src = in->sourceNode.load();
+                if (src == nullptr || (only != nullptr && (in->recorded || ! only (*src))))
+                    continue;
+
+                const int outIdx = in->sourceOutputIndex.load();
+                if (! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+                    continue;
+
+                juce::DynamicObject::Ptr connObj = new juce::DynamicObject();
+                connObj->setProperty ("from", src->id + "." + src->outputs[(size_t) outIdx]->name);
+                connObj->setProperty ("to", n->id + "." + in->name);
+                connsArray.add (juce::var (connObj.get()));
+            }
         }
-    return juce::JSON::toString (text);
+
+        root->setProperty ("nodes", nodesArray);
+        root->setProperty ("connections", connsArray);
+        root->setProperty ("macros", serializeMacros (graph, only));
+        return juce::var (root.get());
+    }
+
+    juce::DynamicObject::Ptr serializeVoiceBox (const NodeGraph::VoiceBox& box)
+    {
+        juce::DynamicObject::Ptr o = new juce::DynamicObject();
+        o->setProperty ("id", box.id);
+        o->setProperty ("x", (double) box.bounds.getX());
+        o->setProperty ("y", (double) box.bounds.getY());
+        o->setProperty ("w", (double) box.bounds.getWidth());
+        o->setProperty ("h", (double) box.bounds.getHeight());
+        o->setProperty ("voices", box.voices);
+        if (box.restrike)
+            o->setProperty ("restrike", true);
+        return o;
+    }
+
+    /** For text without positions: a voice box is the nodes it holds (fitVoiceBoxes()). */
+    void sayWhatItHolds (juce::DynamicObject& boxObject, const NodeGraph& graph, const NodeGraph::VoiceBox& box, const std::function<bool (const Node&)>& only)
+    {
+        for (auto* key : { "x", "y", "w", "h" })
+            boxObject.removeProperty (key);
+        juce::Array<juce::var> ids;
+        for (auto* n : graph.nodesInVoiceBox (box))
+            if (only == nullptr || only (*n))
+                ids.add (n->id);
+        boxObject.setProperty ("nodes", ids);
+    }
 }
 
 juce::var serializeGraphToVar (const NodeGraph& graph)
 {
-    juce::DynamicObject::Ptr root = new juce::DynamicObject();
-    juce::Array<juce::var> nodesArray;
-    juce::Array<juce::var> connsArray;
-
-    for (auto& n : graph.getNodes())
-    {
-        juce::DynamicObject::Ptr nodeObj = new juce::DynamicObject();
-        nodeObj->setProperty ("id", n->id);
-        nodeObj->setProperty ("type", nodeTypeToIdentifier (identifyNodeType (*n)));
-
-        const auto props = serializeNodeProperties (*n);
-        if (props.isObject())
-            nodeObj->setProperty ("properties", props);
-
-        nodesArray.add (juce::var (nodeObj.get()));
-
-        for (auto& in : n->inputs)
-        {
-            if (in->mode.load() != InputSourceMode::connection)
-                continue;
-
-            auto* src = in->sourceNode.load();
-            if (src == nullptr)
-                continue;
-
-            const int outIdx = in->sourceOutputIndex.load();
-            if (! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
-                continue;
-
-            juce::DynamicObject::Ptr connObj = new juce::DynamicObject();
-            connObj->setProperty ("from", src->id + "." + src->outputs[(size_t) outIdx]->name);
-            connObj->setProperty ("to", n->id + "." + in->name);
-            connsArray.add (juce::var (connObj.get()));
-        }
-    }
-
-    root->setProperty ("nodes", nodesArray);
-    root->setProperty ("connections", connsArray);
-    root->setProperty ("macros", serializeMacros (graph));
-
+    auto root = serializeNodes (graph, {});
     if (! graph.voiceBoxes.empty())
     {
         juce::Array<juce::var> boxes;
         for (auto& box : graph.voiceBoxes)
-        {
-            juce::DynamicObject::Ptr o = new juce::DynamicObject();
-            o->setProperty ("id", box.id);
-            o->setProperty ("x", (double) box.bounds.getX());
-            o->setProperty ("y", (double) box.bounds.getY());
-            o->setProperty ("w", (double) box.bounds.getWidth());
-            o->setProperty ("h", (double) box.bounds.getHeight());
-            o->setProperty ("voices", box.voices);
-            if (box.restrike)
-                o->setProperty ("restrike", true);
-            boxes.add (juce::var (o.get()));
-        }
-        root->setProperty ("voiceboxes", boxes);
+            boxes.add (juce::var (serializeVoiceBox (box).get()));
+        root.getDynamicObject()->setProperty ("voiceboxes", boxes);
     }
+    return root;
+}
 
-    return juce::var (root.get());
+juce::var serializePartToVar (const NodeGraph& graph, const std::function<bool (const Node&)>& only)
+{
+    auto root = serializeNodes (graph, only);
+    juce::Array<juce::var> boxes;
+    for (auto& box : graph.voiceBoxes)
+    {
+        auto o = serializeVoiceBox (box);
+        sayWhatItHolds (*o, graph, box, only);
+        if (o->getProperty ("nodes").size() > 0)
+            boxes.add (juce::var (o.get()));
+    }
+    if (! boxes.isEmpty())
+        root.getDynamicObject()->setProperty ("voiceboxes", boxes);
+    return root;
+}
+
+juce::String serializeGraphToText (const NodeGraph& graph)
+{
+    auto text = serializeGraphToVar (graph);
+    if (auto* boxes = text.getProperty ("voiceboxes", juce::var()).getArray())
+        for (int i = 0; i < boxes->size(); ++i)
+            sayWhatItHolds (*(*boxes)[i].getDynamicObject(), graph, graph.voiceBoxes[(size_t) i], {});
+    return juce::JSON::toString (text);
 }
 
 } // namespace gallium

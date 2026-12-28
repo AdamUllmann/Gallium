@@ -245,6 +245,13 @@ InputPort& Node::addSignalInput (const juce::String& portName)
     return port;
 }
 
+InputPort& Node::addRecordingInput (const juce::String& portName)
+{
+    auto& port = addSignalInput (portName);
+    port.recorded = true;
+    return port;
+}
+
 InputPort& Node::addMidiInput (const juce::String& portName)
 {
     auto& port = addInput (portName);

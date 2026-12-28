@@ -42,6 +42,20 @@ juce::int64 RandomNode::makeSeed (const juce::String& nodeId)
                           ^ (n * 0x9E3779B97F4A7C15ull));
 }
 
+void RandomNode::useSeed (juce::int64 seed) noexcept
+{
+    seeded = true;
+    ownSeed = seed;
+    copiesMade = 0;
+    randomGen.setSeed (seed);
+}
+
+void RandomNode::useSeedFrom (const RandomNode& master) noexcept
+{
+    if (master.seeded)
+        useSeed ((juce::int64) ((juce::uint64) master.ownSeed ^ ((juce::uint64) ++master.copiesMade * 0x9E3779B97F4A7C15ull)));
+}
+
 void RandomNode::reset()
 {
     samplesUntilNext = 0.0;

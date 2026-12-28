@@ -3,6 +3,7 @@
 #include "NodeGraph.h"
 #include "GraphLibrary.h"
 
+#include <functional>
 #include <memory>
 
 namespace gallium
@@ -87,6 +88,11 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master);
 
 /** serializeGraphToText() without the final JSON-to-string step. */
 juce::var serializeGraphToVar (const NodeGraph& graph);
+
+/** Just the nodes `only` says yes to, with the cables between them (but not
+    those into a recording: InputPort::recorded) and what each macro turns among
+    them. Without positions, so a voice box says which of them it holds. */
+juce::var serializePartToVar (const NodeGraph& graph, const std::function<bool (const Node&)>& only);
 
 /**
     Arranges every node in `graph` into left-to-right layers by data-flow

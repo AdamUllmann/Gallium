@@ -1,6 +1,7 @@
 #include "Project.h"
 #include "GraphState.h"
 #include "PackLibrary.h"
+#include "Recordings.h"
 #include "CanvasGeometry.h"
 #include "TempoSync.h"
 #include "../Nodes/GraphIONodes.h"
@@ -34,7 +35,21 @@ namespace
     //    Arpeggiator nodes
     // 6: Shaper nodes
     // 7: an Oscillator's FM; Audio to MIDI nodes
-    constexpr int projectFormatVersion = 7;
+    // 8: a Sampler's recordings (what's wired into its Left and Right, with
+    //    "beats" and "take", or "recording"), its "root"; "recordings"
+    constexpr int projectFormatVersion = 8;
+
+    /** Whether a graph uses anything from version 8, first written by 0.1.5. */
+    bool needsVersion8 (const juce::var& graph)
+    {
+        const auto* nodes = graph.getProperty ("nodes", juce::var()).getArray();
+        return nodes != nullptr && std::any_of (nodes->begin(), nodes->end(), [] (const juce::var& node)
+        {
+            const auto p = node.getProperty ("properties", juce::var());
+            return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Sampler")
+                && (p.hasProperty ("root") || p.hasProperty ("beats") || p.hasProperty ("take") || p.hasProperty ("recording"));
+        });
+    }
 
     /** Whether a graph uses anything from version 7, first written by 0.1.4:
         an Oscillator with something in its FM, or an Audio to MIDI. */
@@ -101,7 +116,8 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return needsVersion7 (g) ? 7
+            return needsVersion8 (g) ? 8
+                 : needsVersion7 (g) ? 7
                  : any ("nodes", needsVersion6) ? 6
                  : any ("nodes", needsVersion5)
                        || any ("voiceboxes", [] (const juce::var& box) { return (bool) box.getProperty ("restrike", false); }) ? 5
@@ -746,7 +762,10 @@ juce::var Project::toBundleVar()
     bundle->setProperty ("name", rootName);
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
-    return juce::var (bundle.get());
+
+    juce::var all (bundle.get());
+    recordings::addTo (all, recordings::idsIn (all));
+    return all;
 }
 
 juce::String Project::toUndoSnapshotText() const
@@ -784,6 +803,16 @@ juce::String Project::toUndoSnapshotText() const
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
     return juce::JSON::toString (juce::var (bundle.get()), true);
+}
+
+juce::String Project::withRecordings (const juce::String& snapshot)
+{
+    auto v = juce::JSON::parse (snapshot);
+    const auto ids = recordings::idsIn (v);
+    if (ids.isEmpty())
+        return snapshot;
+    recordings::addTo (v, ids);
+    return juce::JSON::toString (v, true);
 }
 
 juce::String Project::toHostStateText()
@@ -834,7 +863,9 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
     for (auto& [id, def] : library.getAll())
     {
         const auto f = graphsDir.getChildFile (id + ".json");
-        if (! f.replaceWithText (juce::JSON::toString (makeGraphFileVar (def))))
+        auto graphFile = makeGraphFileVar (def);
+        recordings::addTo (graphFile, recordings::idsIn (graphFile));
+        if (! f.replaceWithText (juce::JSON::toString (graphFile)))
         {
             error = "Couldn't write \"" + f.getFullPathName() + "\".";
             return false;
@@ -853,8 +884,11 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
     manifest->setProperty ("root", bundle.getProperty ("root", juce::var()));
     manifest->setProperty ("graphs", juce::var (refs.get()));
 
+    juce::var projectFile (manifest.get());
+    recordings::addTo (projectFile, recordings::idsIn (projectFile));
+
     const auto manifestFile = folder.getChildFile ("project.json");
-    if (! manifestFile.replaceWithText (juce::JSON::toString (juce::var (manifest.get()))))
+    if (! manifestFile.replaceWithText (juce::JSON::toString (projectFile)))
     {
         error = "Couldn't write \"" + manifestFile.getFullPathName() + "\".";
         return false;
@@ -895,7 +929,9 @@ bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
 
-    if (! file.replaceWithText (juce::JSON::toString (juce::var (bundle.get()))))
+    juce::var all (bundle.get());
+    recordings::addTo (all, recordings::idsIn (all));
+    if (! file.replaceWithText (juce::JSON::toString (all)))
     {
         error = "Couldn't write \"" + file.getFullPathName() + "\". Check that you can save to that folder.";
         return false;
@@ -922,6 +958,7 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
 
     const auto format = v.getProperty ("format", juce::var()).toString();
     packs::useOwnSamples (v, baseDirectory);
+    r.recordings = recordings::fromVar (v.getProperty ("recordings", juce::var()));
     juce::var rootVar;
 
     if (format.isNotEmpty() && isFromNewerVersion (v, r.error))
@@ -938,6 +975,9 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
         rootVar = v;
         r.rootName = v.getProperty ("name", juce::var()).toString();
         loadSiblingGraphs (v, baseDirectory, r.library);
+        for (auto& [id, def] : r.library.getAll())
+            for (auto& kept : recordings::fromVar (def.content.getProperty ("recordings", juce::var())))
+                r.recordings.push_back (kept);
     }
     else if (format == "gallium-project")
     {
@@ -957,6 +997,8 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
 
                     if (! parseJsonFile (baseDirectory.getChildFile (gv.getProperty ("file", {}).toString()), gv, r.error))
                         return r;
+                    for (auto& kept : recordings::fromVar (gv.getProperty ("recordings", juce::var())))
+                        r.recordings.push_back (kept);
                 }
 
                 if (! gv.isObject())
@@ -1016,6 +1058,7 @@ Project::LoadResult Project::loadFile (const juce::File& file)
 void Project::adopt (LoadResult& loaded)
 {
     library = std::move (loaded.library);
+    keptRecordings = std::move (loaded.recordings);
     setRootName (loaded.rootName);
 }
 
@@ -1127,6 +1170,8 @@ bool Project::importLoaded (LoadResult& loaded, juce::String& definitionId, juce
         }
         remap[oldId] = id;
     };
+    for (auto& kept : loaded.recordings)
+        keptRecordings.push_back (kept);
 
     std::vector<juce::String> pending;
     for (auto& [oldId, def] : loaded.library.getAll())
@@ -1194,6 +1239,7 @@ bool Project::importLoaded (LoadResult& loaded, juce::String& definitionId, juce
 void Project::clearForNew()
 {
     library.clear();
+    keptRecordings.clear();
     rootName = "Main";
 }
 

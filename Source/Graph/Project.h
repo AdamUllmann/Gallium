@@ -198,6 +198,7 @@ public:
         std::unique_ptr<NodeGraph> root;
         GraphLibrary library;
         juce::String rootName;
+        std::vector<std::shared_ptr<const void>> recordings; // the ones saved with it (Recordings.h), held on to
     };
 
     /** Parses any supported file shape (see the class comment). `baseDirectory` resolves file references; pass a default File for text with none (plugin state). Never touches this project -- see adopt(). */
@@ -234,6 +235,10 @@ public:
         without being written back, and unused drafts are kept. */
     juce::String toUndoSnapshotText() const;
 
+    /** Such a snapshot, with the recordings it uses: undo's refer to them by
+        id, but a file has to hold them. */
+    static juce::String withRecordings (const juce::String& snapshot);
+
 private:
     bool importLoaded (LoadResult& loaded, juce::String& definitionId, juce::String& error);
 
@@ -247,6 +252,10 @@ private:
 
     NodeGraph& root;
     GraphLibrary library;
+
+    // The recordings saved with this project, held on to for the graphs in the
+    // library that no node uses at the moment.
+    std::vector<std::shared_ptr<const void>> keptRecordings;
     juce::String rootName { "Main" };
 };
 

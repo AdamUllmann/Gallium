@@ -149,8 +149,14 @@ set(GALLIUM_SOURCES
         Graph/PatchLibrary.h
         Graph/UndoHistory.h
         Graph/Project.h
+        Graph/LiveRecordings.cpp
+        Graph/LiveRecordings.h
         Graph/RecentEdits.h
+        Graph/Recordings.cpp
+        Graph/Recordings.h
         Graph/RenderSequence.h
+        Graph/Resample.cpp
+        Graph/Resample.h
         Graph/SampleLibrary.cpp
         Graph/SampleLibrary.h
         Graph/TempoSync.cpp
@@ -197,6 +203,7 @@ set(GALLIUM_SOURCES
         Nodes/RandomNode.h
         Nodes/RangeNode.cpp
         Nodes/RangeNode.h
+        Nodes/RecordingTapNode.h
         Nodes/SamplerNode.cpp
         Nodes/SamplerNode.h
         Nodes/ShaperNode.cpp

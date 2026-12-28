@@ -27,6 +27,7 @@ juce::String computeGraphSignature (const NodeGraph& graph)
             if (auto* obj = m.getDynamicObject())
             {
                 obj->removeProperty ("value");
+                obj->removeProperty ("byhand");
                 obj->removeProperty ("hostslot");
             }
 

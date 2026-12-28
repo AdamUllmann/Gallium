@@ -73,6 +73,13 @@ struct InputPort
     // Gate (see Node::addSignalInput()). Fixed once the port exists.
     bool signalOnly = false;
 
+    // Takes a recording of what's wired in, made by playing that part of the
+    // patch by itself (see Graph/Resample.h), not the signal as it plays. So
+    // the audio thread never reads it, nothing waits for what feeds it, and
+    // whatever feeds nothing else isn't run. Always signalOnly as well.
+    // Fixed once the port exists (see Node::addRecordingInput()).
+    bool recorded = false;
+
     /** For a MIDI socket: the notes it's wired to (the MIDI In's own
         filtered MidiState), or nullptr when nothing is connected -- in
         which case the node doesn't respond to MIDI at all. Audio thread. */
@@ -323,11 +330,19 @@ public:
     float editorWidth = 0.0f;
     float editorHeight = 0.0f;
 
+    // Whether the engine leaves this node out, because all it feeds is a
+    // recording (InputPort::recorded). For the editor, which draws it faded.
+    // Written by GraphEngine::rebuild(). Message thread.
+    bool idle = false;
+
 protected:
     InputPort& addInput (const juce::String& portName);
 
     /** Adds an input that's only for a signal: see InputPort::signalOnly. */
     InputPort& addSignalInput (const juce::String& portName);
+
+    /** Adds an input that records what's wired into it: see InputPort::recorded. */
+    InputPort& addRecordingInput (const juce::String& portName);
 
     /** Adds a MIDI socket: an input that only a MIDI output can connect
         to, read with InputPort::midiSource(). Nodes put it first. */

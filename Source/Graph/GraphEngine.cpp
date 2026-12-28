@@ -39,6 +39,16 @@ void GraphEngine::rebuild (const NodeGraph& graph)
 
     auto seq = graph.compile();
 
+    // What's left out (Node::idle) hasn't heard any notes end meanwhile: it
+    // starts afresh when it's needed again. Nothing is running it now.
+    for (auto& n : graph.collectRunnableNodes())
+    {
+        const bool idle = std::find (seq->leftOut.begin(), seq->leftOut.end(), n.get()) != seq->leftOut.end();
+        if (n->idle && ! idle)
+            n->reset();
+        n->idle = idle;
+    }
+
     if (owned != nullptr)
         retired.push_back (owned);
     owned = seq;
@@ -316,6 +326,13 @@ void GraphEngine::timerCallback()
     if (owned != nullptr)
         for (auto& g : owned->voiceGroups)
             g->syncSettings();
+}
+
+void GraphEngine::shareRecordings()
+{
+    if (owned != nullptr)
+        for (auto& g : owned->voiceGroups)
+            g->shareRecordings();
 }
 
 juce::String GraphEngine::getLastError() const

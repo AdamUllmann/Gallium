@@ -6,6 +6,7 @@
 #include "Graph/UndoHistory.h"
 
 #include "Graph/GraphEngine.h"
+#include "Graph/LiveRecordings.h"
 #include "Graph/TailLength.h"
 #include "Graph/NodeGraph.h"
 #include "Graph/Project.h"
@@ -120,6 +121,12 @@ public:
         safe to call concurrently with audio processing. */
     void notifyGraphChanged();
 
+    /** What Resample has recorded, kept up to date with the patch. */
+    gallium::LiveRecordings& getRecordings() noexcept { return liveRecordings; }
+
+    /** The last key played, or -1 before there is one: what a new recording is made at. Any thread. */
+    int getLastNotePlayed() const noexcept { return lastNotePlayed.load (std::memory_order_relaxed); }
+
     /** Undo and redo for the patch -- see Graph/UndoHistory.h. Kept here, not
         in the editor, so closing and reopening the window keeps it. */
     gallium::UndoHistory undoHistory;
@@ -171,6 +178,8 @@ private:
 
     gallium::GraphEngine engine;
     gallium::TransportState transport;
+    gallium::LiveRecordings liveRecordings { graph, project, engine };
+    std::atomic<int> lastNotePlayed { -1 };
 
     // A genuine copy of the host's input bus, not an aliasing view into
     // the same buffer used for output -- see processBlock()'s own comment

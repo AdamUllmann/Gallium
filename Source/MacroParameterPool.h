@@ -132,6 +132,14 @@ public:
             p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, newValue));
     }
 
+    /** What the parameter in `slot` makes of a value: it moves in steps of
+        1%. For Macro::byHand, which has to be what's heard. */
+    float stepped (int slot, float value) const
+    {
+        const auto* p = getParameter (slot);
+        return p != nullptr ? p->getNormalisableRange().snapToLegalValue (value) : value;
+    }
+
     /** Assigns a stable hostSlot to any macro in `graph` that doesn't
         already hold a valid, unique one, republishes macroForSlot to
         exactly match the result (every slot ends up pointing at

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace gallium
 {
@@ -149,6 +150,66 @@ void arrangeAsBefore (NodeGraph& edited, const NodeGraph& before)
         placed.push_back (next);
         fresh.erase (std::find (fresh.begin(), fresh.end(), next));
     }
+}
+
+void placeAfter (NodeGraph& graph, Node& fresh, const Node& source, bool perNote)
+{
+    const auto from = roughBounds (source);
+    const auto corner = [] (const Node& n) { return n.editorPosition + juce::Point<float> (1.0f, 1.0f); }; // what a voice box goes by
+    const auto space = gap * 1.5f;
+    fresh.editorPosition = { from.getRight() + space, from.getY() };
+
+    std::vector<const Node*> others;
+    for (auto& n : graph.getNodes())
+        if (n.get() != &fresh)
+            others.push_back (n.get());
+
+    const auto isFree = [&others] (juce::Rectangle<float> area)
+    {
+        return std::none_of (others.begin(), others.end(), [&area] (const Node* n) { return area.intersects (roughBounds (*n)); });
+    };
+
+    if (! isFree (roughBounds (fresh).expanded (gap * 0.25f)))
+    {
+        // Everything to the right goes over by as much as it takes; a voice
+        // box reaching across gets wider, so it still holds what it held.
+        float nearest = std::numeric_limits<float>::max();
+        for (auto* n : others)
+            if (n->editorPosition.x >= from.getRight())
+                nearest = juce::jmin (nearest, n->editorPosition.x);
+        const float by = roughBounds (fresh).getRight() + space - nearest;
+        if (nearest < std::numeric_limits<float>::max() && by > 0.0f)
+        {
+            for (auto& n : graph.getNodes())
+                if (n.get() != &fresh && n->editorPosition.x >= from.getRight())
+                    n->editorPosition.x += by;
+            for (auto& box : graph.voiceBoxes)
+            {
+                if (box.bounds.getX() >= from.getRight())
+                    box.bounds.translate (by, 0.0f);
+                else if (box.bounds.getRight() > from.getRight())
+                    box.bounds.setWidth (box.bounds.getWidth() + by);
+            }
+        }
+    }
+
+    const auto belongsIn = [&] (const NodeGraph::VoiceBox& box) { return perNote && box.bounds.contains (corner (source)); };
+    for (int tries = 0; tries < 8; ++tries)
+    {
+        moveClear (fresh, others);
+        const auto wrong = std::find_if (graph.voiceBoxes.begin(), graph.voiceBoxes.end(), [&] (const auto& box)
+        {
+            return box.bounds.contains (corner (fresh)) && ! belongsIn (box);
+        });
+        if (wrong == graph.voiceBoxes.end())
+            break;
+        fresh.editorPosition.y = wrong->bounds.getBottom() + gap;
+    }
+    for (auto& box : graph.voiceBoxes)
+        if (belongsIn (box) && ! box.bounds.contains (corner (fresh)))
+            box.bounds = box.bounds.getUnion (roughBounds (fresh).expanded (gap * 0.5f));
+
+    keepOnCanvas (graph);
 }
 
 void fitVoiceBoxes (NodeGraph& graph, const juce::var& text)

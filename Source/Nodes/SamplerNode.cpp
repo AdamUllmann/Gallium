@@ -21,6 +21,8 @@ SamplerNode::SamplerNode (juce::String nodeId)
       startInput (addInput ("Start")),
       endInput (addInput ("End")),
       volumeInput (addInput ("Volume")),
+      recordLeft (addRecordingInput ("Left")),
+      recordRight (addRecordingInput ("Right")),
       audioOutputLeft (addOutput ("Left", SignalKind::audio)),
       audioOutputRight (addOutput ("Right", SignalKind::audio))
 {
@@ -31,20 +33,39 @@ SamplerNode::SamplerNode (juce::String nodeId)
 
     for (auto& p : playheads)
         p.store (-1.0f); // nothing playing yet
-
-    // Registered once, here, rather than lazily inside loadFile() -- this
-    // constructor already only ever runs once per node instance, on the
-    // message thread, so there's no meaningful benefit to deferring it,
-    // and no repeated "already registered?" check needed on every load.
-    formatManager.registerBasicFormats();
 }
 
 void SamplerNode::shareSampleFrom (const SamplerNode& other)
 {
     auto shared = other.getCurrentSample();
+    if (shared != nullptr && shared->recording)
+    {
+        setRecording (std::move (shared), other.recordingId);
+        return;
+    }
     sampleFile = other.sampleFile;
     builtInName = other.builtInName;
+    recordingId = {};
     currentSample.publish (std::move (shared));
+}
+
+void SamplerNode::setRecording (std::shared_ptr<const LoadedSample> sound, const juce::String& keptId)
+{
+    recordingId = keptId;
+    sampleFile = juce::File();
+    builtInName = {};
+    if (sound == currentSample.get())
+        return;
+
+    lastTake.publish (currentSample.get()); // first, so it's there once the new one plays
+    currentSample.publish (std::move (sound));
+    lastLoadSucceeded = true;
+}
+
+bool SamplerNode::hasRecording() const
+{
+    const auto sample = currentSample.get();
+    return sample != nullptr && sample->recording;
 }
 
 void SamplerNode::loadBuiltIn (const juce::String& name)
@@ -57,8 +78,10 @@ void SamplerNode::loadBuiltIn (const juce::String& name)
     }
 
     builtInName = name;
+    recordingId = {};
     sampleFile = juce::File();
     currentSample.publish (std::move (loaded));
+    lastTake.publish (nullptr);
     lastLoadSucceeded = true;
 }
 
@@ -66,31 +89,17 @@ void SamplerNode::loadFile (const juce::File& file)
 {
     sampleFile = file;
     builtInName = {};
+    recordingId = {};
 
-    std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
-    if (reader == nullptr)
+    auto loaded = samples::loadFile (file);
+    if (loaded == nullptr)
     {
         lastLoadSucceeded = false;
         return; // leave whatever was already loaded (if anything) in place -- see this method's own header comment
     }
 
-    const int numChannels = (int) reader->numChannels;
-    const int numFrames = (int) reader->lengthInSamples;
-
-    if (numChannels <= 0 || numFrames <= 0)
-    {
-        lastLoadSucceeded = false;
-        return;
-    }
-
-    auto loaded = std::make_shared<LoadedSample>();
-    loaded->sampleRate = reader->sampleRate;
-    loaded->numChannels = numChannels;
-    loaded->numFrames = numFrames;
-    loaded->buffer.setSize (numChannels, numFrames);
-    reader->read (&loaded->buffer, 0, numFrames, 0, true, true);
-
-    currentSample.publish (loaded); // see this class's own header comment on the handoff
+    currentSample.publish (std::move (loaded)); // see this class's own header comment on the handoff
+    lastTake.publish (nullptr);
 
     lastLoadSucceeded = true;
 }
@@ -119,14 +128,15 @@ void SamplerNode::reset()
         v = Voice();
     previousMidiNote = -1;
     lastCropStartFrame = -1;
+    changingOver = 0;
     firstBlockPlayed = false; // "Play on load" starts again
 }
 
-float SamplerNode::noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) noexcept
+float SamplerNode::noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) const noexcept
 {
     if (noteNumber < 0)
         return 1.0f; // no note assigned -- an inert fallback; shouldn't be reachable while the owning voice is actually active
-    return std::pow (2.0f, ((float) noteNumber + pitchBendSemitones - (float) midiRootNote) / 12.0f);
+    return std::pow (2.0f, ((float) noteNumber + pitchBendSemitones - (float) rootNote.load (std::memory_order_relaxed)) / 12.0f);
 }
 
 float SamplerNode::readInterpolated (const juce::AudioBuffer<float>& buffer, int channel,
@@ -165,9 +175,43 @@ float SamplerNode::readInterpolated (const juce::AudioBuffer<float>& buffer, int
     return (float) ((double) s0 + ((double) s1 - (double) s0) * frac);
 }
 
-void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double engineSampleRate,
-                                 float speedMultiplier, bool loopNow, double gateIncrement,
-                                 int cropStartFrame, int cropLengthFrames, bool holding,
+float SamplerNode::readRecording (const LoadedSample& sample, int channel, double position, int looped,
+                                  int startFrame, int lengthFrames) noexcept
+{
+    const int total = sample.numFrames + sample.afterEnd;
+    const float* data = sample.buffer.getReadPointer (juce::jmin (channel, sample.numChannels - 1));
+
+    const auto at = [data, total] (double p) noexcept
+    {
+        const int i = (int) std::floor (p);
+        const float x = (float) (p - (double) i);
+        const auto get = [data, total] (int k) noexcept { return data[juce::jlimit (0, total - 1, k)]; };
+        const float y1 = get (i);
+        if (x == 0.0f)
+            return y1; // at its own pitch, exactly what was recorded
+        const float y0 = get (i - 1), y2 = get (i + 1), y3 = get (i + 2);
+        const float a = 0.5f * (y3 - y0) + 1.5f * (y1 - y2), b = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c = 0.5f * (y2 - y0);
+        return ((a * x + b) * x + c) * x + y1;
+    };
+
+    const double here = startFrame + juce::jlimit (0.0, (double) lengthFrames, position);
+    const float value = at (here);
+    if (looped == 0)
+        return value;
+
+    // Just round the loop: what came after the end it left by (or before the
+    // start, going backwards) fades out under this, as far as there is any.
+    const double join = juce::jmin (loopJoinSeconds * sample.sampleRate, lengthFrames * 0.5);
+    const double since = looped > 0 ? position : lengthFrames - position;
+    if (since >= join)
+        return value;
+    const double there = here + looped * (double) lengthFrames;
+    const float under = there >= 0.0 && there <= (double) (total - 1) ? at (there) : 0.0f;
+    return under + (value - under) * (float) juce::jlimit (0.0, 1.0, since / join);
+}
+
+void SamplerNode::advanceVoice (Voice& voice, const Playing& now, float speedMultiplier,
+                                 double attack, double release, float lastTakeGain,
                                  float& outL, float& outR) const noexcept
 {
     if (! voice.active)
@@ -175,47 +219,62 @@ void SamplerNode::advanceVoice (Voice& voice, const LoadedSample& sample, double
 
     // A seek, or the playhead being held, fades the voice out first, so
     // the jump (or the pause) doesn't click; the seek lands once it's silent.
-    const bool quiet = holding || voice.pendingSeek >= 0.0;
+    const bool quiet = now.holding || voice.pendingSeek >= 0.0;
     if (voice.pendingSeek >= 0.0 && voice.gateEnvelope <= 0.0)
     {
-        voice.readPosition = voice.pendingSeek;
+        voice.startAt (voice.pendingSeek);
         voice.pendingSeek = -1.0;
     }
 
     const double target = voice.held && ! quiet ? 1.0 : 0.0;
     if (voice.gateEnvelope < target)
-        voice.gateEnvelope = juce::jmin (target, voice.gateEnvelope + gateIncrement);
+        voice.gateEnvelope = juce::jmin (target, voice.gateEnvelope + attack);
     else if (voice.gateEnvelope > target)
-        voice.gateEnvelope = juce::jmax (target, voice.gateEnvelope - gateIncrement);
+        voice.gateEnvelope = juce::jmax (target, voice.gateEnvelope - release);
 
-    const float l = readInterpolated (sample.buffer, 0, voice.readPosition, loopNow, cropStartFrame, cropLengthFrames);
-    const float r = sample.numChannels > 1
-        ? readInterpolated (sample.buffer, 1, voice.readPosition, loopNow, cropStartFrame, cropLengthFrames)
-        : l; // mono file -- duplicate to both outputs
+    const auto read = [&voice, &now] (const LoadedSample& sample, int channel) noexcept
+    {
+        if (sample.recording)
+            return readRecording (sample, channel, voice.readPosition, now.loop ? voice.looped : 0, now.cropStart, now.cropLength);
+        return readInterpolated (sample.buffer, channel, voice.readPosition, now.loop, now.cropStart, now.cropLength);
+    };
+
+    float l = read (now.sample, 0);
+    float r = now.sample.numChannels > 1 ? read (now.sample, 1) : l; // mono file -- duplicate to both outputs
+    if (now.lastTake != nullptr && lastTakeGain > 0.0f)
+    {
+        const float before = read (*now.lastTake, 0);
+        l += (before - l) * lastTakeGain;
+        r += ((now.lastTake->numChannels > 1 ? read (*now.lastTake, 1) : before) - r) * lastTakeGain;
+    }
 
     const float g = (float) voice.gateEnvelope;
     outL += l * g;
     outR += r * g;
 
-    if (holding)
+    if (now.holding)
         return; // stays where it is, and stays active, until released
 
-    const double increment = (sample.sampleRate / engineSampleRate) * (double) speedMultiplier;
+    const double increment = (now.sample.sampleRate / now.engineSampleRate) * (double) speedMultiplier;
     voice.readPosition += increment;
 
-    if (loopNow)
+    if (now.loop)
     {
-        voice.readPosition = std::fmod (voice.readPosition, (double) cropLengthFrames);
+        if (voice.readPosition >= (double) now.cropLength)
+            voice.looped = 1;
+        else if (voice.readPosition < 0.0)
+            voice.looped = -1;
+        voice.readPosition = std::fmod (voice.readPosition, (double) now.cropLength);
         if (voice.readPosition < 0.0)
-            voice.readPosition += cropLengthFrames;
+            voice.readPosition += now.cropLength;
     }
-    else if (voice.readPosition >= (double) cropLengthFrames || voice.readPosition < 0.0)
+    else if (voice.readPosition >= (double) now.cropLength || voice.readPosition < 0.0)
     {
         // Reached an end (End going forward, or Start going backward at
         // negative speed) -- click-guard fades it out from here rather
         // than an instant cut, same as any other stop.
         voice.held = false;
-        voice.readPosition = juce::jlimit (0.0, (double) cropLengthFrames - 1.0, voice.readPosition);
+        voice.readPosition = juce::jlimit (0.0, (double) now.cropLength - 1.0, voice.readPosition);
     }
 
     if (! voice.held && voice.gateEnvelope <= 0.0)
@@ -278,7 +337,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
                 fadeOutStolen (*existing);
                 existing->held = true;
                 existing->active = true;
-                existing->readPosition = 0.0;
+                existing->startAt (0.0);
                 existing->gateEnvelope = 0.0;
                 existing->assignedAtCounter = ++voiceAssignCounter;
             }
@@ -317,7 +376,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
         target->held = true;
         target->keyDown = true;
         target->active = true;
-        target->readPosition = 0.0; // always a clean retrigger on a fresh assignment -- see this class's own header comment
+        target->startAt (0.0); // always a clean retrigger on a fresh assignment -- see this class's own header comment
         target->gateEnvelope = 0.0;
         target->assignedAtCounter = ++voiceAssignCounter;
     }
@@ -326,6 +385,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
 void SamplerNode::process (const BlockContext& ctx)
 {
     const RealtimeShared<LoadedSample>::ScopedRead sample (currentSample);
+    const RealtimeShared<LoadedSample>::ScopedRead before (lastTake);
 
     // Always consumed, even with nothing loaded -- otherwise a Play/Stop
     // click before any file is loaded would sit pending and fire
@@ -346,6 +406,17 @@ void SamplerNode::process (const BlockContext& ctx)
     const float* speedValues = speedInput.resolve (ctx);
     const float* volumeValues = volumeInput.resolve (ctx);
     const double gateIncrement = 1.0 / (gateRampSeconds * ctx.sampleRate);
+    const double releaseIncrement = sample->recording ? 1.0 / (recordingReleaseSeconds * ctx.sampleRate) : gateIncrement;
+
+    // A recording made again while it plays changes over to the new one.
+    const int changeLength = juce::jmax (1, (int) (newTakeSeconds * ctx.sampleRate));
+    if (sample.get() != playedLast)
+    {
+        const bool sameAgain = before && before.get() == playedLast && before->recording && sample->recording
+                               && before->numFrames == sample->numFrames && juce::exactlyEqual (before->sampleRate, sample->sampleRate);
+        changingOver = sameAgain ? changeLength : 0;
+        playedLast = sample.get();
+    }
 
     // Start/End, like MIDI pitch below, resolved once a block rather
     // than per-sample -- a crop boundary that moves within a single
@@ -420,7 +491,7 @@ void SamplerNode::process (const BlockContext& ctx)
     {
         manualVoice.active = true;
         manualVoice.held = true;
-        manualVoice.readPosition = 0.0;
+        manualVoice.startAt (0.0);
     }
     if (doManualStop)
         manualVoice.held = false;
@@ -459,7 +530,7 @@ void SamplerNode::process (const BlockContext& ctx)
                 fadeOutStolen (midiVoice);
             midiVoice.noteNumber = currentNote;
             if (retrigger || ! midiVoice.active)
-                midiVoice.readPosition = 0.0;
+                midiVoice.startAt (0.0);
             midiVoice.active = true;
             midiVoice.held = true;
         }
@@ -515,35 +586,47 @@ void SamplerNode::process (const BlockContext& ctx)
         }
     const double stolenIncrement = 1.0 / (stolenFadeSeconds * ctx.sampleRate);
 
+    Playing now { *sample };
+    now.lastTake = changingOver > 0 ? before.get() : nullptr;
+    now.engineSampleRate = ctx.sampleRate;
+    now.loop = loopNow;
+    now.holding = holding;
+    now.cropStart = cropStartFrame;
+    now.cropLength = cropLengthFrames;
+
+    Playing dying = now; // a note cut off fades out whether or not the playhead's held
+    dying.holding = false;
+
+    // A recording of a low note, played high up the keyboard, goes faster than a file's Speed allows.
+    const float fastest = sample->recording ? 64.0f : maxSpeed, backwards = sample->recording ? -64.0f : minSpeed;
+
     for (int i = 0; i < ctx.numSamples; ++i)
     {
         float l = 0.0f, r = 0.0f;
 
         const float baseSpeed = juce::jlimit (minSpeed, maxSpeed, speedValues[i]);
+        const float lastTakeGain = (float) juce::jmax (0, changingOver - i) / (float) changeLength;
 
-        advanceVoice (manualVoice, *sample, ctx.sampleRate, baseSpeed, loopNow, gateIncrement,
-                       cropStartFrame, cropLengthFrames, holding, l, r);
+        advanceVoice (manualVoice, now, baseSpeed, gateIncrement, releaseIncrement, lastTakeGain, l, r);
 
         if (followMidi && ! poly)
-            advanceVoice (midiVoice, *sample, ctx.sampleRate,
-                           juce::jlimit (minSpeed, maxSpeed, baseSpeed * midiVoiceSpeedRatio),
-                           loopNow, gateIncrement, cropStartFrame, cropLengthFrames, holding, l, r);
+            advanceVoice (midiVoice, now, juce::jlimit (backwards, fastest, baseSpeed * midiVoiceSpeedRatio),
+                           gateIncrement, releaseIncrement, lastTakeGain, l, r);
 
         if (poly)
             for (int v = 0; v < maxPolyVoices; ++v)
-                advanceVoice (polyVoices[(size_t) v], *sample, ctx.sampleRate,
-                               juce::jlimit (minSpeed, maxSpeed, baseSpeed * polyVoiceSpeedRatio[(size_t) v]),
-                               loopNow, gateIncrement, cropStartFrame, cropLengthFrames, holding, l, r);
+                advanceVoice (polyVoices[(size_t) v], now, juce::jlimit (backwards, fastest, baseSpeed * polyVoiceSpeedRatio[(size_t) v]),
+                               gateIncrement, releaseIncrement, lastTakeGain, l, r);
 
         if (anyStolen)
             for (size_t v = 0; v < stolenVoices.size(); ++v)
-                advanceVoice (stolenVoices[v], *sample, ctx.sampleRate,
-                               juce::jlimit (minSpeed, maxSpeed, baseSpeed * stolenSpeedRatio[v]),
-                               loopNow, stolenIncrement, cropStartFrame, cropLengthFrames, false, l, r);
+                advanceVoice (stolenVoices[v], dying, juce::jlimit (backwards, fastest, baseSpeed * stolenSpeedRatio[v]),
+                               stolenIncrement, stolenIncrement, lastTakeGain, l, r);
 
         outL[i] = l * volumeValues[i];
         outR[i] = r * volumeValues[i];
     }
+    changingOver = juce::jmax (0, changingOver - ctx.numSamples);
 
     // Publish where each voice is for the waveform's playheads (-1: not playing).
     static_assert (maxPlayheads == 2 + maxPolyVoices);

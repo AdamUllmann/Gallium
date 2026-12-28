@@ -38,6 +38,10 @@ struct RenderSequence
     // cut where those start and end (Node::samplesToNextNote()). Usually none.
     std::vector<const Node*> noteSchedulers;
 
+    // Nodes that aren't in `order`, because all they feed is a recording
+    // (InputPort::recorded). Message thread.
+    std::vector<const Node*> leftOut;
+
     // Per-note groups in this sequence (see VoiceGroup.h).
     // Their members' places in `order` are taken by VoiceMemberNodes.
     std::vector<std::shared_ptr<VoiceGroup>> voiceGroups;
