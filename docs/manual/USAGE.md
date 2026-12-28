@@ -254,6 +254,11 @@ For chords, put both Oscillators in a [voice box](#playing-once-per-note),
 so each note is pushed by its own. Otherwise every note is pushed by all of
 them at once.
 
+Strictly speaking this is phase modulation, which is what the Yamaha DX7 and most
+synths since have called FM. For frequency modulation to the letter, wire into
+**Frequency** instead, which takes a pitch in Hz. That goes out of tune as you push
+it harder.
+
 ## Playing with MIDI
 
 ![MIDI In nodes splitting the keyboard between an oscillator and a sampler](images/midi.png)
