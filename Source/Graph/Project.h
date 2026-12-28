@@ -5,6 +5,7 @@
 #include "NodeGraph.h"
 
 #include <memory>
+#include <mutex>
 
 namespace gallium
 {
@@ -205,6 +206,11 @@ public:
     static LoadResult load (const juce::String& text, const juce::File& baseDirectory);
     static LoadResult loadFile (const juce::File& file);
 
+    /** Held by whatever replaces the patch, and tried by what looks through it
+        now and then on the message thread: some hosts restore a project on a
+        thread of their own. */
+    std::recursive_mutex& beingReplaced() const noexcept { return replacing; }
+
     /** Takes over a successful LoadResult's library and name. The caller moves its root graph's nodes/macros into the live root graph itself (that needs the host macro-slot bookkeeping only it can do). */
     void adopt (LoadResult& loaded);
 
@@ -253,6 +259,7 @@ private:
 
     NodeGraph& root;
     GraphLibrary library;
+    mutable std::recursive_mutex replacing;
 
     // The recordings saved with this project, held on to for the graphs in the
     // library that no node uses at the moment.

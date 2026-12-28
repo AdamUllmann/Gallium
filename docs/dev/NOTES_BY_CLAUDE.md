@@ -1522,8 +1522,8 @@ all before anything plays (`makeNow()`), so a fast render has them too.
 - **In a loop**, `soundFrom()` leaves out the cables that go back into the sound,
   or taking an echo's place would take the echo apart.
 - **It looks through the graph by itself**, from a timer, with or without a window.
-  Some hosts restore a project on another thread, so whatever replaces the graph
-  holds it off meanwhile (`hold()`).
+  Some hosts restore a project on another thread, so whatever does that in its own
+  time first tries `Project::beingReplaced()`.
 
 **Playing it back** differs from a file: it's read with a 4-point curve instead of
 a straight line, loops with a 5 ms crossfade into what came next (`afterEnd`), and

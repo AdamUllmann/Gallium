@@ -120,6 +120,13 @@ void GalliumAudioProcessor::updateTailLength()
     tailSeconds.store (gallium::estimateTailSeconds (graph), std::memory_order_relaxed);
 }
 
+void GalliumAudioProcessor::timerCallback()
+{
+    const std::unique_lock<std::recursive_mutex> guard (project.beingReplaced(), std::try_to_lock);
+    if (guard.owns_lock())
+        updateTailLength();
+}
+
 void GalliumAudioProcessor::notifyGraphChanged()
 {
     engine.rebuild (graph);
@@ -247,6 +254,7 @@ void GalliumAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     // parameters' current values first, so what's saved is what the host
     // shows. Only atomics are touched, so any thread may call this.
     macroParameterPool.syncFromHost();
+    const std::lock_guard<std::recursive_mutex> notNow (project.beingReplaced());
 
     // A patch from the host this Gallium couldn't open (made with a newer
     // version, say) goes back exactly as it came, unless the user has since
@@ -293,6 +301,7 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     juce::MemoryInputStream stream (data, (size_t) sizeInBytes, false);
     const juce::String json = stream.readString();
     const auto state = juce::JSON::parse (json);
+    const std::lock_guard<std::recursive_mutex> replacing (project.beingReplaced());
 
     // The host says its tempo only once it plays.
     if (const double tempo = state.getProperty ("tempo", 0.0); tempo > 0.0)
@@ -393,8 +402,6 @@ void GalliumAudioProcessor::adoptLoadedProject (gallium::Project::LoadResult& pa
         unopenedReason.clear();
         projectWhileUnopened.clear();
     }
-
-    const auto held = liveRecordings.hold(); // it looks through the graph in its own time
 
     // Before graph.clear() below destroys the current macros: clears
     // every slot in the pool first, so the audio thread's own

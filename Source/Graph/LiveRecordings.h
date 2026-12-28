@@ -8,7 +8,6 @@
 #include <deque>
 #include <functional>
 #include <memory>
-#include <mutex>
 
 namespace gallium
 {
@@ -33,17 +32,14 @@ namespace gallium
     Macro::byHand. Its tempo does, since they're so many beats long and may
     move in time with it.
 
-    Message thread, but for setTempo(). Some hosts restore a project, or
-    prepare it to play, on another one: hold() is for that.
+    Message thread, but for setTempo(). (Some hosts restore a project, or
+    prepare it to play, on another: see Project::beingReplaced().)
 */
 class LiveRecordings : private juce::Timer
 {
 public:
     LiveRecordings (const NodeGraph& rootGraph, const Project& projectToWatch, GraphEngine& engineToTell);
     ~LiveRecordings() override;
-
-    /** While you have this, it leaves the patch alone: it's being replaced. */
-    [[nodiscard]] std::unique_lock<std::recursive_mutex> hold() { return std::unique_lock<std::recursive_mutex> (lock); }
 
     /** The host's sample rate, once it's known. */
     void setSampleRate (double newRate) noexcept { sampleRate = newRate; }
@@ -68,7 +64,7 @@ private:
 
     void timerCallback() override;
 
-    // The rest with `lock` held.
+    // The rest with Project::beingReplaced() held.
 
     /** Goes through them, those that others are made from first. `now`: make
         each on the way; otherwise start the first that needs it. True if
@@ -82,7 +78,6 @@ private:
     const Project& project;
     GraphEngine& engine;
 
-    std::recursive_mutex lock;
     std::atomic<double> sampleRate { 0.0 }, hostTempo { 120.0 };
     double usedTempo = 120.0, seenTempo = 120.0;
     juce::uint32 tempoSince = 0; // when it last moved: a sweep is waited out

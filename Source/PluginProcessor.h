@@ -164,7 +164,7 @@ private:
     // range being edited).
     std::atomic<double> tailSeconds { 0.0 };
     void updateTailLength();
-    void timerCallback() override { updateTailLength(); }
+    void timerCallback() override;
 
     /** Replaces the whole project with one loaded from `json`. False (and nothing changed) if it can't be read; `error` says why. */
     bool loadProjectText (const juce::String& json, juce::String* error = nullptr);

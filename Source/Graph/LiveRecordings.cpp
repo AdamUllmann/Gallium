@@ -3,6 +3,7 @@
 #include "Recordings.h"
 
 #include <algorithm>
+#include <mutex>
 
 namespace gallium
 {
@@ -36,7 +37,7 @@ void LiveRecordings::makeNow()
 {
     if (sampleRate <= 0.0)
         return; // the host hasn't said yet: it does before anything plays
-    const auto guard = hold();
+    const std::lock_guard<std::recursive_mutex> guard (project.beingReplaced());
     if (job != nullptr)
         std::exchange (job, nullptr)->stop = true;
     look (true);
@@ -50,7 +51,7 @@ void LiveRecordings::lookSoon()
 
 bool LiveRecordings::isUpToDate()
 {
-    const auto guard = hold();
+    const std::lock_guard<std::recursive_mutex> guard (project.beingReplaced());
     return job == nullptr && look (false);
 }
 
@@ -71,9 +72,9 @@ double LiveRecordings::tempoToUse (bool now)
 
 void LiveRecordings::timerCallback()
 {
-    const std::unique_lock<std::recursive_mutex> guard (lock, std::try_to_lock);
+    const std::unique_lock<std::recursive_mutex> guard (project.beingReplaced(), std::try_to_lock);
     if (! guard.owns_lock())
-        return; // another thread is replacing the patch: next time
+        return; // next time
 
     if (job != nullptr)
     {
