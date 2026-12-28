@@ -1467,6 +1467,13 @@ That's what following a slide needs, but it means Pitch ÷ Heard is briefly far
 from 1 while a voice is between notes. The Pitch Shift subgraph in Pitch
 Correction fades itself out past a semitone or two because of that.
 
+**In a voice box.** The box's voices wait for whatever plays them, so nothing
+that feeds an Audio to MIDI (or an Arpeggiator: an LFO on its Rate) can be one of
+them: that would be a loop, and used to be reported as one. `NodeGraph::compile()`
+finds those nodes (`whatFeeds()`) and leaves them out of the box, so they run once.
+Heard is read from the node itself rather than from a voice: it's the sixth output,
+where a voice has Bend.
+
 **Tail.** Its notes are the host's only if what it hears is (`notesFromHost()` in
 `Graph/TailLength.cpp`): an LFO into one plays forever.
 

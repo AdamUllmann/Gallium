@@ -132,8 +132,8 @@ VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numV
 
                 if (auto it = memberIndex.find (src); it != memberIndex.end())
                     to.sourceNode = members[it->second].clones[(size_t) v].get();
-                else if (src != nullptr && src == midiSourceNode)
-                    to.sourceNode = voiceMidi[(size_t) v].get(); // this voice's note, velocity, ...
+                else if (src != nullptr && src == midiSourceNode && (midiSourceIn != nullptr || outIdx <= 4))
+                    to.sourceNode = voiceMidi[(size_t) v].get(); // this voice's note, velocity, ... (an Audio to MIDI's Heard isn't one)
                 else
                     to.sourceNode = src; // outside the group: shared by every voice
 

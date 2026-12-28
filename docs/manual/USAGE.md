@@ -497,7 +497,8 @@ Some patches to try:
   or an Oscillator's Volume envelope); otherwise it stops when you let go.
 - Some nodes always run once wherever they are: MIDI In, Arpeggiator, Audio to
   MIDI, Audio In and Out, Visualizer, Graph Input and Output, and Subgraph nodes
-  (a per-note subgraph inside a voice box still plays per note on its own).
+  (a per-note subgraph inside a voice box still plays per note on its own). So does
+  whatever an Arpeggiator or an Audio to MIDI works from, like a Filter in front of it.
 - A voice box inside a per-note subgraph adds nothing: all of it plays per
   note already.
 - Inside a voice box or a per-note subgraph each voice plays one note, so the

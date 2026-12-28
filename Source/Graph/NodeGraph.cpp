@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace gallium
 {
@@ -293,16 +294,72 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     // at its own place in the order; every member also waits on the
     // group's MIDI source, so voices are assigned before any of them runs.
     std::unordered_map<Node*, std::pair<std::shared_ptr<VoiceGroup>, size_t>> voiceMemberOf;
+
+    // Everything `source` can't run before: what's wired into it, what's wired
+    // into that, and so on, as far as a node that can break a loop.
+    const auto whatFeeds = [&] (Node* source)
+    {
+        std::unordered_set<const Node*> found;
+        std::vector<Node*> toVisit { source };
+        const auto visitInputs = [&toVisit] (const Node& n)
+        {
+            for (auto& in : n.inputs)
+                if (in->mode.load (std::memory_order_relaxed) == InputSourceMode::connection)
+                    if (auto* src = in->sourceNode.load (std::memory_order_relaxed))
+                        toVisit.push_back (src);
+        };
+        while (! toVisit.empty())
+        {
+            auto* n = toVisit.back();
+            toVisit.pop_back();
+            const auto it = indexOf.find (n);
+            if (it == indexOf.end() || ! found.insert (n).second)
+                continue;
+
+            if (auto* sub = dynamic_cast<SubgraphNode*> (n))
+            {
+                for (auto& out : sub->getOutputNodes())
+                    toVisit.push_back (out.get());
+                continue;
+            }
+            const bool readsSockets = dynamic_cast<GraphInputNode*> (n) != nullptr
+                || std::any_of (n->inputs.begin(), n->inputs.end(), [] (const auto& in) { return in->mode.load (std::memory_order_relaxed) == InputSourceMode::macro; });
+            if (auto* enclosing = flat[it->second].enclosing; enclosing != nullptr && readsSockets)
+                visitInputs (*enclosing);
+            if (! n->breaksCyclesAsDelay())
+                visitInputs (*n);
+        }
+        return found;
+    };
+
     for (auto& spec : collectVoiceGroups())
     {
         std::vector<std::shared_ptr<Node>> members;
         for (auto* m : spec.members)
             if (auto it = indexOf.find (m); it != indexOf.end() && ! voiceMemberOf.count (m))
                 members.push_back (flat[it->second].node);
-        if (members.empty())
+
+        // Whatever an Arpeggiator or an Audio to MIDI works from (an LFO, the
+        // Filter in front of it) has to run before it, so before any voice it
+        // plays: even in the same box, it runs once for all of them.
+        std::shared_ptr<VoiceGroup> group;
+        while (group == nullptr && ! members.empty())
+        {
+            group = std::make_shared<VoiceGroup> (members, spec.voices, spec.restrike, spec.playing);
+            if (auto* notes = group->getMidiSourceNode(); notes != nullptr && notes->schedulesNotes())
+            {
+                const auto before = whatFeeds (notes);
+                const auto kept = std::remove_if (members.begin(), members.end(), [&before] (const auto& m) { return before.count (m.get()) > 0; });
+                if (kept != members.end())
+                {
+                    members.erase (kept, members.end());
+                    group = nullptr; // again, without them
+                }
+            }
+        }
+        if (group == nullptr)
             continue;
 
-        auto group = std::make_shared<VoiceGroup> (std::move (members), spec.voices, spec.restrike, spec.playing);
         for (size_t k = 0; k < group->members.size(); ++k)
             voiceMemberOf[group->members[k].master.get()] = { group, k };
         seq->voiceGroups.push_back (group);

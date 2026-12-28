@@ -6,6 +6,7 @@
 #include "Graph/NodeGraph.h"
 #include "Nodes/AudioOutputNode.h"
 #include "Nodes/AudioToMidiNode.h"
+#include "Nodes/MathNode.h"
 #include "Nodes/OscillatorNode.h"
 
 #include <cmath>
@@ -108,6 +109,8 @@ namespace
             graph.addNode (std::make_shared<gallium::AudioOutputNode> ("out"));
             graph.addNode (node);
             graph.addNode (list);
+            for (auto& n : graph.getNodes())
+                n->editorPosition = { 900.0f, 900.0f }; // out of the way of any voice box
             graph.connect ("source", 0, "listen", 0);
             graph.connect ("listen", 0, "list", 0);
             if (valueOutput >= 0)
@@ -426,7 +429,6 @@ namespace
         auto osc = std::make_shared<gallium::OscillatorNode> ("osc");
         osc->editorPosition = { 100.0f, 100.0f };
         rig.graph.addNode (osc);
-        rig.graph.getNodes().front()->editorPosition = { 900.0f, 100.0f }; // what it hears is outside the box
         rig.node->editorPosition = { 120.0f, 120.0f }; // it's in the box, but still listens once for all of it
         gallium::NodeGraph::VoiceBox box;
         box.id = "box";
@@ -439,6 +441,59 @@ namespace
         expect (box.playing->load() == 1, "one note should be one voice, not " + juce::String (box.playing->load()));
         rig.run (0.4);
         expect (box.playing->load() == 0, juce::String (box.playing->load()) + " voices left on");
+
+        // All of it in the box: an LFO, what listens to it, and what that plays.
+        // The LFO has to run once, before any voice; it isn't a loop.
+        {
+            gallium::NodeGraph graph;
+            gallium::GraphEngine engine;
+            auto lfo = std::make_shared<gallium::OscillatorNode> ("lfo");
+            lfo->frequencyInput.constantValue = 4.0f;
+            auto listen = std::make_shared<AudioToMidiNode> ("listen");
+            listen->measure = AudioToMidiNode::Measure::value;
+            listen->thresholdInput.constantValue = 0.0f;
+            auto synth = std::make_shared<gallium::OscillatorNode> ("synth");
+            const std::shared_ptr<gallium::Node> all[] = { synth, listen, lfo };
+            for (auto& n : all)
+            {
+                n->editorPosition = { 100.0f, 100.0f };
+                graph.addNode (n);
+            }
+            graph.addNode (std::make_shared<gallium::AudioOutputNode> ("out"));
+            box.playing = std::make_shared<std::atomic<int>> (0);
+            graph.voiceBoxes.push_back (box);
+            graph.connect ("lfo", 0, "listen", 0);
+            graph.connect ("listen", 0, "synth", 0);
+            graph.connect ("synth", 0, "out", 0);
+            engine.prepare (sampleRate, 512);
+            engine.rebuild (graph);
+            expect (engine.getLastError().isEmpty(), "an LFO, an Audio to MIDI and a synth in one voice box: " + engine.getLastError());
+            float loudest = 0.0f;
+            juce::AudioBuffer<float> audio (2, 512);
+            for (int i = 0; i < 50; ++i)
+            {
+                engine.process (audio, nullptr, {}, {});
+                loudest = juce::jmax (loudest, audio.getMagnitude (0, 0, 512));
+            }
+            expect (loudest > 0.1f, "an LFO, an Audio to MIDI and a synth in one voice box are silent");
+        }
+
+        // Heard is the sound's, not one voice's: it's the same inside a box as out.
+        {
+            Rig voice (singing ([] (double) { return 233.0; }, 0.1, 1.0));
+            voice.node->followPitch = true;
+            auto times = std::make_shared<gallium::MathNode> ("times");
+            times->setOperation (gallium::MathNode::Operation::multiply);
+            times->inputs[1]->constantValue = 1.0f;
+            times->editorPosition = { 100.0f, 100.0f };
+            voice.graph.addNode (times);
+            box.playing = std::make_shared<std::atomic<int>> (0);
+            voice.graph.voiceBoxes.push_back (box);
+            voice.graph.connect ("listen", 5, "times", 0);
+            voice.graph.connect ("times", 0, "list", 1);
+            voice.run (0.6);
+            expect (std::abs (voice.list->values.back() - 233.0f) < 1.0f, "233 Hz is heard as " + juce::String (voice.list->values.back()) + " in a voice box");
+        }
     }
 
     void checkText()
