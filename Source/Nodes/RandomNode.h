@@ -128,6 +128,14 @@ public:
         plugin, whose noise differs every session. */
     static void useFixedSeeds (juce::int64 base) noexcept;
 
+    /** Gives this node (and, in a voice box, each copy made of it later) the
+        same noise every time: a recording made again has to come out the same
+        (Graph/Resample.h). Before it plays. */
+    void useSeed (juce::int64 seed) noexcept;
+
+    /** For a voice's copy: if `master` has a seed, one of its own from that. */
+    void useSeedFrom (const RandomNode& master) noexcept;
+
 private:
     // Seeded from the node's id, the moment it's made, and a count of
     // every RandomNode made -- id alone would replay the same noise every
@@ -135,6 +143,9 @@ private:
     // ids, same millisecond) the same seed and identical noise.
     juce::Random randomGen;
     static juce::int64 makeSeed (const juce::String& nodeId);
+    bool seeded = false; // by useSeed()
+    juce::int64 ownSeed = 0;
+    mutable int copiesMade = 0;
 
     float nextValue() noexcept { return randomGen.nextFloat() * 2.0f - 1.0f; }
 

@@ -5,6 +5,7 @@
 #include "NodeGraph.h"
 
 #include <memory>
+#include <mutex>
 
 namespace gallium
 {
@@ -198,11 +199,17 @@ public:
         std::unique_ptr<NodeGraph> root;
         GraphLibrary library;
         juce::String rootName;
+        std::vector<std::shared_ptr<const void>> recordings; // the ones saved with it (Recordings.h), held on to
     };
 
     /** Parses any supported file shape (see the class comment). `baseDirectory` resolves file references; pass a default File for text with none (plugin state). Never touches this project -- see adopt(). */
     static LoadResult load (const juce::String& text, const juce::File& baseDirectory);
     static LoadResult loadFile (const juce::File& file);
+
+    /** Held by whatever replaces the patch, and tried by what looks through it
+        now and then on the message thread: some hosts restore a project on a
+        thread of their own. */
+    std::recursive_mutex& beingReplaced() const noexcept { return replacing; }
 
     /** Takes over a successful LoadResult's library and name. The caller moves its root graph's nodes/macros into the live root graph itself (that needs the host macro-slot bookkeeping only it can do). */
     void adopt (LoadResult& loaded);
@@ -225,14 +232,19 @@ public:
     /** Back to an empty library and the default name -- for "New". Doesn't touch the root graph. */
     void clearForNew();
 
-    /** What the plugin stores in the host's session: the bundle, as text. */
-    juce::String toHostStateText();
+    /** What the plugin stores in the host's session: the bundle, as text, with
+        `extras` of its own beside it. */
+    juce::String toHostStateText (const juce::NamedValueSet& extras = {});
 
     /** The project as it is right now, in the same bundle format as
         toHostStateText(), for undo (see UndoHistory.h). Unlike that, it
         changes nothing: drafts are read from their live Subgraph nodes
         without being written back, and unused drafts are kept. */
     juce::String toUndoSnapshotText() const;
+
+    /** Such a snapshot, with the recordings it uses: undo's refer to them by
+        id, but a file has to hold them. */
+    static juce::String withRecordings (const juce::String& snapshot);
 
 private:
     bool importLoaded (LoadResult& loaded, juce::String& definitionId, juce::String& error);
@@ -247,6 +259,11 @@ private:
 
     NodeGraph& root;
     GraphLibrary library;
+    mutable std::recursive_mutex replacing;
+
+    // The recordings saved with this project, held on to for the graphs in the
+    // library that no node uses at the moment.
+    std::vector<std::shared_ptr<const void>> keptRecordings;
     juce::String rootName { "Main" };
 };
 

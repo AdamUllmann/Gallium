@@ -87,6 +87,27 @@ namespace
     }
 }
 
+namespace
+{
+    void useCaptionFont (juce::Graphics& g, bool isEnabled)
+    {
+        const auto& s = S();
+        const bool upper = s.style.captions == skin::CaptionStyle::upper;
+        auto font = juce::Font (juce::FontOptions (s.shape.captionFontSize, upper ? juce::Font::bold : juce::Font::plain));
+        if (upper)
+            font = font.withExtraKerningFactor (0.06f);
+
+        g.setFont (font);
+        g.setColour (s.colours.textDim.withMultipliedAlpha (isEnabled ? 1.0f : 0.6f));
+    }
+}
+
+void drawCaption (juce::Graphics& g, const juce::String& caption, juce::Rectangle<int> area)
+{
+    useCaptionFont (g, true);
+    g.drawText (S().style.captions == skin::CaptionStyle::upper ? caption.toUpperCase() : caption, area, juce::Justification::centredLeft, true);
+}
+
 void setSliderCaption (juce::Slider& slider, const juce::String& caption)
 {
     if (captionOf (slider) == caption)
@@ -762,12 +783,7 @@ void GalliumLookAndFeel::drawSliderCaption (juce::Graphics& g, juce::Slider& sli
         justification = juce::Justification::centredLeft;
     }
 
-    auto font = juce::Font (juce::FontOptions (s.shape.captionFontSize, upper ? juce::Font::bold : juce::Font::plain));
-    if (upper)
-        font = font.withExtraKerningFactor (0.06f);
-
-    g.setFont (font);
-    g.setColour (s.colours.textDim.withMultipliedAlpha (slider.isEnabled() ? 1.0f : 0.6f));
+    useCaptionFont (g, slider.isEnabled());
     // Capitals, except unit words whose case carries meaning ("dB", "Hz").
     auto text = caption;
     if (upper)
@@ -1162,6 +1178,29 @@ void GalliumLookAndFeel::drawToolbarIcon (juce::Graphics& g, const juce::String&
         p.startNewSubPath (x + 1.0f, y + h * 0.5f);
         p.lineTo (x + w - 1.0f, y + h * 0.5f);
     }
+    else if (icon == "minus")
+    {
+        p.startNewSubPath (x + 1.0f, y + h * 0.5f);
+        p.lineTo (x + w - 1.0f, y + h * 0.5f);
+    }
+    else if (icon == "close")
+    {
+        p.startNewSubPath (x + 1.5f, y + 1.5f);
+        p.lineTo (x + w - 1.5f, y + h - 1.5f);
+        p.startNewSubPath (x + w - 1.5f, y + 1.5f);
+        p.lineTo (x + 1.5f, y + h - 1.5f);
+    }
+    else if (icon == "keep")
+    {
+        // A sound: bars, louder in the middle.
+        const float tall[] = { 0.3f, 0.75f, 1.0f, 0.55f, 0.25f };
+        for (int i = 0; i < 5; ++i)
+        {
+            const float xx = x + 0.6f + (w - 1.2f) * (float) i / 4.0f;
+            p.startNewSubPath (xx, y + h * 0.5f * (1.0f - tall[i]) + 0.4f);
+            p.lineTo (xx, y + h * 0.5f * (1.0f + tall[i]) - 0.4f);
+        }
+    }
     else if (icon == "open")
     {
         p.startNewSubPath (x + 0.5f, y + h * 0.2f);
@@ -1196,6 +1235,20 @@ void GalliumLookAndFeel::drawToolbarIcon (juce::Graphics& g, const juce::String&
         p.lineTo (x + w * 0.3f, y + h * 0.92f);
         if (icon == "redo")
             p.applyTransform (juce::AffineTransform::scale (-1.0f, 1.0f, r.getCentreX(), 0.0f));
+    }
+    else if (icon == "dragOut")
+    {
+        // An arrow leaving a box.
+        p.startNewSubPath (x + w * 0.4f, y + h * 0.18f);
+        p.lineTo (x + 0.5f, y + h * 0.18f);
+        p.lineTo (x + 0.5f, y + h - 0.5f);
+        p.lineTo (x + w * 0.82f, y + h - 0.5f);
+        p.lineTo (x + w * 0.82f, y + h * 0.6f);
+        p.startNewSubPath (x + w * 0.42f, y + h * 0.58f);
+        p.lineTo (x + w - 0.5f, y + 0.5f);
+        p.startNewSubPath (x + w * 0.62f, y + 0.5f);
+        p.lineTo (x + w - 0.5f, y + 0.5f);
+        p.lineTo (x + w - 0.5f, y + h * 0.38f);
     }
     else if (icon == "gear")
     {

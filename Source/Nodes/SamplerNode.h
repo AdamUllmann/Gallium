@@ -43,15 +43,13 @@ namespace gallium
     Poly pairing as closely as a sampler's own, different needs allow:
     triggering (a note-on starts the sample playing, per
     retriggerOnMidi's/playOnlyWhileMidiHeld's own rules below) and
-    pitch (the held note transposes playback speed around a fixed
-    reference of midiRootNote (60, middle C) -- speed *= 2^((note +
-    pitchBend - 60) / 12), the same equal-tempered-semitone math
-    virtually every sampler uses for keyboard tracking). Both apply
-    together whenever followMidiPitch is on; there's no way to get
-    triggering without pitch-tracking or vice versa, since a sampler
-    this simple has no separate "root note" control to make the pitch
-    side optional independently -- see this class's own header comment
-    on why 60 is fixed rather than a further parameter here.
+    pitch (the held note transposes playback speed around rootNote --
+    speed *= 2^((note + pitchBend - rootNote) / 12), the same
+    equal-tempered-semitone math virtually every sampler uses for
+    keyboard tracking). Both apply together whenever followMidiPitch is
+    on; there's no way to get triggering without pitch-tracking or vice
+    versa. rootNote is middle C for a file, with no control of its own on
+    the node; for a recording it's the note that was recorded.
 
     **Manual Play and the MIDI-triggered voice(s) are genuinely
     independent, not the same voice wearing two hats.** "Stop any/all
@@ -86,11 +84,28 @@ namespace gallium
     linear click-guard ramp (gateRampSeconds) OscillatorNode's own MIDI
     mute/unmute and Poly voices use, for exactly the same reason: an
     instant jump into or out of wherever renderSample()'s -- here,
-    readInterpolated()'s -- own output happens to be sitting is an
+    advanceVoice()'s -- own output happens to be sitting is an
     audible discontinuity almost every time, not a rare edge case. See
     OscillatorNode.h's own header comment (the "click-guard" one) for
     the full reasoning; nothing here differs from it except reading a
     file's own samples in place of a waveform formula.
+
+    **Recordings.** Besides a file or a built-in sample, a Sampler plays
+    sounds Gallium recorded itself (LoadedSample::recording):
+      - Resample: whatever is wired into its Left and Right is recorded,
+        by playing that part of the patch by itself for recordBeats, at
+        rootNote (Graph/Resample.h). Those two inputs are never read as
+        sound (InputPort::recorded). While they're wired the recording is
+        *linked*: Graph/LiveRecordings.h makes it again whenever anything
+        behind it changes, so a saved patch doesn't hold it at all.
+      - Keep that (Editor/KeepPanel.h), or a linked recording whose source
+        has gone: *kept*, saved in the patch itself under an id
+        (Graph/Recordings.h).
+    It's played by key around rootNote, the note it was recorded at, so that
+    key gives back exactly what was recorded. Recordings are read more
+    carefully than files, whose sound can't change any more: a curve through
+    four samples rather than a line through two, loops joined over a few ms,
+    and a longer fade when the key is let go.
 */
 class SamplerNode : public Node
 {
@@ -118,10 +133,10 @@ public:
         working patch with silence; getFile() still updates to `file`
         either way, so the editor can show what was *attempted* (and,
         e.g., grey out or flag it) even when the load itself didn't
-        succeed. successfullyLoaded() -- read after calling this --
-        distinguishes the two outcomes.
+        succeed. (Except over a recording: a file that won't load isn't
+        taken instead of that.) Returns whether it loaded.
     */
-    void loadFile (const juce::File& file);
+    bool loadFile (const juce::File& file);
 
     /**
         Plays one of the samples built into Gallium (Graph/SampleLibrary.h)
@@ -130,13 +145,33 @@ public:
         Leaves the current sample in place if there's no such sample, the
         same as a file that won't load. Message thread.
     */
-    void loadBuiltIn (const juce::String& name);
+    bool loadBuiltIn (const juce::String& name);
 
     /** The built-in sample playing, or empty when it's a file (or nothing). */
     const juce::String& getBuiltInName() const noexcept { return builtInName; }
 
     /** Uses `other`'s already-decoded sample (and file) -- for a voice's copy of this node. Message thread. */
     void shareSampleFrom (const SamplerNode& other);
+
+    struct LoadedSample;
+
+    /** Plays `sound`, a recording, instead of whatever it had. In place of
+        the last take of the same thing it carries on where that was, so a
+        note that's sounding plays on. `keptId`: what a saved patch calls it
+        (Graph/Recordings.h), or empty for one that's linked. Message thread. */
+    void setRecording (std::shared_ptr<const LoadedSample> sound, const juce::String& keptId);
+
+    /** The id of the kept recording it plays, or empty. */
+    const juce::String& getRecordingId() const noexcept { return recordingId; }
+
+    /** Whether it plays a recording at all, linked or kept. */
+    bool hasRecording() const;
+
+    /** Whether something is wired in to be recorded. */
+    bool isLinked() const noexcept
+    {
+        return recordLeft.mode.load() == InputSourceMode::connection || recordRight.mode.load() == InputSourceMode::connection;
+    }
 
     const juce::File& getFile() const noexcept { return sampleFile; }
 
@@ -246,11 +281,27 @@ public:
     // See this class's own header comment on Poly mode.
     static constexpr int maxPolyVoices = 8;
 
-
-    // The note MIDI pitch-tracking treats as "unmodified speed" (middle
-    // C) -- see this class's own header comment on why this is a fixed
-    // constant rather than an exposed "root note" control.
+    // The note MIDI pitch-tracking treats as "unmodified speed" unless
+    // rootNote says otherwise: middle C, as it always was for a file.
     static constexpr int midiRootNote = 60;
+
+    // The key that plays the sample as it is. For a linked recording, also
+    // the note it's made at.
+    std::atomic<int> rootNote { midiRootNote };
+
+    // How a linked recording is made (message thread; Graph/Resample.h):
+    // how long, in quarter notes, and which take of whatever is random in it.
+    double recordBeats = 4.0;
+    int recordTake = 0;
+
+    // Which recipe the linked recording it has now was made from (its id()),
+    // or empty before there is one; and what's going on with it, for the
+    // editor. Message thread; LiveRecordings.h.
+    juce::String madeFrom;
+    enum class RecordingState { ready, making, goesRound, hearsInput, failed };
+    RecordingState recordingState = RecordingState::ready;
+    bool recordingIsRandom = false; // another take of it would be different
+    static constexpr double minRecordBeats = 0.25, maxRecordBeats = 64.0;
 
     // See OscillatorNode.h's own gateRampSeconds for the full reasoning
     // -- identical value, identical purpose, applied to every voice
@@ -260,6 +311,13 @@ public:
     // How long a note takes to fade when a newer one takes its voice, or
     // its own key starts it again (see OscillatorNode's).
     static constexpr double stolenFadeSeconds = 0.004;
+
+    // For recordings: the fade as a key is let go, the join when one loops
+    // (and what's kept after its end for that), and the change from one take
+    // to the next.
+    static constexpr double recordingReleaseSeconds = 0.008;
+    static constexpr double loopJoinSeconds = 0.005;
+    static constexpr double newTakeSeconds = 0.01;
 
     // Plays, transposes and (with Poly) layers the notes of whatever MIDI
     // In it's wired to -- what "MIDI" means everywhere in this class's
@@ -287,6 +345,12 @@ public:
     // The output level: 1 plays the file as recorded. Scales every voice.
     InputPort& volumeInput;
 
+    // What to record, rather than play: see "Recordings" in the class
+    // comment. With only one wired, it's recorded for both sides. Last, and
+    // drawn on the waveform instead of among the sockets.
+    InputPort& recordLeft;
+    InputPort& recordRight;
+
     OutputPort& audioOutputLeft;
     OutputPort& audioOutputRight;
 
@@ -306,6 +370,12 @@ public:
         double sampleRate = 44100.0;
         int numFrames = 0;
         int numChannels = 0;
+
+        // One of Gallium's own recordings, not a file: see "Recordings" in
+        // the class comment. The buffer then goes on for afterEnd frames past
+        // numFrames, with what came next, so it can loop without a click.
+        bool recording = false;
+        int afterEnd = 0;
     };
 
     /**
@@ -336,9 +406,22 @@ private:
         uint64_t assignedAtCounter = 0; // Poly voices only -- stealing order, see updatePolyVoices()
         bool keyDown = false, keyWasDown = false; // Poly voices only -- this block's and the last's, see updatePolyVoices()
         double pendingSeek = -1.0; // crop-relative position to jump to once faded out (seekPlayheads()); -1 = none
+        int looped = 0; // which way it last went round: 1 past End, -1 past Start, 0 not since it started
+
+        void startAt (double position) noexcept { readPosition = position; looped = 0; }
     };
 
-    // Advances `voice` by exactly one sample against `sample`, at
+    /** Everything about this block a voice plays by. */
+    struct Playing
+    {
+        const LoadedSample& sample;
+        const LoadedSample* lastTake = nullptr; // the recording before this one, while changing over
+        double engineSampleRate = 44100.0;
+        bool loop = false, holding = false;
+        int cropStart = 0, cropLength = 1;
+    };
+
+    // Advances `voice` by exactly one sample against `now.sample`, at
     // `speedMultiplier` (already including Speed's own resolved value,
     // any MIDI pitch ratio, and this class's own [minSpeed, maxSpeed]
     // clamp -- callers compute that once per relevant voice per block,
@@ -358,21 +441,20 @@ private:
     // never literal frame 0 of the underlying file, so every existing
     // "reset to 0" (a retrigger, a fresh Poly assignment, manual Play)
     // stays correct unchanged regardless of where Start/End currently
-    // are -- only this method, and readInterpolated() below it, need
+    // are -- only this method, and framesAround() below it, need
     // to know the actual file offset at all. Looping and non-loop
     // end-detection both operate against `cropLengthFrames`, not
     // `sample.numFrames` -- see process()'s own comment for how those
     // two are computed from the Start/End InputPorts each block.
-    void advanceVoice (Voice& voice, const LoadedSample& sample, double engineSampleRate,
-                        float speedMultiplier, bool loopNow, double gateIncrement,
-                        int cropStartFrame, int cropLengthFrames, bool holding,
+    void advanceVoice (Voice& voice, const Playing& now, float speedMultiplier,
+                        double attack, double release, float lastTakeGain,
                         float& outL, float& outR) const noexcept;
 
-    // Linearly interpolated single-channel read at a fractional frame
-    // position -- the same simple, unapologetically non-band-limited
-    // approach OscillatorNode's own renderSample() already takes for
-    // waveform generation (see its own header comment on why that's a
-    // fine starting point), applied here to file playback instead.
+    // The two frames either side of a fractional position, to read a file
+    // between in a straight line -- the same simple, unapologetically
+    // non-band-limited approach OscillatorNode's own renderSample() already
+    // takes for waveform generation (see its own header comment on why
+    // that's a fine starting point), applied here to file playback instead.
     // `position` is crop-relative (0 == cropStartFrame) -- wrapping
     // (`looping`, via std::fmod, so it's correct for a speedMultiplier
     // of either sign) or clamping both happen entirely within
@@ -382,8 +464,13 @@ private:
     // frame in the underlying file past End) -- only the final buffer
     // index, once both neighbours are already resolved, has
     // `startFrame` added to translate into the file's own frame space.
-    static float readInterpolated (const juce::AudioBuffer<float>& buffer, int channel,
-                                    double position, bool looping, int startFrame, int lengthFrames) noexcept;
+    struct Between { int first, second; double fraction; };
+    static Between framesAround (double position, bool looping, int startFrame, int lengthFrames) noexcept;
+
+    /** The same for a recording: a smooth curve through the four nearest
+        samples, and across the join when it loops. */
+    static float readRecording (const LoadedSample& sample, int channel, double position, int looped,
+                                int startFrame, int lengthFrames) noexcept;
 
     // Reconciles polyVoices against `heldNotes` for the current block --
     // structurally identical to OscillatorNode::updatePolyVoices() (see
@@ -397,16 +484,20 @@ private:
     // here even though the single MIDI voice's own retrigger is not.
     void updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept;
 
-    static float noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) noexcept;
+    float noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) const noexcept;
 
-    juce::AudioFormatManager formatManager; // message-thread only -- constructs/uses AudioFormatReaders during loadFile()
     juce::File sampleFile;                  // message-thread bookkeeping -- see getFile()
     juce::String builtInName;               // message-thread bookkeeping -- see getBuiltInName()
-    std::atomic<bool> lastLoadSucceeded { false };
+    juce::String recordingId;               // message-thread bookkeeping -- see getRecordingId()
 
     // The decoded sample, handed to the audio thread without a lock -- see
     // this class's own header comment.
     RealtimeShared<LoadedSample> currentSample;
+
+    // The recording before the current one, still there to change over from.
+    RealtimeShared<LoadedSample> lastTake;
+    const LoadedSample* playedLast = nullptr; // audio thread: which one last block played
+    int changingOver = 0;                     // audio thread: samples of the change still to go
 
     Voice manualVoice;
     Voice midiVoice; // the single, non-Poly MIDI-tracked voice

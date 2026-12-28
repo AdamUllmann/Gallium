@@ -39,4 +39,8 @@ bool exists (const juce::String& name);
 */
 std::shared_ptr<const SamplerNode::LoadedSample> load (const juce::String& name);
 
+/** The same for an audio file, whole, at its own rate; nullptr if it can't be
+    read. Also decoded once and shared, for as long as the file doesn't change. */
+std::shared_ptr<const SamplerNode::LoadedSample> loadFile (const juce::File& file);
+
 } // namespace gallium::samples

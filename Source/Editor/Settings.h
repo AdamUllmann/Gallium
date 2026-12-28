@@ -51,6 +51,7 @@ struct Settings
     int backupMinutes = 5;                    // one of backups::intervals: how often to back up a changed patch; 0 is never (Backups.h)
     bool snapToGrid = false;                  // dragged nodes land on a 16 px grid
     bool confirmDeletes = true;               // ask before deleting a node or a macro
+    int keepSeconds = 30;                     // 30 - 3600: how much of what was heard Keep that goes back over. Set in its own panel (KeepPanel.h)
     bool showExplorer = true;                 // the graph explorer starts open
 
     // -- Files -----------------------------------------------------------------

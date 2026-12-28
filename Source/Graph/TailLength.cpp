@@ -33,7 +33,8 @@ namespace
 
     bool isConnected (const InputPort& port)
     {
-        return port.mode.load (std::memory_order_relaxed) == InputSourceMode::connection
+        return ! port.recorded
+            && port.mode.load (std::memory_order_relaxed) == InputSourceMode::connection
             && port.sourceNode.load (std::memory_order_relaxed) != nullptr;
     }
 
@@ -385,6 +386,10 @@ namespace
                     return 0.0;
                 if (sampler->loop.load (std::memory_order_relaxed))
                 {
+                    std::unordered_set<const Node*> seen;
+                    if (sampler->playOnlyWhileMidiHeld.load (std::memory_order_relaxed) && isConnected (sampler->midiInput)
+                        && a.notesFromHost (sampler->midiInput, seen))
+                        return SamplerNode::recordingReleaseSeconds; // stops with its key
                     note (*n, "looping sample", maxTailSeconds);
                     return isConnected (sampler->midiInput) ? maxTailSeconds : unlimited;
                 }

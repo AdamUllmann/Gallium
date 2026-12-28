@@ -2,6 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <memory>
 #include <vector>
 
 namespace gallium
@@ -62,8 +63,9 @@ public:
         itself never looks like a new edit (which would wipe out redo). */
     void restored (const juce::String& snapshot);
 
-    /** The project as of the last step -- what an undo goes back from. */
-    const juce::String& getCurrent() const noexcept { return current; }
+    /** The project as of the last step -- what an undo goes back from (take
+        a copy first: undo() and redo() move it on). */
+    const juce::String& getCurrent() const noexcept { return current.text; }
 
     /** A short description of the change from `before` to `after`. */
     static juce::String describeChange (const juce::String& before, const juce::String& after);
@@ -78,12 +80,24 @@ public:
     static constexpr size_t maxTotalChars = 64u * 1024u * 1024u;
 
 private:
-    void push (std::vector<juce::String>& stack, const juce::String& snapshot);
+    /** A snapshot, and the recordings it refers to (Recordings.h): held on to
+        here, so undo can bring back a Sampler whose sound was only in it. */
+    struct Step
+    {
+        Step() = default;
+        explicit Step (const juce::String& snapshot);
+        juce::String text;
+        std::vector<std::shared_ptr<const void>> recordings;
+    };
+
+    static size_t totalChars (const std::vector<Step>& stack);
+    void push (std::vector<Step>& stack, const Step& step);
     void commit (const juce::String& snapshot, const juce::String& signature);
 
-    juce::String current, currentSignature;
+    Step current;
+    juce::String currentSignature;
     juce::String pendingSignature; // seen once, waiting to settle
-    std::vector<juce::String> undoStack, redoStack;
+    std::vector<Step> undoStack, redoStack;
 };
 
 } // namespace gallium

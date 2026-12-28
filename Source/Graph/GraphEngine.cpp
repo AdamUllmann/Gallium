@@ -39,6 +39,17 @@ void GraphEngine::rebuild (const NodeGraph& graph)
 
     auto seq = graph.compile();
 
+    // What's left out (Node::idle) hasn't heard any notes end meanwhile: it
+    // starts afresh when it's needed again. Nothing is running it now.
+    for (auto& n : graph.collectRunnableNodes())
+    {
+        const bool idle = std::find (seq->leftOut.begin(), seq->leftOut.end(), n.get()) != seq->leftOut.end();
+        if (n->idle && ! idle)
+            n->reset();
+        n->idle = idle;
+    }
+
+    const std::lock_guard<std::mutex> guard (handover);
     if (owned != nullptr)
         retired.push_back (owned);
     owned = seq;
@@ -64,7 +75,7 @@ RenderSequence* GraphEngine::acquireForAudio() noexcept
 
 void GraphEngine::freeRetired()
 {
-    // Message thread. Anything replaced that the audio thread isn't running
+    // With `handover` held. Anything replaced that the audio thread isn't running
     // can go -- it can't pick it up again, since `live` no longer holds it.
     RenderSequence* busy = inUse.load();
     retired.erase (std::remove_if (retired.begin(), retired.end(),
@@ -306,16 +317,28 @@ void GraphEngine::restartLoops()
 
 void GraphEngine::timerCallback()
 {
-    freeRetired();
+    std::shared_ptr<RenderSequence> current;
+    {
+        const std::lock_guard<std::mutex> guard (handover);
+        freeRetired();
+        current = owned;
+    }
 
     // Settings edited since: at once after an edit, else once a second.
     if (! RecentEdits::any() && ++quietTicks < timerHz)
         return;
     quietTicks = 0;
 
+    if (current != nullptr)
+        for (auto& g : current->voiceGroups)
+            g->syncSettings();
+}
+
+void GraphEngine::shareRecordings()
+{
     if (owned != nullptr)
         for (auto& g : owned->voiceGroups)
-            g->syncSettings();
+            g->shareRecordings();
 }
 
 juce::String GraphEngine::getLastError() const

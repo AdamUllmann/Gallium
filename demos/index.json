@@ -193,6 +193,11 @@
       "description": "A drum loop plays a bass: turning sound into notes, and choosing which sounds count."
     },
     {
+      "file": "11 Resampling.json",
+      "category": "Tutorials",
+      "description": "A wobbling bass, recorded and played back as an instrument. And Keep that, for whatever you've just played."
+    },
+    {
       "file": "Guitar Rig.json",
       "category": "Effects",
       "description": "Plug in a guitar: a whole amp with a drive pedal, chorus, echo and reverb. Press Board."

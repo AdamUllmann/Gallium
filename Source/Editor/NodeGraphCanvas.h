@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include <unordered_map>
 #include "../Graph/NodeGraph.h"
+#include "../Graph/Resample.h"
 #include "../Graph/NodeTypes.h"
 #include "NodeComponent.h"
 #include "NodeComponentFactory.h"
@@ -145,6 +146,10 @@ public:
     /** Takes every cable off the selected nodes. */
     void disconnectSelected();
 
+    /** A right-click on the background: if there's a cable within `reach` of
+        worldPos, shows its menu and returns true. */
+    bool showCableMenu (juce::Point<float> worldPos, float reach);
+
     /** Everything on the canvas -- nodes and voice boxes -- in world
         coordinates; empty when there's nothing. For framing the view. */
     juce::Rectangle<float> getContentBounds() const;
@@ -189,6 +194,12 @@ public:
     /** Removes several nodes as one edit (one undo step) -- the Delete key on a selection. */
     void deleteNodesConfirmed (const juce::StringArray& nodeIds);
 
+    /** Selects just this node. Where it is, or empty if there isn't one with that id. */
+    juce::Rectangle<float> selectNode (const juce::String& nodeId);
+
+    /** Round every node this one is wired into. */
+    juce::Rectangle<float> getBoundsOfFed (const juce::String& nodeId) const;
+
     /** The selected nodes' ids, in selection order. */
     juce::StringArray getSelectedNodeIds() const;
 
@@ -221,6 +232,18 @@ private:
     void groupDragged (juce::Point<float> canvasDelta) override;
     void deleteNodeRequested (NodeComponent& source) override;
     void nodeMenuRequested (NodeComponent& source) override;
+    void outputMenuRequested (NodeComponent& source, int outputIndex) override;
+
+    /** Adds "Resample" to a menu, or why this sound can't be. */
+    void addResampleItem (juce::PopupMenu& menu, int itemId, const gallium::resample::Sound& sound, const juce::String& text = "Resample") const;
+    void resample (const gallium::resample::Sound& sound);
+
+    /** graph.connect(), for a cable drawn by hand. */
+    bool connect (const gallium::Node& from, int output, gallium::Node& to, int input);
+
+    /** Fades the nodes the engine leaves out (Node::idle), as only a recording needs them. */
+    void showIdleNodes();
+    static constexpr float idleAlpha = 0.6f;
 
     /** The selected nodes, the cables between them and any voice box that's
         all among them, as text: the format patches are saved in, plus which
@@ -251,6 +274,9 @@ private:
         setting off). */
     void drawCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to, juce::Colour colour,
                     const CableState* state = nullptr) const;
+
+    /** One into a recording (InputPort::recorded): dashed, as it carries nothing while the patch plays. */
+    void drawRecordingCable (juce::Graphics& g, juce::Point<float> from, juce::Point<float> to) const;
     static juce::Path cablePath (juce::Point<float> from, juce::Point<float> to);
 
     /** A box a cable between these points stays inside, glow included, whatever the cable style: for skipping cables away from a repaint. */

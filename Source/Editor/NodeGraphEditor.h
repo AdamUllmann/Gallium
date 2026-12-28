@@ -100,6 +100,14 @@ public:
     /** fitToContent(), but only if the graph is nearly all out of view: after an undo that brought back another patch, say. */
     void fitIfOutOfView();
 
+    /** Whether the whole graph is in view. */
+    bool isShowingEverything() const;
+
+    /** Selects a node that's just been added and brings it into view, with
+        what it's wired to if there's room: all of the graph if it was all in
+        view before, or else moving no further than that takes. */
+    void showNewNode (const juce::String& nodeId, bool wasShowingEverything);
+
     /** Fits now and whenever this is resized, until the view is first
         panned or zoomed: for a graph shown for the first time, which has no
         view of its own to go back to. */

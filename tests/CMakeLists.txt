@@ -53,6 +53,14 @@ add_test(NAME arpeggiator
 add_test(NAME audio-to-midi
          COMMAND $<TARGET_FILE:GalliumRender> --listen-check)
 
+# What Resample records is what it was made from, and stays up to date with it (Graph/Resample.h).
+add_test(NAME resample
+         COMMAND $<TARGET_FILE:GalliumRender> --resample-check)
+
+# What Keep that remembers is what was heard (HeardLately.h).
+add_test(NAME keep-that
+         COMMAND $<TARGET_FILE:GalliumRender> --keep-check)
+
 # A macro turns every input of every node, and lets go of it without a jump (InputPort::releaseMacro()).
 add_test(NAME macros
          COMMAND $<TARGET_FILE:GalliumRender> --macros-check)

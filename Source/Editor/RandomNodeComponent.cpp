@@ -387,15 +387,7 @@ void RandomNodeComponent::paint (juce::Graphics& g)
     if (isOverview())
         return;
 
-    // "Glide" over the drop-down, drawn the way the slider captions are.
-    const auto& s = gallium::skin::get();
-    const bool upper = s.style.captions == gallium::skin::CaptionStyle::upper;
-    auto font = juce::Font (juce::FontOptions (s.shape.captionFontSize, upper ? juce::Font::bold : juce::Font::plain));
-    if (upper)
-        font = font.withExtraKerningFactor (0.06f);
-    g.setFont (font);
-    g.setColour (s.colours.textDim);
-    g.drawText (upper ? "GLIDE" : "Glide", glideCaptionArea, juce::Justification::centredLeft, true);
+    drawCaption (g, "Glide", glideCaptionArea);
 }
 
 int RandomNodeComponent::getExtraContentHeight() const

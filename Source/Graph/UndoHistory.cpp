@@ -1,5 +1,6 @@
 #include "UndoHistory.h"
 #include "NodeTypes.h"
+#include "Recordings.h"
 
 #include <cmath>
 #include <map>
@@ -19,16 +20,9 @@ namespace
                 if (auto* obj = m.getDynamicObject())
                 {
                     obj->removeProperty ("value");
+                    obj->removeProperty ("byhand");
                     obj->removeProperty ("hostslot");
                 }
-    }
-
-    size_t totalChars (const std::vector<juce::String>& stack)
-    {
-        size_t n = 0;
-        for (auto& s : stack)
-            n += (size_t) s.length();
-        return n;
     }
 
     juce::String nodeLabel (const juce::var& node)
@@ -77,13 +71,26 @@ void UndoHistory::reset (const juce::String& snapshot)
     undoStack.clear();
     redoStack.clear();
     pendingSignature = {};
-    current = snapshot;
+    current = Step (snapshot);
     currentSignature = signatureOf (snapshot);
 }
 
-void UndoHistory::push (std::vector<juce::String>& stack, const juce::String& snapshot)
+UndoHistory::Step::Step (const juce::String& snapshot)
+    : text (snapshot), recordings (recordings::holdOn (recordings::idsIn (snapshot)))
 {
-    stack.push_back (snapshot);
+}
+
+size_t UndoHistory::totalChars (const std::vector<Step>& stack)
+{
+    size_t n = 0;
+    for (auto& s : stack)
+        n += (size_t) s.text.length();
+    return n;
+}
+
+void UndoHistory::push (std::vector<Step>& stack, const Step& step)
+{
+    stack.push_back (step);
     while (stack.size() > 1 && ((int) stack.size() > maxSteps || totalChars (stack) > maxTotalChars))
         stack.erase (stack.begin());
 }
@@ -92,20 +99,20 @@ void UndoHistory::commit (const juce::String& snapshot, const juce::String& sign
 {
     push (undoStack, current);
     redoStack.clear();
-    current = snapshot;
+    current = Step (snapshot);
     currentSignature = signature;
     pendingSignature = {};
 }
 
 void UndoHistory::observe (const juce::String& snapshot, bool userClicked, bool settleNow)
 {
-    if (current.isEmpty())
+    if (current.text.isEmpty())
     {
         reset (snapshot); // the first look at this project: nothing to undo yet
         return;
     }
 
-    if (snapshot == current)
+    if (snapshot == current.text)
     {
         pendingSignature = {};
         return;
@@ -133,7 +140,7 @@ void UndoHistory::observe (const juce::String& snapshot, bool userClicked, bool 
     }
     else
     {
-        current = snapshot;
+        current = Step (snapshot);
         pendingSignature = {};
     }
 }
@@ -143,10 +150,11 @@ juce::String UndoHistory::undo()
     if (undoStack.empty())
         return {};
 
-    auto target = undoStack.back();
+    auto target = std::move (undoStack.back());
     undoStack.pop_back();
     push (redoStack, current);
-    return target;
+    current = std::move (target); // holds on to its recordings until it's restored
+    return current.text;
 }
 
 juce::String UndoHistory::redo()
@@ -154,27 +162,28 @@ juce::String UndoHistory::redo()
     if (redoStack.empty())
         return {};
 
-    auto target = redoStack.back();
+    auto target = std::move (redoStack.back());
     redoStack.pop_back();
     push (undoStack, current);
-    return target;
+    current = std::move (target);
+    return current.text;
 }
 
 void UndoHistory::restored (const juce::String& snapshot)
 {
-    current = snapshot;
+    current = Step (snapshot);
     currentSignature = signatureOf (snapshot);
     pendingSignature = {};
 }
 
 juce::String UndoHistory::describeUndo() const
 {
-    return undoStack.empty() ? juce::String() : describeChange (undoStack.back(), current);
+    return undoStack.empty() ? juce::String() : describeChange (undoStack.back().text, current.text);
 }
 
 juce::String UndoHistory::describeRedo() const
 {
-    return redoStack.empty() ? juce::String() : describeChange (current, redoStack.back());
+    return redoStack.empty() ? juce::String() : describeChange (current.text, redoStack.back().text);
 }
 
 namespace

@@ -1,6 +1,7 @@
 #include "GraphEditorPanel.h"
 #include "StartingPatch.h"
 #include "MenuPlacement.h"
+#include "NoteBox.h"
 #include "Skin.h"
 #include "../Graph/Arrange.h"
 #include "../Graph/GraphText.h"
@@ -153,6 +154,10 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     settingsButton.onClick = [this] { settingsPanel.show(); };
     addAndMakeVisible (settingsButton);
 
+    keepButton.setTooltip ("Go back over what you've just heard, and keep any of it");
+    keepButton.onClick = [this] { keepPanel.open(); };
+    addAndMakeVisible (keepButton);
+
     logoButton.setTooltip ("About Gallium");
     logoButton.onClick = [this] { settingsPanel.showAbout(); };
     addAndMakeVisible (logoButton);
@@ -160,7 +165,7 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
     // Toolbar buttons: borderless, each with a small icon (GalliumLookAndFeel).
     const std::pair<juce::TextButton*, const char*> toolbarIcons[] = {
         { &explorerButton, "sidebar" }, { &patchesButton, "patches" }, { &newButton, "new" }, { &loadFileButton, "open" },
-        { &saveFileButton, "save" }, { &settingsButton, "gear" }, { &undoButton, "undo" }, { &redoButton, "redo" } };
+        { &saveFileButton, "save" }, { &keepButton, "keep" }, { &settingsButton, "gear" }, { &undoButton, "undo" }, { &redoButton, "redo" } };
     for (const auto& [button, icon] : toolbarIcons)
     {
         button->getProperties().set ("skinRole", "toolbar");
@@ -206,6 +211,13 @@ GraphEditorPanel::GraphEditorPanel (gallium::Project& projectToEdit, std::functi
 
     settingsPanel.onNewSkin = [this] { requestNewSkin(); };
     settingsPanel.onInstallSkin = [this] { showInstallSkinChooser(); };
+    keepPanel.getName = [this] { return project.getRootName(); };
+    keepPanel.onMakeSampler = [this] (std::shared_ptr<const KeepPanel::Take::Audio> sound, int key)
+    {
+        leaveText ([this, sound, key] { addKept (*sound, key); });
+    };
+    addChildComponent (keepPanel);
+
     addChildComponent (settingsPanel);  // over everything but the dialogs it opens; starts hidden
 
     patchBrowser.onLoad = [this] (const gallium::patches::Patch& patch)
@@ -294,6 +306,9 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
         childPath.add (nodeId);
         showGraphAsync (childPath);
     };
+    context.path = currentPath;
+    context.onResample = [this] (const gallium::resample::Sound& sound) { resampleSound (sound); };
+    context.getLastKey = [this] { return getLastKey ? getLastKey() : -1; };
 
     nodeEditor = std::make_unique<NodeGraphEditor> (graph, [this] { handleGraphEdited(); }, context, isInSubgraph());
     nodeEditor->onRequestDeleteNodeConfirmation = [this] (const juce::String& nodeId, const juce::String& nodeName)
@@ -361,6 +376,8 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
 
     // The new canvas goes in on top: put open overlays back over it (the
     // patch browser stays open while you load patch after patch from it).
+    if (keepPanel.isVisible())
+        keepPanel.toFront (false);
     if (settingsPanel.isVisible())
         settingsPanel.toFront (false);
     if (patchBrowser.isVisible())
@@ -370,6 +387,60 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     confirmOverlay.toFront (false);
     applyView();
     resized();
+}
+
+void GraphEditorPanel::resampleSound (const gallium::resample::Sound& sound)
+{
+    auto& graph = currentGraph();
+    const bool allInView = nodeEditor != nullptr && nodeEditor->isShowingEverything();
+    auto& sampler = gallium::resample::insertSampler (graph, sound, getLastKey ? getLastKey() : -1);
+
+    // Made before anything hears it, so there's no gap: what was playing
+    // goes on until this can take over.
+    if (makeRecordings)
+        makeRecordings();
+    gallium::resample::playInstead (sound, sampler);
+
+    const auto note = noteName (sampler.rootNote.load());
+    const bool byKey = sampler.midiInput.mode.load() == gallium::InputSourceMode::connection;
+    if (nodeEditor != nullptr)
+    {
+        nodeEditor->refreshFromGraph();
+        nodeEditor->showNewNode (sampler.id, allInView);
+    }
+    handleGraphEdited();
+    setStatus (byKey ? "Recorded at " + note : juce::String ("Recorded"));
+}
+
+void GraphEditorPanel::addKept (const KeepPanel::Take::Audio& sound, int key)
+{
+    // It goes in the main graph, whatever's showing.
+    if (view != ModeToggle::View::graph)
+        setView (ModeToggle::View::graph, true);
+    if (isInSubgraph())
+        showGraph ({});
+    const bool allInView = nodeEditor != nullptr && nodeEditor->isShowingEverything();
+
+    auto* sampler = gallium::resample::insertKept (project, project.getRoot(), sound, key);
+    if (sampler == nullptr)
+    {
+        showError ("Couldn't keep that", "The sound couldn't be stored in the patch.");
+        return;
+    }
+
+    const auto id = sampler->id;
+    const bool wired = std::any_of (project.getRoot().getNodes().begin(), project.getRoot().getNodes().end(), [sampler] (const auto& n)
+    {
+        return std::any_of (n->inputs.begin(), n->inputs.end(), [sampler] (const auto& in) { return in->mode.load() == gallium::InputSourceMode::connection && in->sourceNode.load() == sampler; });
+    });
+
+    if (nodeEditor != nullptr)
+    {
+        nodeEditor->refreshFromGraph();
+        nodeEditor->showNewNode (id, allInView);
+    }
+    handleGraphEdited();
+    setStatus (wired ? "Made a Sampler" : "Made a Sampler. Wire it to what you like");
 }
 
 void GraphEditorPanel::refreshFromGraph()
@@ -542,13 +613,15 @@ void GraphEditorPanel::layoutToolbar (juce::Rectangle<int> row)
     // In a narrow window the meter makes way first; narrower still, and the
     // buttons are only their icons (which leaves room for the meter again).
     constexpr int meterWidth = OutputMeter::preferredWidth + 14;
-    constexpr int withLabels = 850, withIcons = 576; // everything else, and 90px of the patch's name
+    constexpr int withLabels = 948, withIcons = 608; // everything else, and 90px of the patch's name
     const bool labels = row.getWidth() >= withLabels;
     const auto buttonWidth = [labels] (int full) { return labels ? full : 30; };
 
     modeToggle.setBounds (row.removeFromRight (186));
     row.removeFromRight (10);
     settingsButton.setBounds (row.removeFromRight (buttonWidth (92)));
+    row.removeFromRight (2);
+    keepButton.setBounds (row.removeFromRight (buttonWidth (96)));
     row.removeFromRight (14);
     outputMeter.setVisible (getWidth() - 2 * margin >= (labels ? withLabels : withIcons) + meterWidth);
     if (outputMeter.isVisible())
@@ -589,6 +662,7 @@ void GraphEditorPanel::resized()
     effectBrowser.setBounds (getLocalBounds());
 
     auto area = getLocalBounds().reduced (margin);
+    keepPanel.setBounds (area.withTrimmedTop (34).withHeight (KeepPanel::cardHeight + KeepPanel::shadow).expanded (KeepPanel::shadow, 0));
     layoutToolbar (area.removeFromTop (30));
     area.removeFromTop (8);
 

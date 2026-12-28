@@ -24,6 +24,20 @@ namespace
         return nullptr;
     }
 
+    std::shared_ptr<const SamplerNode::LoadedSample> decode (std::unique_ptr<juce::AudioFormatReader> reader)
+    {
+        if (reader == nullptr || (int) reader->numChannels <= 0 || (int) reader->lengthInSamples <= 0)
+            return nullptr;
+
+        auto loaded = std::make_shared<SamplerNode::LoadedSample>();
+        loaded->sampleRate = reader->sampleRate;
+        loaded->numChannels = (int) reader->numChannels;
+        loaded->numFrames = (int) reader->lengthInSamples;
+        loaded->buffer.setSize (loaded->numChannels, loaded->numFrames);
+        reader->read (&loaded->buffer, 0, loaded->numFrames, 0, true, true);
+        return loaded;
+    }
+
     const juce::String oldGrandPiano { "Grand Piano" };
 
     /**
@@ -106,20 +120,33 @@ std::shared_ptr<const SamplerNode::LoadedSample> load (const juce::String& name)
 
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
-    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (
-        std::make_unique<juce::MemoryInputStream> (data, (size_t) size, false)));
-    if (reader == nullptr || reader->numChannels <= 0 || reader->lengthInSamples <= 0)
-        return nullptr;
+    const auto result = decode (std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (
+        std::make_unique<juce::MemoryInputStream> (data, (size_t) size, false))));
+    if (result != nullptr)
+        decoded[name] = result;
+    return result;
+}
 
-    auto loaded = std::make_shared<SamplerNode::LoadedSample>();
-    loaded->sampleRate = reader->sampleRate;
-    loaded->numChannels = (int) reader->numChannels;
-    loaded->numFrames = (int) reader->lengthInSamples;
-    loaded->buffer.setSize (loaded->numChannels, loaded->numFrames);
-    reader->read (&loaded->buffer, 0, loaded->numFrames, 0, true, true);
+std::shared_ptr<const SamplerNode::LoadedSample> loadFile (const juce::File& file)
+{
+    static std::mutex lock;
+    static std::map<juce::String, std::weak_ptr<const SamplerNode::LoadedSample>> decoded;
+    const std::lock_guard<std::mutex> guard (lock);
 
-    std::shared_ptr<const SamplerNode::LoadedSample> result = loaded;
-    decoded[name] = result;
+    const auto key = file.getFullPathName() + "\n" + juce::String (file.getLastModificationTime().toMilliseconds()) + "\n" + juce::String (file.getSize());
+    if (const auto it = decoded.find (key); it != decoded.end())
+        if (auto cached = it->second.lock())
+            return cached;
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const auto result = decode (std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file)));
+    if (result != nullptr)
+    {
+        for (auto it = decoded.begin(); it != decoded.end();) // those nothing plays any more
+            it = it->second.expired() ? decoded.erase (it) : std::next (it);
+        decoded[key] = result;
+    }
     return result;
 }
 

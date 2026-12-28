@@ -572,6 +572,39 @@ int NodeComponent::getOutputPortIndexAt (juce::Point<float> localPos) const
     return -1;
 }
 
+int NodeComponent::getOutputAt (juce::Point<float> localPos) const
+{
+    if (const int socket = getOutputPortIndexAt (localPos); socket >= 0)
+        return socket;
+
+    for (int i = 0; i < getVisibleOutputCount() && ! overview; ++i)
+    {
+        const auto socket = getOutputPortCenter (i);
+        const float nameWidth = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (12.5f)), node.outputs[(size_t) i]->name);
+        if (juce::Rectangle<float> (socket.x - nameWidth - 20.0f, socket.y - rowHeight * 0.5f, nameWidth + 20.0f, rowHeight).contains (localPos))
+            return i;
+    }
+    return -1;
+}
+
+void NodeComponent::drawSocket (juce::Graphics& g, int inputIndex) const
+{
+    const auto& c = gallium::skin::get().colours;
+    const auto dot = juce::Rectangle<float> (portDotSize, portDotSize).withCentre (getInputPortCenter (inputIndex));
+    const bool wired = node.inputs[(size_t) inputIndex]->mode.load() != gallium::InputSourceMode::constant;
+    if (overview)
+    {
+        drawOverviewPort (g, dot, c.portIn, wired);
+        return;
+    }
+    if (dragKind == DragKind::signal)
+    {
+        g.setColour (c.portIn.withMultipliedAlpha (0.35f));
+        g.fillEllipse (dot.expanded (7.0f));
+    }
+    gallium::skin::drawPortDot (g, dot, c.portIn.withMultipliedAlpha (dragKind == DragKind::midi ? 0.25f : 1.0f), wired);
+}
+
 juce::Point<float> NodeComponent::localToCanvas (juce::Point<float> localPos) const
 {
     if (auto* parent = getParentComponent())
@@ -588,9 +621,14 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
-        if (const int input = outIdx < 0 ? getInputAt (e.position) : -1; input >= 0)
+        if (const int output = getOutputAt (e.position); output >= 0)
+        {
+            if (listener != nullptr)
+                listener->outputMenuRequested (*this, output);
+        }
+        else if (const int input = getInputAt (e.position); input >= 0 && canTakeMacro (input))
             showPortContextMenu (input);
-        else if (outIdx < 0 && listener != nullptr)
+        else if (listener != nullptr)
             listener->nodeMenuRequested (*this);
         return;
     }

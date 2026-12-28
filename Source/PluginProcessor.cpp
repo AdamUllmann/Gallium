@@ -96,7 +96,11 @@ bool GalliumAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
 void GalliumAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     engine.prepare (sampleRate, samplesPerBlock);
+    liveRecordings.setSampleRate (sampleRate);
+    liveRecordings.makeNow();
     engine.rebuild (graph);
+    takePlayer.stop(); // at another rate it would be out of tune
+    heard.prepare (sampleRate);
     updateTailLength();
 
     // Pre-sized here so processBlock()'s setSize() call on inputCopy never
@@ -116,10 +120,18 @@ void GalliumAudioProcessor::updateTailLength()
     tailSeconds.store (gallium::estimateTailSeconds (graph), std::memory_order_relaxed);
 }
 
+void GalliumAudioProcessor::timerCallback()
+{
+    const std::unique_lock<std::recursive_mutex> guard (project.beingReplaced(), std::try_to_lock);
+    if (guard.owns_lock())
+        updateTailLength();
+}
+
 void GalliumAudioProcessor::notifyGraphChanged()
 {
     engine.rebuild (graph);
     updateTailLength();
+    liveRecordings.lookSoon();
 }
 
 void GalliumAudioProcessor::updateTransport()
@@ -129,7 +141,10 @@ void GalliumAudioProcessor::updateTransport()
         if (const auto position = playHead->getPosition())
         {
             if (auto bpm = position->getBpm())
+            {
                 transport.bpm = *bpm;
+                liveRecordings.setTempo (*bpm);
+            }
 
             if (auto ppq = position->getPpqPosition())
                 transport.ppqPosition = *ppq;
@@ -193,6 +208,10 @@ void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         }
     }
 
+    for (const auto event : midiMessages)
+        if (event.numBytes == 3 && (event.data[0] & 0xf0) == 0x90 && event.data[2] > 0)
+            lastNotePlayed.store (event.data[1], std::memory_order_relaxed);
+
     engine.process (buffer, inputPtr, midiMessages, transport);
 
     // The meter's peaks: kept at the loudest since the editor last took them.
@@ -213,6 +232,13 @@ void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         engine.restartLoops();
         runaways.fetch_add (1, std::memory_order_relaxed);
     }
+
+    // What you hear, that is: not a render faster than that.
+    if (! isNonRealtime())
+    {
+        heard.write (buffer, midiMessages);
+        takePlayer.addTo (buffer);
+    }
 }
 
 juce::AudioProcessorEditor* GalliumAudioProcessor::createEditor()
@@ -228,6 +254,7 @@ void GalliumAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     // parameters' current values first, so what's saved is what the host
     // shows. Only atomics are touched, so any thread may call this.
     macroParameterPool.syncFromHost();
+    const std::lock_guard<std::recursive_mutex> notNow (project.beingReplaced());
 
     // A patch from the host this Gallium couldn't open (made with a newer
     // version, say) goes back exactly as it came, unless the user has since
@@ -249,33 +276,36 @@ void GalliumAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
         }
     }
 
-    // The whole project -- root graph plus every graph its subgraphs use --
-    // as one self-contained bundle (see Graph/Project.h), so a DAW session
-    // never depends on any file outside itself.
-    juce::String json = project.toHostStateText();
-
-    // Plus every host parameter's value, macro or not: a host expects all of
-    // a plugin's parameters back after restoring its state, including the
+    // Every host parameter's value, macro or not: a host expects all of a
+    // plugin's parameters back after restoring its state, including the
     // slots no macro owns yet (see setStateInformation()).
-    auto state = juce::JSON::parse (json);
-    if (auto* object = state.getDynamicObject())
-    {
-        juce::Array<juce::var> values;
-        for (int slot = 0; slot < gallium::Macro::maxMacroSlots; ++slot)
-            if (auto* p = macroParameterPool.getParameter (slot))
-                values.add (p->get());
-        object->setProperty ("hostParameters", values);
-        json = juce::JSON::toString (state, true);
-    }
+    juce::Array<juce::var> values;
+    for (int slot = 0; slot < gallium::Macro::maxMacroSlots; ++slot)
+        if (auto* p = macroParameterPool.getParameter (slot))
+            values.add (p->get());
 
+    juce::NamedValueSet extras;
+    extras.set ("hostParameters", values);
+    if (! gallium::resample::findLinked (graph).empty()) // what they were made at, for when the project's opened again
+        extras.set ("tempo", liveRecordings.getTempo());
+
+    // With them, the whole project -- root graph plus every graph its
+    // subgraphs use -- as one self-contained bundle (see Graph/Project.h), so
+    // a DAW session never depends on any file outside itself.
     juce::MemoryOutputStream stream (destData, true);
-    stream.writeString (json);
+    stream.writeString (project.toHostStateText (extras));
 }
 
 void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     juce::MemoryInputStream stream (data, (size_t) sizeInBytes, false);
     const juce::String json = stream.readString();
+    const auto state = juce::JSON::parse (json);
+    const std::lock_guard<std::recursive_mutex> replacing (project.beingReplaced());
+
+    // The host says its tempo only once it plays.
+    if (const double tempo = state.getProperty ("tempo", 0.0); tempo > 0.0)
+        liveRecordings.setTempo (tempo);
 
     juce::String error;
     if (! loadProjectText (json, &error))
@@ -289,7 +319,7 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     // slot only assigned to a macro since. A macro's own value was taken from
     // its parameter when saving, so for an owned slot these agree, and the
     // macro follows its parameter from the next block either way.
-    const auto saved = juce::JSON::parse (json).getProperty ("hostParameters", {});   // kept alive: `values` points into it
+    const auto saved = state.getProperty ("hostParameters", {});   // kept alive: `values` points into it
     if (auto* values = saved.getArray())
         for (int slot = 0; slot < juce::jmin (values->size(), gallium::Macro::maxMacroSlots); ++slot)
             if (auto* p = macroParameterPool.getParameter (slot))
@@ -398,6 +428,8 @@ void GalliumAudioProcessor::adoptLoadedProject (gallium::Project::LoadResult& pa
     // just cleared, for every macro that still has a valid slot).
     macroParameterPool.reconcileSlots (graph);
 
+    liveRecordings.makeNow(); // before anything plays
+
     // Safe to call unconditionally here, before prepareToPlay() has ever
     // run or not -- rebuild() only needs the graph's own structure, not
     // sample rate/block size, and prepareToPlay() itself already calls it
@@ -460,7 +492,7 @@ bool GalliumAudioProcessor::applyInPlace (const juce::var& from, const juce::var
         return false;
     for (int i = 0; i < numMacros; ++i)
     {
-        if (withoutKeys (macrosFrom[i], { "value" }) != withoutKeys (macrosTo[i], { "value" })
+        if (withoutKeys (macrosFrom[i], { "value", "byhand" }) != withoutKeys (macrosTo[i], { "value", "byhand" })
             || graph.findMacro (macrosTo[i].getProperty ("id", juce::var()).toString()) == nullptr)
             return false;
     }
@@ -522,6 +554,7 @@ bool GalliumAudioProcessor::applyInPlace (const juce::var& from, const juce::var
     {
         auto* macro = graph.findMacro (macrosTo[i].getProperty ("id", juce::var()).toString());
         const float value = (float) (double) macrosTo[i].getProperty ("value", 0.0);
+        macro->byHand = (float) (double) macrosTo[i].getProperty ("byhand", value);
         if (macro->value.load() == value)
             continue;
         macro->value = value;

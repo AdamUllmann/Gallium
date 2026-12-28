@@ -41,6 +41,11 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
         graphEditorPanel.showView ((gallium::editor::ModeToggle::View) juce::jlimit (0, 1, view)); // never straight into Text: what was typed there went with the window
         graphEditorPanel.onViewChanged = [this] (gallium::editor::ModeToggle::View v) { processor.editorView = (int) v; };
     }
+    graphEditorPanel.getLastKey = [this] { return processor.getLastNotePlayed(); };
+    graphEditorPanel.makeRecordings = [this] { processor.getRecordings().makeNow(); };
+    gallium::HeardLately::setLength (settings->get().keepSeconds);
+    processor.getHeard().startListening();
+    graphEditorPanel.getKeepPanel().connect (processor.getHeard(), processor.getTakePlayer());
     graphEditorPanel.onUndo = [this] { undo(); };
     graphEditorPanel.onRedo = [this] { redo(); };
     graphEditorPanel.getOutputMeter().source = [this]
@@ -152,6 +157,7 @@ void GalliumAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaste
     {
         updateTooltipWindow();
         applyInterfaceScale();
+        gallium::HeardLately::setLength (settings->get().keepSeconds);
         repaint(); // settings that change how things are drawn (the logo behind the canvas)
         return;
     }
@@ -288,7 +294,7 @@ void GalliumAudioProcessorEditor::backUpIfDue (bool closing)
     if (snapshot == lastBackedUp)
         return; // nothing changed since the last backup (or since the window opened)
 
-    if (gallium::editor::backups::write (processor.project.getRootName(), snapshot) != juce::File())
+    if (gallium::editor::backups::write (processor.project.getRootName(), gallium::Project::withRecordings (snapshot)) != juce::File())
         lastBackedUp = snapshot;
 }
 

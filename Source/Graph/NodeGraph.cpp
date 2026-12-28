@@ -6,6 +6,7 @@
 #include "../Nodes/SubgraphNode.h"
 #include "../Nodes/AudioInputNode.h"
 #include "../Nodes/MidiInNode.h"
+#include "../Nodes/RecordingTapNode.h"
 #include "../Nodes/VisualizerNode.h"
 
 #include <algorithm>
@@ -184,6 +185,114 @@ namespace
     }
 }
 
+namespace
+{
+    /** Takes out of `flat` whatever plays only for a recording (see
+        InputPort::recorded) and puts it in `leftOut`: a recording has
+        already heard it. Everything else plays as it always has, wired to
+        the output or not. */
+    void leaveOutRecorded (std::vector<FlatEntry>& flat, std::vector<const Node*>& leftOut)
+    {
+        const auto isWired = [] (const InputPort& in) { return in.mode.load (std::memory_order_relaxed) == InputSourceMode::connection; };
+        const auto records = [&isWired] (const FlatEntry& e)
+        {
+            return e.stageOwner == nullptr && std::any_of (e.node->inputs.begin(), e.node->inputs.end(), [&] (auto& in) { return in->recorded && isWired (*in); });
+        };
+        if (std::none_of (flat.begin(), flat.end(), records))
+            return;
+
+        std::unordered_map<const Node*, size_t> indexOf;
+        std::unordered_map<const SubgraphNode*, size_t> stageOf;
+        for (size_t i = 0; i < flat.size(); ++i)
+        {
+            indexOf[flat[i].node.get()] = i;
+            if (flat[i].stageOwner != nullptr)
+                stageOf[flat[i].stageOwner] = i;
+        }
+
+        // What each entry works from, as compile() orders them.
+        std::vector<std::vector<size_t>> worksFrom (flat.size());
+        std::vector<bool> feedsSomething (flat.size(), false), isRecorded (flat.size(), false);
+        const auto feed = [&] (const Node* from, size_t to)
+        {
+            if (const auto it = indexOf.find (from); it != indexOf.end())
+            {
+                worksFrom[to].push_back (it->second);
+                feedsSomething[it->second] = true;
+            }
+        };
+        const auto feedInputs = [&] (const Node& n, size_t to)
+        {
+            for (auto& in : n.inputs)
+                if (isWired (*in))
+                {
+                    if (! in->recorded)
+                        feed (in->sourceNode.load (std::memory_order_relaxed), to);
+                    else if (const auto it = indexOf.find (in->sourceNode.load (std::memory_order_relaxed)); it != indexOf.end())
+                        isRecorded[it->second] = true;
+                }
+        };
+
+        for (size_t i = 0; i < flat.size(); ++i)
+        {
+            const auto& e = flat[i];
+            if (e.stageOwner != nullptr)
+            {
+                feedInputs (*e.stageOwner, i);
+                continue;
+            }
+            if (auto* sub = dynamic_cast<const SubgraphNode*> (e.node.get()))
+            {
+                for (auto& out : sub->getOutputNodes())
+                    feed (out.get(), i);
+                continue;
+            }
+            feedInputs (*e.node, i);
+            if (const auto stage = stageOf.find (e.enclosing); stage != stageOf.end()
+                && (dynamic_cast<const GraphInputNode*> (e.node.get()) != nullptr
+                    || std::any_of (e.node->inputs.begin(), e.node->inputs.end(), [] (auto& in) { return in->mode.load (std::memory_order_relaxed) == InputSourceMode::macro; })))
+                feed (flat[stage->second].node.get(), i);
+        }
+
+        const auto spread = [&] (std::vector<size_t> from, std::vector<bool>& reached)
+        {
+            while (! from.empty())
+            {
+                const auto i = from.back();
+                from.pop_back();
+                if (reached[i])
+                    continue;
+                reached[i] = true;
+                from.insert (from.end(), worksFrom[i].begin(), worksFrom[i].end());
+            }
+        };
+
+        // Needed: whatever ends somewhere (the output, a Visualizer, nowhere)
+        // and all it works from. Left out: the rest, if a recording is made from it.
+        std::vector<size_t> ends, sources;
+        for (size_t i = 0; i < flat.size(); ++i)
+        {
+            if (! feedsSomething[i] && ! isRecorded[i])
+                ends.push_back (i);
+            if (isRecorded[i])
+                sources.push_back (i);
+        }
+        std::vector<bool> needed (flat.size(), false), behindRecording (flat.size(), false);
+        spread (ends, needed);
+        spread (sources, behindRecording);
+
+        std::vector<FlatEntry> kept;
+        for (size_t i = 0; i < flat.size(); ++i)
+        {
+            if (needed[i] || ! behindRecording[i])
+                kept.push_back (flat[i]);
+            else
+                leftOut.push_back (flat[i].node.get());
+        }
+        flat = std::move (kept);
+    }
+}
+
 std::vector<std::shared_ptr<Node>> NodeGraph::collectRunnableNodes() const
 {
     std::vector<FlatEntry> flat;
@@ -206,7 +315,8 @@ bool NodeGraph::canPlayPerNote (const Node& node)
         && dynamic_cast<const VisualizerNode*> (&node) == nullptr
         && dynamic_cast<const GraphInputNode*> (&node) == nullptr
         && dynamic_cast<const GraphOutputNode*> (&node) == nullptr
-        && dynamic_cast<const SubgraphNode*> (&node) == nullptr;
+        && dynamic_cast<const SubgraphNode*> (&node) == nullptr
+        && dynamic_cast<const RecordingTapNode*> (&node) == nullptr;
 }
 
 std::vector<Node*> NodeGraph::nodesInVoiceBox (const VoiceBox& box) const
@@ -304,7 +414,7 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
         const auto visitInputs = [&toVisit] (const Node& n)
         {
             for (auto& in : n.inputs)
-                if (in->mode.load (std::memory_order_relaxed) == InputSourceMode::connection)
+                if (! in->recorded && in->mode.load (std::memory_order_relaxed) == InputSourceMode::connection)
                     if (auto* src = in->sourceNode.load (std::memory_order_relaxed))
                         toVisit.push_back (src);
         };
@@ -332,7 +442,16 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
         return found;
     };
 
-    for (auto& spec : collectVoiceGroups())
+    const auto voiceGroupSpecs = collectVoiceGroups();
+    leaveOutRecorded (flat, seq->leftOut);
+    if (! seq->leftOut.empty())
+    {
+        indexOf.clear();
+        for (size_t i = 0; i < flat.size(); ++i)
+            indexOf[flat[i].node.get()] = i;
+    }
+
+    for (auto& spec : voiceGroupSpecs)
     {
         std::vector<std::shared_ptr<Node>> members;
         for (auto* m : spec.members)
@@ -460,6 +579,9 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
             for (auto& in : e.node->inputs)
             {
                 const auto mode = in->mode.load (std::memory_order_relaxed);
+
+                if (in->recorded)
+                    continue; // read by a recording, not as this plays
 
                 if (mode == InputSourceMode::connection)
                 {
@@ -659,6 +781,7 @@ std::shared_ptr<Node> NodeGraph::replaceNode (const juce::String& nodeId, std::s
 
 Macro& NodeGraph::addMacro (std::shared_ptr<Macro> macro)
 {
+    macro->byHand = macro->getValueByHand();
     macros.push_back (std::move (macro));
     return *macros.back();
 }

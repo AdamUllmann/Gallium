@@ -86,6 +86,13 @@ struct Macro
     // the hostSlot == -1 case, same as before this feature existed.
     std::atomic<float> value { 0.0f };
 
+    // Where it was last put by hand (or by opening the patch), rather than by
+    // the host's automation: what a recording of something it turns is made
+    // at (Graph/Resample.h), so that automation doesn't change recordings.
+    // Below 0: nowhere yet, the same as value. Message thread.
+    float byHand = -1.0f;
+    float getValueByHand() const noexcept { return byHand >= 0.0f ? byHand : value.load (std::memory_order_relaxed); }
+
     // -1 == no host parameter slot currently owned -- see this struct's
     // own header comment.
     int hostSlot = -1;

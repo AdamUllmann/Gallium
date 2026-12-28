@@ -97,6 +97,7 @@ public:
 
     // -- Message thread --
     void syncSettings();
+    void shareRecordings(); // a Sampler's new recording, to its copies
 
     std::vector<Member> members;
 

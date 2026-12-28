@@ -16,6 +16,8 @@
        gallium-render --build-info
        gallium-render --arp-check
        gallium-render --listen-check
+       gallium-render --resample-check
+       gallium-render --keep-check
        gallium-render --macros-check
        gallium-render --filter-check
        gallium-render --text-check
@@ -37,6 +39,7 @@
 #include "Nodes/RandomNode.h"
 #include "Nodes/SamplerNode.h"
 #include "ArpCheck.h"
+#include "KeepCheck.h"
 #include "ListenCheck.h"
 #include "FilterCheck.h"
 #include "TextCheck.h"
@@ -44,6 +47,7 @@
 #include "MacroCheck.h"
 #include "PackCheck.h"
 #include "RealtimeCheck.h"
+#include "ResampleCheck.h"
 
 #include <thread>
 
@@ -137,6 +141,14 @@ Options:
                            it hears and exactly when: by level, by value and
                            following the pitch, at several block sizes. Needs
                            no patch.
+  --resample-check         Check that a recording made by Resample is what it
+                           was made from, stays up to date with it, is saved
+                           and undone, and works in subgraphs and voice boxes.
+                           Needs no patch.
+  --keep-check             Check that Keep that remembers all of what was
+                           heard, in order and with its keys, in memory and in
+                           its temporary file, and plays it back. Needs no
+                           patch.
   --macros-check           Check that a macro can turn every input of every
                            node, and lets go of it without a jump. Needs no
                            patch.
@@ -159,7 +171,7 @@ locking, 6 --tail-check found the reported tail too short, 7
 --newer-state-check failed, 8 --effects-check failed, 9 --switch-check
 failed, 10 --packs-check failed, 11 --arp-check failed, 12 --macros-check
 failed, 13 --filter-check failed, 14 --text-check failed, 15 --listen-check
-failed.
+failed, 16 --resample-check failed, 17 --keep-check failed.
 )";
 }
 
@@ -170,7 +182,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, arpCheck = false, listenCheck = false, macrosCheck = false, filterCheck = false, textCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -218,6 +230,8 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--build-info")              { std::cout << buildInfo() << std::endl; std::exit (0); }
         else if (k == "--arp-check")               args.arpCheck = true;
         else if (k == "--listen-check")            args.listenCheck = true;
+        else if (k == "--resample-check")          args.resampleCheck = true;
+        else if (k == "--keep-check")              args.keepCheck = true;
         else if (k == "--macros-check")            args.macrosCheck = true;
         else if (k == "--filter-check")            args.filterCheck = true;
         else if (k == "--text-check")              args.textCheck = true;
@@ -245,7 +259,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck || args.listenCheck || args.macrosCheck || args.filterCheck || args.textCheck) return true;
+    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -402,6 +416,22 @@ int main (int argc, char* argv[])
         return 0;
     }
 
+    if (args.resampleCheck)
+    {
+        if (! checkResampling())
+            return 16;
+        say ("OK: a recording is what it was made from, and stays up to date with it");
+        return 0;
+    }
+
+    if (args.keepCheck)
+    {
+        if (! checkKeepThat())
+            return 17;
+        say ("OK: Keep that remembers what was heard, and plays it back");
+        return 0;
+    }
+
     if (args.filterCheck)
     {
         if (! checkFilter())
@@ -494,6 +524,7 @@ int main (int argc, char* argv[])
         auto p = std::make_unique<GalliumAudioProcessor>();
         p->setRateAndBufferSizeDetails (args.sampleRate, args.block);
         p->prepareToPlay (args.sampleRate, args.block);
+        p->getRecordings().setTempo (transport.bpm); // no host project here to have saved it
         p->setStateInformation (state.getData(), (int) state.getSize());
         p->setPlayHead (&transport);
         return p;
@@ -931,7 +962,8 @@ int main (int argc, char* argv[])
 
         // The audio thread plays (no faster than about 10x real time, so the
         // two threads really overlap) while this one acts like the host and
-        // the editor: automation, state saves, graph rebuilds.
+        // the editor: automation, state saves, graph rebuilds, Keep that.
+        processor.getHeard().startListening();
         std::atomic<bool> done { false };
         std::thread audio ([&]
         {
@@ -951,6 +983,15 @@ int main (int argc, char* argv[])
             }
             if (i % 50 == 25)
                 processor.notifyGraphChanged();
+            if (i % 40 == 5)
+            {
+                // Another take of whatever's been resampled, and Keep that's Play over the top.
+                for (auto& linked : gallium::resample::findLinked (processor.graph))
+                    ++linked.sampler->recordTake;
+                processor.getRecordings().makeNow();
+                const auto take = processor.getHeard().take();
+                processor.getTakePlayer().play (take, { 0, take->getLength() });
+            }
             if (i % 30 == 10)
             {
                 // A new wave drawn, a sample (re)loaded -- each handed over

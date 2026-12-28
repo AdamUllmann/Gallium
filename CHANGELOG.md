@@ -8,6 +8,11 @@ release workflow puts that version's section on the release page.
 
 **New**
 
+- Resample: right-click any sound to record it and play the recording instead,
+  then do it again. Change what's behind it, and it's recorded again by itself.
+  Tutorial 11 shows how.
+- Keep that: a button that goes back over what you've just heard, from 30 seconds
+  to an hour. Pick any note of it to make a Sampler, or drag it out as a WAV.
 - FM: every Oscillator has an FM socket. Wire another Oscillator into it for
   growling basses, bells and electric pianos that stay in tune however far you
   push them. The new FM Growl patch shows it.
@@ -19,6 +24,7 @@ release workflow puts that version's section on the release page.
 
 **Fixed**
 
+- Opening a project could crash in a DAW that loads its plugins in the background.
 - Scrolling the canvas, the board or the macro bar no longer stops when the
   pointer reaches a number or a comment.
 - An LFO on an Arpeggiator's Rate can be in the voice box the Arpeggiator plays.

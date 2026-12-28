@@ -15,6 +15,9 @@ namespace gallium::editor
     the same in every skin. */
 inline constexpr int sliderCaptionHeight = 10;
 
+/** A caption over something that isn't a slider, looking like theirs. */
+void drawCaption (juce::Graphics& g, const juce::String& caption, juce::Rectangle<int> area);
+
 /** Gives a slider a small caption naming what it controls ("Freq", "Res"),
     drawn above its value box (or above the knob, for a rotary slider with
     its value box below). The slider's bounds must include

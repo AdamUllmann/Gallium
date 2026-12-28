@@ -68,7 +68,7 @@ void InputPort::watch (const InputPort& running, int numSamples, juce::uint32 no
     const auto runningMode = running.mode.load (std::memory_order_relaxed);
     if (runningMode == InputSourceMode::connection)
     {
-        const auto* src = running.sourceNode.load (std::memory_order_relaxed);
+        const auto* src = running.sourceNode.load (std::memory_order_acquire);
         const int outIdx = running.sourceOutputIndex.load (std::memory_order_relaxed);
         if (src == nullptr || ! juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
             return;
@@ -123,7 +123,9 @@ const float* InputPort::resolve (const BlockContext& ctx)
     {
         case InputSourceMode::connection:
         {
-            if (auto* src = sourceNode.load (std::memory_order_relaxed))
+            // Acquire: it may have been plugged in this moment, and then what
+            // it was prepared with has to be seen too.
+            if (auto* src = sourceNode.load (std::memory_order_acquire))
             {
                 const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
                 if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
@@ -245,6 +247,13 @@ InputPort& Node::addSignalInput (const juce::String& portName)
     return port;
 }
 
+InputPort& Node::addRecordingInput (const juce::String& portName)
+{
+    auto& port = addSignalInput (portName);
+    port.recorded = true;
+    return port;
+}
+
 InputPort& Node::addMidiInput (const juce::String& portName)
 {
     auto& port = addInput (portName);
@@ -257,7 +266,7 @@ const MidiState* InputPort::midiSource() const noexcept
     if (! acceptsMidi || mode.load (std::memory_order_relaxed) != InputSourceMode::connection)
         return nullptr;
 
-    if (auto* src = sourceNode.load (std::memory_order_relaxed))
+    if (auto* src = sourceNode.load (std::memory_order_acquire))
     {
         const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
         if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))

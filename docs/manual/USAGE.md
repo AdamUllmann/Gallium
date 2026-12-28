@@ -19,6 +19,7 @@ through everything you can do with one.
 - [Tempo sync](#tempo-sync)
 - [Random](#random)
 - [Sampler](#sampler)
+- [Resampling](#resampling)
 - [Visualizer](#visualizer)
 - [Feedback loops](#feedback-loops)
 - [Text view](#text-view)
@@ -36,7 +37,7 @@ through everything you can do with one.
    Undo (Ctrl+Z, or Cmd+Z on macOS) brings anything back, even a patch you
    loaded another one over.
 3. **Learn to build.** In **Patches ▸ Tutorials**, open **1 First Sound**. There
-   are ten, a few minutes each, with the explanations on the canvas.
+   are eleven, a few minutes each, with the explanations on the canvas.
 
 **Gallium FX** goes on a track that already has sound, like any effect. It opens
 on the [board](#the-board): click **Add effect** and pick one. Playing a guitar?
@@ -60,10 +61,11 @@ microphone), then click **Settings…** on the bar and untick **Mute audio input
 5. **Undo / redo** — point at one to see what it would undo.
 6. **Breadcrumb** — which graph you're looking at. Click a part to go back up.
 7. **Output meter**, and how much of your **CPU** Gallium uses.
-8. **Settings** — skins, zooming and other preferences (see [Settings](#settings)).
-9. **Board / Graph / Text** — the effects before Audio Out as a row of pedals (see [Effects and the board](#effects-and-the-board)), the canvas, or the patch as JSON text.
-10. **Macro bar** — knobs that can each control many parameters at once (see [Macros](#macros-and-daw-automation)).
-11. **Canvas** — where the nodes live.
+8. **Keep that** — goes back over what you've just heard, to keep any of it (see [Keep that](#keep-that)).
+9. **Settings** — skins, zooming and other preferences (see [Settings](#settings)).
+10. **Board / Graph / Text** — the effects before Audio Out as a row of pedals (see [Effects and the board](#effects-and-the-board)), the canvas, or the patch as JSON text.
+11. **Macro bar** — knobs that can each control many parameters at once (see [Macros](#macros-and-daw-automation)).
+12. **Canvas** — where the nodes live.
 
 The output meter's two
 bars show how loud Gallium's output is, left above right. The light beside
@@ -89,7 +91,8 @@ the board, ready for effects.
 | Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. Ctrl+A selects everything, Escape nothing. |
 | Copy, cut, paste, duplicate | Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D, or right-click a node. The copies keep their arrangement, the cables between them, their voice box if all of it was selected, and the macros that turn them. |
 | Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
-| Unplug a node | Right-click it and choose **Disconnect cables**. |
+| Unplug a node | Right-click it and choose **Disconnect cables**. A right-click on one cable disconnects just that one. |
+| Record a sound and play it back | Right-click the node, output or cable it comes from and choose **Resample**. See [Resampling](#resampling). |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS), or the arrows beside Save. |
 | Pan / zoom | Drag empty canvas, or scroll with two fingers on a trackpad / scroll the mouse wheel, or pinch on a trackpad. (A trackpad that pans when you'd rather it zoomed, or the other way round: see **Scroll wheel** in [Settings](#settings).) The controls at the bottom right zoom out and in, show the zoom (click it for 100%), and **Fit** the whole graph in view, as the **F** key does. A graph opens with all of it in view. Zoomed out below 45%, nodes show as blocks with their names (a Math node with its operation, a comment with its words), so a big patch still reads as a map (turn this off with **Simplify nodes when zoomed out** in [Settings](#settings)). |
 
@@ -755,6 +758,82 @@ computer you'll need to load the file again.
 **Load…** also lists the samples **built in** to Gallium. A patch stores a
 built-in sample by name, so it plays on any computer.
 
+A Sampler can also play a recording of your own patch: see below.
+
+## Resampling
+
+Resampling is recording a sound you've made, and playing the recording like an
+instrument. Put that through more nodes and record it again, and each pass adds
+something the last one couldn't: it's how a lot of heavy bass is made. There are
+two ways to do it. The **11 Resampling** tutorial is a small patch to try them in.
+
+### Resample
+
+![A sound that's been resampled](images/resample.png)
+
+Right-click what makes the sound (a node, its output, or the cable coming out of
+it) and choose **Resample**. For the whole patch, right-click **Audio Out**.
+
+Gallium plays that part of the patch by itself, in a fraction of a second, and
+puts a **Sampler** in its place that plays the recording: one bar of the last
+note you played. The nodes behind it are faded, because they only make the
+recording now, and use no CPU. The dashed cable is where it goes in.
+
+- **Change anything behind it** and it's recorded again, with everything that was
+  made from it. That goes for macros too when you turn them in Gallium, but not
+  when your DAW automates them.
+- **Note** and **Length** are the key it's recorded at and for how long, at your
+  DAW's tempo. That key plays it back as it is. Lower ones play it slower and
+  deeper, higher ones faster and brighter.
+- **New take** is there when something random goes into it, like noise. Click it
+  until you like what you get.
+- **The arrow** beside **Load…** takes the recording out as a WAV file: drag it
+  onto your DAW's playlist, or click it to save it somewhere.
+- **Delete the nodes behind it** and the recording stays as it was.
+
+You can wire it up by hand as well. The two sockets on the left edge of a
+Sampler's waveform are the left and right of a sound to record; with only the
+upper one wired, it's the same on both sides.
+
+Audio In can't be resampled, as Gallium can't play it again by itself. Keep that
+can.
+
+### Keep that
+
+![Keep that, with one note picked](images/keep-that.png)
+
+Play something, turn a few knobs, let your DAW automate the rest. When a good bit
+goes by, click **Keep that** in the toolbar. It shows the last 30 seconds you
+heard, cut up by the notes you played, with long silences left out.
+
+- **Click a note** to pick it, or drag across several. Drag either edge of what's
+  picked to trim it.
+- **Play** plays it back. So does double-clicking a note.
+- **Make a Sampler** adds a Sampler that plays it, already set to the right key,
+  in place of what went into Audio Out. The nodes that made it are still there,
+  unplugged. It can take up to a minute. In an effect the Sampler goes underneath
+  instead, for you to wire up.
+- **Drag out as WAV** puts it on your DAW's playlist or in a folder. Click it
+  instead to choose where to save it.
+
+To go further back, change **30 seconds** to anything up to an hour. It counts
+from then on, in every Gallium you have. Scroll to move through a long one, and
+use − and + (or Ctrl+scroll) to see more or less of it. Up to two minutes is kept
+in memory. More goes in a temporary file for each Gallium, about 1.4 GB for an
+hour, that's deleted when you close the project.
+
+Gallium starts remembering when you first open its window, and only remembers
+what you hear, not what your DAW exports.
+
+### Where recordings are kept
+
+A recording whose nodes are still there isn't saved, but made again when the patch
+opens. Any other is saved inside the patch, and so in your DAW's project: about 1
+to 2 MB for every ten seconds. There are no files to look after or lose.
+
+WAV files you drag out go in `Documents/Gallium/Recordings`. Your DAW plays them
+from there, so keep the ones your songs use.
+
 ## Envelope
 
 ![An Envelope node](images/envelope.png)
@@ -908,7 +987,7 @@ you've chosen in [Settings](#settings).
   a grand piano, an organ and an acid bass to a drum machine that plays itself
   and a vocoder, each with its own macros. See
   [the demos' guide](../../demos/README.md) for what each one shows.
-- **Tutorials** are ten small patches to learn from, each explained by
+- **Tutorials** are eleven small patches to learn from, each explained by
   comments on the canvas. Start with **1 First Sound** and work down.
 - **Your patches** are the patches saved in your patches folder. **Open
   folder** shows it, so you can add or tidy patches there.
@@ -1096,6 +1175,7 @@ them.
 | Your packs | `Documents/Gallium/Packs` |
 | Your skins | `Documents/Gallium/Skins` |
 | Backups | `Documents/Gallium/Autosave` |
+| WAV files dragged out of Gallium | `Documents/Gallium/Recordings` (always) |
 | Settings | `Gallium.settings`, in `%APPDATA%\Gallium` on Windows, `~/Library/Application Support/Gallium` on macOS, and `~/.config/Gallium` on Linux |
 
 **Backups.** If Gallium or your DAW crashes, or you lose work some other

@@ -56,7 +56,11 @@ void MacroParameterPool::reconcileSlots (NodeGraph& graph)
     for (int slot = 0; slot < Macro::maxMacroSlots; ++slot)
         if (auto* m = ownerForSlot[(size_t) slot])
             if (auto* p = getParameter (slot))
+            {
+                if (std::abs (m->getValueByHand() - m->value.load()) < 0.006f)
+                    m->byHand = stepped (slot, m->value.load());
                 p->setValueNotifyingHost (m->value.load());
+            }
 
     // Publish: every slot ends up pointing at exactly whichever macro
     // now owns it (possibly the same one it already pointed to), or

@@ -19,6 +19,14 @@ juce::Rectangle<float> roughBounds (const Node& node);
     same, `edited` keeps the layout it has. */
 void arrangeAsBefore (NodeGraph& edited, const NodeGraph& before);
 
+/** Puts `fresh` straight after `source`: to its right, moving what's there
+    further right if there isn't room. It's in no voice box but, with
+    `perNote` (it's played by notes, as `source` is), the one `source` is in. */
+void placeAfter (NodeGraph& graph, Node& fresh, const Node& source, bool perNote);
+
+/** Puts `fresh` under everything else, at `x`: out of the way of nodes and cables. */
+void placeUnder (NodeGraph& graph, Node& fresh, float x);
+
 /** For text that says which nodes a voice box holds ("nodes", as the text
     view writes it): draws each frame round exactly those, moving anything
     else out from under it. A box that already holds them is left alone. */

@@ -262,6 +262,7 @@ void MacroToolbar::setMacroValue (gallium::Macro& macro, float newValue)
         return;
     }
 
+    macro.byHand = macroParameterPool->stepped (macro.hostSlot, newValue);
     if (macro.hostSlot >= 0)
         macroParameterPool->setValueFromUI (macro.hostSlot, newValue); // next block's syncFromHost() reflects this into macro.value
     else

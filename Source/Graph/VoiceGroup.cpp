@@ -79,7 +79,7 @@ VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numV
                 }
     for (auto& m : members)
         for (auto& in : m.master->inputs)
-            if (midiSourceNode == nullptr && in->mode.load() == InputSourceMode::connection)
+            if (midiSourceNode == nullptr && ! in->recorded && in->mode.load() == InputSourceMode::connection)
                 if (auto* src = in->sourceNode.load();
                     dynamic_cast<MidiInNode*> (src) != nullptr || dynamic_cast<ArpeggiatorNode*> (src) != nullptr
                         || dynamic_cast<AudioToMidiNode*> (src) != nullptr)
@@ -523,12 +523,21 @@ void VoiceGroup::syncSettings()
         for (auto& c : m.clones)
         {
             juce::String ignored;
-            applyNodeProperties (*c, props, ignored, { "file", "packsample", "sample" });
+            applyNodeProperties (*c, props, ignored, { "file", "packsample", "sample", "recording" });
             forceSingleVoice (*c);
             if (auto* s = dynamic_cast<SamplerNode*> (c.get()))
                 s->shareSampleFrom (dynamic_cast<const SamplerNode&> (*m.master));
         }
     }
+}
+
+void VoiceGroup::shareRecordings()
+{
+    for (auto& m : members)
+        if (m.sampler != nullptr && m.sampler->hasRecording())
+            for (auto& c : m.clones)
+                if (auto* s = dynamic_cast<SamplerNode*> (c.get()); s != nullptr && s->getCurrentSample() != m.sampler->getCurrentSample())
+                    s->shareSampleFrom (*m.sampler);
 }
 
 // ---------------------------------------------------------------------------

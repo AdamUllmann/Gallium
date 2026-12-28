@@ -6,11 +6,13 @@
 #include "Graph/UndoHistory.h"
 
 #include "Graph/GraphEngine.h"
+#include "Graph/LiveRecordings.h"
 #include "Graph/TailLength.h"
 #include "Graph/NodeGraph.h"
 #include "Graph/Project.h"
 #include "Graph/TransportState.h"
 #include "Nodes/AudioOutputNode.h"
+#include "HeardLately.h"
 #include "MacroParameterPool.h"
 
 /**
@@ -120,6 +122,16 @@ public:
         safe to call concurrently with audio processing. */
     void notifyGraphChanged();
 
+    /** What Resample has recorded, kept up to date with the patch. */
+    gallium::LiveRecordings& getRecordings() noexcept { return liveRecordings; }
+
+    /** What it has played lately, once its window has been opened, for Keep that; and what plays that back. */
+    gallium::HeardLately& getHeard() noexcept { return heard; }
+    gallium::TakePlayer& getTakePlayer() noexcept { return takePlayer; }
+
+    /** The last key played, or -1 before there is one: what a new recording is made at. Any thread. */
+    int getLastNotePlayed() const noexcept { return lastNotePlayed.load (std::memory_order_relaxed); }
+
     /** Undo and redo for the patch -- see Graph/UndoHistory.h. Kept here, not
         in the editor, so closing and reopening the window keeps it. */
     gallium::UndoHistory undoHistory;
@@ -152,7 +164,7 @@ private:
     // range being edited).
     std::atomic<double> tailSeconds { 0.0 };
     void updateTailLength();
-    void timerCallback() override { updateTailLength(); }
+    void timerCallback() override;
 
     /** Replaces the whole project with one loaded from `json`. False (and nothing changed) if it can't be read; `error` says why. */
     bool loadProjectText (const juce::String& json, juce::String* error = nullptr);
@@ -171,6 +183,10 @@ private:
 
     gallium::GraphEngine engine;
     gallium::TransportState transport;
+    gallium::LiveRecordings liveRecordings { graph, project, engine };
+    std::atomic<int> lastNotePlayed { -1 };
+    gallium::HeardLately heard;
+    gallium::TakePlayer takePlayer;
 
     // A genuine copy of the host's input bus, not an aliasing view into
     // the same buffer used for output -- see processBlock()'s own comment

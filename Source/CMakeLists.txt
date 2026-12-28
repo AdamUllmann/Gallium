@@ -4,6 +4,8 @@
 # used by the audio tests), which must play patches exactly as the plugin
 # does. Add a new file here and every target picks it up.
 set(GALLIUM_SOURCES
+        HeardLately.cpp
+        HeardLately.h
         PluginProcessor.cpp
         PluginProcessor.h
         PluginEditor.cpp
@@ -23,9 +25,13 @@ set(GALLIUM_SOURCES
         Editor/ConstantNodeComponent.h
         Editor/DelayNodeComponent.cpp
         Editor/DelayNodeComponent.h
+        Editor/DragOutButton.cpp
+        Editor/DragOutButton.h
         Editor/RandomNodeComponent.cpp
         Editor/PatchBrowser.cpp
         Editor/PatchBrowser.h
+        Editor/NoteBox.cpp
+        Editor/NoteBox.h
         Editor/PedalboardView.cpp
         Editor/PedalboardView.h
         Editor/EffectBrowser.cpp
@@ -51,6 +57,8 @@ set(GALLIUM_SOURCES
         Editor/MacroLinkableSlider.cpp
         Editor/MacroLinkableSlider.h
         Editor/ValueFormat.h
+        Editor/KeepPanel.cpp
+        Editor/KeepPanel.h
         Editor/MacroToolbar.cpp
         Editor/MacroToolbar.h
         Editor/MathNodeComponent.cpp
@@ -149,8 +157,14 @@ set(GALLIUM_SOURCES
         Graph/PatchLibrary.h
         Graph/UndoHistory.h
         Graph/Project.h
+        Graph/LiveRecordings.cpp
+        Graph/LiveRecordings.h
         Graph/RecentEdits.h
+        Graph/Recordings.cpp
+        Graph/Recordings.h
         Graph/RenderSequence.h
+        Graph/Resample.cpp
+        Graph/Resample.h
         Graph/SampleLibrary.cpp
         Graph/SampleLibrary.h
         Graph/TempoSync.cpp
@@ -197,6 +211,7 @@ set(GALLIUM_SOURCES
         Nodes/RandomNode.h
         Nodes/RangeNode.cpp
         Nodes/RangeNode.h
+        Nodes/RecordingTapNode.h
         Nodes/SamplerNode.cpp
         Nodes/SamplerNode.h
         Nodes/ShaperNode.cpp
