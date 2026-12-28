@@ -1081,7 +1081,8 @@ int main (int argc, char* argv[])
         // The sound must be 60 dB below its peak by the time a host stops
         // (the end of this render), or the host would cut it off. Measured
         // without DC (a constant offset isn't something a cut-off can be
-        // heard in), through a 5 Hz high-pass.
+        // heard in), through a 5 Hz high-pass. That rings on for a while
+        // after a low note stops, so only where there's still sound going in.
         juce::AudioBuffer<float> measured;
         measured.makeCopyOf (out);
         {
@@ -1102,10 +1103,11 @@ int main (int argc, char* argv[])
         const float quiet = peak * 0.001f;
         int lastLoud = -1;
         for (int i = total - 1; i >= 0 && lastLoud < 0; --i)
-            if (std::abs (measured.getSample (0, i)) > quiet || std::abs (measured.getSample (1, i)) > quiet)
-                lastLoud = i;
+            for (int c = 0; c < 2; ++c)
+                if (std::abs (measured.getSample (c, i)) > quiet && std::abs (out.getSample (c, i)) > quiet)
+                    lastLoud = i;
         const int window = juce::jmin (total, juce::jmax (1, (int) (0.001 * args.sampleRate))); // the level where it stops
-        const bool cutOff = measured.getMagnitude (total - window, window) > quiet;
+        const bool cutOff = juce::jmin (measured.getMagnitude (total - window, window), out.getMagnitude (total - window, window)) > quiet;
         const double soundedFor = juce::jmax (0.0, (lastLoud + 1) / (double) args.sampleRate - inputEnd);
 
         if (cutOff)

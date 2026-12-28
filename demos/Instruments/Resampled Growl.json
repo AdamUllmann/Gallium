@@ -1540,7 +1540,7 @@
           "x": 25560.0,
           "y": 25000.0,
           "properties": {
-            "curve": "tube",
+            "curve": "soft",
             "drive": 6.0,
             "bias": 0.0
           }
