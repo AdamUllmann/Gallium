@@ -35,7 +35,12 @@
     {
       "file": "FM Growl.json",
       "category": "Instruments",
-      "description": "One Oscillator pushing another in time with the song: a bass that growls and talks."
+      "description": "A heavy bass that talks: one Oscillator pushing another, with a mouth that opens on every note."
+    },
+    {
+      "file": "Resampled Growl.json",
+      "category": "Instruments",
+      "description": "A growl recorded, ground down and recorded again, all inside the patch. How hard you play picks the vowel."
     },
     {
       "file": "Nylon Pluck.json",

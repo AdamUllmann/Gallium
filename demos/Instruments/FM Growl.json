@@ -7,166 +7,231 @@
     "name": "FM Growl",
     "nodes": [
       {
-        "id": "note0",
+        "id": "about-1",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25481.0,
+        "y": 25025.0,
         "properties": {
-          "text": "The Oscillator set to BPM turns the next one up and down in time with the song. That one makes no sound of its own: it pushes a third through its FM socket, and the harder it pushes, the harder the third one growls. For another rhythm, change the first one's Rate."
+          "text": "One Oscillator pushes another through its FM socket: the harder it pushes, the harder that one growls. An Envelope opens it up on every note, and the Oscillator set to BPM keeps it moving in time with the song. For another rhythm, change its Rate."
         },
-        "editorwidth": 620,
-        "editorheight": 101
+        "editorwidth": 560.0,
+        "editorheight": 117.0
+      },
+      {
+        "id": "about-2",
+        "type": "Comment",
+        "x": 27200.0,
+        "y": 25883.0,
+        "properties": {
+          "text": "A Throat for each side: three filters make the vowels, then it's driven hard and squashed. One throat is a little smaller than the other, which makes the sound wide. How hard you hit a key picks the vowel."
+        },
+        "editorwidth": 440.0,
+        "editorheight": 117.0
       },
       {
         "id": "midi",
         "type": "MidiIn",
         "x": 25000.0,
-        "y": 26336.0
+        "y": 25749.0,
+        "properties": {
+          "values": true
+        }
+      },
+      {
+        "id": "say",
+        "type": "Envelope",
+        "x": 25250.0,
+        "y": 25868.0,
+        "properties": {
+          "attack": 85.0,
+          "decay": 300.0,
+          "sustain": 0.06,
+          "release": 60.0
+        }
       },
       {
         "id": "wobble",
         "type": "Oscillator",
         "x": 25250.0,
-        "y": 25781.0,
+        "y": 25202.0,
         "properties": {
           "waveform": "sine",
           "freqmode": "bpm",
-          "notelength": 1.0
+          "notelength": 0.5,
+          "volume": 1.5634
+        }
+      },
+      {
+        "id": "talk",
+        "type": "Range",
+        "x": 25560.0,
+        "y": 25369.0,
+        "properties": {
+          "min": -1.95,
+          "max": 0.65,
+          "mid": -0.65
+        }
+      },
+      {
+        "id": "open",
+        "type": "Math",
+        "x": 25810.0,
+        "y": 25293.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "depth",
+        "type": "Range",
+        "x": 26060.0,
+        "y": 26075.0,
+        "properties": {
+          "min": 0.15,
+          "max": 1.5,
+          "mid": 0.825
         }
       },
       {
         "id": "push",
         "type": "Oscillator",
-        "x": 25500.0,
-        "y": 26088.0,
+        "x": 26310.0,
+        "y": 26011.0,
         "properties": {
           "waveform": "sine",
           "detune": 2400.0
         }
       },
       {
-        "id": "env",
-        "type": "Envelope",
-        "x": 25500.0,
-        "y": 26601.0,
+        "id": "voice",
+        "type": "Oscillator",
+        "x": 26560.0,
+        "y": 25939.0,
         "properties": {
-          "attack": 4.0,
-          "decay": 100.0,
-          "sustain": 1.0,
-          "release": 90.0
+          "waveform": "sine",
+          "volume": 1.0
         }
       },
       {
-        "id": "voice",
-        "type": "Oscillator",
-        "x": 25825.0,
-        "y": 25642.0,
+        "id": "teeth",
+        "type": "Shaper",
+        "x": 26810.0,
+        "y": 25268.0,
         "properties": {
-          "waveform": "sine"
+          "curve": "tube",
+          "drive": 14.0,
+          "bias": 0.15
+        }
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 26810.0,
+        "y": 25879.0,
+        "properties": {
+          "attack": 3.0,
+          "decay": 100.0,
+          "sustain": 1.0,
+          "release": 45.0
         }
       },
       {
         "id": "sub",
-        "type": "Oscillator",
-        "x": 25825.0,
-        "y": 26527.0,
+        "type": "Subgraph",
+        "x": 27120.0,
+        "y": 24881.0,
         "properties": {
-          "waveform": "sine"
-        }
-      },
-      {
-        "id": "bite",
-        "type": "Shaper",
-        "x": 26075.0,
-        "y": 25654.0,
-        "properties": {
-          "curve": "tube",
-          "drive": 19.0,
-          "bias": 0.2
-        }
-      },
-      {
-        "id": "mouth",
-        "type": "Range",
-        "x": 25825.0,
-        "y": 26042.0,
-        "properties": {
-          "min": 350.0,
-          "max": 2600.0,
-          "mid": 950.0,
-          "log": true
-        }
-      },
-      {
-        "id": "throat",
-        "type": "Filter",
-        "x": 26325.0,
-        "y": 25941.0,
-        "properties": {
-          "filtertype": "bandpass",
-          "slope": 12,
-          "resonance": 3.2
-        }
-      },
-      {
-        "id": "vowel",
-        "type": "Math",
-        "x": 26575.0,
-        "y": 25876.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 5.0
-        }
-      },
-      {
-        "id": "mix",
-        "type": "Math",
-        "x": 26800.0,
-        "y": 25679.0,
-        "properties": {
-          "operation": "add"
-        }
-      },
-      {
-        "id": "low",
-        "type": "Math",
-        "x": 26575.0,
-        "y": 26280.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 2.0
-        }
-      },
-      {
-        "id": "mixsub",
-        "type": "Math",
-        "x": 27025.0,
-        "y": 26078.0,
-        "properties": {
-          "operation": "add"
-        }
-      },
-      {
-        "id": "level",
-        "type": "Math",
-        "x": 27250.0,
-        "y": 26096.0,
-        "properties": {
-          "operation": "multiply",
-          "b": 0.15
+          "graph": "sub",
+          "level": 0.4
         }
       },
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 27500.0,
-        "y": 26098.0
+        "x": 27620.0,
+        "y": 25066.0
+      },
+      {
+        "id": "throat-left",
+        "type": "Subgraph",
+        "x": 27120.0,
+        "y": 25553.0,
+        "properties": {
+          "graph": "throat",
+          "size": 0.95,
+          "bite": 22.0
+        }
+      },
+      {
+        "id": "sum-left",
+        "type": "Math",
+        "x": 27370.0,
+        "y": 25347.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "throat-right",
+        "type": "Subgraph",
+        "x": 27120.0,
+        "y": 25131.0,
+        "properties": {
+          "graph": "throat",
+          "size": 1.06,
+          "bite": 22.0
+        }
+      },
+      {
+        "id": "sum-right",
+        "type": "Math",
+        "x": 27370.0,
+        "y": 25082.0,
+        "properties": {
+          "operation": "add"
+        }
       }
     ],
     "connections": [
       {
         "from": "midi.MIDI",
+        "to": "say.MIDI"
+      },
+      {
+        "from": "say.Out",
+        "to": "talk.Input"
+      },
+      {
+        "from": "talk.Out",
+        "to": "open.A"
+      },
+      {
+        "from": "wobble.Out",
+        "to": "open.B"
+      },
+      {
+        "from": "open.Result",
+        "to": "depth.Input"
+      },
+      {
+        "from": "midi.MIDI",
         "to": "push.MIDI"
+      },
+      {
+        "from": "depth.Out",
+        "to": "push.Volume"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "voice.MIDI"
+      },
+      {
+        "from": "push.Out",
+        "to": "voice.FM"
+      },
+      {
+        "from": "voice.Out",
+        "to": "teeth.Audio In"
       },
       {
         "from": "midi.MIDI",
@@ -174,78 +239,62 @@
       },
       {
         "from": "midi.MIDI",
-        "to": "voice.MIDI"
-      },
-      {
-        "from": "midi.MIDI",
         "to": "sub.MIDI"
       },
       {
-        "from": "wobble.Out",
-        "to": "push.Volume"
+        "from": "teeth.Out",
+        "to": "throat-left.In"
       },
       {
-        "from": "push.Out",
-        "to": "voice.FM"
+        "from": "open.Result",
+        "to": "throat-left.Open"
+      },
+      {
+        "from": "midi.Velocity",
+        "to": "throat-left.Velocity"
       },
       {
         "from": "env.Out",
-        "to": "voice.Volume"
+        "to": "throat-left.Level"
       },
       {
-        "from": "env.Out",
-        "to": "sub.Volume"
-      },
-      {
-        "from": "voice.Out",
-        "to": "bite.Audio In"
-      },
-      {
-        "from": "wobble.Out",
-        "to": "mouth.Input"
-      },
-      {
-        "from": "bite.Out",
-        "to": "throat.Audio In"
-      },
-      {
-        "from": "mouth.Out",
-        "to": "throat.Cutoff"
-      },
-      {
-        "from": "throat.Out",
-        "to": "vowel.A"
-      },
-      {
-        "from": "bite.Out",
-        "to": "mix.A"
-      },
-      {
-        "from": "vowel.Result",
-        "to": "mix.B"
+        "from": "throat-left.Out",
+        "to": "sum-left.A"
       },
       {
         "from": "sub.Out",
-        "to": "low.A"
+        "to": "sum-left.B"
       },
       {
-        "from": "mix.Result",
-        "to": "mixsub.A"
-      },
-      {
-        "from": "low.Result",
-        "to": "mixsub.B"
-      },
-      {
-        "from": "mixsub.Result",
-        "to": "level.A"
-      },
-      {
-        "from": "level.Result",
+        "from": "sum-left.Result",
         "to": "out.Left"
       },
       {
-        "from": "level.Result",
+        "from": "teeth.Out",
+        "to": "throat-right.In"
+      },
+      {
+        "from": "open.Result",
+        "to": "throat-right.Open"
+      },
+      {
+        "from": "midi.Velocity",
+        "to": "throat-right.Velocity"
+      },
+      {
+        "from": "env.Out",
+        "to": "throat-right.Level"
+      },
+      {
+        "from": "throat-right.Out",
+        "to": "sum-right.A"
+      },
+      {
+        "from": "sub.Out",
+        "to": "sum-right.B"
+      },
+      {
+        "from": "sum-right.Result",
         "to": "out.Right"
       }
     ],
@@ -254,13 +303,13 @@
         "id": "macro-1",
         "name": "Growl",
         "color": "#4fa3e0",
-        "value": 0.7,
+        "value": 0.5714,
         "targets": [
           {
-            "node": "wobble",
-            "input": "Volume",
-            "min": 0.0,
-            "max": 6.0
+            "node": "depth",
+            "input": "Max",
+            "min": 0.3,
+            "max": 2.4
           }
         ]
       },
@@ -268,13 +317,13 @@
         "id": "macro-2",
         "name": "Throat",
         "color": "#e0a030",
-        "value": 0.5,
+        "value": 0.7692,
         "targets": [
           {
-            "node": "mouth",
+            "node": "talk",
             "input": "Max",
-            "min": 1200.0,
-            "max": 4000.0
+            "min": -0.65,
+            "max": 1.04
           }
         ]
       },
@@ -282,13 +331,19 @@
         "id": "macro-3",
         "name": "Bite",
         "color": "#5fbf77",
-        "value": 0.5,
+        "value": 0.5333,
         "targets": [
           {
-            "node": "bite",
-            "input": "Drive",
-            "min": 4.0,
-            "max": 34.0
+            "node": "throat-left",
+            "input": "Bite",
+            "min": 6.0,
+            "max": 36.0
+          },
+          {
+            "node": "throat-right",
+            "input": "Bite",
+            "min": 6.0,
+            "max": 36.0
           }
         ]
       },
@@ -299,14 +354,1171 @@
         "value": 0.5,
         "targets": [
           {
-            "node": "low",
-            "input": "B",
+            "node": "sub",
+            "input": "Level",
             "min": 0.0,
-            "max": 4.5
+            "max": 0.8
           }
         ]
       }
     ]
   },
-  "graphs": {}
+  "graphs": {
+    "mouth": {
+      "id": "mouth",
+      "name": "Mouth",
+      "nodes": [
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 23479.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-open",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 23175.0,
+          "properties": {
+            "name": "Open",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-vowel",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 24055.0,
+          "properties": {
+            "name": "Vowel",
+            "order": 2,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-size",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 23713.0,
+          "properties": {
+            "name": "Size",
+            "order": 3,
+            "default": 1.0
+          }
+        },
+        {
+          "id": "ah-moves",
+          "type": "Range",
+          "x": 25250.0,
+          "y": 23150.0,
+          "properties": {
+            "min": 280.0,
+            "max": 800.0,
+            "mid": 473.3,
+            "log": true
+          }
+        },
+        {
+          "id": "ah-size",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 23350.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "ah",
+          "type": "Filter",
+          "x": 25750.0,
+          "y": 23151.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "resonance": 5.0
+          }
+        },
+        {
+          "id": "ah-level",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 23221.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 3.2
+          }
+        },
+        {
+          "id": "ee-moves",
+          "type": "Range",
+          "x": 25250.0,
+          "y": 24096.0,
+          "properties": {
+            "min": 650.0,
+            "max": 2100.0,
+            "mid": 1168.3,
+            "log": true
+          }
+        },
+        {
+          "id": "ee-size",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 23548.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "ee",
+          "type": "Filter",
+          "x": 25750.0,
+          "y": 23488.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "resonance": 7.0
+          }
+        },
+        {
+          "id": "ee-level",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 23455.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 3.6
+          }
+        },
+        {
+          "id": "ss-moves",
+          "type": "Range",
+          "x": 25250.0,
+          "y": 23788.0,
+          "properties": {
+            "min": 2300.0,
+            "max": 3500.0,
+            "mid": 2837.3,
+            "log": true
+          }
+        },
+        {
+          "id": "ss-size",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 23711.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "ss",
+          "type": "Filter",
+          "x": 25750.0,
+          "y": 24035.0,
+          "properties": {
+            "filtertype": "bandpass",
+            "slope": 12,
+            "resonance": 5.0
+          }
+        },
+        {
+          "id": "ss-level",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 23983.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 3.0
+          }
+        },
+        {
+          "id": "two",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 23256.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "three",
+          "type": "Math",
+          "x": 26500.0,
+          "y": 23642.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "dry",
+          "type": "Math",
+          "x": 26500.0,
+          "y": 23358.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.12
+          }
+        },
+        {
+          "id": "voice",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 23450.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 27000.0,
+          "y": 23547.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-open.Out",
+          "to": "ah-moves.Input"
+        },
+        {
+          "from": "ah-moves.Out",
+          "to": "ah-size.A"
+        },
+        {
+          "from": "in-size.Out",
+          "to": "ah-size.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "ah.Audio In"
+        },
+        {
+          "from": "ah-size.Result",
+          "to": "ah.Cutoff"
+        },
+        {
+          "from": "ah.Out",
+          "to": "ah-level.A"
+        },
+        {
+          "from": "in-vowel.Out",
+          "to": "ee-moves.Input"
+        },
+        {
+          "from": "ee-moves.Out",
+          "to": "ee-size.A"
+        },
+        {
+          "from": "in-size.Out",
+          "to": "ee-size.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "ee.Audio In"
+        },
+        {
+          "from": "ee-size.Result",
+          "to": "ee.Cutoff"
+        },
+        {
+          "from": "ee.Out",
+          "to": "ee-level.A"
+        },
+        {
+          "from": "in-open.Out",
+          "to": "ss-moves.Input"
+        },
+        {
+          "from": "ss-moves.Out",
+          "to": "ss-size.A"
+        },
+        {
+          "from": "in-size.Out",
+          "to": "ss-size.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "ss.Audio In"
+        },
+        {
+          "from": "ss-size.Result",
+          "to": "ss.Cutoff"
+        },
+        {
+          "from": "ss.Out",
+          "to": "ss-level.A"
+        },
+        {
+          "from": "ah-level.Result",
+          "to": "two.A"
+        },
+        {
+          "from": "ee-level.Result",
+          "to": "two.B"
+        },
+        {
+          "from": "two.Result",
+          "to": "three.A"
+        },
+        {
+          "from": "ss-level.Result",
+          "to": "three.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "dry.A"
+        },
+        {
+          "from": "dry.Result",
+          "to": "voice.A"
+        },
+        {
+          "from": "three.Result",
+          "to": "voice.B"
+        },
+        {
+          "from": "voice.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": []
+    },
+    "throat": {
+      "id": "throat",
+      "name": "Throat",
+      "nodes": [
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 29027.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-open",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 28797.0,
+          "properties": {
+            "name": "Open",
+            "order": 1,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-velocity",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 28567.0,
+          "properties": {
+            "name": "Velocity",
+            "order": 2,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "in-size",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 29257.0,
+          "properties": {
+            "name": "Size",
+            "order": 3,
+            "default": 1.0
+          }
+        },
+        {
+          "id": "in-bite",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 29487.0,
+          "properties": {
+            "name": "Bite",
+            "order": 4,
+            "default": 22.0
+          }
+        },
+        {
+          "id": "in-level",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 29717.0,
+          "properties": {
+            "name": "Level",
+            "order": 5,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "from-shut",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 28879.0,
+          "properties": {
+            "operation": "add",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "hit-times",
+          "type": "Math",
+          "x": 25250.0,
+          "y": 28578.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.85
+          }
+        },
+        {
+          "id": "hit",
+          "type": "Math",
+          "x": 25500.0,
+          "y": 28657.0,
+          "properties": {
+            "operation": "add",
+            "b": 0.3
+          }
+        },
+        {
+          "id": "how-far",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 28839.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "mouth",
+          "type": "Subgraph",
+          "x": 26250.0,
+          "y": 29026.0,
+          "properties": {
+            "graph": "mouth"
+          }
+        },
+        {
+          "id": "vowel",
+          "type": "Math",
+          "x": 26000.0,
+          "y": 28895.0,
+          "properties": {
+            "operation": "subtract",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "bite",
+          "type": "Shaper",
+          "x": 26500.0,
+          "y": 29441.0,
+          "properties": {
+            "curve": "tube",
+            "bias": 0.12
+          }
+        },
+        {
+          "id": "tight",
+          "type": "Filter",
+          "x": 26750.0,
+          "y": 29442.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 12,
+            "cutoff": 95.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "squash",
+          "type": "Subgraph",
+          "x": 27000.0,
+          "y": 29440.0,
+          "properties": {
+            "graph": "squash"
+          }
+        },
+        {
+          "id": "clip",
+          "type": "Shaper",
+          "x": 27250.0,
+          "y": 29440.0,
+          "properties": {
+            "curve": "soft",
+            "drive": 6.0,
+            "bias": 0.0
+          }
+        },
+        {
+          "id": "turn-down",
+          "type": "Math",
+          "x": 27500.0,
+          "y": 29545.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 0.311
+          }
+        },
+        {
+          "id": "gate",
+          "type": "Math",
+          "x": 27750.0,
+          "y": 29697.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 28000.0,
+          "y": 29697.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-open.Out",
+          "to": "from-shut.A"
+        },
+        {
+          "from": "in-velocity.Out",
+          "to": "hit-times.A"
+        },
+        {
+          "from": "hit-times.Result",
+          "to": "hit.A"
+        },
+        {
+          "from": "from-shut.Result",
+          "to": "how-far.A"
+        },
+        {
+          "from": "hit.Result",
+          "to": "how-far.B"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "mouth.In"
+        },
+        {
+          "from": "in-open.Out",
+          "to": "mouth.Open"
+        },
+        {
+          "from": "how-far.Result",
+          "to": "vowel.A"
+        },
+        {
+          "from": "vowel.Result",
+          "to": "mouth.Vowel"
+        },
+        {
+          "from": "in-size.Out",
+          "to": "mouth.Size"
+        },
+        {
+          "from": "mouth.Out",
+          "to": "bite.Audio In"
+        },
+        {
+          "from": "in-bite.Out",
+          "to": "bite.Drive"
+        },
+        {
+          "from": "bite.Out",
+          "to": "tight.Audio In"
+        },
+        {
+          "from": "tight.Out",
+          "to": "squash.In"
+        },
+        {
+          "from": "squash.Out",
+          "to": "clip.Audio In"
+        },
+        {
+          "from": "clip.Out",
+          "to": "turn-down.A"
+        },
+        {
+          "from": "turn-down.Result",
+          "to": "gate.A"
+        },
+        {
+          "from": "in-level.Out",
+          "to": "gate.B"
+        },
+        {
+          "from": "gate.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": []
+    },
+    "squash": {
+      "id": "squash",
+      "name": "Squash",
+      "nodes": [
+        {
+          "id": "in-in",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 22984.0,
+          "properties": {
+            "name": "In",
+            "order": 0,
+            "default": 0.0
+          }
+        },
+        {
+          "id": "lo",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 22736.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 24,
+            "cutoff": 140.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "up",
+          "type": "Filter",
+          "x": 25250.0,
+          "y": 23048.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 24,
+            "cutoff": 140.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "mid",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 22799.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 24,
+            "cutoff": 2600.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "hi",
+          "type": "Filter",
+          "x": 25500.0,
+          "y": 23111.0,
+          "properties": {
+            "filtertype": "highpass",
+            "slope": 24,
+            "cutoff": 2600.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "sq0",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 22647.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "env0",
+          "type": "Filter",
+          "x": 26000.0,
+          "y": 22526.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 18.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "floor0",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 22557.0,
+          "properties": {
+            "operation": "add",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "ratio0",
+          "type": "Math",
+          "x": 26500.0,
+          "y": 22560.0,
+          "properties": {
+            "operation": "divide",
+            "a": 0.0625
+          }
+        },
+        {
+          "id": "gain0",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 22576.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "out0",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 22872.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "sq1",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 22858.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "env1",
+          "type": "Filter",
+          "x": 26000.0,
+          "y": 22855.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 35.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "floor1",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 22912.0,
+          "properties": {
+            "operation": "add",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "ratio1",
+          "type": "Math",
+          "x": 26500.0,
+          "y": 22921.0,
+          "properties": {
+            "operation": "divide",
+            "a": 0.04
+          }
+        },
+        {
+          "id": "gain1",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 22770.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "out1",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 22707.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "sq2",
+          "type": "Math",
+          "x": 25750.0,
+          "y": 23169.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "env2",
+          "type": "Filter",
+          "x": 26000.0,
+          "y": 23167.0,
+          "properties": {
+            "filtertype": "lowpass",
+            "slope": 6,
+            "cutoff": 70.0,
+            "resonance": 0.707
+          }
+        },
+        {
+          "id": "floor2",
+          "type": "Math",
+          "x": 26250.0,
+          "y": 23167.0,
+          "properties": {
+            "operation": "add",
+            "b": 0.0
+          }
+        },
+        {
+          "id": "ratio2",
+          "type": "Math",
+          "x": 26500.0,
+          "y": 23147.0,
+          "properties": {
+            "operation": "divide",
+            "a": 0.0196
+          }
+        },
+        {
+          "id": "gain2",
+          "type": "Math",
+          "x": 26750.0,
+          "y": 23144.0,
+          "properties": {
+            "operation": "power",
+            "b": 0.25
+          }
+        },
+        {
+          "id": "out2",
+          "type": "Math",
+          "x": 27000.0,
+          "y": 23081.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "sum1",
+          "type": "Math",
+          "x": 27250.0,
+          "y": 22874.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "sum2",
+          "type": "Math",
+          "x": 27500.0,
+          "y": 22985.0,
+          "properties": {
+            "operation": "add"
+          }
+        },
+        {
+          "id": "level",
+          "type": "Math",
+          "x": 27750.0,
+          "y": 22980.0,
+          "properties": {
+            "operation": "multiply",
+            "b": 1.0
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 28000.0,
+          "y": 22981.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "in-in.Out",
+          "to": "lo.Audio In"
+        },
+        {
+          "from": "in-in.Out",
+          "to": "up.Audio In"
+        },
+        {
+          "from": "up.Out",
+          "to": "mid.Audio In"
+        },
+        {
+          "from": "up.Out",
+          "to": "hi.Audio In"
+        },
+        {
+          "from": "lo.Out",
+          "to": "sq0.A"
+        },
+        {
+          "from": "lo.Out",
+          "to": "sq0.B"
+        },
+        {
+          "from": "sq0.Result",
+          "to": "env0.Audio In"
+        },
+        {
+          "from": "env0.Out",
+          "to": "floor0.A"
+        },
+        {
+          "from": "floor0.Result",
+          "to": "ratio0.B"
+        },
+        {
+          "from": "ratio0.Result",
+          "to": "gain0.A"
+        },
+        {
+          "from": "lo.Out",
+          "to": "out0.A"
+        },
+        {
+          "from": "gain0.Result",
+          "to": "out0.B"
+        },
+        {
+          "from": "mid.Out",
+          "to": "sq1.A"
+        },
+        {
+          "from": "mid.Out",
+          "to": "sq1.B"
+        },
+        {
+          "from": "sq1.Result",
+          "to": "env1.Audio In"
+        },
+        {
+          "from": "env1.Out",
+          "to": "floor1.A"
+        },
+        {
+          "from": "floor1.Result",
+          "to": "ratio1.B"
+        },
+        {
+          "from": "ratio1.Result",
+          "to": "gain1.A"
+        },
+        {
+          "from": "mid.Out",
+          "to": "out1.A"
+        },
+        {
+          "from": "gain1.Result",
+          "to": "out1.B"
+        },
+        {
+          "from": "hi.Out",
+          "to": "sq2.A"
+        },
+        {
+          "from": "hi.Out",
+          "to": "sq2.B"
+        },
+        {
+          "from": "sq2.Result",
+          "to": "env2.Audio In"
+        },
+        {
+          "from": "env2.Out",
+          "to": "floor2.A"
+        },
+        {
+          "from": "floor2.Result",
+          "to": "ratio2.B"
+        },
+        {
+          "from": "ratio2.Result",
+          "to": "gain2.A"
+        },
+        {
+          "from": "hi.Out",
+          "to": "out2.A"
+        },
+        {
+          "from": "gain2.Result",
+          "to": "out2.B"
+        },
+        {
+          "from": "out0.Result",
+          "to": "sum1.A"
+        },
+        {
+          "from": "out1.Result",
+          "to": "sum1.B"
+        },
+        {
+          "from": "sum1.Result",
+          "to": "sum2.A"
+        },
+        {
+          "from": "out2.Result",
+          "to": "sum2.B"
+        },
+        {
+          "from": "sum2.Result",
+          "to": "level.A"
+        },
+        {
+          "from": "level.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": []
+    },
+    "sub": {
+      "id": "sub",
+      "name": "Sub",
+      "nodes": [
+        {
+          "id": "midi",
+          "type": "GraphInput",
+          "x": 25000.0,
+          "y": 25000.0,
+          "properties": {
+            "name": "MIDI",
+            "order": 0,
+            "midi": true
+          }
+        },
+        {
+          "id": "in-level",
+          "type": "GraphInput",
+          "x": 25300.0,
+          "y": 25950.0,
+          "properties": {
+            "name": "Level",
+            "order": 1,
+            "default": 0.4
+          }
+        },
+        {
+          "id": "env",
+          "type": "Envelope",
+          "x": 25250.0,
+          "y": 25390.0,
+          "properties": {
+            "attack": 3.0,
+            "decay": 100.0,
+            "sustain": 1.0,
+            "release": 45.0
+          }
+        },
+        {
+          "id": "sine",
+          "type": "Oscillator",
+          "x": 25250.0,
+          "y": 25000.0,
+          "properties": {
+            "waveform": "sine",
+            "volume": 1.0
+          }
+        },
+        {
+          "id": "round",
+          "type": "Shaper",
+          "x": 25560.0,
+          "y": 25000.0,
+          "properties": {
+            "curve": "soft",
+            "drive": 6.0,
+            "bias": 0.0
+          }
+        },
+        {
+          "id": "amount",
+          "type": "Math",
+          "x": 25560.0,
+          "y": 25420.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "gate",
+          "type": "Math",
+          "x": 25810.0,
+          "y": 25130.0,
+          "properties": {
+            "operation": "multiply"
+          }
+        },
+        {
+          "id": "out-out",
+          "type": "GraphOutput",
+          "x": 26060.0,
+          "y": 25130.0,
+          "properties": {
+            "name": "Out",
+            "order": 0
+          }
+        }
+      ],
+      "connections": [
+        {
+          "from": "midi.Out",
+          "to": "env.MIDI"
+        },
+        {
+          "from": "midi.Out",
+          "to": "sine.MIDI"
+        },
+        {
+          "from": "sine.Out",
+          "to": "round.Audio In"
+        },
+        {
+          "from": "env.Out",
+          "to": "amount.A"
+        },
+        {
+          "from": "in-level.Out",
+          "to": "amount.B"
+        },
+        {
+          "from": "round.Out",
+          "to": "gate.A"
+        },
+        {
+          "from": "amount.Result",
+          "to": "gate.B"
+        },
+        {
+          "from": "gate.Result",
+          "to": "out-out.In"
+        }
+      ],
+      "macros": []
+    }
+  }
 }

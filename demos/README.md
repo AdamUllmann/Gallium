@@ -1,7 +1,7 @@
 # Demo patches
 
-Thirty-five patches that show what Gallium can do: seven effects and
-twenty-eight instruments. They're built into Gallium: click **Patches** in the toolbar
+Thirty-six patches that show what Gallium can do: seven effects and
+twenty-nine instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
 
@@ -238,21 +238,47 @@ subgraph shared with Bit Mangler.
 ![FM Growl](images/fm-growl.png)
 
 One sine pushing another through its **FM** socket. How hard it pushes follows
-an LFO locked to the tempo, so the bass opens up from a plain hum to a growl
-and closes again, twice a beat. A Shaper gives it teeth, a bandpass filter
-moving with the same LFO makes it talk, and a clean sine holds the bottom.
+an Envelope, so every note opens up into a growl and closes again, and an LFO
+locked to the tempo keeps long ones moving. A Shaper gives it teeth. Then it goes
+through a **Throat** for each side: three filters that make the vowels, heavy
+drive, and a squash in three bands that brings everything up to the front. A
+clean sine holds the bottom.
 
-**Play it:** low notes, held, one at a time. For another rhythm, change the
-**Rate** of the Oscillator set to BPM.
+**Play it:** low notes, one at a time. How hard you hit a key picks the vowel. For
+another rhythm, change the **Rate** of the Oscillator set to BPM.
 
 | Macro | Does |
 |---|---|
 | **Growl** | How hard it's pushed: from a hum to a roar |
-| **Throat** | How far the vowel opens |
-| **Bite** | How hard it hits the Shaper |
+| **Throat** | How far the vowels open |
+| **Bite** | How hard the throats are driven |
 | **Sub** | The clean sine underneath |
 
-*Shows:* [FM](../docs/manual/USAGE.md#fm), with a tempo-synced LFO on how much.
+*Shows:* [FM](../docs/manual/USAGE.md#fm) moved by an Envelope and a tempo-synced
+LFO, formant filtering, squashing in bands.
+
+### Resampled Growl
+
+![Resampled Growl](images/resampled-growl.png)
+
+The way heavy bass is often made, in one patch: make a sound, record it, mangle
+the recording, and record that. An FM growl is recorded at F1 and played an octave
+lower, which makes it slower and deeper. It goes through a comb filter, another
+mouth and a squash, a little different on each side, and the result is recorded
+again. That second recording is what you play, with a clean sine under it.
+
+**Play it:** low notes. How hard you hit a key picks the vowel. Then turn anything
+on a faded node: both recordings are made again a moment later.
+
+| Macro | Does |
+|---|---|
+| **Mouth** | How much of the vowel you hear |
+| **Bite** | How hard it's driven at the end |
+| **Sub** | The clean sine underneath |
+
+*Shows:* [resampling](../docs/manual/USAGE.md#resampling), twice over. Everything
+before the second recording is free: it takes about a third of the processor that
+FM Growl does.
 
 ### Drum Kit
 

@@ -10,7 +10,7 @@ release workflow puts that version's section on the release page.
 
 - Resample: right-click any sound to record it and play the recording instead,
   then do it again. Change what's behind it, and it's recorded again by itself.
-  Tutorial 11 shows how.
+  Tutorial 11 shows how, and the new Resampled Growl what it's good for.
 - Keep that: a button that goes back over what you've just heard, from 30 seconds
   to an hour. Pick any note of it to make a Sampler, or drag it out as a WAV.
 - FM: every Oscillator has an FM socket. Wire another Oscillator into it for

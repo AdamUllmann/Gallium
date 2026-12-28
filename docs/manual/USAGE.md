@@ -765,7 +765,8 @@ A Sampler can also play a recording of your own patch: see below.
 Resampling is recording a sound you've made, and playing the recording like an
 instrument. Put that through more nodes and record it again, and each pass adds
 something the last one couldn't: it's how a lot of heavy bass is made. There are
-two ways to do it. The **11 Resampling** tutorial is a small patch to try them in.
+two ways to do it. The **11 Resampling** tutorial is a small patch to try them in,
+and the **Resampled Growl** instrument was made this way.
 
 ### Resample
 
