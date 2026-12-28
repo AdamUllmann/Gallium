@@ -28,18 +28,22 @@ class HeardLately::Scratch
 public:
     static std::shared_ptr<Scratch> create()
     {
-        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Gallium");
-        if (folder.createDirectory().failed())
+        if (folder().createDirectory().failed())
             return nullptr;
+        auto s = std::shared_ptr<Scratch> (new Scratch (folder().getChildFile ("heard-" + juce::Uuid().toString() + ".tmp")));
+        if (! s->out->openedOk() || ! s->in->openedOk())
+            return nullptr;
+       #if ! JUCE_WINDOWS
+        s->file.deleteFile(); // it's there for as long as it's open, and gone even after a crash
+       #endif
+        return s;
+    }
 
-        // One left behind by a crash. One that's in use can't be deleted on
-        // Windows, and elsewhere goes on working when it is.
-        for (const auto& old : folder.findChildFiles (juce::File::findFiles, false, "heard-*.tmp"))
-            if (juce::Time::getCurrentTime() - old.getLastModificationTime() > juce::RelativeTime::days (1.0))
-                old.deleteFile();
-
-        auto s = std::shared_ptr<Scratch> (new Scratch (folder.getChildFile ("heard-" + juce::Uuid().toString() + ".tmp")));
-        return s->out->openedOk() && s->in->openedOk() ? s : nullptr;
+    /** Deletes what a crash left behind (on Windows; see create()). One that's in use can't be. */
+    static void tidyUp()
+    {
+        for (const auto& old : folder().findChildFiles (juce::File::findFiles, false, "heard-*.tmp"))
+            old.deleteFile();
     }
 
     ~Scratch()
@@ -92,7 +96,15 @@ public:
         freeSlots.push_back (slot);
     }
 
+    juce::int64 getSize()
+    {
+        const std::lock_guard<std::mutex> guard (lock);
+        return numSlots * slotBytes;
+    }
+
 private:
+    static juce::File folder() { return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Gallium"); }
+
     explicit Scratch (const juce::File& f)
         : file (f), out (std::make_unique<juce::FileOutputStream> (f)), in (std::make_unique<juce::FileInputStream> (f)) {}
 
@@ -139,14 +151,10 @@ struct HeardLately::Chunk
 };
 
 //==============================================================================
-HeardLately::HeardLately()
-{
-    worker->addTimeSliceClient (this);
-}
-
 HeardLately::~HeardLately()
 {
-    worker->removeTimeSliceClient (this);
+    if (worker.has_value())
+        (*worker)->removeTimeSliceClient (this);
 }
 
 void HeardLately::prepare (double newSampleRate)
@@ -161,10 +169,15 @@ void HeardLately::prepare (double newSampleRate)
 
 void HeardLately::startListening()
 {
-    const std::lock_guard<std::mutex> guard (lock);
-    if (std::exchange (wanted, true) || sampleRate <= 0.0)
-        return;
-    openFifo();
+    {
+        const std::lock_guard<std::mutex> guard (lock);
+        if (std::exchange (wanted, true))
+            return;
+        if (sampleRate > 0.0)
+            openFifo();
+    }
+    worker.emplace();
+    (*worker)->addTimeSliceClient (this);
 }
 
 void HeardLately::openFifo()
@@ -233,8 +246,17 @@ void HeardLately::write (const juce::AudioBuffer<float>& output, const juce::Mid
     f->written += n;
 }
 
+juce::int64 HeardLately::getFileSize()
+{
+    const std::lock_guard<std::mutex> guard (lock);
+    return scratch != nullptr ? scratch->getSize() : 0;
+}
+
 int HeardLately::useTimeSlice()
 {
+    if (! std::exchange (tidied, true))
+        Scratch::tidyUp();
+
     const std::lock_guard<std::mutex> guard (lock);
     drain();
     return fifo != nullptr ? 100 : 500;
@@ -701,14 +723,10 @@ struct TakePlayer::Run
     }
 };
 
-TakePlayer::TakePlayer()
-{
-    worker->addTimeSliceClient (this);
-}
-
 TakePlayer::~TakePlayer()
 {
-    worker->removeTimeSliceClient (this);
+    if (worker.has_value())
+        (*worker)->removeTimeSliceClient (this);
 }
 
 void TakePlayer::play (std::shared_ptr<const HeardLately::Take> take, juce::Range<juce::int64> stretch)
@@ -720,10 +738,17 @@ void TakePlayer::play (std::shared_ptr<const HeardLately::Take> take, juce::Rang
     run->fill();
 
     stop();
-    const std::lock_guard<std::mutex> guard (lock);
-    current = 1 - current;
-    runs[current].publish (std::move (run));
-    worker->moveToFrontOfQueue (this);
+    {
+        const std::lock_guard<std::mutex> guard (lock);
+        current = 1 - current;
+        runs[current].publish (std::move (run));
+    }
+    if (! worker.has_value())
+    {
+        worker.emplace();
+        (*worker)->addTimeSliceClient (this);
+    }
+    (*worker)->moveToFrontOfQueue (this);
 }
 
 void TakePlayer::stop()

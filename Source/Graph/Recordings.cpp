@@ -70,9 +70,9 @@ namespace
         level.applyGain (1.0f / peak);
 
         juce::MemoryBlock block;
-        juce::FlacAudioFormat flac;
-        if (auto writer = std::unique_ptr<juce::AudioFormatWriter> (flac.createWriterFor (new juce::MemoryOutputStream (block, false), flacRate,
-                                                                                          (unsigned int) sound.numChannels, 24, {}, 5)))
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (block, false);
+        if (const auto writer = juce::FlacAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (flacRate).withNumChannels (sound.numChannels)
+                                                                                     .withBitsPerSample (24).withQualityOptionIndex (5)))
             writer->writeFromAudioSampleBuffer (level, 0, frames);
         return block;
     }
@@ -267,15 +267,13 @@ std::unique_ptr<juce::AudioFormatWriter> newWav (const juce::File& file, double 
     if (file.getParentDirectory().createDirectory().failed())
         return nullptr;
     file.deleteFile();
-    auto stream = std::make_unique<juce::FileOutputStream> (file);
-    if (! stream->openedOk())
+    auto out = std::make_unique<juce::FileOutputStream> (file);
+    if (! out->openedOk())
         return nullptr;
 
-    juce::WavAudioFormat wav;
-    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (stream.get(), sampleRate, (unsigned int) numChannels, overFullScale ? 32 : 24, {}, 0));
-    if (writer != nullptr)
-        stream.release(); // the writer's now
-    return writer;
+    std::unique_ptr<juce::OutputStream> stream = std::move (out);
+    return juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (sampleRate).withNumChannels (numChannels)
+                                                               .withBitsPerSample (overFullScale ? 32 : 24)); // 32 is floating point
 }
 
 bool writeWav (const Audio& sound, double startFraction, double endFraction, const juce::File& file)

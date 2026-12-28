@@ -9,6 +9,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace gallium
@@ -42,7 +43,7 @@ public:
     static constexpr double shortest = 30.0, longest = 3600.0; // seconds
     static constexpr double inMemory = 120.0;
 
-    HeardLately();
+    HeardLately() = default;
     ~HeardLately() override;
 
     /** The host's sample rate. What was heard at another one is forgotten. Not while audio runs. */
@@ -57,6 +58,9 @@ public:
 
     /** Whether the disk had no room for as much as that, so there's less. */
     bool isOutOfDisk() const noexcept { return outOfDisk.load (std::memory_order_relaxed); }
+
+    /** How big its temporary file is, in bytes. 0 without one. */
+    juce::int64 getFileSize();
 
     /** What's gone out in this block, and the notes that came in. Audio thread. */
     void write (const juce::AudioBuffer<float>& output, const juce::MidiBuffer& midi) noexcept;
@@ -126,7 +130,8 @@ private:
     {
         Worker() : juce::TimeSliceThread ("Gallium keep that") { startThread(); }
     };
-    juce::SharedResourcePointer<Worker> worker;
+    std::optional<juce::SharedResourcePointer<Worker>> worker; // once there's something for it to do
+    bool tidied = false; // the background thread's
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HeardLately)
 
@@ -202,9 +207,10 @@ private:
 class TakePlayer : private juce::TimeSliceClient
 {
 public:
-    TakePlayer();
+    TakePlayer() = default;
     ~TakePlayer() override;
 
+    /** Message thread. */
     void play (std::shared_ptr<const HeardLately::Take> take, juce::Range<juce::int64> stretch);
     void stop();
 
@@ -223,7 +229,7 @@ private:
     RealtimeShared<Run> runs[2];         // the one playing, and the one before it, fading out
     int current = 0;
 
-    juce::SharedResourcePointer<HeardLately::Worker> worker;
+    std::optional<juce::SharedResourcePointer<HeardLately::Worker>> worker; // from the first time
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TakePlayer)
 };

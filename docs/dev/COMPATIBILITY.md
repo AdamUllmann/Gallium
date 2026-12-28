@@ -50,6 +50,7 @@ everyone else's files are; changing them would leave those behind:
 | Packs | `Documents/Gallium/Packs` |
 | Skins | `Documents/Gallium/Skins` |
 | Backups | `Documents/Gallium/Autosave` |
+| WAV files dragged out of Gallium (songs play them from there) | `Documents/Gallium/Recordings` |
 | Settings | `%APPDATA%\Gallium` (Windows), `~/Library/Application Support/Gallium` (macOS), `~/.config/Gallium` (Linux) |
 
 ## Saved files
@@ -82,6 +83,15 @@ recording goes in under a new name, and a patch that uses a new name needs a
 new file version. The one exception was 0.1.1's "Grand Piano", removed in 0.1.2
 because its licence asked for a credit in everybody's music. That name still
 plays the same notes, on the piano that replaced it (`SampleLibrary.cpp`).
+
+**Recordings** (from 0.1.5, file version 8). A Sampler that records part of its
+patch saves only how: `root`, `beats` and `take`, and the cables into its `Left`
+and `Right`. It's played again each time the patch opens, so everything that goes
+for how a node sounds goes for its recordings too, and so does how they're made
+(`Source/Graph/Resample.cpp`): the note held for exactly that long, a Random
+node's seed worked out from the take. A sound that can't be made again is saved
+whole, under `recordings` at the top of the file, as FLAC in base64 with its
+`rate`, `peak` and `after`. Keep reading that for good.
 
 **Packs** (from 0.1.2) are sold and shared as files, so the format outlives
 any one release. A `.galliumpack` is a zip of one folder, or of several, each

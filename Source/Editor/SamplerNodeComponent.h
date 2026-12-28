@@ -51,7 +51,8 @@ namespace gallium::editor
     and another take if there's anything random in it. What it records goes in
     at two sockets on the waveform's left edge.
 */
-class SamplerNodeComponent : public NodeComponent
+class SamplerNodeComponent : public NodeComponent,
+                             public juce::TooltipClient
 {
 public:
     SamplerNodeComponent (gallium::SamplerNode& samplerNode, MacroLinkController& linkController, const NodeComponentContext& nodeContext);
@@ -61,6 +62,9 @@ public:
     int getConnectableInputCount() const override { return (int) sampler.inputs.size(); }
     juce::Point<float> getInputPortCenter (int index) const override;
     void paint (juce::Graphics& g) override;
+
+    /** The two sockets on the waveform have no names beside them: hovering says what they're for. */
+    juce::String getTooltip() override;
 
 protected:
     int getExtraContentHeight() const override;

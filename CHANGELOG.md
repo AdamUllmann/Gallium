@@ -16,6 +16,11 @@ release workflow puts that version's section on the release page.
   you like. Tutorial 10 shows how.
 - Pitch Correction: an effect that tunes a voice to the song's key, from a light
   touch to the hard, robotic sound.
+- Resample: right-click any sound to record it and play the recording instead,
+  then do it again. Change what's behind it, and it's recorded again by itself.
+  Tutorial 11 shows how.
+- Keep that: a button that goes back over what you've just heard, from 30 seconds
+  to an hour. Pick any note of it to make a Sampler, or drag it out as a WAV.
 
 **Fixed**
 

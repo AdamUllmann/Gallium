@@ -252,6 +252,7 @@ and macro assignments included, not just structure).
 Source/
   PluginProcessor.*     JUCE AudioProcessor: host I/O <-> GraphEngine
   PluginEditor.*         Thin shell: embeds Editor/GraphEditorPanel
+  HeardLately.*          What has gone out to the host lately, with its notes, for Keep that -- see Resampling
   Editor/
     GraphEditorPanel.*           Owns the toolbar (New/Load/Save-to-file, the "Board | Graph | Text" toggle); switches between board, canvas and text view; save/warning flow
     ModeToggle.*                  The "Board | Graph | Text" switch itself
@@ -262,6 +263,9 @@ Source/
     MacroLinkableSlider.*           A juce::Slider that can be linked to a macro, Serum-style range bar and all -- see Macros
     MacroLinks.*                   The menu and range box for linking any input to a macro -- see Macros
     PortNumberBox.*                The number beside a socket with no slider (Math's A and B)
+    NoteBox.*                      A key by name, to type or drag (and the note names used everywhere)
+    KeepPanel.*                    Keep that: what's been heard lately as a waveform, to pick from -- see Resampling
+    DragOutButton.*                Drags a sound out of Gallium as a WAV file, or saves it
     MacroToolbar.*                 The macro control strip itself: one MacroWidget per macro, plus "+" -- see Macros
     NodeComponent.*               One node's box: title + delete button, ports, selection/group-dragging, port-drag-to-connect
     NodeComponentFactory.*        Picks the right NodeComponent subclass per node (see below)
@@ -294,6 +298,9 @@ Source/
     DefaultPatch.*           The one-node "just an Audio Out" starting point -- shared by the plugin's own default and New
     EffectLibrary.*          The built-in effects (Resources/Effects) -- see Effects and the board
     EffectChain.*            The chain of effect subgraphs before Audio Out: find, insert, detach, move
+    Resample.*               Records a part of the patch by playing it, and puts a Sampler in its place -- see Resampling
+    LiveRecordings.*         Keeps those recordings up to date with the patch, on a background thread
+    Recordings.*             Sounds saved inside a patch
     CanvasGeometry.h        Shared world-space sizing (canvas + default node placement agree on this)
     Macro.h                 One macro's own state (id/name/colour/value) -- see Macros. Deliberately not a Node.
   Nodes/
@@ -1481,6 +1488,73 @@ where a voice has Bend.
 against the sample they should be on, and what it hears for every semitone from
 41 Hz to 2.7 kHz.
 
+## Resampling
+
+Two ways to turn what a patch plays into a Sampler: **Resample**, a part of the
+patch recorded by playing it, and **Keep that**, whatever has just been heard.
+
+### Resample
+
+**Nothing is recorded in real time.** What's wired into a Sampler's `Left` and
+`Right` (`InputPort::recorded`) is never read by the audio thread. A copy of the
+part of the project behind it is played by an engine of its own, on a background
+thread, holding one note (`Graph/Resample.h`). So there's nothing to arm or to
+time, the DAW needn't be playing, and the same patch always gives the same
+recording: that's why a linked one isn't saved, but made again.
+
+**A Recipe is everything that decides how it sounds**: that copy as JSON
+(`GraphText`'s `serializePartToVar()`), the note, length, tempo, sample rate and
+take. Its `id()` is a hash of all of it. `Graph/LiveRecordings.h` compares that
+with what each Sampler was last made from (`SamplerNode::madeFrom`), several
+times a second after an edit, and makes again what differs, those that others are
+made from first. No edit has to say what it affects. Opening a patch makes them
+all before anything plays (`makeNow()`), so a fast render has them too.
+
+- **Macros count as turned by hand** (`Macro::byHand`). If the DAW's automation
+  counted, a sweep would remake recordings all the way through, each too late.
+- **Random nodes** are seeded from the recipe's take: **New take** only counts it
+  up.
+- **What only a recording needs isn't run** (`Node::idle`,
+  `leaveOutRecorded()` in `NodeGraph.cpp`), and is drawn faded. In a voice box
+  too: a voice is as long as the nodes that are left make it.
+- **One made from itself** is noticed as what's left over when nothing more can be
+  put in order, and says so on the Sampler.
+- **In a loop**, `soundFrom()` leaves out the cables that go back into the sound,
+  or taking an echo's place would take the echo apart.
+
+**Playing it back** differs from a file: it's read with a 4-point curve instead of
+a straight line, loops with a 5 ms crossfade into what came next (`afterEnd`), and
+a new take carries on where the last one was. Files play exactly as they did.
+
+**Unplugged, it's kept** (`Graph/Recordings.h`): FLAC in base64 in the patch, under
+an id made from the sound, so any number of Samplers can share one. The registry
+holds weak references: a recording lasts as long as a Sampler, an undo step or a
+file being read has it. Undo's own steps only hold ids.
+
+### Keep that
+
+`HeardLately.h`. The audio thread copies each block and its notes into five
+seconds of FIFO, and a background thread shared by every Gallium in the process
+takes them from there: leaves out silence after a second of it, and stores the
+rest in chunks of 32768 frames, with a low and a high for every 256 to draw. Up to
+two minutes is in memory; for more, each chunk goes in a slot of a temporary file,
+reused when the chunk has gone. That's about 1.4 GB an hour at 48 kHz. With no
+room on the disk, the newest goes where the oldest was.
+
+A `Take` holds on to the chunks themselves, so what the panel shows stays as it was
+while more is played. Notes are kept by the frame their key went down, which is
+also where the engine starts them, so a note cut out there is whole. A cut in the
+middle of a sound is faded over 1 ms at the start and 5 ms at the end, and only
+there. The key of a stretch (`keyFor()`) is the lowest of those pressed as it
+starts, or else the one still down.
+
+It only starts when the window is first opened, and a render faster than real time
+isn't remembered. `TakePlayer` plays part of a take after the point where the
+output is copied, so it isn't remembered as well.
+
+`gallium-render --resample-check` and `--keep-check` (CTest `resample`,
+`keep-that`) test all of this without a window.
+
 ## Visualizer
 
 One node, three displays, switchable via tabs on the node itself
@@ -2035,7 +2109,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"Range"` | `log`: `true`/`false` (default `false`). `input`, `min`, `max`, `mid`: numbers or `midi` — `mid` is only consulted while `log` is `true`, but is always a real port on the node (settable and round-tripped either way, same as any other input). |
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
-| `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. |
+| `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. `sample`: the name of a built-in sample, `packsample`: one in a pack. `root`: the key that plays it as it is, `0`–`127` (default `60`). Wire something into its `Left` (and `Right`) to record it: `beats`: for how long, `0.25`–`64` (default `4`), and `take`: a number that makes a different one if anything in it is random. `recording`: the id of a sound under the file's `recordings`. See [Resampling](#resampling). |
 | `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
 | `"Arpeggiator"` | `rate`: a note length (`"1/16"`, `"1/8 t"`, `"1/4."`, `"5/16"`), or a number, the steps in a whole note as a power of two (`4` is 1/16), which is what a macro's `min` and `max` are in. `gate`: `0.01`–`2`, the part of its length a note is held for. `swing`: `0`–`1`. `octaves`: `1`–`4`. `density`: `0`–`1`, how many of the steps play. `shape`: `up` \| `down` \| `updown` \| `asplayed` \| `random` \| `pattern`. `pattern`: a word per step, the rows it plays (`1` is the lowest note) joined with `+`, each with `:n` if it lasts `n` steps, or `-` for none: `"1 2 3:2 - 1+2+3"`. `steps`: `1`–`32`; after `pattern`, which also sets it. `velocities`: a percentage per step, `"100 60 80 60"`. `restart`: `true`/`false` — each new chord starts from the first step. `syncstraight`/`synctriplet`/`syncdotted`: which lengths a driven `rate` lands on. `values`: `true`/`false` — its value outputs are shown. See [Arpeggiator](#arpeggiator). |
 | `"AudioToMidi"` | `threshold`: in dB, or a value. `measure`: `db` \| `value`. `note`: `0`–`127`. `velocity`: `0`–`1`; at `0` it plays none. `followpitch`: `true`/`false` — it plays the note it hears instead of `note`. `key`: `C`, `C#` (or `Db`) … `B`. `scale`: `any` \| `major` \| `minor` \| `harmonicminor` \| `dorian` \| `phrygian` \| `lydian` \| `mixolydian` \| `majorpentatonic` \| `minorpentatonic` \| `blues`. `values`: `true`/`false` — its value outputs are shown. See [Audio to MIDI](#audio-to-midi). |
@@ -2052,7 +2126,7 @@ value, exactly like dragging a slider on the node. This is why `frequency`,
 special-cased anywhere — they're just the input ports each of those node
 types happens to have (see `Source/Nodes/*.h`, whatever's passed to
 `addInput(...)` in each constructor). `waveform`, `operation`,
-`filtertype`, `log`, `loop`, `gate`, `midi`, `poly`, `retrigger`, and
+`filtertype`, `log`, `loop`, `gate`, `midi`, `poly`, `retrigger`, `root` and
 `file` are the only genuinely node-type-specific properties, since they're
 plain member fields on those
 node classes rather than ports.

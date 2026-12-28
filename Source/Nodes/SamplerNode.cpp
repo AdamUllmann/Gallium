@@ -133,40 +133,31 @@ float SamplerNode::noteNumberToSpeedRatio (int noteNumber, float pitchBendSemito
     return std::pow (2.0f, ((float) noteNumber + pitchBendSemitones - (float) rootNote.load (std::memory_order_relaxed)) / 12.0f);
 }
 
-float SamplerNode::readInterpolated (const juce::AudioBuffer<float>& buffer, int channel,
-                                      double position, bool looping, int startFrame, int lengthFrames) noexcept
+SamplerNode::Between SamplerNode::framesAround (double position, bool looping, int startFrame, int lengthFrames) noexcept
 {
-    if (lengthFrames <= 0)
-        return 0.0f;
-
     double p = position;
 
     if (looping)
     {
-        p = std::fmod (p, (double) lengthFrames);
-        if (p < 0.0)
-            p += lengthFrames;
+        if (p < 0.0 || p >= (double) lengthFrames) // hardly ever: advanceVoice() keeps it inside
+        {
+            p = std::fmod (p, (double) lengthFrames);
+            if (p < 0.0)
+                p += lengthFrames;
+        }
     }
     else
     {
         p = juce::jlimit (0.0, (double) lengthFrames - 1.0, p);
     }
 
-    const int i0 = (int) std::floor (p);
-    int i1 = i0 + 1;
-    const double frac = p - (double) i0;
-
-    if (looping)
-        i1 %= lengthFrames; // i0 itself is already wrapped into [0, lengthFrames) above -- this wraps back to the *start of the crop*, not the next file frame past it
-    else
-        i1 = juce::jmin (i1, lengthFrames - 1);
+    const int i0 = juce::jmin ((int) std::floor (p), lengthFrames - 1);
+    const int i1 = i0 + 1 < lengthFrames ? i0 + 1 : looping ? 0 : i0; // round to the *start of the crop*, not the next file frame past it
 
     // Only here, once both neighbours are resolved in crop-relative
     // terms, does the actual file offset get added -- see this method's
     // own header comment.
-    const float s0 = buffer.getSample (channel, startFrame + i0);
-    const float s1 = buffer.getSample (channel, startFrame + i1);
-    return (float) ((double) s0 + ((double) s1 - (double) s0) * frac);
+    return { startFrame + i0, startFrame + i1, p - (double) i0 };
 }
 
 float SamplerNode::readRecording (const LoadedSample& sample, int channel, double position, int looped,
@@ -181,7 +172,7 @@ float SamplerNode::readRecording (const LoadedSample& sample, int channel, doubl
         const float x = (float) (p - (double) i);
         const auto get = [data, total] (int k) noexcept { return data[juce::jlimit (0, total - 1, k)]; };
         const float y1 = get (i);
-        if (x == 0.0f)
+        if (juce::exactlyEqual (x, 0.0f))
             return y1; // at its own pitch, exactly what was recorded
         const float y0 = get (i - 1), y2 = get (i + 1), y3 = get (i + 2);
         const float a = 0.5f * (y3 - y0) + 1.5f * (y1 - y2), b = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c = 0.5f * (y2 - y0);
@@ -226,20 +217,36 @@ void SamplerNode::advanceVoice (Voice& voice, const Playing& now, float speedMul
     else if (voice.gateEnvelope > target)
         voice.gateEnvelope = juce::jmax (target, voice.gateEnvelope - release);
 
-    const auto read = [&voice, &now] (const LoadedSample& sample, int channel) noexcept
+    float l = 0.0f, r = 0.0f;
+    const bool stereo = now.sample.numChannels > 1; // a mono file goes to both outputs
+    if (! now.sample.recording)
     {
-        if (sample.recording)
+        if (now.cropLength > 0)
+        {
+            const auto at = framesAround (voice.readPosition, now.loop, now.cropStart, now.cropLength);
+            const auto read = [&at] (const float* frames) noexcept
+            {
+                const float s0 = frames[at.first], s1 = frames[at.second];
+                return (float) ((double) s0 + ((double) s1 - (double) s0) * at.fraction);
+            };
+            l = read (now.sample.buffer.getReadPointer (0));
+            r = stereo ? read (now.sample.buffer.getReadPointer (1)) : l;
+        }
+    }
+    else
+    {
+        const auto read = [&voice, &now] (const LoadedSample& sample, int channel) noexcept
+        {
             return readRecording (sample, channel, voice.readPosition, now.loop ? voice.looped : 0, now.cropStart, now.cropLength);
-        return readInterpolated (sample.buffer, channel, voice.readPosition, now.loop, now.cropStart, now.cropLength);
-    };
-
-    float l = read (now.sample, 0);
-    float r = now.sample.numChannels > 1 ? read (now.sample, 1) : l; // mono file -- duplicate to both outputs
-    if (now.lastTake != nullptr && lastTakeGain > 0.0f)
-    {
-        const float before = read (*now.lastTake, 0);
-        l += (before - l) * lastTakeGain;
-        r += ((now.lastTake->numChannels > 1 ? read (*now.lastTake, 1) : before) - r) * lastTakeGain;
+        };
+        l = read (now.sample, 0);
+        r = stereo ? read (now.sample, 1) : l;
+        if (now.lastTake != nullptr && lastTakeGain > 0.0f)
+        {
+            const float before = read (*now.lastTake, 0);
+            l += (before - l) * lastTakeGain;
+            r += ((now.lastTake->numChannels > 1 ? read (*now.lastTake, 1) : before) - r) * lastTakeGain;
+        }
     }
 
     const float g = (float) voice.gateEnvelope;
@@ -254,13 +261,13 @@ void SamplerNode::advanceVoice (Voice& voice, const Playing& now, float speedMul
 
     if (now.loop)
     {
-        if (voice.readPosition >= (double) now.cropLength)
-            voice.looped = 1;
-        else if (voice.readPosition < 0.0)
-            voice.looped = -1;
-        voice.readPosition = std::fmod (voice.readPosition, (double) now.cropLength);
-        if (voice.readPosition < 0.0)
-            voice.readPosition += now.cropLength;
+        if (voice.readPosition >= (double) now.cropLength || voice.readPosition < 0.0)
+        {
+            voice.looped = voice.readPosition < 0.0 ? -1 : 1;
+            voice.readPosition = std::fmod (voice.readPosition, (double) now.cropLength);
+            if (voice.readPosition < 0.0)
+                voice.readPosition += now.cropLength;
+        }
     }
     else if (voice.readPosition >= (double) now.cropLength || voice.readPosition < 0.0)
     {
@@ -429,7 +436,7 @@ void SamplerNode::process (const BlockContext& ctx)
     // actually are -- a user (or a macro, or a connection) dragging
     // Start past End, or either to the same spot, still produces a
     // valid, at-least-one-frame crop rather than a zero/negative-length
-    // region advanceVoice()/readInterpolated() would have to special-case.
+    // region advanceVoice()/framesAround() would have to special-case.
     cropStartFrame = juce::jlimit (0, sample->numFrames - 1, cropStartFrame);
     cropEndFrame = juce::jlimit (cropStartFrame + 1, sample->numFrames, cropEndFrame);
     const int cropLengthFrames = cropEndFrame - cropStartFrame;

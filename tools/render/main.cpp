@@ -962,7 +962,8 @@ int main (int argc, char* argv[])
 
         // The audio thread plays (no faster than about 10x real time, so the
         // two threads really overlap) while this one acts like the host and
-        // the editor: automation, state saves, graph rebuilds.
+        // the editor: automation, state saves, graph rebuilds, Keep that.
+        processor.getHeard().startListening();
         std::atomic<bool> done { false };
         std::thread audio ([&]
         {
@@ -982,6 +983,15 @@ int main (int argc, char* argv[])
             }
             if (i % 50 == 25)
                 processor.notifyGraphChanged();
+            if (i % 40 == 5)
+            {
+                // Another take of whatever's been resampled, and Keep that's Play over the top.
+                for (auto& linked : gallium::resample::findLinked (processor.graph))
+                    ++linked.sampler->recordTake;
+                processor.getRecordings().makeNow();
+                const auto take = processor.getHeard().take();
+                processor.getTakePlayer().play (take, { 0, take->getLength() });
+            }
             if (i % 30 == 10)
             {
                 // A new wave drawn, a sample (re)loaded -- each handed over

@@ -1,0 +1,162 @@
+{
+  "format": "gallium-project",
+  "version": 8,
+  "name": "11 Resampling",
+  "root": {
+    "id": "main",
+    "name": "11 Resampling",
+    "nodes": [
+      {
+        "id": "intro",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24889.0,
+        "properties": {
+          "text": "Resampling is recording a sound you've made and playing the recording like an instrument. Right-click any sound and choose Resample: Gallium plays it by itself for a bar, and puts a Sampler in its place.\nHold a low key to hear this one."
+        },
+        "editorwidth": 1350,
+        "editorheight": 85
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {}
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25310.0,
+        "y": 25120.0,
+        "properties": {
+          "waveform": "saw",
+          "volume": 1.5
+        }
+      },
+      {
+        "id": "lfo",
+        "type": "Oscillator",
+        "x": 25000.0,
+        "y": 25420.0,
+        "properties": {
+          "waveform": "sine",
+          "freqmode": "bpm",
+          "notelength": 0.5,
+          "volume": 4.5
+        }
+      },
+      {
+        "id": "range",
+        "type": "Range",
+        "x": 25310.0,
+        "y": 25530.0,
+        "properties": {
+          "min": 40.0,
+          "mid": 300.0,
+          "max": 4000.0,
+          "log": true
+        }
+      },
+      {
+        "id": "lp",
+        "type": "Filter",
+        "x": 25590.0,
+        "y": 25120.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 2.5
+        }
+      },
+      {
+        "id": "smp",
+        "type": "Sampler",
+        "x": 25870.0,
+        "y": 25000.0,
+        "properties": {
+          "loop": true,
+          "gate": true,
+          "retrigger": true,
+          "root": 36
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26160.0,
+        "y": 25000.0,
+        "properties": {}
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25590.0,
+        "y": 25440.0,
+        "properties": {
+          "text": "These nodes were resampled. They're faded because they only make the recording now, and the dashed cable is where it goes. Change any of them, like the Filter's Resonance, and it's recorded again."
+        },
+        "editorwidth": 240,
+        "editorheight": 165
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25870.0,
+        "y": 25560.0,
+        "properties": {
+          "text": "The Sampler plays the recording. Low keys play it slower and deeper, high keys faster and brighter, wobble and all. Wire it into more nodes, then resample that too."
+        },
+        "editorwidth": 220,
+        "editorheight": 150
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 26160.0,
+        "y": 25110.0,
+        "properties": {
+          "text": "Keep that, at the top, does it for whatever you play: it goes back over what you've just heard. Pick a note of it, and it's a Sampler."
+        },
+        "editorwidth": 220,
+        "editorheight": 133
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "osc.MIDI"
+      },
+      {
+        "from": "lfo.Out",
+        "to": "range.Input"
+      },
+      {
+        "from": "osc.Out",
+        "to": "lp.Audio In"
+      },
+      {
+        "from": "range.Out",
+        "to": "lp.Cutoff"
+      },
+      {
+        "from": "lp.Out",
+        "to": "smp.Left"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "smp.MIDI"
+      },
+      {
+        "from": "smp.Left",
+        "to": "out.Left"
+      },
+      {
+        "from": "smp.Right",
+        "to": "out.Right"
+      }
+    ],
+    "macros": []
+  },
+  "graphs": {}
+}

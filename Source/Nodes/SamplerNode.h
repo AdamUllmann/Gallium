@@ -86,7 +86,7 @@ namespace gallium
     linear click-guard ramp (gateRampSeconds) OscillatorNode's own MIDI
     mute/unmute and Poly voices use, for exactly the same reason: an
     instant jump into or out of wherever renderSample()'s -- here,
-    readInterpolated()'s -- own output happens to be sitting is an
+    advanceVoice()'s -- own output happens to be sitting is an
     audible discontinuity almost every time, not a rare edge case. See
     OscillatorNode.h's own header comment (the "click-guard" one) for
     the full reasoning; nothing here differs from it except reading a
@@ -444,7 +444,7 @@ private:
     // never literal frame 0 of the underlying file, so every existing
     // "reset to 0" (a retrigger, a fresh Poly assignment, manual Play)
     // stays correct unchanged regardless of where Start/End currently
-    // are -- only this method, and readInterpolated() below it, need
+    // are -- only this method, and framesAround() below it, need
     // to know the actual file offset at all. Looping and non-loop
     // end-detection both operate against `cropLengthFrames`, not
     // `sample.numFrames` -- see process()'s own comment for how those
@@ -453,11 +453,11 @@ private:
                         double attack, double release, float lastTakeGain,
                         float& outL, float& outR) const noexcept;
 
-    // Linearly interpolated single-channel read at a fractional frame
-    // position -- the same simple, unapologetically non-band-limited
-    // approach OscillatorNode's own renderSample() already takes for
-    // waveform generation (see its own header comment on why that's a
-    // fine starting point), applied here to file playback instead.
+    // The two frames either side of a fractional position, to read a file
+    // between in a straight line -- the same simple, unapologetically
+    // non-band-limited approach OscillatorNode's own renderSample() already
+    // takes for waveform generation (see its own header comment on why
+    // that's a fine starting point), applied here to file playback instead.
     // `position` is crop-relative (0 == cropStartFrame) -- wrapping
     // (`looping`, via std::fmod, so it's correct for a speedMultiplier
     // of either sign) or clamping both happen entirely within
@@ -467,8 +467,8 @@ private:
     // frame in the underlying file past End) -- only the final buffer
     // index, once both neighbours are already resolved, has
     // `startFrame` added to translate into the file's own frame space.
-    static float readInterpolated (const juce::AudioBuffer<float>& buffer, int channel,
-                                    double position, bool looping, int startFrame, int lengthFrames) noexcept;
+    struct Between { int first, second; double fraction; };
+    static Between framesAround (double position, bool looping, int startFrame, int lengthFrames) noexcept;
 
     /** The same for a recording: a smooth curve through the four nearest
         samples, and across the join when it loops. */

@@ -304,6 +304,17 @@ juce::Point<float> SamplerNodeComponent::getInputPortCenter (int index) const
     return { 8.0f, wave.getY() + wave.getHeight() * (row == 0 ? 0.3f : 0.7f) };
 }
 
+juce::String SamplerNodeComponent::getTooltip()
+{
+    const auto mouse = getMouseXYRelative().toFloat();
+    const int left = getVisibleInputCount();
+    if (mouse.getDistanceFrom (getInputPortCenter (left)) < 10.0f)
+        return "Wire a sound in here to record it, in place of a file";
+    if (mouse.getDistanceFrom (getInputPortCenter (left + 1)) < 10.0f)
+        return "The right side of the sound to record, if it has one of its own";
+    return {};
+}
+
 void SamplerNodeComponent::paint (juce::Graphics& g)
 {
     NodeComponent::paint (g);

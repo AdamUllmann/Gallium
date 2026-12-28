@@ -90,7 +90,7 @@ namespace
         return true;
     }
 
-    /** Those that weren't there before: another Gallium may be running. */
+    /** Those that weren't there before (another Gallium may be running). Only Windows has one that's in use. */
     juce::Array<juce::File> temporaryFiles (const juce::Array<juce::File>& before = {})
     {
         auto files = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Gallium").findChildFiles (juce::File::findFiles, false, "heard-*.tmp");
@@ -137,7 +137,7 @@ namespace
             host.send (5.0, true); // in memory
             host.heard.setLength (180.0);
             host.send (170.0, true);
-            expect (temporaryFiles (others).size() == 1, "a long one isn't in a file");
+            expect (host.heard.getFileSize() > seconds (160.0) * 8, "a long one isn't in a file");
             take = host.heard.take();
             takenAt = host.at;
             expect (take->getLength() == host.at && same (*take, 0, host.at, 0), "it isn't all there, from the file");
@@ -149,10 +149,9 @@ namespace
             expect (same (*take, 0, takenAt, 0), "a take in the file was written over");
             take = nullptr;
             host.send (400.0, true);
-            for (const auto& f : temporaryFiles (others))
-                expect (f.getSize() < seconds (400.0) * 8, "the file keeps growing: " + juce::File::descriptionOfSizeInBytes (f.getSize()));
+            expect (host.heard.getFileSize() < seconds (400.0) * 8, "the file keeps growing: " + juce::File::descriptionOfSizeInBytes (host.heard.getFileSize()));
         }
-        expect (temporaryFiles (others).size() == 1 && last->getLength() == seconds (180.0) && same (*last, seconds (100.0), 1000, takenAt + seconds (200.0 - 80.0)),
+        expect (last->getLength() == seconds (180.0) && same (*last, seconds (100.0), 1000, takenAt + seconds (200.0 - 80.0)),
                 "a take didn't outlast what it was from");
         last = nullptr;
         expect (temporaryFiles (others).isEmpty(), "the temporary file is still there");

@@ -230,6 +230,26 @@ high notes, a key to keep to, and noise, which has none). It also checks that no
 note is left on when its settings change or its cable goes, that a voice box
 follows it, and that one with nothing to hear costs no extra cuts.
 
+## Resampling
+
+`gallium-render --resample-check` (the CTest case `resample`, and no patch
+needed) resamples demo patches as the editor does and compares what's played with
+the patch as it was, at the recording's own key, reopened, and through a second
+recording. It turns macros, by hand and by the host, changes the tempo, unplugs,
+undoes and saves; works in subgraphs, voice boxes and behind a MIDI In that
+transposes; and tries what can't be recorded, one made from itself, and damaged
+files. It also plays a note, picks it out of what Keep that remembers, and checks
+that the Sampler made of it plays the same.
+
+`gallium-render --keep-check` (the CTest case `keep-that`) feeds the part that
+remembers directly, with sound in which every sample is different, so nothing can
+go missing or change places unnoticed: in memory and in its temporary file, with
+silence left out, through changes of length and sample rate, while it plays back,
+and with every thread running at once.
+
+The regression case `recordings` plays Samplers that record parts of their own
+patch, and one with its sound saved in the file.
+
 ## Macros
 
 `gallium-render --macros-check` (the CTest case `macros`, and no patch needed)
@@ -247,7 +267,8 @@ a click or dropout under load. `--rt` (Linux) runs each case through
 and `pthread_mutex_lock` with versions that count calls made on the audio
 thread, and plays on its own thread while another one does what a host and
 the editor do meanwhile: moves parameters, saves the state, rebuilds the
-graph, redraws custom waves and reloads samples. Besides the test cases it
+graph, redraws custom waves, reloads samples, records new takes of whatever's
+been resampled, and plays back what Keep that remembers. Besides the test cases it
 runs a generated patch with a drawn wave and a sample, which no demo has.
 A failure prints a stack trace of where each kind of call came from.
 

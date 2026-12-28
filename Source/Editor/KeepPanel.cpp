@@ -193,7 +193,7 @@ public:
 
         // The ends of what's picked, to drag.
         if (! selection.isEmpty())
-            for (const auto [x, edge] : { std::pair<float, Edge> (left, Edge::start), std::pair<float, Edge> (right, Edge::end) })
+            for (const auto& [x, edge] : { std::pair<float, Edge> (left, Edge::start), std::pair<float, Edge> (right, Edge::end) })
                 if (x >= -1.0f && x <= wave.getRight() + 1.0f)
                 {
                     const bool lit = edge == (dragging != Edge::none ? dragging : overEdge);
@@ -405,7 +405,10 @@ private:
         const juce::Font font (juce::FontOptions (11.0f));
         g.setFont (font);
         float free = -1.0e6f, lastTick = -1.0e6f; // the end of the last one written, and the last tick
-        for (const auto& piece : take->getPieces())
+        const auto& pieces = take->getPieces();
+        const auto picked = std::find_if (pieces.begin(), pieces.end(), [this] (const auto& p) { return ! p.keys.empty() && selection.contains (p.range.getStart()); });
+        const float pickedAt = picked != pieces.end() ? xFor ((double) picked->range.getStart()) : 1.0e6f; // its name comes first
+        for (const auto& piece : pieces)
         {
             const float x = xFor ((double) piece.range.getStart());
             if (x > wave.getRight())
@@ -414,7 +417,7 @@ private:
                 continue;
 
             const bool isPicked = x >= left - 0.5f && x < right - 0.5f;
-            g.setColour (isPicked ? s.colours.traceAlt : s.colours.textDim);
+            g.setColour (isPicked ? s.colours.text : s.colours.textDim);
             if (x >= 0.0f && x - lastTick >= 5.0f)
             {
                 g.fillRect (juce::Rectangle<float> (x, wave.getBottom(), 1.0f, 5.0f));
@@ -427,7 +430,7 @@ private:
             const auto text = names.joinIntoString (" ");
             const float width = juce::GlyphArrangement::getStringWidth (font, text);
             const float at = juce::jmax (0.0f, x) + 3.0f;
-            if (at < free || at + width > wave.getRight())
+            if (at < free || at + width > wave.getRight() || (! isPicked && at < pickedAt && at + width > pickedAt))
                 continue;
             g.drawText (text, juce::Rectangle<float> (at, wave.getBottom() + 3.0f, width + 2.0f, (float) labelHeight - 4.0f), juce::Justification::centredLeft, false);
             free = at + width + 6.0f;
@@ -508,7 +511,7 @@ KeepPanel::KeepPanel()
     scrollBar.addListener (this);
     addChildComponent (scrollBar);
 
-    playButton.setTooltip ("Hear what's picked (Space)");
+    playButton.setTooltip ("Hear what's picked. Double-clicking a note plays it too");
     playButton.onClick = [this] { playOrStop(); };
     addAndMakeVisible (playButton);
 
@@ -723,10 +726,9 @@ bool KeepPanel::hitTest (int x, int y)
 
 bool KeepPanel::keyPressed (const juce::KeyPress& key)
 {
+    // (Not Space: that's for the DAW, to start and stop the song.)
     if (key == juce::KeyPress::escapeKey)
         close();
-    else if (key == juce::KeyPress::spaceKey)
-        playOrStop();
     else if (key == juce::KeyPress::leftKey || key == juce::KeyPress::rightKey)
         view->step (key == juce::KeyPress::leftKey ? -1 : 1);
     else if (key == juce::KeyPress::returnKey && samplerButton.isEnabled())
