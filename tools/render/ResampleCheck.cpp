@@ -290,10 +290,10 @@ namespace
         live.resampleAll (41);
         const auto alone = live.play (41);
         auto* firstOnly = host.plugin.graph.findNode (first.id);
-        for (auto* in : resample::soundInto (*host.audioOut(), 0).into)
+        for (int side = 0; side < 2; ++side)
         {
-            in->sourceNode = firstOnly;
-            in->sourceOutputIndex = 0;
+            host.audioOut()->inputs[(size_t) side]->sourceOutputIndex = side;
+            host.audioOut()->inputs[(size_t) side]->sourceNode = firstOnly;
         }
         host.settle();
         expect (apart (alone, host.play (41)) < -60.0, "a remade recording isn't what a new one would be: " + juce::String (apart (alone, host.play (41)), 1) + " dB");

@@ -164,6 +164,11 @@
       "notes": "bass"
     },
     {
+      "name": "resampled-growl",
+      "patch": "demos/Instruments/Resampled Growl.json",
+      "notes": "bass"
+    },
+    {
       "name": "nylon-pluck",
       "patch": "demos/Instruments/Nylon Pluck.json",
       "notes": "arp"
