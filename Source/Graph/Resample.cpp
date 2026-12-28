@@ -651,7 +651,7 @@ SamplerNode* insertKept (const Project& project, NodeGraph& root, const Audio& a
     const bool instead = before.left != nullptr && whyNot (project, {}, before).isEmpty();
 
     SamplerNode* sampler = nullptr;
-    if (before.left != nullptr)
+    if (instead)
     {
         sampler = &insertSampler (root, before, key);
         for (int i = 0; i < (int) sampler->inputs.size(); ++i)
@@ -660,7 +660,6 @@ SamplerNode* insertKept (const Project& project, NodeGraph& root, const Audio& a
     }
     else
     {
-        // Nothing went out just now: it goes in front of Audio Out.
         const auto out = output != nodes.end() ? *output : nullptr;
         sampler = dynamic_cast<SamplerNode*> (&root.addNode (std::make_shared<SamplerNode> (root.generateUniqueId ("sampler"))));
         sampler->rootNote = juce::jlimit (0, 127, key);
@@ -668,8 +667,13 @@ SamplerNode* insertKept (const Project& project, NodeGraph& root, const Audio& a
         if (notes != nodes.end())
             root.connect ((*notes)->id, 0, sampler->id, 0);
         sampler->playOnlyWhileMidiHeld = sampler->retriggerOnMidi = true;
-        if (out != nullptr)
+        if (before.left != nullptr)
         {
+            placeUnder (root, *sampler, out->editorPosition.x);
+        }
+        else if (out != nullptr)
+        {
+            // Nothing went out just now: it goes in front of Audio Out.
             sampler->editorPosition = out->editorPosition - juce::Point<float> (300.0f, 0.0f);
             sampler->prepare (out->getSampleRate(), out->getMaxBlockSize());
             root.connect (sampler->id, 0, out->id, 0);

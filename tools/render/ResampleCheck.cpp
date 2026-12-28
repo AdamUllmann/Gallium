@@ -2,6 +2,7 @@
 
 #include "ResampleCheck.h"
 #include "PluginProcessor.h"
+#include "Graph/Arrange.h"
 #include "Graph/PatchLibrary.h"
 #include "Graph/NodeTypes.h"
 #include "Graph/Recordings.h"
@@ -553,9 +554,12 @@ namespace
         Host effect;
         effect.open (R"({ "nodes": [ { "id": "in", "type": "AudioInput" }, { "id": "out", "type": "AudioOutput" } ],
                           "connections": [ { "from": "in.Left", "to": "out.Left" }, { "from": "in.Right", "to": "out.Right" } ] })");
+        const auto outAt = effect.audioOut()->editorPosition;
         auto* aside = resample::insertKept (effect.plugin.project, effect.plugin.graph, *sound, 50);
         effect.settle();
         expect (aside != nullptr && effect.audioOut()->inputs[0]->sourceNode.load() == effect.find ("in") && ! aside->loop.load() && ! aside->playOnLoad.load(), "a kept sound took the place of an effect's input");
+        expect (aside != nullptr && effect.audioOut()->editorPosition == outAt && aside->editorPosition.y > roughBounds (*effect.find ("in")).getBottom()
+                    && aside->editorPosition.y > roughBounds (*effect.audioOut()).getBottom() && aside->rootNote.load() == 50, "a kept sound isn't under an effect");
 
         Host empty;
         empty.open (R"({ "nodes": [ { "id": "midi", "type": "MidiIn" }, { "id": "out", "type": "AudioOutput" } ], "connections": [] })");

@@ -3,6 +3,7 @@
 #include "Skin.h"
 #include "ValueFormat.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -575,7 +576,14 @@ void KeepPanel::close()
 
 void KeepPanel::showHint (bool lengthChanged)
 {
-    juce::String text = "Click a note to pick it, or drag across several.";
+    juce::String text;
+    if (take != nullptr && take->getLength() > 0)
+    {
+        const auto& pieces = take->getPieces();
+        const bool anyNotes = std::any_of (pieces.begin(), pieces.end(), [] (const auto& p) { return ! p.keys.empty(); });
+        text = anyNotes ? "Click a note to pick it, or drag across several." : "Drag across the part you want.";
+    }
+
     if (lengthChanged)
     {
         text = "From now on.";

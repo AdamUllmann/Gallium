@@ -214,6 +214,20 @@ void placeAfter (NodeGraph& graph, Node& fresh, const Node& source, bool perNote
     keepOnCanvas (graph);
 }
 
+void placeUnder (NodeGraph& graph, Node& fresh, float x)
+{
+    float bottom = std::numeric_limits<float>::lowest();
+    for (const auto& n : graph.getNodes())
+        if (n.get() != &fresh)
+            bottom = juce::jmax (bottom, roughBounds (*n).getBottom());
+    for (const auto& box : graph.voiceBoxes)
+        bottom = juce::jmax (bottom, box.bounds.getBottom());
+
+    if (graph.getNodes().size() > 1)
+        fresh.editorPosition = { x, bottom + gap * 1.5f };
+    keepOnCanvas (graph);
+}
+
 void fitVoiceBoxes (NodeGraph& graph, const juce::var& text)
 {
     auto* boxes = text.getProperty ("voiceboxes", juce::var()).getArray();

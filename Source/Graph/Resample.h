@@ -92,8 +92,8 @@ void playInstead (const Sound& sound, SamplerNode& sampler);
 /** Adds a Sampler to the main graph that plays `audio`, which the patch keeps
     (Graph/Recordings.h), as it is by `key` and the rest of the keyboard round
     it: what Keep that makes. It plays instead of what went into Audio Out,
-    unless that comes from the audio input: then it isn't wired to it.
-    nullptr if the audio can't be kept. */
+    unless that comes from the audio input: then it goes under everything else,
+    not wired to it. nullptr if the audio can't be kept. */
 SamplerNode* insertKept (const Project& project, NodeGraph& root, const Audio& audio, int key);
 
 /** Every Sampler that records what's wired into it, in the main graph and in

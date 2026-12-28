@@ -811,7 +811,8 @@ heard, cut up by the notes you played, with long silences left out.
 - **Play** plays it back. So does double-clicking a note.
 - **Make a Sampler** adds a Sampler that plays it, already set to the right key,
   in place of what went into Audio Out. The nodes that made it are still there,
-  unplugged. It can take up to a minute.
+  unplugged. It can take up to a minute. In an effect the Sampler goes underneath
+  instead, for you to wire up.
 - **Drag out as WAV** puts it on your DAW's playlist or in a folder. Click it
   instead to choose where to save it.
 
