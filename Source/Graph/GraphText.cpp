@@ -1449,7 +1449,7 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         else if (sampler->getRecordingId().isNotEmpty() && ! sampler->isLinked())
             propsObj->setProperty ("recording", sampler->getRecordingId()); // kept in the same file: see Recordings.h
 
-        // New in 0.1.5: left out unless they matter, so 0.1.4 can open a patch that doesn't use them.
+        // New in 0.1.4: left out unless they matter, so 0.1.3 can open a patch that doesn't use them.
         if (const int root = sampler->rootNote.load(); root != SamplerNode::midiRootNote)
             propsObj->setProperty ("root", root);
         if (sampler->isLinked())

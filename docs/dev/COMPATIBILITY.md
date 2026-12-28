@@ -84,7 +84,7 @@ new file version. The one exception was 0.1.1's "Grand Piano", removed in 0.1.2
 because its licence asked for a credit in everybody's music. That name still
 plays the same notes, on the piano that replaced it (`SampleLibrary.cpp`).
 
-**Recordings** (from 0.1.5, file version 8). A Sampler that records part of its
+**Recordings** (from 0.1.4, file version 8). A Sampler that records part of its
 patch saves only how: `root`, `beats` and `take`, and the cables into its `Left`
 and `Right`. It's played again each time the patch opens, so everything that goes
 for how a node sounds goes for its recordings too, and so does how they're made

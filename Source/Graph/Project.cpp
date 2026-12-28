@@ -39,7 +39,7 @@ namespace
     //    "beats" and "take", or "recording"), its "root"; "recordings"
     constexpr int projectFormatVersion = 8;
 
-    /** Whether a graph uses anything from version 8, first written by 0.1.5. */
+    /** Whether a graph uses anything from version 8, first written by 0.1.4. */
     bool needsVersion8 (const juce::var& graph)
     {
         const auto* nodes = graph.getProperty ("nodes", juce::var()).getArray();
