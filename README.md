@@ -4,9 +4,9 @@
 
 [![CI](https://github.com/AdamUllmann/Gallium/actions/workflows/ci.yml/badge.svg)](https://github.com/AdamUllmann/Gallium/actions/workflows/ci.yml)
 
-Gallium is a node-based synthesizer and effect plugin. You build sounds by
-wiring nodes together — oscillators, filters, samplers, delays, math — then
-play them with MIDI and automate them from your DAW.
+Gallium is a node-based synthesizer and effect plugin by Ullmann Audio. You
+build sounds by wiring nodes together — oscillators, filters, samplers, delays,
+math — then play them with MIDI and automate them from your DAW.
 
 ![A Gallium patch: two detuned saws through a filter and echo, with macros and a live spectrum](docs/manual/images/overview.png)
 

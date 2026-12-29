@@ -130,7 +130,7 @@ option(GALLIUM_COPY_PLUGIN_AFTER_BUILD
     OFF)
 
 juce_add_plugin(Gallium
-    COMPANY_NAME                "Adam Ullmann"
+    COMPANY_NAME                "Ullmann Audio"
     COMPANY_COPYRIGHT           "Copyright 2026 Adam Ullmann"
     COMPANY_WEBSITE             "https://github.com/AdamUllmann/Gallium"
     BUNDLE_ID                   "${GALLIUM_BUNDLE_ID}"

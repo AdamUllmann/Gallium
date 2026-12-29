@@ -6,6 +6,12 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+**Changed**
+
+- Gallium's maker is now called Ullmann Audio. If your DAW sorts plugins by
+  maker, look for it there instead of under Adam Ullmann. Your projects open
+  as before.
+
 ## 0.1.4
 
 Record your own sounds and play them back, push oscillators with FM, play a synth
