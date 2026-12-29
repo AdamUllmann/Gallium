@@ -752,7 +752,7 @@ public:
             l->getProperties().set ("skinColour", "textDim");
             addAndMakeVisible (*l);
         }
-        byLabel.setText ("Made by Adam Ullmann", juce::dontSendNotification);
+        byLabel.setText ("Made by Ullmann Audio", juce::dontSendNotification);
         noticesLabel.setText ("Built with JUCE. The licenses of the software Gallium includes are in the "
                               "Licenses folder that came with it.", juce::dontSendNotification);
         noticesLabel.setJustificationType (juce::Justification::topLeft);
