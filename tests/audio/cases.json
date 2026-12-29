@@ -381,6 +381,19 @@
       "notes": "chord-melody"
     },
     {
+      "name": "backwards",
+      "comment": "Samplers with a Speed below 0: played once from their End, one note at a time and in a chord, and looped",
+      "patch": "tests/audio/patches/backwards.json",
+      "notes": [
+        [0.0, 55, 100, 0.4],
+        [1.6, 60, 100, 0.5],
+        [1.7, 64, 90, 0.4],
+        [1.8, 67, 90, 0.3],
+        [4.4, 72, 100, 1.2],
+        [5.8, 48, 90, 0.2]
+      ]
+    },
+    {
       "name": "recordings",
       "comment": "Samplers that record what's behind them: a sweep in stereo, that again through a Shaper, and a hiss in a voice box; and one that plays a sound saved in the patch",
       "patch": "tests/audio/patches/recordings.json",

@@ -482,7 +482,7 @@ private:
     // free), always starting a freshly (re)assigned voice at position 0
     // -- see retriggerOnMidi's own comment for why that's unconditional
     // here even though the single MIDI voice's own retrigger is not.
-    void updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept;
+    void updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, double startPosition) noexcept;
 
     float noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) const noexcept;
 
