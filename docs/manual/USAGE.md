@@ -773,10 +773,12 @@ A Sampler can also play a recording of your own patch: see below.
 ## Resampling
 
 Resampling is recording a sound you've made, and playing the recording like an
-instrument. Put that through more nodes and record it again, and each pass adds
-something the last one couldn't: it's how a lot of heavy bass is made. There are
-two ways to do it. The **11 Resampling** tutorial is a small patch to try them in,
-and the **Resampled Growl** instrument was made this way.
+instrument. A recording can do things the sound itself can't: play backwards, slow
+down with everything in it, or be cut into pieces. The **11 Resampling** tutorial
+turns a note and its reverb around, for the swell you hear before a drop. You can
+also put a recording through more nodes and record it again, and each pass adds
+something the last one couldn't. That's how a lot of heavy bass is made, and how
+the **Resampled Growl** instrument was. There are two ways to do it.
 
 ### Resample
 
@@ -796,6 +798,10 @@ recording now, and use no CPU. The dashed cable is where it goes in.
 - **Note** and **Length** are the key it's recorded at and for how long, at your
   DAW's tempo. That key plays it back as it is. Lower ones play it slower and
   deeper, higher ones faster and brighter.
+- **Chords:** it always records one note, even if the Oscillators behind it are
+  Poly. Tick **Poly** on the Sampler, and every key you hold plays its own copy of
+  the recording. It's ticked for you if what you resampled could play chords. To
+  record a whole chord and play it with one key, use Keep that.
 - **New take** is there when something random goes into it, like noise. Click it
   until you like what you get.
 - **The arrow** beside **Load…** takes the recording out as a WAV file: drag it
@@ -817,8 +823,8 @@ Play something, turn a few knobs, let your DAW automate the rest. When a good bi
 goes by, click **Keep that** in the toolbar. It shows the last 30 seconds you
 heard, cut up by the notes you played, with long silences left out.
 
-- **Click a note** to pick it, or drag across several. Drag either edge of what's
-  picked to trim it.
+- **Click a note** or a chord to pick it, or drag across several. Drag either edge
+  of what's picked to trim it.
 - **Play** plays it back. So does double-clicking a note.
 - **Make a Sampler** adds a Sampler that plays it, already set to the right key,
   in place of what went into Audio Out. The nodes that made it are still there,
