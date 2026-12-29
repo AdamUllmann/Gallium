@@ -2,6 +2,7 @@
 #include "../Graph/MidiState.h"
 #include "../Graph/TempoSync.h"
 #include "../Graph/TransportState.h"
+#include "../Graph/WavetableLibrary.h"
 
 #include <cmath>
 
@@ -16,10 +17,13 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       phaseInput (addSignalInput ("Phase")),
       volumeInput (addInput ("Volume")),
       startPhaseInput (addInput ("Start Phase")),
+      tablePositionInput (addInput ("WT Position")),
+      tableSmoothInput (addInput ("WT Smooth")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
     frequencyInput.constantValue = 440.0f;
     volumeInput.constantValue = 1.0f;
+    tableSmoothInput.constantValue = 1.0f;
     phaseInput.otherName = "FM";
     // detuneInput and startPhaseInput both deliberately left at InputPort's
     // own base default (0.0f) -- 0 cents / phase 0 are already each
@@ -31,6 +35,7 @@ void OscillatorNode::prepare (double newSampleRate, int newMaxBlockSize)
 {
     Node::prepare (newSampleRate, newMaxBlockSize);
     midiFrequency.setSize (1, juce::jmax (1, newMaxBlockSize), false, true, false);
+    scan.prepare (newMaxBlockSize);
 }
 
 void OscillatorNode::reset()
@@ -52,6 +57,7 @@ void OscillatorNode::reset()
     for (auto& s : stolen)
         s.fade = 0.0f;
     push = {};
+    scan.reset();
 }
 
 float OscillatorNode::renderSample (Waveform w, double phase01, double increment, float amount) noexcept
@@ -77,14 +83,14 @@ float OscillatorNode::renderSample (Waveform w, double phase01, double increment
             break;
 
         case Waveform::custom:
-            break; // played from its tables -- see sampleWave()
+        case Waveform::wavetable:
+            break; // played from tables -- see sampleWave()
     }
 
     return raw * outputGain; // see outputGain's own comment in OscillatorNode.h
 }
 
-float OscillatorNode::pushedWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment,
-                                  Push::Step step, double sampleRate) noexcept
+float OscillatorNode::pushedWave (const Playing& p, int i, double phase01, double increment, Push::Step step, double sampleRate) noexcept
 {
     phase01 += step.by;
     phase01 -= std::floor (phase01);
@@ -92,9 +98,9 @@ float OscillatorNode::pushedWave (Waveform w, const CustomWave::Tables* tables, 
     // Band-limited for how fast the phase is really moving just now, which can
     // be backwards. Past half a cycle per sample there's nothing left of it.
     const double moving = juce::jlimit (-0.5, 0.5, increment + step.moved);
-    if (w == Waveform::custom)
-        return sampleWave (w, tables, phase01, std::abs (moving), sampleRate);
-    return renderSample (w, phase01, moving, w == Waveform::sine ? 0.0f : bandlimited::amountFor (juce::jmax (increment, std::abs (moving)) * sampleRate));
+    if (p.w == Waveform::custom || p.w == Waveform::wavetable)
+        return sampleWave (p, i, phase01, std::abs (moving), sampleRate);
+    return renderSample (p.w, phase01, moving, p.w == Waveform::sine ? 0.0f : bandlimited::amountFor (juce::jmax (increment, std::abs (moving)) * sampleRate));
 }
 
 void OscillatorNode::setCustomWave (const CustomWave::Shape& shape)
@@ -103,6 +109,71 @@ void OscillatorNode::setCustomWave (const CustomWave::Shape& shape)
     customSet = true;
     ++customVersion;
     customTables.publish (CustomWave::buildTables (shape));
+}
+
+bool OscillatorNode::loadTable (const juce::File& file)
+{
+    const auto sound = sounds::open (file);
+    if (sound == nullptr || wavetables::from (sound) == nullptr)
+        return false;
+    const auto reference = sounds::referenceTo (sounds::Kind::wavetable, file, sound);
+    setTable (reference.toString(), reference.inPack);
+    return true;
+}
+
+void OscillatorNode::setTable (const juce::String& name, bool inPack)
+{
+    tableWaves = juce::var();
+    tableFile = nullptr;
+    tableInPack = inPack;
+    tableName = name;
+    if (! inPack && wavetables::isBuiltIn (name))
+    {
+        table.publish (wavetables::builtIn (name));
+        return;
+    }
+
+    auto reference = sounds::Reference::fromString (name, inPack);
+    const auto sound = sounds::fetch (sounds::Kind::wavetable, reference);
+    tableName = reference.toString();
+    tableInPack = reference.inPack;
+    tableFile = sound;
+    table.publish (wavetables::from (sound));
+}
+
+bool OscillatorNode::setTableWaves (const juce::var& lists)
+{
+    auto made = wavetables::fromLists (lists);
+    if (made == nullptr)
+        return false;
+    tableName = {};
+    tableInPack = false;
+    tableFile = nullptr;
+    tableWaves = lists;
+    table.publish (std::move (made));
+    return true;
+}
+
+void OscillatorNode::shareTableFrom (const OscillatorNode& other)
+{
+    tableName = other.tableName;
+    tableInPack = other.tableInPack;
+    tableFile = other.tableFile;
+    tableWaves = other.tableWaves;
+    if (auto shared = other.table.get(); shared != table.get())
+        table.publish (std::move (shared));
+}
+
+float OscillatorNode::getShownTablePosition() const
+{
+    const auto playing = table.get();
+    if (playing == nullptr)
+        return 0.0f;
+    const float played = shownPosition.load (std::memory_order_relaxed);
+    const auto isStill = [] (const InputPort& in) { return in.mode.load() == InputSourceMode::constant || in.mode.load() == InputSourceMode::macro; };
+    if (played >= 0.0f && ! (isStill (tablePositionInput) && isStill (tableSmoothInput)))
+        return juce::jmin (played, (float) (playing->getNumWaves() - 1));
+    return WavetableScan::settled (tablePositionInput.getShown().now, tableSmoothInput.getShown().now, playing->getNumWaves());
 }
 
 float OscillatorNode::centsToRatio (float cents) noexcept
@@ -151,10 +222,27 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
             && frequencyInput.midiType.load (std::memory_order_relaxed) == MidiSourceType::noteFrequencyHz);
     bool noteCurrentlyHeld = ctx.midi != nullptr && ctx.midi->isSounding(); // a voice's note keeps sounding through its release
 
-    const Waveform w = getWaveform();
-    // A custom shape's tables, held for this block.
+    // The tables of a custom shape, or the wavetable, held for this block.
     const RealtimeShared<CustomWave::Tables>::ScopedRead waveTables (customTables);
-    const CustomWave::Tables* wave = w == Waveform::custom ? waveTables.get() : nullptr;
+    const RealtimeShared<Wavetable>::ScopedRead wavetable (table);
+    Playing playing;
+    playing.w = getWaveform();
+    if (playing.w == Waveform::custom)
+        playing.custom = waveTables.get();
+    if (playing.w == Waveform::wavetable && wavetable)
+    {
+        const auto isSteady = [] (const InputPort& in)
+        {
+            const auto inputMode = in.mode.load (std::memory_order_relaxed);
+            const auto* macro = inputMode == InputSourceMode::macro ? in.macroSource.load (std::memory_order_relaxed) : nullptr;
+            return inputMode != InputSourceMode::connection && ! (macro != nullptr && macro->signalActive.load (std::memory_order_relaxed));
+        };
+        scan.run (tablePositionInput.resolve (ctx), isSteady (tablePositionInput), tableSmoothInput.resolve (ctx), isSteady (tableSmoothInput),
+                  wavetable->getNumWaves(), ctx.sampleRate, ctx.numSamples);
+        shownPosition.store (scan.getLast(), std::memory_order_relaxed);
+        playing.table = wavetable.get();
+        playing.scan = &scan;
+    }
     const FrequencyMode mode = getFrequencyMode();
 
     // Resolved here, before the Poly delegation below, so both paths share
@@ -193,7 +281,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
 
     if (trackingMidiNote && mode == FrequencyMode::hz && getPolyMode() && ctx.midi != nullptr)
     {
-        processPoly (ctx, w, detuneRatio, detunePerSample, perNoteEnvelope ? &envShape : nullptr, volume, fm);
+        processPoly (ctx, playing, detuneRatio, detunePerSample, perNoteEnvelope ? &envShape : nullptr, volume, fm);
         return;
     }
 
@@ -339,14 +427,14 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         const auto waveNow = [&]
         {
             if (fm == nullptr)
-                return sampleWave (w, wave, phase, increment, ctx.sampleRate);
+                return sampleWave (playing, i, phase, increment, ctx.sampleRate);
             if (mode == FrequencyMode::bpm)
-                return pushedWave (w, wave, phase, increment, push.step (Push::cycles (fm[i])), ctx.sampleRate);
+                return pushedWave (playing, i, phase, increment, push.step (Push::cycles (fm[i])), ctx.sampleRate);
 
             Push::Step steps[2];
             push.next (fm[i], steps);
-            const double halves[2] = { pushedHalf (w, wave, phase, increment, 0, steps[0], ctx.sampleRate),
-                                       pushedHalf (w, wave, phase, increment, 1, steps[1], ctx.sampleRate) };
+            const double halves[2] = { pushedHalf (playing, i, phase, increment, 0, steps[0], ctx.sampleRate),
+                                       pushedHalf (playing, i, phase, increment, 1, steps[1], ctx.sampleRate) };
             return (float) push.halfBand.down (halves);
         };
         out[i] = silent ? 0.0f : waveNow() * (float) gateEnvelope * level;
@@ -463,12 +551,9 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
     }
 }
 
-void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float detuneRatio, const float* detunePerSample,
+void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playing, float detuneRatio, const float* detunePerSample,
                                   const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm) noexcept
 {
-    // A custom shape's tables, held for this block.
-    const RealtimeShared<CustomWave::Tables>::ScopedRead waveTables (customTables);
-    const CustomWave::Tables* wave = w == Waveform::custom ? waveTables.get() : nullptr;
     jassert (ctx.midi != nullptr); // only ever called with a non-null ctx.midi -- see process()'s own guard
 
     // Resolved once here, not inside updatePolyVoices() itself -- see
@@ -543,14 +628,14 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
     float sum = 0.0f;
     double halves[2];
     Push::Step steps[2];
-    const auto addVoice = [&] (Voice& voice, float freqHz, float gate, float gain)
+    const auto addVoice = [&] (Voice& voice, int i, float freqHz, float gate, float gain)
     {
         const double increment = (double) juce::jlimit (minHz, maxHz, freqHz) / ctx.sampleRate;
         if (fm == nullptr)
-            sum += sampleWave (w, wave, voice.phase, increment, ctx.sampleRate) * gate * gain;
+            sum += sampleWave (playing, i, voice.phase, increment, ctx.sampleRate) * gate * gain;
         else
             for (int k = 0; k < 2; ++k)
-                halves[k] += pushedHalf (w, wave, voice.phase, increment, k, steps[k], ctx.sampleRate) * gate * gain;
+                halves[k] += pushedHalf (playing, i, voice.phase, increment, k, steps[k], ctx.sampleRate) * gate * gain;
 
         voice.phase += increment;
         voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)
@@ -587,7 +672,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
                 voice.envRetrigger = false;
             }
 
-            addVoice (voice, voiceFreqHz[(size_t) v] * ratio, (float) voice.gateEnvelope, env);
+            addVoice (voice, i, voiceFreqHz[(size_t) v] * ratio, (float) voice.gateEnvelope, env);
         }
 
         if (anyStolen)
@@ -599,7 +684,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, Waveform w, float det
 
                 fade -= fadeStep;
                 const float gain = juce::jmax (0.0f, fade) * (voiceEnvelope != nullptr ? voice.env.level : 1.0f);
-                addVoice (voice, stolenFreqHz[v] * ratio, (float) voice.gateEnvelope, gain);
+                addVoice (voice, i, stolenFreqHz[v] * ratio, (float) voice.gateEnvelope, gain);
             }
 
         if (fm != nullptr)

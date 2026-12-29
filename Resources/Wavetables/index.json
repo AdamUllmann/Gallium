@@ -1,0 +1,9 @@
+{
+  "wavetables": [
+    {
+      "file": "Basic Shapes.flac",
+      "category": "Basics",
+      "description": "Sine, triangle, square and saw, and everything in between"
+    }
+  ]
+}

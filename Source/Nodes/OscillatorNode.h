@@ -6,6 +6,7 @@
 #include "EnvelopeNode.h"
 #include "CustomWave.h"
 #include "HalfBand.h"
+#include "Wavetable.h"
 
 #include <array>
 #include <cmath>
@@ -109,7 +110,11 @@ namespace gallium
 
     Saw, square and triangle are band-limited, so high notes don't alias --
     see BandLimitedWaves.h. Custom waves use band-limited tables instead
-    (CustomWave.h), and a sine needs neither.
+    (CustomWave.h), so do wavetables (Wavetable.h), and a sine needs neither.
+
+    **A wavetable** is a row of waves, which WT Position moves through: see
+    tablePositionInput. Like a Sampler's file, it's a file a patch names, or one
+    that's built in (Graph/WavetableLibrary.h).
 
     **Phase**, also known as FM, pushes the wave back and forth by whatever
     sound is wired into it (see phaseInput), which gives it new harmonics
@@ -129,8 +134,41 @@ public:
         saw,
         square,
         triangle,
-        custom // its own drawn or additive shape -- see setCustomWave()
+        custom, // its own drawn or additive shape -- see setCustomWave()
+        wavetable // a row of them -- see setTable()
     };
+
+    // -- Its wavetable. Message thread, but for what getTable() gives. --
+
+    /** Plays the wavetable in an audio file. Changes nothing if there isn't one in it. */
+    bool loadTable (const juce::File& file);
+
+    /** Plays the wavetable a patch means by `name`: a built-in one ("Growl"),
+        or a file ("Mine.wav", with its id after it if it's known: Graph/Sounds.h),
+        or by where that is in a pack. If it can't be found that's silent, and
+        isTableMissing(): the name is kept, so that saving the patch loses nothing. */
+    void setTable (const juce::String& name, bool inPack);
+
+    /** Plays waves written out in a patch: lists of numbers from -1 to 1, each
+        one cycle of any length. False if that isn't what this is. */
+    bool setTableWaves (const juce::var& lists);
+
+    /** Plays the same table as another. */
+    void shareTableFrom (const OscillatorNode& other);
+
+    /** What a patch calls it, id and all; empty for none, or for one that's written out. */
+    const juce::String& getTableName() const noexcept { return tableName; }
+    bool isTableInPack() const noexcept { return tableInPack; }
+    const juce::var& getTableWaves() const noexcept { return tableWaves; }
+
+    std::shared_ptr<const Wavetable> getTable() const { return table.get(); }
+    /** Whether it has one, whatever it's playing now. */
+    bool hasTable() const { return tableName.isNotEmpty() || tableWaves.isArray(); }
+    bool isTableMissing() const { return tableName.isNotEmpty() && table.get() == nullptr; }
+
+    /** Where it is in the table: 3.25 is a quarter of the way from the fourth
+        wave to the fifth. As it plays, or as it's set before it has. */
+    float getShownTablePosition() const;
 
     /** Gives it a custom shape (and makes it playable as Waveform::custom).
         Builds the band-limited tables here, so: message thread. */
@@ -369,6 +407,19 @@ public:
     // RandomNode instance.
     InputPort& startPhaseInput;
 
+    // **WT Position**: how far through its wavetable it is, from 0 (the first
+    // wave) to 1 (the last). Followed sample by sample from a cable, so it can
+    // be moved as fast as sound. One for the whole node: Poly voices share it,
+    // and one per note takes a voice box.
+    //
+    // **WT Smooth**: how it goes from one wave to the next (see WavetableScan).
+    // 1 plays everything in between, 0 steps from wave to wave. The editor has a
+    // slider for it but shows its socket only while something's wired to it.
+    //
+    // Only a wavetable uses either.
+    InputPort& tablePositionInput;
+    InputPort& tableSmoothInput;
+
     /** Its own copy of a Volume envelope is still releasing. */
     bool isStillSounding() const noexcept override { return monoEnv.stage != EnvelopeNode::Stage::idle; }
 
@@ -380,6 +431,7 @@ public:
             lastEffectiveFrequencyHz.store (other->getLastEffectiveFrequencyHz(), std::memory_order_relaxed);
             lastKnownBpm.store (other->getLastKnownBpm(), std::memory_order_relaxed);
             hasRun.store (other->hasRunOnce(), std::memory_order_relaxed);
+            shownPosition.store (other->shownPosition.load (std::memory_order_relaxed), std::memory_order_relaxed);
         }
     }
 
@@ -404,7 +456,8 @@ private:
     // resolved by process() itself (see detuneInput's own comment) and
     // passed through: detuneRatio for a plain value, or detunePerSample
     // (cents per sample) when a cable drives it.
-    void processPoly (const BlockContext& ctx, Waveform w, float detuneRatio, const float* detunePerSample,
+    struct Playing;
+    void processPoly (const BlockContext& ctx, const Playing& playing, float detuneRatio, const float* detunePerSample,
                       const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm) noexcept;
 
     /** process(), with ctx.midi being the wired MIDI In's notes when notesFromSocket. */
@@ -440,12 +493,32 @@ private:
     int customVersion = 0;
     RealtimeShared<CustomWave::Tables> customTables;
 
-    /** One sample of waveform w at phase01, `increment` cycles per sample -- every shape but sine needs it to stay band-limited. */
-    static float sampleWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment, double sampleRate) noexcept
+    // The wavetable, by name (message thread) and as it's played.
+    juce::String tableName;
+    bool tableInPack = false;
+    juce::var tableWaves;
+    std::shared_ptr<const void> tableFile; // held on to, also when there's no table in it (Graph/Sounds.h)
+    RealtimeShared<Wavetable> table;
+    WavetableScan scan; // audio thread's own
+    std::atomic<float> shownPosition { -1.0f }; // -1: it hasn't played one yet
+
+    /** What this block plays: the shape, and for one that's played from tables, those. */
+    struct Playing
     {
-        if (w == Waveform::custom)
-            return tables != nullptr ? tables->sample (phase01, increment) * outputGain : 0.0f;
-        return renderSample (w, phase01, increment, w == Waveform::sine ? 0.0f : bandlimited::amountFor (increment * sampleRate));
+        Waveform w = Waveform::sine;
+        const CustomWave::Tables* custom = nullptr;
+        const Wavetable* table = nullptr;
+        const WavetableScan* scan = nullptr;
+    };
+
+    /** Sample i of the block, at phase01, `increment` cycles per sample -- every shape but sine needs it to stay band-limited. */
+    static float sampleWave (const Playing& p, int i, double phase01, double increment, double sampleRate) noexcept
+    {
+        if (p.w == Waveform::custom)
+            return p.custom != nullptr ? p.custom->sample (phase01, increment) * outputGain : 0.0f;
+        if (p.w == Waveform::wavetable)
+            return p.table != nullptr ? p.scan->play (*p.table, i, phase01, Wavetable::harmonicsFor (increment, sampleRate)) * outputGain : 0.0f;
+        return renderSample (p.w, phase01, increment, p.w == Waveform::sine ? 0.0f : bandlimited::amountFor (increment * sampleRate));
     }
 
     /** What's wired into FM, going into the wave one sample at a time. */
@@ -475,16 +548,14 @@ private:
     Push push; // audio thread's own
 
     /** sampleWave(), pushed. `increment` is what the phase moves per sample on its own. */
-    static float pushedWave (Waveform w, const CustomWave::Tables* tables, double phase01, double increment,
-                             Push::Step step, double sampleRate) noexcept;
+    static float pushedWave (const Playing& p, int i, double phase01, double increment, Push::Step step, double sampleRate) noexcept;
 
     /** The same at twice the sample rate: the first (0) or second (1) half of
         a sample, as late as the push it gets, so the two stay lined up and a
         patch has the same tone all along the keyboard. */
-    static float pushedHalf (Waveform w, const CustomWave::Tables* tables, double phase01, double increment, int half,
-                             Push::Step step, double sampleRate) noexcept
+    static float pushedHalf (const Playing& p, int i, double phase01, double increment, int half, Push::Step step, double sampleRate) noexcept
     {
-        return pushedWave (w, tables, phase01 + (0.5 * half - HalfBand::upDelay) * increment, 0.5 * increment, step, 2.0 * sampleRate);
+        return pushedWave (p, i, phase01 + (0.5 * half - HalfBand::upDelay) * increment, 0.5 * increment, step, 2.0 * sampleRate);
     }
     std::atomic<int> frequencyMode { (int) FrequencyMode::hz };
     std::atomic<bool> syncStraight { true };

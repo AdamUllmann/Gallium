@@ -523,10 +523,12 @@ void VoiceGroup::syncSettings()
         for (auto& c : m.clones)
         {
             juce::String ignored;
-            applyNodeProperties (*c, props, ignored, { "file", "packsample", "sample", "recording" });
+            applyNodeProperties (*c, props, ignored, sharedProperties());
             forceSingleVoice (*c);
             if (auto* s = dynamic_cast<SamplerNode*> (c.get()))
                 s->shareSampleFrom (dynamic_cast<const SamplerNode&> (*m.master));
+            if (auto* o = dynamic_cast<OscillatorNode*> (c.get()))
+                o->shareTableFrom (dynamic_cast<const OscillatorNode&> (*m.master));
         }
     }
 }

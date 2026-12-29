@@ -172,6 +172,8 @@ set(GALLIUM_SOURCES
         Graph/TempoSync.cpp
         Graph/TempoSync.h
         Graph/TransportState.h
+        Graph/WavetableLibrary.cpp
+        Graph/WavetableLibrary.h
         Graph/VoiceGroup.cpp
         Graph/VoiceGroup.h
 
@@ -203,6 +205,8 @@ set(GALLIUM_SOURCES
         Nodes/MathNode.h
         Nodes/CustomWave.cpp
         Nodes/CustomWave.h
+        Nodes/Wavetable.cpp
+        Nodes/Wavetable.h
         Nodes/OscillatorNode.cpp
         Nodes/BandLimitedWaves.cpp
         Nodes/BandLimitedWaves.h

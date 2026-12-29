@@ -12,7 +12,8 @@
     A patch never holds audio, it names it: a Sampler's "file" is
     "my kick.wav". That's looked for beside the patch, then in the Sounds
     folder (Documents/Gallium/Sounds), so a patch stays something to read and
-    write by hand, and works wherever the sound is.
+    write by hand, and works wherever the sound is. An Oscillator's wavetable
+    is the same, with a folder of its own (Documents/Gallium/Wavetables).
 
     Where the audio itself goes:
       - Saving a patch copies each file it plays into the Sounds folder, just
@@ -40,7 +41,7 @@ namespace gallium::sounds
 {
 
 /** What a file is for. Each has a folder of its own. */
-enum class Kind { sound };
+enum class Kind { sound, wavetable };
 
 using Audio = SamplerNode::LoadedSample;
 
@@ -108,6 +109,7 @@ void moved (const juce::File& from, const juce::File& to);
 
 /** The audio files in that folder, and in the folders in it ("Drums/kick.wav"), each folder's together. */
 juce::StringArray namesInFolder (Kind kind);
+juce::StringArray namesInFolder (const juce::File& folder);
 
 /** Every type of audio file to offer: "*.wav;*.aif;...". */
 juce::String filePatterns();
