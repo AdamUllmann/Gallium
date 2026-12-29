@@ -2,10 +2,14 @@
 
 #include "PatchLibrary.h"
 
+#include <map>
+
 #include <juce_core/juce_core.h>
 
 #include <optional>
 #include <vector>
+
+namespace gallium::sounds { struct Sound; }
 
 namespace gallium::packs
 {
@@ -45,10 +49,16 @@ namespace gallium::packs
     A .galliumpack FILE is that folder, zipped. One can hold several packs:
     any zip with .galliumpack files (or pack folders) inside adds them all.
 
-    A pack can carry its own samples, in any folder of it. A Sampler playing
-    one is saved by where it is in the packs folder ("packsample": "Night
-    Shift/Samples/Rain.wav") instead of by its full path, so the patch works
-    wherever the pack is installed -- see referenceTo().
+    A pack carries the sounds its patches play (Sounds.h). A patch in it can
+    just name one ("file": "Rain.wav") that's beside the patch, in a "Sounds"
+    folder there, or in one in the pack's own folder: that's where exportTo()
+    puts any that were somewhere else. A Sampler in any patch can play a pack's
+    sample from where it is in the packs folder, too ("packsample": "Night
+    Shift/Samples/Rain.wav") -- see referenceTo().
+
+    ONE PATCH sent to somebody, with its sounds, is a .galliumpack as well,
+    whose pack.json has "kind": "patch" (writePatch()). Gallium opens that
+    instead of adding it, and one from before 0.1.5 adds a pack of one patch.
 
     Message thread only, except referenceTo(), fileFor(), folder() and
     setFolder().
@@ -60,6 +70,7 @@ struct Pack
     juce::String website;       // an address that's safe to show and open, or empty
     juce::File folder;
     std::vector<patches::Patch> patches; // in order, each category's together
+    bool isOnePatch = false;             // a patch somebody sent, rather than a pack: writePatch()
 
     juce::String describe() const; // "Night Shift 1.0 by Someone"
 };
@@ -149,8 +160,18 @@ private:
 /** Moves an installed pack to the trash. */
 juce::Result remove (const Pack& pack);
 
-/** Writes an installed pack as a .galliumpack file, with a pack.json that matches the patches in its folder now. */
-juce::Result exportTo (const Pack& pack, const juce::File& file);
+/** Writes an installed pack as a .galliumpack file, with a pack.json that
+    matches the patches in its folder now, and the sounds they play that are
+    somewhere else (Sounds.h). The names of ones that can't be found are added
+    to `missing`. */
+juce::Result exportTo (const Pack& pack, const juce::File& file, juce::StringArray& missing);
+
+/** Writes one patch, with the sounds it plays, as a .galliumpack to send to
+    someone. An older Gallium adds it as a pack with one patch in it.
+    `patchText` is the patch file, which names what's in `sounds`: a path in the
+    pack, and what goes there. */
+juce::Result writePatch (const juce::File& file, const juce::String& name, const juce::String& patchText,
+                         const std::map<juce::String, std::shared_ptr<const sounds::Sound>>& sounds);
 
 /** Moves a pack's folder, to another drive too. False if it couldn't be, with
     the original left where it was. (If only the original can't be deleted,

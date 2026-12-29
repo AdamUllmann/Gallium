@@ -3,7 +3,6 @@
 #include "GraphState.h"
 #include "NodeTypes.h"
 #include "CanvasGeometry.h"
-#include "PackLibrary.h"
 #include "TempoSync.h"
 
 #include <algorithm>
@@ -30,6 +29,7 @@
 #include "MidiMigration.h"
 #include "../Nodes/SamplerNode.h"
 #include "Recordings.h"
+#include "Sounds.h"
 #include "../Nodes/ShaperNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "../Nodes/VisualizerNode.h"
@@ -502,14 +502,21 @@ namespace
             if (key == "midi") { sampler->followMidiPitch = (bool) value; return true; }
             if (key == "poly") { sampler->polyMode = (bool) value; return true; }
             if (key == "retrigger") { sampler->retriggerOnMidi = (bool) value; return true; }
-            if (key == "file") { sampler->loadFile (juce::File (value.toString())); return true; }
-            if (key == "packsample") { sampler->loadFile (packs::fileFor (value.toString())); return true; }
+            if (key == "file") { sampler->setSound (value.toString(), false); return true; }
+            if (key == "packsample") { sampler->setSound (value.toString(), true); return true; }
             if (key == "sample") { sampler->loadBuiltIn (value.toString()); return true; }
             if (key == "recording")
             {
-                // One this Gallium hasn't got (a patch pasted without it, say): silent, like a missing file.
+                // One this Gallium hasn't got (a patch pasted without it, say) is silent, like a missing file.
                 const auto id = value.toString();
-                sampler->setRecording (recordings::find (id), id);
+                if (const auto recording = recordings::find (id))
+                {
+                    sampler->setRecording (recording, id);
+                    return true;
+                }
+                auto file = sounds::Reference::fromString (id, false);
+                const auto sound = sounds::fetch (sounds::Kind::sound, file);
+                sampler->setRecording (sounds::recordingOf (sound), sound != nullptr ? file.toString() : id);
                 return true;
             }
             if (key == "root") { sampler->rootNote = juce::jlimit (0, 127, (int) value); return true; }
@@ -1492,23 +1499,15 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("poly", sampler->polyMode.load());
         propsObj->setProperty ("retrigger", sampler->retriggerOnMidi.load());
 
-        // Absolute path -- machine/user-specific, same limitation any
-        // plugin that references an external file by path has; a
-        // patch loaded somewhere the file no longer exists at this
-        // exact path simply outputs silence from this node (see
-        // SamplerNode::loadFile()'s own comment) rather than failing
-        // the whole parse. Only written at all once a file has
-        // actually been set -- a fresh Sampler has none yet. A sample
-        // that came with a pack is written by where it is in the packs
-        // folder instead, so it's found wherever the pack is installed.
-        if (const auto inPack = packs::referenceTo (sampler->getFile()); inPack.isNotEmpty())
-            propsObj->setProperty ("packsample", inPack);
-        else if (sampler->getFile() != juce::File())
-            propsObj->setProperty ("file", sampler->getFile().getFullPathName());
+        // A file goes by its name (see Sounds.h), and one that came with a
+        // pack by where it is in the packs folder, so it's found wherever
+        // the pack is installed.
+        if (sampler->getSoundName().isNotEmpty())
+            propsObj->setProperty (sampler->isSoundInPack() ? "packsample" : "file", sampler->getSoundName());
         else if (sampler->getBuiltInName().isNotEmpty())
             propsObj->setProperty ("sample", sampler->getBuiltInName()); // a built-in sample: its name, not the audio
         else if (sampler->getRecordingId().isNotEmpty() && ! sampler->isLinked())
-            propsObj->setProperty ("recording", sampler->getRecordingId()); // kept in the same file: see Recordings.h
+            propsObj->setProperty ("recording", sampler->getRecordingId()); // see Recordings.h
 
         // New in 0.1.4: left out unless they matter, so 0.1.3 can open a patch that doesn't use them.
         if (const int root = sampler->rootNote.load(); root != SamplerNode::midiRootNote)
@@ -1717,13 +1716,18 @@ juce::var serializePartToVar (const NodeGraph& graph, const std::function<bool (
     return root;
 }
 
-juce::String serializeGraphToText (const NodeGraph& graph)
+juce::var serializeGraphToRead (const NodeGraph& graph)
 {
     auto text = serializeGraphToVar (graph);
     if (auto* boxes = text.getProperty ("voiceboxes", juce::var()).getArray())
         for (int i = 0; i < boxes->size(); ++i)
             sayWhatItHolds (*(*boxes)[i].getDynamicObject(), graph, graph.voiceBoxes[(size_t) i], {});
-    return juce::JSON::toString (text);
+    return text;
+}
+
+juce::String serializeGraphToText (const NodeGraph& graph)
+{
+    return juce::JSON::toString (serializeGraphToRead (graph));
 }
 
 } // namespace gallium

@@ -6,13 +6,16 @@
 #include <vector>
 
 /**
-    Sounds kept inside a patch: what Keep that caught, and a resampled sound
+    Sounds recorded in Gallium: what Keep that caught, and a resampled sound
     whose source has since been deleted.
 
     A Sampler refers to one by its id ("recording" in a patch), made from the
-    sound itself, so the same sound always has the same id and a patch holds
-    it once however many Samplers play it. The audio is written once per file
-    (Project), under "recordings":
+    sound itself, so the same sound always has the same id. It has no file of
+    its own until the patch is saved: then it becomes a WAV file in the Sounds
+    folder, "Bass recording.wav", and one of the files patches name (Sounds.h).
+
+    Until then, a host's project holds it (and in 0.1.4, patches did too), once
+    however many Samplers play it, under "recordings":
 
         "recordings": { "1f0c...": { "rate": 48000, "peak": 0.71, "after": 240, "flac": "..." } }
 
@@ -49,6 +52,9 @@ std::shared_ptr<const Audio> find (const juce::String& id);
     now works from. The caller holds on to it. */
 void lend (const juce::String& id, const std::shared_ptr<const Audio>& sound);
 
+/** Whether it's a recording's id, and not the name of its file. */
+bool isId (const juce::String& text);
+
 /** The ids a graph's JSON (or text with one in it) refers to. */
 juce::StringArray idsIn (const juce::var& graph);
 juce::StringArray idsIn (const juce::String& text);
@@ -70,6 +76,22 @@ std::vector<Kept> fromVar (const juce::var& saved);
 
 /** 16 hex digits standing for some data: the same for the same data. */
 juce::String idFor (const void* data, size_t size);
+
+/** The same for data that comes in pieces. */
+class IdMaker
+{
+public:
+    void add (const void* data, size_t size) noexcept;
+    juce::String getId() const;
+
+private:
+    juce::uint64 hash = 14695981039346656037ull;
+};
+
+/** A recording as a WAV file, exactly as it is: 32-bit float, with what comes
+    after it past the end of the file's loop, where sounds::recordingOf() looks
+    for it. Always the same for the same recording. Empty if it isn't kept. */
+juce::MemoryBlock toWav (const juce::String& id);
 
 /** A new WAV file to write to, or nullptr if there can't be one: 32-bit float for something that goes over full scale, else 24-bit. */
 std::unique_ptr<juce::AudioFormatWriter> newWav (const juce::File& file, double sampleRate, int numChannels, bool overFullScale);

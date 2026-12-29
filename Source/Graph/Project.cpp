@@ -2,9 +2,11 @@
 #include "GraphState.h"
 #include "PackLibrary.h"
 #include "Recordings.h"
+#include "Sounds.h"
 #include "CanvasGeometry.h"
 #include "TempoSync.h"
 #include "../Nodes/GraphIONodes.h"
+#include "../Nodes/SamplerNode.h"
 #include "../Nodes/SubgraphNode.h"
 
 #include <algorithm>
@@ -39,8 +41,22 @@ namespace
     //    "beats" and "take", or "recording"), its "root"; "recordings"
     // 9: an Oscillator's Phase (its FM), and its Start Phase, which was
     //    called Phase before this
+    // 10: a Sampler's "file" (or "recording") is the name of a file in the
+    //    Sounds folder or beside the patch (Sounds.h), not a full path;
+    //    "sounds" in a host's project
     constexpr int projectFormatVersion = Project::formatVersion;
     static_assert (projectFormatVersion >= newSocketNamesVersion);
+
+    /** Whether a node uses anything from version 10, first written by 0.1.5. */
+    bool needsVersion10 (const juce::var& node)
+    {
+        const auto p = node.getProperty ("properties", juce::var());
+        const auto recording = p.getProperty ("recording", juce::var()).toString();
+        return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Sampler")
+            && (sounds::isNewInFiles (p.getProperty ("file", juce::var()).toString())
+                || sounds::Reference::fromString (p.getProperty ("packsample", juce::var()).toString(), true).id.isNotEmpty()
+                || (recording.isNotEmpty() && ! recordings::isId (recording)));
+    }
 
     /** Whether a graph uses either of an Oscillator's sockets that got their names in version 9. */
     bool needsVersion9 (const juce::var& graph)
@@ -123,7 +139,8 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return needsVersion9 (g) ? 9
+            return any ("nodes", needsVersion10) ? 10
+                 : needsVersion9 (g) ? 9
                  : needsVersion8 (g) ? 8
                  : any ("nodes", needsVersion7) ? 7
                  : any ("nodes", needsVersion6) ? 6
@@ -156,6 +173,23 @@ namespace
                 + (writer.isNotEmpty() ? " (" + writer + ")" : juce::String())
                 + ", which saves in a format this one (" + savedBy + ") can't read. Update Gallium to open it.";
         return true;
+    }
+
+    /** Works out the versions in a project again: what's in it has changed. */
+    void updateVersions (juce::var& bundle)
+    {
+        const auto graphs = bundle.getProperty ("graphs", juce::var());
+        if (auto* all = graphs.getDynamicObject())
+            for (const auto& g : all->getProperties())
+                if (auto* graph = g.value.getDynamicObject())
+                    graph->setProperty ("version", versionFor (g.value));
+        bundle.getDynamicObject()->setProperty ("version", versionFor (bundle.getProperty ("root", juce::var()), graphs.getDynamicObject()));
+    }
+
+    /** A patch file's text. Its sounds are files of their own (sounds::prepareForFile()), except any that couldn't be. */
+    juce::String fileText (const juce::var& file)
+    {
+        return sounds::addTo (recordings::toText (file), sounds::Carry::everything);
     }
 
     juce::var deepCopy (const juce::var& v)
@@ -811,24 +845,52 @@ juce::String Project::toUndoSnapshotText() const
     return juce::JSON::toString (juce::var (bundle.get()), true);
 }
 
-juce::String Project::withRecordings (const juce::String& snapshot)
+juce::String Project::withSounds (const juce::String& snapshot)
 {
-    return recordings::addTo (snapshot, recordings::idsIn (snapshot));
+    return sounds::addTo (recordings::addTo (snapshot, recordings::idsIn (snapshot)), sounds::Carry::whatsNeeded);
+}
+
+juce::StringArray Project::getMissingSounds() const
+{
+    juce::StringArray missing;
+    const auto look = [&missing] (const NodeGraph& graph)
+    {
+        for (const auto& n : graph.getNodes())
+            if (const auto* sampler = dynamic_cast<const SamplerNode*> (n.get()); sampler != nullptr && sampler->isMissing() && ! sampler->isLinked())
+            {
+                const auto name = sampler->getSoundName().isNotEmpty() ? sampler->getSoundName() : sampler->getRecordingId();
+                missing.addIfNotAlreadyThere (recordings::isId (name) ? juce::String ("A recording")
+                                                  : sounds::Reference::fromString (name, false).getFileName()
+                                                        + (sampler->isUnplayable() ? " (a kind of file this computer can't play)" : ""));
+            }
+    };
+    look (root);
+    forEachSubgraphNode (root, [&look] (SubgraphNode& s) { look (s.getInnerGraph()); });
+    return missing;
 }
 
 juce::String Project::toHostStateText (const juce::NamedValueSet& extras)
 {
+    juce::MemoryOutputStream text;
+    writeHostState (text, extras);
+    return text.toUTF8();
+}
+
+void Project::writeHostState (juce::OutputStream& out, const juce::NamedValueSet& extras)
+{
     const auto bundle = toBundleVar();
     for (const auto& extra : extras)
         bundle.getDynamicObject()->setProperty (extra.name, extra.value);
-    return recordings::toText (bundle, true);
+    sounds::write (out, recordings::toText (bundle, true), sounds::Carry::everything);
 }
 
-bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
+bool Project::saveProject (const juce::File& bundleFile, juce::String& error, juce::StringArray& problems)
 {
-    const auto bundle = toBundleVar();
+    auto bundle = toBundleVar().clone(); // it shares what's in it with the library
+    sounds::prepareForFile (bundle, bundleFile.getParentDirectory(), rootName, problems);
+    updateVersions (bundle);
 
-    if (! bundleFile.replaceWithText (recordings::toText (bundle)))
+    if (! bundleFile.replaceWithText (fileText (bundle)))
     {
         error = "Couldn't write \"" + bundleFile.getFullPathName() + "\". Check that you can save to that folder.";
         return false;
@@ -864,10 +926,11 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
     }
 
     juce::DynamicObject::Ptr refs = new juce::DynamicObject();
-    for (auto& [id, def] : library.getAll())
+    for (const auto& entry : library.getAll())
     {
+        const auto& id = entry.first;
         const auto f = graphsDir.getChildFile (id + ".json");
-        if (! f.replaceWithText (recordings::toText (makeGraphFileVar (def))))
+        if (! f.replaceWithText (fileText (bundle.getProperty ("graphs", juce::var()).getProperty (juce::Identifier (id), juce::var()))))
         {
             error = "Couldn't write \"" + f.getFullPathName() + "\".";
             return false;
@@ -887,7 +950,7 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
     manifest->setProperty ("graphs", juce::var (refs.get()));
 
     const auto manifestFile = folder.getChildFile ("project.json");
-    if (! manifestFile.replaceWithText (recordings::toText (juce::var (manifest.get()))))
+    if (! manifestFile.replaceWithText (fileText (juce::var (manifest.get()))))
     {
         error = "Couldn't write \"" + manifestFile.getFullPathName() + "\".";
         return false;
@@ -896,7 +959,7 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error)
     return true;
 }
 
-bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::String& error)
+bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::String& error, juce::StringArray& problems)
 {
     auto* graph = resolve (path);
     if (graph == nullptr)
@@ -928,7 +991,11 @@ bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
 
-    if (! file.replaceWithText (recordings::toText (juce::var (bundle.get()))))
+    auto prepared = juce::var (bundle.get()).clone();
+    sounds::prepareForFile (prepared, file.getParentDirectory(), name, problems);
+    updateVersions (prepared);
+
+    if (! file.replaceWithText (fileText (prepared)))
     {
         error = "Couldn't write \"" + file.getFullPathName() + "\". Check that you can save to that folder.";
         return false;
@@ -936,12 +1003,24 @@ bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::
     return true;
 }
 
+bool Project::saveToShare (const juce::File& file, juce::String& error, juce::StringArray& missing)
+{
+    auto bundle = toBundleVar().clone();
+    sounds::Files files;
+    sounds::prepareToShare (bundle, rootName, files, missing);
+    updateVersions (bundle);
+
+    const auto result = packs::writePatch (file, rootName, fileText (bundle), files);
+    error = result.getErrorMessage();
+    return result.wasOk();
+}
+
 Project::LoadResult Project::load (const juce::String& text, const juce::File& baseDirectory)
 {
     LoadResult r;
 
     juce::var v;
-    const auto json = juce::JSON::parse (text, v);
+    const auto json = juce::JSON::parse (sounds::takeFrom (text.toRawUTF8(), text.getNumBytesAsUTF8(), r.sounds), v);
     if (! json.wasOk())
     {
         r.error = "Couldn't parse as JSON: " + json.getErrorMessage();
@@ -954,13 +1033,23 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
     }
 
     const auto format = v.getProperty ("format", juce::var()).toString();
-    packs::useOwnSamples (v, baseDirectory);
-    r.recordings = recordings::fromVar (v.getProperty ("recordings", juce::var()));
     const int version = (int) v.getProperty ("version", 0);
     juce::var rootVar;
 
     if (format.isNotEmpty() && isFromNewerVersion (v, r.error))
         return r;
+
+    // The sounds that came with it, and those it names.
+    const auto findSounds = [&r, &baseDirectory] (juce::var& file)
+    {
+        packs::useOwnSamples (file, baseDirectory);
+        for (auto& held : recordings::fromVar (file.getProperty ("recordings", juce::var())))
+            r.sounds.push_back (std::move (held));
+        for (auto& held : sounds::fromVar (file.getProperty ("sounds", juce::var())))
+            r.sounds.push_back (std::move (held));
+        sounds::resolve (file, baseDirectory, r.sounds);
+    };
+    findSounds (v);
 
     if (format.isEmpty())
     {
@@ -974,8 +1063,7 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
         r.rootName = v.getProperty ("name", juce::var()).toString();
         loadSiblingGraphs (v, baseDirectory, r.library);
         for (auto& [id, def] : r.library.getAll())
-            for (auto& kept : recordings::fromVar (def.content.getProperty ("recordings", juce::var())))
-                r.recordings.push_back (kept);
+            findSounds (r.library.find (id)->content);
     }
     else if (format == "gallium-project")
     {
@@ -995,8 +1083,7 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
 
                     if (! parseJsonFile (baseDirectory.getChildFile (gv.getProperty ("file", {}).toString()), gv, r.error))
                         return r;
-                    for (auto& kept : recordings::fromVar (gv.getProperty ("recordings", juce::var())))
-                        r.recordings.push_back (kept);
+                    findSounds (gv);
                 }
 
                 if (! gv.isObject())
@@ -1012,8 +1099,11 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
 
         rootVar = v.getProperty ("root", juce::var());
         if (rootVar.hasProperty ("file") && ! rootVar.hasProperty ("nodes"))
+        {
             if (! parseJsonFile (baseDirectory.getChildFile (rootVar.getProperty ("file", {}).toString()), rootVar, r.error))
                 return r;
+            findSounds (rootVar);
+        }
 
         r.rootName = v.getProperty ("name", rootVar.getProperty ("name", juce::var())).toString();
     }
@@ -1058,7 +1148,7 @@ Project::LoadResult Project::loadFile (const juce::File& file)
 void Project::adopt (LoadResult& loaded)
 {
     library = std::move (loaded.library);
-    keptRecordings = std::move (loaded.recordings);
+    keptSounds = std::move (loaded.sounds);
     setRootName (loaded.rootName);
 }
 
@@ -1170,8 +1260,8 @@ bool Project::importLoaded (LoadResult& loaded, juce::String& definitionId, juce
         }
         remap[oldId] = id;
     };
-    for (auto& kept : loaded.recordings)
-        keptRecordings.push_back (kept);
+    for (auto& held : loaded.sounds)
+        keptSounds.push_back (held);
 
     std::vector<juce::String> pending;
     for (auto& [oldId, def] : loaded.library.getAll())
@@ -1239,7 +1329,7 @@ bool Project::importLoaded (LoadResult& loaded, juce::String& definitionId, juce
 void Project::clearForNew()
 {
     library.clear();
-    keptRecordings.clear();
+    keptSounds.clear();
     rootName = "Main";
 }
 

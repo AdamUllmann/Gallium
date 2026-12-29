@@ -728,7 +728,9 @@ Some ways to use it:
 
 ![The Sampler node](images/sampler.png)
 
-1. Click **Load…** and pick a WAV, AIFF, FLAC, OGG or MP3 file.
+1. Click **Load…** and pick **Audio file…**, for a WAV, AIFF, FLAC, OGG or MP3
+   from your computer. **Your sounds** lists what's in your Sounds folder, and
+   **Built in** the samples that come with Gallium.
 2. Click **Play** to hear it, **Stop** to silence it. Tick **Loop** to repeat it.
    Tick **Play on load** to have it start by itself when the patch opens.
 3. **Start** and **End** crop the file; the waveform dims the parts that are cut
@@ -766,13 +768,29 @@ settings appear:
 
 Play/Stop and MIDI work independently and can sound at the same time.
 
-Patches store the sample's file path, not the audio itself, so on another
-computer you'll need to load the file again.
-
-**Load…** also lists the samples **built in** to Gallium. A patch stores a
-built-in sample by name, so it plays on any computer.
-
 A Sampler can also play a recording of your own patch: see below.
+
+### Where your samples are kept
+
+- **In a song**, your DAW's project holds a copy of every sample it plays. Move
+  or delete the file you picked, and the song still plays. If you change that
+  file, the song keeps the sound it had until you load the file again.
+- **In a patch you save**, the sample's copied to your Sounds folder,
+  `Documents/Gallium/Sounds`, and the patch holds its name. Your own file is
+  never moved or changed, and neither is anything in the Sounds folder: a
+  different sound with a name that's taken goes in as "kick 2.wav". To save a
+  patch and its sounds as one file for someone else, see
+  [Sharing a patch](#sharing-a-patch).
+- **A file over 200 MB** isn't copied into your project. The song plays it from
+  where it is, so leave it there. Gallium tells you when you load one.
+
+If a sample can't be found, the Sampler says so in red and **Load…** becomes
+**Find…**. Pick the file, and any others that are missing from the same graph
+and are in the same folder come back with it.
+
+A patch written by hand names a sample the same way: `"file": "kick.wav"` is a
+file beside the patch, or in a folder called `Sounds` there, or in your Sounds
+folder. `"file": "Drums/kick.wav"` is one in a folder in any of those.
 
 ## Resampling
 
@@ -850,8 +868,9 @@ what you hear, not what your DAW exports.
 ### Where recordings are kept
 
 A recording whose nodes are still there isn't saved, but made again when the patch
-opens. Any other is saved inside the patch, and so in your DAW's project: about 1
-to 2 MB for every ten seconds. There are no files to look after or lose.
+opens. Any other is kept in your DAW's project: about 1 to 2 MB for every ten
+seconds. When you save the patch as a file, it becomes a WAV in your Sounds
+folder, named after the patch ("Bass recording.wav").
 
 WAV files you drag out go in `Documents/Gallium/Recordings`. Your DAW plays them
 from there, so keep the ones your songs use.
@@ -999,6 +1018,17 @@ The patch then goes by the name you saved it under.
 version of Gallium. **New** starts again from the starter synth, or whatever
 you've chosen in [Settings](#settings).
 
+Audio files the patch plays go in your Sounds folder, and the patch names them. See
+[Where your samples are kept](#where-your-samples-are-kept).
+
+### Sharing a patch
+
+**Save ▸ Save one file to share…** writes the patch and every sound it plays as
+one `.galliumpack` file. Whoever you send it to drops it on Gallium's window, or
+picks it with **Load**, and it opens. When they save it, it goes in their own
+patches folder and its sounds in their Sounds folder. (Gallium 0.1.4 and older add
+it as a pack, and say if it needs a newer version.)
+
 ### Patches
 
 ![The patch browser](images/patch-browser.png)
@@ -1055,8 +1085,8 @@ With a pack's list open, **This pack…** can:
 **Making your own.** Put patches in a folder in `Documents/Gallium/Packs` and
 it's a pack, named after the folder; patches in folders inside it are listed
 under those folders' names. **Save as a pack file…** turns it into a file.
-Samples can go in the folder too: a Sampler that uses one saves its place in
-the pack, so the patch works on any computer the pack is added to.
+The sounds its patches play come along, whether they're in the pack's folder or in
+your Sounds folder, and Gallium tells you if one is missing.
 
 To add an author, a link, descriptions and an order, put a text file called
 `pack.json` in the folder:
@@ -1185,16 +1215,17 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | **Show the graph explorer when Gallium opens** | On | Whether the explorer starts open. **Graphs** still shows or hides it. |
 
 **Files** shows where Gallium keeps your files, with a button to open
-each. **Change…** keeps your patches, packs, skins or backups in another folder
-instead (one that's synced or backed up, say) or goes back to the
+each. **Change…** keeps your patches, packs, sounds, skins or backups in another
+folder instead (one that's synced or backed up, say) or goes back to the
 default. Gallium then offers to move what's in the old folder across;
 if you leave them, they stay where they are, and Gallium won't list
-them.
+them. (Patches still find sounds you leave behind.)
 
 | What | Where, unless you change it |
 |---|---|
 | Your patches | `Documents/Gallium/Patches` |
 | Your packs | `Documents/Gallium/Packs` |
+| Your sounds | `Documents/Gallium/Sounds` |
 | Your skins | `Documents/Gallium/Skins` |
 | Backups | `Documents/Gallium/Autosave` |
 | WAV files dragged out of Gallium | `Documents/Gallium/Recordings` (always) |

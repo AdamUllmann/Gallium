@@ -1,4 +1,5 @@
 #include "PackLibrary.h"
+#include "Sounds.h"
 
 #include <algorithm>
 #include <functional>
@@ -23,7 +24,7 @@ namespace
 
     // What a pack is made of. Anything else in a pack file is left out.
     const juce::StringArray packFileTypes { ".json", ".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".mid",
-                                            ".wav", ".aif", ".aiff", ".flac", ".ogg", ".mp3" };
+                                            ".wav", ".aif", ".aiff", ".flac", ".ogg", ".mp3", ".m4a", ".wma" };
 
     bool isPackFileType (const juce::String& fileName)
     {
@@ -141,6 +142,7 @@ namespace
             }
         }
         findPatches (dir, {}, listed, pack.patches);
+        pack.isOnePatch = text (manifest, "kind") == "patch" && pack.patches.size() == 1;
 
         // Each group's patches together, the groups in the order they first come up.
         juce::StringArray groups;
@@ -214,6 +216,32 @@ namespace
     juce::String noPatchesIn (const juce::File& source)
     {
         return "There are no Gallium patches in \"" + source.getFileName() + "\".";
+    }
+
+    void addText (juce::ZipFile::Builder& zip, const juce::String& path, const juce::String& content)
+    {
+        zip.addEntry (std::make_unique<juce::MemoryInputStream> (content.toRawUTF8(), content.getNumBytesAsUTF8(), true), 9, path, juce::Time::getCurrentTime());
+    }
+
+    void addSounds (juce::ZipFile::Builder& zip, const sounds::Files& files)
+    {
+        for (const auto& [path, sound] : files)
+            if (auto in = sound->read())
+                zip.addEntry (std::move (in), 6, path, juce::Time::getCurrentTime());
+    }
+
+    juce::Result writeZip (juce::ZipFile::Builder& zip, const juce::File& file)
+    {
+        // Written beside it first, so a failure leaves any earlier file alone.
+        juce::TemporaryFile temp (file);
+        bool written = false;
+        {
+            juce::FileOutputStream out (temp.getFile());
+            written = out.openedOk() && zip.writeToStream (out, nullptr) && (out.flush(), ! out.getStatus().failed());
+        }
+        return written && temp.overwriteTargetFileWithTemporary()
+                 ? juce::Result::ok()
+                 : juce::Result::fail ("Couldn't write \"" + file.getFullPathName() + "\". Check that you can save to that folder.");
     }
 
     juce::String cantWriteTo (const juce::File& dir)
@@ -558,7 +586,7 @@ juce::Result Unpacked::install (size_t index)
 }
 
 //==============================================================================
-juce::Result exportTo (const Pack& pack, const juce::File& file)
+juce::Result exportTo (const Pack& pack, const juce::File& file, juce::StringArray& missing)
 {
     // The folder as it is now, whatever the list showed.
     const auto now = readPack (pack.folder);
@@ -593,10 +621,9 @@ juce::Result exportTo (const Pack& pack, const juce::File& file)
     }
     root->setProperty ("patches", entries);
 
-    const auto manifestText = juce::JSON::toString (manifest);
     juce::ZipFile::Builder zip;
-    zip.addEntry (std::make_unique<juce::MemoryInputStream> (manifestText.toRawUTF8(), manifestText.getNumBytesAsUTF8(), true),
-                  9, manifestName, juce::Time::getCurrentTime());
+    sounds::Files elsewhere;
+    addText (zip, manifestName, juce::JSON::toString (manifest));
 
     // The patches, and what goes with them -- but not the project folders Save writes.
     std::function<void (const juce::File&, int)> addFolder = [&] (const juce::File& dir, int depth)
@@ -604,7 +631,12 @@ juce::Result exportTo (const Pack& pack, const juce::File& file)
         for (const auto& f : children (dir, juce::File::findFiles))
         {
             const bool json = f.hasFileExtension (".json");
-            if (! f.isSymbolicLink() && (json ? patchFiles.count (f.getFullPathName()) > 0 : isPackFileType (f.getFileName())))
+            if (f.isSymbolicLink() || ! (json ? patchFiles.count (f.getFullPathName()) > 0 : isPackFileType (f.getFileName())))
+                continue;
+            auto patch = json ? juce::JSON::parse (f.loadFileAsString()) : juce::var();
+            if (json && sounds::prepareForPack (patch, dir, pack.folder, elsewhere, missing))
+                addText (zip, relativePath (f, pack.folder), juce::JSON::toString (patch));
+            else
                 zip.addFile (f, 9, relativePath (f, pack.folder));
         }
         if (depth < maxDepth)
@@ -614,16 +646,30 @@ juce::Result exportTo (const Pack& pack, const juce::File& file)
     };
     addFolder (pack.folder, 0);
 
-    // Written beside it first, so a failure leaves any earlier file alone.
-    juce::TemporaryFile temp (file);
-    {
-        juce::FileOutputStream out (temp.getFile());
-        if (out.failedToOpen() || ! zip.writeToStream (out, nullptr) || (out.flush(), out.getStatus().failed()))
-            return juce::Result::fail ("Couldn't write \"" + file.getFullPathName() + "\". Check that you can save to that folder.");
-    }
-    return temp.overwriteTargetFileWithTemporary()
-             ? juce::Result::ok()
-             : juce::Result::fail ("Couldn't write \"" + file.getFullPathName() + "\". Check that you can save to that folder.");
+    addSounds (zip, elsewhere);
+    return writeZip (zip, file);
+}
+
+juce::Result writePatch (const juce::File& file, const juce::String& name, const juce::String& patchText, const sounds::Files& sounds)
+{
+    const auto fileName = folderNameFor (name).isEmpty() ? juce::String ("Patch") : folderNameFor (name);
+
+    auto* entry = new juce::DynamicObject();
+    entry->setProperty ("file", fileName + ".json");
+    if (fileName != name)
+        entry->setProperty ("name", name);
+    juce::DynamicObject::Ptr manifest = new juce::DynamicObject();
+    manifest->setProperty ("format", "gallium-pack");
+    manifest->setProperty ("version", 1);
+    manifest->setProperty ("name", name);
+    manifest->setProperty ("kind", "patch");
+    manifest->setProperty ("patches", juce::Array<juce::var> { juce::var (entry) });
+
+    juce::ZipFile::Builder zip;
+    addText (zip, manifestName, juce::JSON::toString (juce::var (manifest.get())));
+    addText (zip, fileName + ".json", patchText);
+    addSounds (zip, sounds);
+    return writeZip (zip, file);
 }
 
 //==============================================================================

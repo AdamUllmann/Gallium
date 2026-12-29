@@ -1,6 +1,7 @@
 #include "Settings.h"
 #include "Backups.h"
 #include "../Graph/PackLibrary.h"
+#include "../Graph/Sounds.h"
 #include "../Graph/PatchLibrary.h"
 
 namespace gallium::settings
@@ -48,6 +49,8 @@ juce::File defaultFolder (Folder which)
         return patches::defaultUserFolder();
     if (which == Folder::packs)
         return packs::defaultFolder();
+    if (which == Folder::sounds)
+        return sounds::defaultFolder (sounds::Kind::sound);
 
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                .getChildFile ("Gallium").getChildFile (which == Folder::skins ? "Skins" : "Autosave");
@@ -58,6 +61,7 @@ juce::String& chosenFolder (Settings& s, Folder which)
     switch (which)
     {
         case Folder::packs:   return s.packsFolder;
+        case Folder::sounds:  return s.soundsFolder;
         case Folder::skins:   return s.skinsFolder;
         case Folder::backups: return s.backupsFolder;
         case Folder::patches: break;
@@ -70,6 +74,7 @@ const juce::String& chosenFolder (const Settings& s, Folder which)
     switch (which)
     {
         case Folder::packs:   return s.packsFolder;
+        case Folder::sounds:  return s.soundsFolder;
         case Folder::skins:   return s.skinsFolder;
         case Folder::backups: return s.backupsFolder;
         case Folder::patches: break;
@@ -151,6 +156,8 @@ void SettingsManager::load()
     current.keepSeconds    = juce::jlimit (30, 3600, f.getIntValue ("keepSeconds", d.keepSeconds));
     current.patchesFolder  = f.getValue ("patchesFolder", d.patchesFolder);
     current.packsFolder    = f.getValue ("packsFolder", d.packsFolder);
+    current.soundsFolder   = f.getValue ("soundsFolder", d.soundsFolder);
+    current.earlierSoundsFolders = juce::StringArray::fromTokens (f.getValue ("earlierSoundsFolders"), "|", "");
     current.skinsFolder    = f.getValue ("skinsFolder", d.skinsFolder);
     current.backupsFolder  = f.getValue ("backupsFolder", d.backupsFolder);
     applyFolders();
@@ -158,10 +165,15 @@ void SettingsManager::load()
 
 void SettingsManager::applyFolders()
 {
-    // The patch and pack libraries are below the editor and don't read settings: tell them.
+    // The patches, packs and sounds are below the editor and don't read settings: tell them.
     const auto fileOrDefault = [] (const juce::String& path) { return juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File(); };
     patches::setUserFolder (fileOrDefault (current.patchesFolder));
     packs::setFolder (fileOrDefault (current.packsFolder));
+    std::vector<juce::File> earlier;
+    for (const auto& path : current.earlierSoundsFolders)
+        if (const auto dir = fileOrDefault (path); dir != juce::File())
+            earlier.push_back (dir);
+    sounds::setFolder (sounds::Kind::sound, fileOrDefault (current.soundsFolder), std::move (earlier));
 }
 
 void SettingsManager::save()
@@ -189,6 +201,8 @@ void SettingsManager::save()
     f.setValue ("keepSeconds", current.keepSeconds);
     f.setValue ("patchesFolder", current.patchesFolder);
     f.setValue ("packsFolder", current.packsFolder);
+    f.setValue ("soundsFolder", current.soundsFolder);
+    f.setValue ("earlierSoundsFolders", current.earlierSoundsFolders.joinIntoString ("|"));
     f.setValue ("skinsFolder", current.skinsFolder);
     f.setValue ("backupsFolder", current.backupsFolder);
     // Written to disk a moment later by PropertiesFile itself (and on

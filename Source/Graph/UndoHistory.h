@@ -80,14 +80,14 @@ public:
     static constexpr size_t maxTotalChars = 64u * 1024u * 1024u;
 
 private:
-    /** A snapshot, and the recordings it refers to (Recordings.h): held on to
-        here, so undo can bring back a Sampler whose sound was only in it. */
+    /** A snapshot, and the sounds it refers to (Sounds.h, Recordings.h): held on
+        to here, so undo can bring back a Sampler whose sound was only in it. */
     struct Step
     {
         Step() = default;
         explicit Step (const juce::String& snapshot);
         juce::String text;
-        std::vector<std::shared_ptr<const void>> recordings;
+        std::vector<std::shared_ptr<const void>> recordings, sounds;
     };
 
     static size_t totalChars (const std::vector<Step>& stack);

@@ -6,8 +6,24 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+**New**
+
+- Your samples are safe. A song keeps a copy of every sample it plays inside your
+  DAW's project, so moving or deleting a file can't silence it. Saving a patch
+  copies its samples to your Sounds folder, `Documents/Gallium/Sounds`, and the
+  patch just names them, so it's still something you can read and write by hand.
+- A Sampler says when its file is missing, in red, with a Find button. Find one,
+  and any others from the same folder come back with it.
+- Save ▸ Save one file to share puts a patch and all its sounds in one file.
+  Whoever you send it to drops it on Gallium to open it.
+- Load lists everything in your Sounds folder.
+- On Linux, Gallium plays MP3 files.
+
 **Changed**
 
+- Saving a patch turns any recordings in it into WAV files in your Sounds folder,
+  instead of storing them inside the patch.
+- Patches saved with samples or recordings need Gallium 0.1.5. Older ones say so.
 - Gallium's maker is now called Ullmann Audio. If your DAW sorts plugins by
   maker, look for it there instead of under Adam Ullmann. Your projects open
   as before.

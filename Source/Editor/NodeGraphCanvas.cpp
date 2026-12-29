@@ -14,6 +14,7 @@
 #include "../Graph/GraphText.h"
 #include "../Graph/Project.h"
 #include "../Graph/Recordings.h"
+#include "../Graph/Sounds.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1878,7 +1879,7 @@ juce::String NodeGraphCanvas::getSelectionAsText() const
     if (! macroLinks.isEmpty())
         root->setProperty ("macrolinks", macroLinks);
 
-    return gallium::recordings::toText (juce::var (root.get()));
+    return gallium::sounds::addTo (gallium::recordings::toText (juce::var (root.get())), gallium::sounds::Carry::whatsNeeded);
 }
 
 void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<juce::Point<float>> worldPos)
@@ -1890,7 +1891,9 @@ void NodeGraphCanvas::insertFromText (const juce::String& text, std::optional<ju
 
     gallium::useNewSocketNames (clipVar); // copied out of an older Gallium
 
-    const auto kept = gallium::recordings::fromVar (clipVar.getProperty ("recordings", juce::var())); // until the Samplers that play them are here
+    const auto recordings = gallium::recordings::fromVar (clipVar.getProperty ("recordings", juce::var())); // held on to until the Samplers that play them are here
+    auto sounds = gallium::sounds::fromVar (clipVar.getProperty ("sounds", juce::var()));
+    gallium::sounds::resolve (clipVar, {}, sounds);
 
     // A fresh, graph-unique id for every node in the clipboard, written
     // into this parsed JSON structure *before* any of it is handed to

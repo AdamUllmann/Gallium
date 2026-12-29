@@ -46,8 +46,9 @@ using GraphPath = juce::StringArray;
          throws the changes away and relinks the instance.
 
     FILES (the "Subgraphs" section of docs/dev/NOTES_BY_CLAUDE.md has worked examples):
-      - Project bundle (.json): one valid, self-contained file holding
-        the root graph and every definition inline.
+      - Project bundle (.json): one valid file holding the root graph and
+        every definition inline. The sounds it plays are files of their
+        own, which it names (Sounds.h).
       - Project folder: <name>/project.json (the root graph, plus a
         reference to each definition's file) and <name>/graphs/<id>.json
         (one file per definition). Every file in it is valid JSON and
@@ -65,7 +66,7 @@ public:
 
     /** The newest version of the file format: the newest it reads, and the most
         it writes. Project.cpp lists what each one added. */
-    static constexpr int formatVersion = 9;
+    static constexpr int formatVersion = 10;
 
     NodeGraph& getRoot() noexcept { return root; }
     const NodeGraph& getRoot() const noexcept { return root; }
@@ -190,11 +191,18 @@ public:
     /** The whole project as one self-contained JSON object (lifecycle-current: drafts synced first). */
     juce::var toBundleVar();
 
-    /** Project bundle at `bundleFile` and project folder next to it (see the class comment). */
-    bool saveProject (const juce::File& bundleFile, juce::String& error);
+    /** Project bundle at `bundleFile` and project folder next to it (see the
+        class comment). The sounds it plays go in the Sounds folder (Sounds.h):
+        `problems` says which couldn't, though the project's saved either way. */
+    bool saveProject (const juce::File& bundleFile, juce::String& error, juce::StringArray& problems);
 
-    /** A single, self-contained file holding the graph at `path` and every graph it uses -- loadable as a project, or importable as a graph. */
-    bool exportGraph (const GraphPath& path, const juce::File& file, juce::String& error);
+    /** A single file holding the graph at `path` and every graph it uses -- loadable as a project, or importable as a graph. */
+    bool exportGraph (const GraphPath& path, const juce::File& file, juce::String& error, juce::StringArray& problems);
+
+    /** The whole project as one file to send to someone, with every sound it
+        plays (packs::writePatch()). The names of ones that aren't here are
+        added to `missing`. */
+    bool saveToShare (const juce::File& file, juce::String& error, juce::StringArray& missing);
 
     struct LoadResult
     {
@@ -203,7 +211,7 @@ public:
         std::unique_ptr<NodeGraph> root;
         GraphLibrary library;
         juce::String rootName;
-        std::vector<std::shared_ptr<const void>> recordings; // the ones saved with it (Recordings.h), held on to
+        std::vector<std::shared_ptr<const void>> sounds; // the ones it plays (Sounds.h, Recordings.h), held on to
     };
 
     /** Parses any supported file shape (see the class comment). `baseDirectory` resolves file references; pass a default File for text with none (plugin state). Never touches this project -- see adopt(). */
@@ -239,6 +247,7 @@ public:
     /** What the plugin stores in the host's session: the bundle, as text, with
         `extras` of its own beside it. */
     juce::String toHostStateText (const juce::NamedValueSet& extras = {});
+    void writeHostState (juce::OutputStream& out, const juce::NamedValueSet& extras = {});
 
     /** The project as it is right now, in the same bundle format as
         toHostStateText(), for undo (see UndoHistory.h). Unlike that, it
@@ -246,9 +255,15 @@ public:
         without being written back, and unused drafts are kept. */
     juce::String toUndoSnapshotText() const;
 
-    /** Such a snapshot, with the recordings it uses: undo's refer to them by
-        id, but a file has to hold them. */
-    static juce::String withRecordings (const juce::String& snapshot);
+    /** Such a snapshot, with the sounds in it that aren't in a file on this
+        computer: undo's refer to them all by id, but a backup has to hold them. */
+    static juce::String withSounds (const juce::String& snapshot);
+
+    /** The sounds its Samplers should play but can't, to show: "my kick.wav". */
+    juce::StringArray getMissingSounds() const;
+
+    /** The ones the user has been told about, so that they aren't told every time the window opens. */
+    juce::StringArray toldMissing;
 
 private:
     bool importLoaded (LoadResult& loaded, juce::String& definitionId, juce::String& error);
@@ -265,9 +280,9 @@ private:
     GraphLibrary library;
     mutable std::recursive_mutex replacing;
 
-    // The recordings saved with this project, held on to for the graphs in the
+    // The sounds that came with this project, held on to for the graphs in the
     // library that no node uses at the moment.
-    std::vector<std::shared_ptr<const void>> keptRecordings;
+    std::vector<std::shared_ptr<const void>> keptSounds;
     juce::String rootName { "Main" };
 };
 

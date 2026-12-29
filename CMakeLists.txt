@@ -229,6 +229,10 @@ juce_add_binary_data(GalliumSamples
 )
 set_target_properties(GalliumSamples PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
+# Windows and macOS play MP3s by themselves. On Linux, JUCE's own reader does,
+# so that a patch with one in it plays the same everywhere.
+set(GALLIUM_JUCE_MP3 $<BOOL:$<PLATFORM_ID:Linux>>)
+
 add_subdirectory(Source)
 
 # -----------------------------------------------------------------------------
@@ -249,6 +253,7 @@ target_compile_definitions(Gallium
         GALLIUM_VERSION="${Gallium_VERSION}"   # written into saved projects and patches
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
+        JUCE_USE_MP3AUDIOFORMAT=${GALLIUM_JUCE_MP3}
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_STRICT_REFCOUNTEDPOINTER=1

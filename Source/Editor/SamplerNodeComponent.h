@@ -75,9 +75,17 @@ protected:
     void layoutExtraContent (juce::Rectangle<int> area) override;
 
 private:
+    void showLoadMenu();
     void chooseFile();
+    void load (const juce::File& file);
     void refreshFileLabel();
     void afterLoading(); // a file or a built-in sample, in place of whatever was there
+
+    /** The name of the file it should play but can't find, or empty. */
+    juce::String getMissingName() const;
+    /** `file` is what was missing. Others in this graph that are missing too are often beside it. */
+    void afterFinding (const juce::File& file);
+    void tell (const juce::String& title, const juce::String& message) const;
 
     /** Whether it plays a recording, or will when it's made. */
     bool showsRecording() const;

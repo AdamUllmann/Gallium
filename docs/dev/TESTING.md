@@ -210,6 +210,17 @@ moving the packs folder and renaming a pack's; and damaged files, files that
 aren't packs, and zips that try to write outside their folder. It never
 touches the packs of whoever runs it.
 
+## Sounds
+
+`gallium-render --sounds-check` (the CTest case `sounds`, and no patch needed)
+works through what can happen to the audio files a patch plays
+(`Source/Graph/Sounds`), in temporary folders: old patches with full paths; files
+that are moved, deleted, changed, missing, damaged, over 200 MB or of a kind that can't
+be played; two with one name, and names other systems can't have; a Sounds folder that can't
+be written to, or is changed for another; undo, copies, backups, packs, patches
+to share, and recordings. After each it checks that every file the user had is
+still there, byte for byte.
+
 ## Arpeggiator
 
 `gallium-render --arp-check` (the CTest case `arpeggiator`, and no patch

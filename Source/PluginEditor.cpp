@@ -57,6 +57,7 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
 
     scaled.addChildComponent (unopenedNotice);
     showUnopenedNotice();
+    graphEditorPanel.tellAboutMissingSounds();
     addPacksOpenedWithApp();
 }
 
@@ -294,7 +295,7 @@ void GalliumAudioProcessorEditor::backUpIfDue (bool closing)
     if (snapshot == lastBackedUp)
         return; // nothing changed since the last backup (or since the window opened)
 
-    if (gallium::editor::backups::write (processor.project.getRootName(), gallium::Project::withRecordings (snapshot)) != juce::File())
+    if (gallium::editor::backups::write (processor.project.getRootName(), gallium::Project::withSounds (snapshot)) != juce::File())
         lastBackedUp = snapshot;
 }
 

@@ -5,6 +5,7 @@
 #include "../Graph/Project.h"
 #include "../Graph/Recordings.h"
 #include "../Graph/SampleLibrary.h"
+#include "../Graph/Sounds.h"
 
 namespace gallium::editor
 {
@@ -13,6 +14,25 @@ namespace
 {
     struct Length { const char* name; double beats; };
     constexpr Length lengths[] = { { "1 beat", 1.0 }, { "2 beats", 2.0 }, { "1 bar", 4.0 }, { "2 bars", 8.0 }, { "4 bars", 16.0 }, { "8 bars", 32.0 } };
+
+    /** Those of `paths` in `folder`, from the `i`th on, with a submenu for each folder in it. Path i is item firstId + i. */
+    void addByFolder (juce::PopupMenu& menu, const juce::StringArray& paths, const juce::String& folder, int& i, int firstId, const juce::String& ticked)
+    {
+        while (i < paths.size() && paths[i].startsWith (folder))
+        {
+            const auto rest = paths[i].substring (folder.length());
+            if (! rest.containsChar ('/'))
+            {
+                menu.addItem (firstId + i, rest, true, paths[i] == ticked);
+                ++i;
+                continue;
+            }
+            const auto name = rest.upToFirstOccurrenceOf ("/", false, false);
+            juce::PopupMenu inside;
+            addByFolder (inside, paths, folder + name + "/", i, firstId, ticked);
+            menu.addSubMenu (name, inside);
+        }
+    }
 }
 
 SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, MacroLinkController& linkController, const NodeComponentContext& nodeContext)
@@ -28,37 +48,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // this node's earlier, simpler control set did.
     nodeWidth = 220;
 
-    loadButton.setTooltip ("Load an audio file from your computer, or one of the samples built into Gallium");
-    loadButton.onClick = [this]
-    {
-        const auto builtIn = gallium::samples::names();
-        if (builtIn.isEmpty())
-        {
-            chooseFile();
-            return;
-        }
-
-        juce::PopupMenu menu;
-        menu.addItem (1, "Audio file...");
-        menu.addSectionHeader ("Built in");
-        for (int i = 0; i < builtIn.size(); ++i)
-            menu.addItem (100 + i, builtIn[i], true, builtIn[i] == sampler.getBuiltInName());
-
-        const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&loadButton),
-                            [safeThis, builtIn] (int result)
-        {
-            if (safeThis == nullptr || result == 0)
-                return;
-            if (result == 1)
-            {
-                safeThis->chooseFile();
-                return;
-            }
-            if (safeThis->sampler.loadBuiltIn (builtIn[result - 100]))
-                safeThis->afterLoading();
-        });
-    };
+    loadButton.onClick = [this] { showLoadMenu(); };
     addAndMakeVisible (loadButton);
 
     fileLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
@@ -222,18 +212,89 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     checkRecording();
 }
 
+void SamplerNodeComponent::tell (const juce::String& title, const juce::String& message) const
+{
+    if (const auto* canvas = findParentComponentOfClass<NodeGraphCanvas>(); canvas != nullptr && canvas->onError != nullptr)
+        canvas->onError (title, message);
+}
+
+juce::String SamplerNodeComponent::getMissingName() const
+{
+    if (! sampler.isMissing() || sampler.isLinked())
+        return {};
+    const auto file = gallium::sounds::Reference::fromString (sampler.getSoundName(), sampler.isSoundInPack()).getFileName();
+    if (file.isNotEmpty())
+        return file;
+    const auto recording = gallium::sounds::Reference::fromString (sampler.getRecordingId(), false);
+    return gallium::recordings::isId (recording.name) ? juce::String ("Recording") : recording.getFileName();
+}
+
+void SamplerNodeComponent::showLoadMenu()
+{
+    enum { find = 1, pick, openFolder, builtInFrom = 1000, yoursFrom = 100000 };
+    const auto sounds = gallium::sounds::Kind::sound;
+    const auto builtIn = gallium::samples::names(), yours = gallium::sounds::namesInFolder (sounds);
+    const auto missing = getMissingName();
+
+    juce::PopupMenu menu;
+    if (missing.isNotEmpty())
+    {
+        menu.addItem (find, "Find " + missing + "...");
+        menu.addSeparator();
+    }
+    menu.addItem (pick, "Audio file...");
+
+    juce::PopupMenu inFolder;
+    int i = 0;
+    addByFolder (inFolder, yours, {}, i, yoursFrom, gallium::sounds::Reference::fromString (sampler.getSoundName(), false).name);
+    if (yours.isEmpty())
+        inFolder.addItem (-1, "The sounds in your saved patches go here", false);
+    inFolder.addSeparator();
+    inFolder.addItem (openFolder, "Open the folder");
+    menu.addSubMenu ("Your sounds", inFolder);
+
+    juce::PopupMenu builtInMenu;
+    for (int n = 0; n < builtIn.size(); ++n)
+        builtInMenu.addItem (builtInFrom + n, builtIn[n], true, builtIn[n] == sampler.getBuiltInName());
+    menu.addSubMenu ("Built in", builtInMenu, ! builtIn.isEmpty());
+
+    const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&loadButton), [safeThis, builtIn, yours, sounds] (int result)
+    {
+        if (safeThis == nullptr || result <= 0)
+            return;
+        const auto folder = gallium::sounds::folder (sounds);
+        if (result == find || result == pick)
+            safeThis->chooseFile();
+        else if (result == openFolder)
+        {
+            folder.createDirectory();
+            folder.startAsProcess();
+        }
+        else if (result >= yoursFrom)
+            safeThis->load (folder.getChildFile (yours[result - yoursFrom]));
+        else if (safeThis->sampler.loadBuiltIn (builtIn[result - builtInFrom]))
+            safeThis->afterLoading();
+    });
+}
+
 void SamplerNodeComponent::chooseFile()
 {
+    // Where the last one came from; to begin with, where the system likes to
+    // start, or where a missing one used to be.
+    static juce::File lastFolder;
+    const auto missing = getMissingName();
+    const auto was = sampler.getSoundName().upToLastOccurrenceOf ("|", false, false);
+    const auto start = missing.isNotEmpty() && juce::File::isAbsolutePath (was) && juce::File (was).getParentDirectory().isDirectory() ? juce::File (was).getParentDirectory() : lastFolder;
     fileChooser = std::make_unique<juce::FileChooser> (
-        "Load audio file...", juce::File(),
-        "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.wma");
+        missing.isNotEmpty() ? "Find " + missing : juce::String ("Load audio file..."), start, gallium::sounds::filePatterns());
 
-    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    const int chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
 
     // The node may be gone by the time the dialog closes.
     const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
 
-    fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+    fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
     {
         if (safeThis == nullptr)
             return;
@@ -241,15 +302,52 @@ void SamplerNodeComponent::chooseFile()
         const auto file = fc.getResult();
         if (file == juce::File())
             return; // dialog cancelled
-
-        // Message-thread decode -- see SamplerNode::loadFile()'s
-        // own comment on why that's an accepted trade-off here
-        // rather than a background-thread loader.
-        if (safeThis->sampler.loadFile (file))
-            safeThis->afterLoading();
-        else
-            safeThis->refreshFileLabel();
+        lastFolder = file.getParentDirectory();
+        safeThis->load (file);
     });
+}
+
+void SamplerNodeComponent::load (const juce::File& file)
+{
+    const auto missing = getMissingName();
+    // Message-thread decode -- see SamplerNode::loadFile()'s own comment on
+    // why that's an accepted trade-off here rather than a background-thread
+    // loader.
+    if (! sampler.loadFile (file))
+    {
+        tell ("Couldn't load " + file.getFileName(), ! file.existsAsFile() ? "It isn't there any more."
+                  : "This computer can't play it. If it's an audio file, convert it to WAV and load that.");
+        return;
+    }
+
+    if (file.getSize() > gallium::sounds::maxKept)
+        tell (file.getFileName() + " is a big file", "It's over " + juce::String (gallium::sounds::maxKept / (1024 * 1024))
+                  + " MB, so your project plays it from where it is, instead of keeping a copy:\n\n" + file.getFullPathName()
+                  + "\n\nDon't move or delete it while a project uses it. Saving the patch copies it to your Sounds folder.");
+    if (missing.isNotEmpty())
+        afterFinding (file); // last: it can make this component again
+    else
+        afterLoading();
+}
+
+void SamplerNodeComponent::afterFinding (const juce::File& file)
+{
+    refreshFileLabel();
+    waveformDisplay.refreshSample();
+    checkRecording();
+
+    auto* canvas = findParentComponentOfClass<NodeGraphCanvas>();
+    if (canvas == nullptr)
+        return;
+    bool foundMore = false;
+    for (const auto& n : canvas->getGraph().getNodes())
+        if (auto* other = dynamic_cast<gallium::SamplerNode*> (n.get()); other != nullptr && other->isMissing() && ! other->isUnplayable())
+        {
+            const auto name = gallium::sounds::Reference::fromString (other->getSoundName(), other->isSoundInPack()).getFileName();
+            foundMore = (name.isNotEmpty() && other->loadFile (file.getSiblingFile (name))) || foundMore;
+        }
+    if (foundMore)
+        canvas->graphChangedByNode();
 }
 
 void SamplerNodeComponent::afterLoading()
@@ -287,7 +385,7 @@ void SamplerNodeComponent::checkRecording()
     const auto state = juce::String ((int) linked) + juce::String ((int) showsRecording()) + juce::String ((int) sampler.recordingState)
                        + juce::String ((int) sampler.recordingIsRandom) + juce::String ((int) sampler.recordingHearsNotes)
                        + "/" + juce::String (sampler.rootNote.load()) + "/" + juce::String (sampler.recordBeats)
-                       + "/" + sampler.getRecordingId();
+                       + "/" + sampler.getRecordingId() + "/" + sampler.getSoundName() + "/" + getMissingName();
     if (state == shownState)
         return;
     shownState = state;
@@ -349,12 +447,14 @@ void SamplerNodeComponent::paint (juce::Graphics& g)
 
 void SamplerNodeComponent::refreshFileLabel()
 {
-    const auto& file = sampler.getFile();
-
     using State = gallium::SamplerNode::RecordingState;
     const auto state = sampler.recordingState;
     const bool linked = sampler.isLinked();
-    fileLabel.getProperties().set ("skinColour", linked && (state == State::goesRound || state == State::failed) ? "danger" : "textSecondary");
+    const auto missing = getMissingName();
+    fileLabel.getProperties().set ("skinColour", missing.isNotEmpty() || (linked && (state == State::goesRound || state == State::failed)) ? "danger" : "textSecondary");
+    loadButton.setButtonText (missing.isNotEmpty() ? "Find..." : "Load...");
+    loadButton.setTooltip (missing.isNotEmpty() ? "Show Gallium where " + missing + " is, or load something else"
+                                                : juce::String ("Load an audio file from your computer, one of your sounds, or a sample built into Gallium"));
     dragOutButton.setEnabled (sampler.hasRecording());
     dragOutButton.setVisible (showsRecording());
 
@@ -372,27 +472,31 @@ void SamplerNodeComponent::refreshFileLabel()
     else if (sampler.hasRecording())
     {
         fileLabel.setText ("Recording", juce::dontSendNotification);
-        fileLabel.setTooltip ("Saved inside the patch");
+        fileLabel.setTooltip ("Kept in your project. When you save the patch, it's a WAV file in your Sounds folder");
     }
-    else if (sampler.getRecordingId().isNotEmpty())
+    else if (missing.isNotEmpty())
     {
-        fileLabel.setText ("Recording missing", juce::dontSendNotification);
-        fileLabel.setTooltip ("This patch came without the recording this Sampler plays");
+        fileLabel.setText (missing + (sampler.isUnplayable() ? " can't play here" : " is missing"), juce::dontSendNotification);
+        fileLabel.setTooltip (sampler.isUnplayable() ? juce::String ("This computer can't play that kind of file. It's kept with your project all the same. To hear it here, convert it to WAV and load that")
+                                  : sampler.isSoundInPack() ? "It came with the pack \"" + sampler.getSoundName().upToFirstOccurrenceOf ("/", false, false) + "\", which isn't here. Add the pack, or click Find..."
+                                  : "Gallium can't find it, so this Sampler is silent. Click Find... to choose the file");
     }
     else if (sampler.getBuiltInName().isNotEmpty())
     {
         fileLabel.setText (sampler.getBuiltInName(), juce::dontSendNotification);
         fileLabel.setTooltip ("A sample built into Gallium");
     }
-    else if (file == juce::File())
+    else if (sampler.getSoundName().isEmpty())
     {
         fileLabel.setText ("No file loaded", juce::dontSendNotification);
         fileLabel.setTooltip ({});
     }
     else
     {
-        fileLabel.setText (file.getFileName(), juce::dontSendNotification);
-        fileLabel.setTooltip (file.getFullPathName());
+        const auto sound = gallium::sounds::Reference::fromString (sampler.getSoundName(), sampler.isSoundInPack());
+        const auto file = gallium::sounds::fileOf (sound.id);
+        fileLabel.setText (sound.getFileName(), juce::dontSendNotification);
+        fileLabel.setTooltip (file != juce::File() ? file.getFullPathName() : juce::String ("Kept in your project"));
     }
 }
 

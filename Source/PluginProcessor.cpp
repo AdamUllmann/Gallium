@@ -4,6 +4,7 @@
 #include "Graph/GraphState.h"
 #include "Graph/DefaultPatch.h"
 #include "Graph/GraphText.h"
+#include "Graph/Sounds.h"
 #include "Editor/StartingPatch.h"
 #include "Graph/CanvasGeometry.h"
 #include "Nodes/AudioOutputNode.h"
@@ -290,16 +291,21 @@ void GalliumAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
         extras.set ("tempo", liveRecordings.getTempo());
 
     // With them, the whole project -- root graph plus every graph its
-    // subgraphs use -- as one self-contained bundle (see Graph/Project.h), so
-    // a DAW session never depends on any file outside itself.
+    // subgraphs use -- as one self-contained bundle (see Graph/Project.h) with
+    // the sounds it plays (Graph/Sounds.h), so a DAW session never depends on
+    // any file outside itself.
     juce::MemoryOutputStream stream (destData, true);
-    stream.writeString (project.toHostStateText (extras));
+    project.writeHostState (stream, extras);
+    stream.writeByte (0);
 }
 
 void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    juce::MemoryInputStream stream (data, (size_t) sizeInBytes, false);
-    const juce::String json = stream.readString();
+    // Text that ends with a 0. Its sounds first, which leaves it short enough to read twice.
+    const auto* const text = static_cast<const char*> (data);
+    const auto length = (size_t) (std::find (text, text + juce::jmax (0, sizeInBytes), '\0') - text);
+    std::vector<gallium::sounds::Held> sounds;
+    const auto json = gallium::sounds::takeFrom (text, length, sounds);
     const auto state = juce::JSON::parse (json);
     const std::lock_guard<std::recursive_mutex> replacing (project.beingReplaced());
 
@@ -310,7 +316,7 @@ void GalliumAudioProcessor::setStateInformation (const void* data, int sizeInByt
     juce::String error;
     if (! loadProjectText (json, &error))
     {
-        keepUnopenedState (json, error);
+        keepUnopenedState (juce::String::fromUTF8 (text, (int) length), error);
         return;
     }
 

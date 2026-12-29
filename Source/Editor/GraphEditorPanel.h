@@ -16,6 +16,7 @@
 #include "EffectBrowser.h"
 #include "../Graph/Project.h"
 #include "../Graph/Resample.h"
+#include "../Graph/Sounds.h"
 #include "../MacroParameterPool.h"
 
 #include <functional>
@@ -127,6 +128,9 @@ public:
     /** Switches to the Board or Graph view (Text asks first: see requestView()). */
     void showView (ModeToggle::View view);
 
+    /** Says which sounds the patch should play but can't find, unless that's been said already. */
+    void tellAboutMissingSounds();
+
     /** The view changed (to remember it while the plugin is open -- see GalliumAudioProcessor::editorView). */
     std::function<void (ModeToggle::View)> onViewChanged;
 
@@ -166,6 +170,7 @@ private:
     /** Calls `then`, asking first if the text view has changes in it that haven't been applied. */
     void leaveText (std::function<void()> then);
     juce::String textAsShown; // what the text view was given to show
+    gallium::sounds::Shown soundsInText; // and what the names of the sounds in it mean
 
     // -- Effects (Graph/EffectLibrary.h) and the chain before Audio Out (Graph/EffectChain.h) --
 
@@ -210,6 +215,8 @@ private:
 
     void showAddPackChooser();
     void addWaitingPacks(); // put in one of the folders by hand (packs::waiting())
+    /** Opens a patch somebody sent as a file of its own (packs::writePatch()), once that's confirmed. */
+    void openShared (std::shared_ptr<gallium::packs::Unpacked> from, const gallium::packs::Pack& pack);
     void requestSavePackFile (const gallium::packs::Pack& pack);
     void requestRemovePack (const gallium::packs::Pack& pack);
     bool packOverWindow = false; // one is being dragged over: say what dropping it does
@@ -221,6 +228,7 @@ private:
     void showSavedGraphMenu (const juce::String& definitionId, juce::Point<int> screenPos);
 
     void requestSaveProject();
+    void requestSaveToShare();
     void requestSaveGraph (const gallium::GraphPath& path);
     void requestRevert (const gallium::GraphPath& path);
     void requestExportGraph (const gallium::GraphPath& path);
