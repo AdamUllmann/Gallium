@@ -295,7 +295,8 @@ straight away.
 
 Use several MIDI In nodes to **split** the keyboard (a bass oscillator on the
 low keys, a sampler on the rest, as above) or to **layer** two sounds on the
-same keys, an octave apart. Changing a MIDI In's settings while you hold a note
+same keys, an octave apart. The **Singer** instrument is split: its low keys choose
+a sound, and the rest sing it. Changing a MIDI In's settings while you hold a note
 never leaves a note stuck: a note always ends as the note it started as.
 
 **Values**: tick **Show values** and the MIDI In gets these outputs, ordinary

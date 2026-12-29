@@ -1,7 +1,7 @@
 # Demo patches
 
-Thirty-six patches that show what Gallium can do: seven effects and
-twenty-nine instruments. They're built into Gallium: click **Patches** in the toolbar
+Thirty-seven patches that show what Gallium can do: seven effects and
+thirty instruments. They're built into Gallium: click **Patches** in the toolbar
 and pick one. (They're also here as files, to open with **Load**.) Every patch has a row of macros along the top. Turn
 them to shape the sound; they're also your DAW's automation parameters.
 
@@ -488,6 +488,37 @@ formants of the vowel, as the throat and mouth would shape them. The
 *Shows:* formant synthesis with parallel band-pass Filters, one macro moving
 three filters along different ranges, a shared Envelope (with **Restart on
 each note** off) for the breath, noise from a Random node.
+
+### Singer
+
+![Singer](images/singer.png)
+
+A voice that sings real words. Each of the forty lowest keys, C-2 to D#1, is a
+sound: a vowel, or a consonant like S, M or T. They choose it and make none
+themselves, and the last one you press counts. Every key from E1 up sings that
+sound, one note or a whole chord.
+
+Nothing in it is recorded. It's made the way a voice is: a pair of vocal folds
+for every note, all going through one throat and mouth, which the low keys move.
+
+**Play it:** the comments beside the nodes say which key is which. To sing "sun",
+hold a note and press **S**, **UH** and **N** under it (C1, F-2, E-1). Longer
+lines are easiest in your DAW's piano roll, with the words along the bottom and
+the tune above them. FL Studio names keys two octaves higher than Gallium does,
+so there the words are C0 to D#3.
+
+| Macro | Does |
+|---|---|
+| **Size** | The size of the singer, from a child (left) to a giant (right) |
+| **Vibrato** | How much the voice wavers on long notes |
+| **Breath** | The air in the voice |
+| **Space** | The room it's in |
+
+The mod wheel strains the voice.
+
+*Shows:* two MIDI In nodes splitting the keyboard, drawn waveforms used as lists
+of numbers that a key looks up, formant synthesis with five Filters in a row, and
+a Subgraph that plays **Once per note** feeding one that doesn't.
 
 ### Crystal Bells
 

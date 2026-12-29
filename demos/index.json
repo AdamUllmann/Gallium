@@ -93,6 +93,11 @@
       "description": "Voices singing \"ah\", built from saws and vowel formants; the Vowel knob turns it to \"oo\"."
     },
     {
+      "file": "Singer.json",
+      "category": "Instruments",
+      "description": "Sings real words, in chords too. The lowest keys choose the sound; the rest sing it."
+    },
+    {
       "file": "Crystal Bells.json",
       "category": "Instruments",
       "description": "FM bells that strike bright and ring pure, with a shimmering partial and a long hall."
