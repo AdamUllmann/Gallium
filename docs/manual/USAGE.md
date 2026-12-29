@@ -270,7 +270,7 @@ then plays whatever the MIDI In hears:
 | Node | With its MIDI socket wired |
 |---|---|
 | **Oscillator** | Plays the note's pitch, with pitch bend, and goes silent when no key is held. Its Frequency slider is set aside. Tick **Poly** to play chords (up to 8 notes). |
-| **Sampler** | Plays the sample transposed to each key (middle C plays it as recorded). See [Sampler](#sampler). |
+| **Sampler** | Plays the sample transposed to each key (its Root note plays it as recorded: middle C, unless you change it). See [Sampler](#sampler). |
 | **Envelope** | Starts with each note and releases when you let go. See [Envelope](#envelope). |
 | **Subgraph** | Passes the notes to the MIDI sockets inside, through a MIDI Graph Input. See [Subgraphs](#subgraphs). |
 
@@ -753,9 +753,13 @@ unless the playhead ends up outside them: past a new Start it jumps to Start,
 and past a new End it loops back round (or stops, without Loop). When nothing is playing, dragging the waveform moves the node
 as usual.
 
-To play it from the keyboard, wire its **MIDI** socket to a MIDI In. Middle C
-plays it at normal speed and other keys transpose it. Then:
+To play it from the keyboard, wire its **MIDI** socket to a MIDI In. Four more
+settings appear:
 
+- **Root note** — the key that plays the sample as it is, middle C (C3) to begin
+  with. The others play it higher and faster, or lower and slower. Set it to the
+  note your sample is of, and every key is in tune. Loading another sample sets
+  it back to C3.
 - **Poly** — each key gets its own copy, so you can play chords.
 - **Only while held** — the sample stops when you let go of the key.
 - **Retrigger** — every new note starts the sample from the beginning.
@@ -797,7 +801,7 @@ recording now, and use no CPU. The dashed cable is where it goes in.
   when your DAW automates them.
 - **Note** and **Length** are the key it's recorded at and for how long, at your
   DAW's tempo. That key plays it back as it is. Lower ones play it slower and
-  deeper, higher ones faster and brighter.
+  deeper, higher ones faster and brighter. (There's no Note if no key plays it.)
 - **Chords:** it always records one note, even if the Oscillators behind it are
   Poly. Tick **Poly** on the Sampler, and every key you hold plays its own copy of
   the recording. It's ticked for you if what you resampled could play chords. To
@@ -806,7 +810,8 @@ recording now, and use no CPU. The dashed cable is where it goes in.
   until you like what you get.
 - **The arrow** beside **Load…** takes the recording out as a WAV file: drag it
   onto your DAW's playlist, or click it to save it somewhere.
-- **Delete the nodes behind it** and the recording stays as it was.
+- **Delete the nodes behind it**, or unplug them, and the recording stays as it
+  was. Its Note is the Sampler's [Root note](#sampler) from then on.
 
 You can wire it up by hand as well. The two sockets on the left edge of a
 Sampler's waveform are the left and right of a sound to record; with only the

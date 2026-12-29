@@ -48,8 +48,8 @@ namespace gallium
     equal-tempered-semitone math virtually every sampler uses for
     keyboard tracking). Both apply together whenever followMidiPitch is
     on; there's no way to get triggering without pitch-tracking or vice
-    versa. rootNote is middle C for a file, with no control of its own on
-    the node; for a recording it's the note that was recorded.
+    versa. rootNote ("Root note" on the node) is middle C for a file until
+    it's changed; for a recording it's the note that was recorded.
 
     **Manual Play and the MIDI-triggered voice(s) are genuinely
     independent, not the same voice wearing two hats.** "Stop any/all
@@ -301,6 +301,7 @@ public:
     enum class RecordingState { ready, making, goesRound, hearsInput, failed };
     RecordingState recordingState = RecordingState::ready;
     bool recordingIsRandom = false; // another take of it would be different
+    bool recordingHearsNotes = true; // it's another sound at another note
     static constexpr double minRecordBeats = 0.25, maxRecordBeats = 64.0;
 
     // See OscillatorNode.h's own gateRampSeconds for the full reasoning

@@ -12,7 +12,7 @@
         "x": 25000.0,
         "y": 24889.0,
         "properties": {
-          "text": "The Sampler plays audio. Load\u2026 picks a file from your computer or a sample built into Gallium; this one plays the built-in flute. Wired to MIDI, middle C plays it as recorded and other keys transpose it."
+          "text": "The Sampler plays audio. Load\u2026 picks a file from your computer or a sample built into Gallium; this one plays the built-in flute. Wired to MIDI, its Root note (middle C, unless you change it) plays it as recorded, and other keys transpose it."
         },
         "editorwidth": 1060,
         "editorheight": 85

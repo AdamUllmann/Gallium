@@ -74,7 +74,8 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     dragOutButton.getName = [this]
     {
         const auto graphName = context.project != nullptr ? context.project->getDisplayName (context.path) : juce::String ("Recording");
-        return graphName + " " + noteName (sampler.rootNote.load());
+        const bool hasNote = isRecordedAtNote() || isPlayingMidi() || sampler.rootNote.load() != gallium::SamplerNode::midiRootNote;
+        return hasNote ? graphName + " " + noteName (sampler.rootNote.load()) : graphName;
     };
     dragOutButton.writeTo = [this] (const juce::File& file)
     {
@@ -86,6 +87,12 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     addAndMakeVisible (waveformDisplay);
 
     addChildComponent (noteBox);
+    rootLabel.setText ("Root note", juce::dontSendNotification);
+    rootLabel.setFont (juce::Font (juce::FontOptions (12.0f)));
+    rootLabel.getProperties().set ("skinColour", "textSecondary");
+    rootLabel.setJustificationType (juce::Justification::centredRight);
+    rootLabel.setInterceptsMouseClicks (false, false);
+    addChildComponent (rootLabel);
 
     for (int i = 0; i < (int) std::size (lengths); ++i)
         lengthBox.addItem (lengths[i].name, i + 1);
@@ -172,7 +179,7 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // The note options show while its MIDI socket is wired; that changes
     // on the canvas, so watch for it.
     playsMidi = isPlayingMidi();
-    recordingRow = showsRecording();
+    recordingRow = sampler.isLinked();
     wiringWatch.startTimerHz (8);
 
     polyToggle.setButtonText ("Poly");
@@ -247,7 +254,8 @@ void SamplerNodeComponent::chooseFile()
 
 void SamplerNodeComponent::afterLoading()
 {
-    // It isn't a recording any more: C3 plays it as it is, and nothing's wired in to record.
+    // Another sound has another root note: C3, until it's set. It isn't a
+    // recording any more either, and nothing's wired in to record.
     sampler.rootNote = gallium::SamplerNode::midiRootNote;
     sampler.madeFrom = {};
     const bool wasLinked = sampler.isLinked();
@@ -268,11 +276,17 @@ bool SamplerNodeComponent::showsRecording() const
     return sampler.isLinked() || sampler.hasRecording();
 }
 
+bool SamplerNodeComponent::isRecordedAtNote() const
+{
+    return sampler.isLinked() && sampler.recordingHearsNotes;
+}
+
 void SamplerNodeComponent::checkRecording()
 {
     const bool linked = sampler.isLinked();
     const auto state = juce::String ((int) linked) + juce::String ((int) showsRecording()) + juce::String ((int) sampler.recordingState)
-                       + juce::String ((int) sampler.recordingIsRandom) + "/" + juce::String (sampler.rootNote.load()) + "/" + juce::String (sampler.recordBeats)
+                       + juce::String ((int) sampler.recordingIsRandom) + juce::String ((int) sampler.recordingHearsNotes)
+                       + "/" + juce::String (sampler.rootNote.load()) + "/" + juce::String (sampler.recordBeats)
                        + "/" + sampler.getRecordingId();
     if (state == shownState)
         return;
@@ -280,8 +294,8 @@ void SamplerNodeComponent::checkRecording()
 
     refreshFileLabel();
     noteBox.showNumber();
-    noteBox.setTooltip (linked ? "The note it's recorded at. That key plays it back as it is; the others play it higher or lower. Click to type, or drag up and down"
-                               : "The key that plays it back as it is; the others play it higher or lower. Click to type, or drag up and down");
+    noteBox.setTooltip (isRecordedAtNote() ? "The note it's recorded at. That key plays it back as it is; the others play it higher or lower. Click to type, or drag up and down"
+                                           : "The key that plays it as it is; the others play it higher or lower. Set it to the note your sample is of, and every key is in tune. Click to type, or drag up and down");
     lengthBox.setVisible (linked);
     takeButton.setVisible (linked && sampler.recordingIsRandom);
     lengthBox.setSelectedId (0, juce::dontSendNotification);
@@ -291,8 +305,9 @@ void SamplerNodeComponent::checkRecording()
     if (lengthBox.getSelectedId() == 0)
         lengthBox.setText (valueformat::number (sampler.recordBeats, 2) + " beats", juce::dontSendNotification);
 
-    recordingRow = showsRecording();
+    recordingRow = linked;
     updateSize();
+    repaint(); // the captions
 }
 
 juce::Point<float> SamplerNodeComponent::getInputPortCenter (int index) const
@@ -327,9 +342,9 @@ void SamplerNodeComponent::paint (juce::Graphics& g)
     {
         drawCaption (g, caption, box.getBounds().withHeight (sliderCaptionHeight).translated (3, -sliderCaptionHeight));
     };
-    captionOver ("Note", noteBox);
-    if (lengthBox.isVisible())
-        captionOver ("Length", lengthBox);
+    if (isRecordedAtNote())
+        captionOver ("Note", noteBox);
+    captionOver ("Length", lengthBox);
 }
 
 void SamplerNodeComponent::refreshFileLabel()
@@ -385,14 +400,14 @@ int SamplerNodeComponent::getExtraContentHeight() const
 {
     int height = 8 + 22 + 6   // load button + file label row
                 + 56 + 6      // waveform display
-                + (recordingRow ? sliderRowHeight + 6 : 0) // a recording's note and length
+                + (recordingRow ? sliderRowHeight + 6 : 0) // the note and length it's recorded at
                 + sliderRowHeight + 6 // start/end crop slider row
                 + sliderRowHeight + 6 // speed slider
                 + sliderRowHeight + 6 // volume slider
                 + 20 + 6;     // loop and play-on-load toggles
 
     if (isPlayingMidi())
-        height += (20 + 6) * 3; // poly, only-while-held, retrigger toggles
+        height += (20 + 6) * 3; // poly (and the root note), only-while-held, retrigger toggles
 
     height += 22 + 6; // manual play/stop row
 
@@ -421,7 +436,7 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     auto loadRow = area.removeFromTop (22);
     loadButton.setBounds (loadRow.removeFromLeft (60));
     loadRow.removeFromLeft (4);
-    if (recordingRow)
+    if (showsRecording())
         dragOutButton.setBounds (loadRow.removeFromRight (24));
     fileLabel.setBounds (loadRow);
     area.removeFromTop (6);
@@ -429,12 +444,17 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     waveformDisplay.setBounds (area.removeFromTop (56).withTrimmedLeft (10)); // beside its sockets
     area.removeFromTop (6);
 
-    noteBox.setVisible (recordingRow);
+    const bool midiMode = isPlayingMidi(), recordedAtNote = isRecordedAtNote();
+    noteBox.setVisible (midiMode || recordedAtNote);
+    rootLabel.setVisible (midiMode && ! recordedAtNote);
     if (recordingRow)
     {
         auto row = area.removeFromTop (sliderRowHeight).withTrimmedTop (sliderCaptionHeight);
-        noteBox.setBounds (row.removeFromLeft (44));
-        row.removeFromLeft (6);
+        if (recordedAtNote)
+        {
+            noteBox.setBounds (row.removeFromLeft (44));
+            row.removeFromLeft (6);
+        }
         takeButton.setBounds (row.removeFromRight (64));
         row.removeFromRight (6);
         lengthBox.setBounds (row);
@@ -457,7 +477,6 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     loopToggle.setBounds (loopRow.removeFromLeft (70));
     playOnLoadToggle.setBounds (loopRow);
 
-    const bool midiMode = isPlayingMidi();
     polyToggle.setVisible (midiMode);
     onlyWhileHeldToggle.setVisible (midiMode);
     retriggerToggle.setVisible (midiMode);
@@ -465,7 +484,14 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     if (midiMode)
     {
         area.removeFromTop (6);
-        polyToggle.setBounds (area.removeFromTop (20));
+        auto polyRow = area.removeFromTop (20);
+        if (! recordedAtNote)
+        {
+            noteBox.setBounds (polyRow.removeFromRight (44));
+            polyRow.removeFromRight (4);
+            rootLabel.setBounds (polyRow.removeFromRight (70));
+        }
+        polyToggle.setBounds (polyRow);
         area.removeFromTop (6);
         onlyWhileHeldToggle.setBounds (area.removeFromTop (20));
         area.removeFromTop (6);
