@@ -6,11 +6,17 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+## 0.1.4
+
+Record your own sounds and play them back, push oscillators with FM, play a synth
+with a drum loop or your voice, and tune a singer, or have Gallium do the singing.
+
 **New**
 
 - Resample: right-click any sound to record it and play the recording instead,
   then do it again. Change what's behind it, and it's recorded again by itself.
-  Tutorial 11 shows how, and the new Resampled Growl what it's good for.
+  Tutorial 11 plays a note backwards with it, and the new Resampled Growl shows
+  how far it can go.
 - Keep that: a button that goes back over what you've just heard, from 30 seconds
   to an hour. Pick any note of it to make a Sampler, or drag it out as a WAV.
 - FM: every Oscillator has a Phase (FM) socket. Wire another Oscillator into it
