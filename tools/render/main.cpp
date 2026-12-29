@@ -12,7 +12,7 @@
                        [--seconds S] [--tail S] [--bpm B] [--sample-rate R]
                        [--block N] [--float] [--seed N] [--fingerprint OUT.json] [--check]
                        [--roundtrip] [--tail-check] [--rt-check] [--newer-state-check]
-                       [--effects-check] [--switch-check] [--packs-check]
+                       [--effects-check] [--switch-check] [--packs-check] [--tune-check]
        gallium-render --build-info
        gallium-render --arp-check
        gallium-render --listen-check
@@ -43,6 +43,7 @@
 #include "ListenCheck.h"
 #include "FilterCheck.h"
 #include "TextCheck.h"
+#include "TuneCheck.h"
 #include "LoudCheck.h"
 #include "MacroCheck.h"
 #include "PackCheck.h"
@@ -133,6 +134,9 @@ Options:
                            patch in them: adding, listing and saving one,
                            several in a file, samples that come with one, and
                            damaged or hostile files.
+  --tune-check             Check Pitch Correction, as this patch and as the
+                           built-in effect: a sine slides through every key and
+                           scale, and each note of it has to come out in tune.
   --arp-check              Check which notes an Arpeggiator plays and exactly
                            when: its shapes, patterns, rates, swing and gate,
                            with a host that plays, stops, loops and jumps, at
@@ -171,7 +175,8 @@ locking, 6 --tail-check found the reported tail too short, 7
 --newer-state-check failed, 8 --effects-check failed, 9 --switch-check
 failed, 10 --packs-check failed, 11 --arp-check failed, 12 --macros-check
 failed, 13 --filter-check failed, 14 --text-check failed, 15 --listen-check
-failed, 16 --resample-check failed, 17 --keep-check failed.
+failed, 16 --resample-check failed, 17 --keep-check failed, 18 --tune-check
+failed.
 )";
 }
 
@@ -182,7 +187,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -253,6 +258,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--effects-check")           args.effectsCheck = true;
         else if (k == "--switch-check")            args.switchCheck = true;
         else if (k == "--packs-check")             args.packsCheck = true;
+        else if (k == "--tune-check")              args.tuneCheck = true;
         else if (k == "--rt-check")                args.rtCheck = true;
         else if (k == "-q" || k == "--quiet")      args.quiet = true;
         else if (k.startsWith ("-"))               { std::cerr << "Unknown option " << k << " (see --help)\n"; return false; }
@@ -262,7 +268,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
     if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
-    if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && args.out == juce::File() && args.fingerprint == juce::File())
+    if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && ! args.tuneCheck && args.out == juce::File() && args.fingerprint == juce::File())
     {
         std::cerr << "Nothing to write: give -o OUT.wav and/or --fingerprint OUT.json\n";
         return false;
@@ -613,6 +619,14 @@ int main (int argc, char* argv[])
         if (! checkPacks (args.patch.loadFileAsString()))
             return 10;
         say ("OK: packs are added, listed, saved and refused as they should be");
+        return 0;
+    }
+
+    if (args.tuneCheck)
+    {
+        if (! checkTuning (args.patch.loadFileAsString()))
+            return 18;
+        say ("OK: a sine slides through every key and scale, and every note comes out in tune");
         return 0;
     }
 

@@ -53,6 +53,10 @@ add_test(NAME arpeggiator
 add_test(NAME audio-to-midi
          COMMAND $<TARGET_FILE:GalliumRender> --listen-check)
 
+# Pitch Correction puts a sliding sine on every note of every key and scale, and nowhere else.
+add_test(NAME pitch-correction
+         COMMAND $<TARGET_FILE:GalliumRender> "${PROJECT_SOURCE_DIR}/demos/Effects/Pitch Correction.json" --tune-check)
+
 # What Resample records is what it was made from, and stays up to date with it (Graph/Resample.h).
 add_test(NAME resample
          COMMAND $<TARGET_FILE:GalliumRender> --resample-check)

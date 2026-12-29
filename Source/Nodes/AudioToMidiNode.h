@@ -32,9 +32,12 @@ namespace gallium
     another, even if it never got quieter in between. Either way it goes to
     the nearest note of Key and Scale.
 
-    **Heard** is the pitch of the sound as it is, in Hz, beside **Pitch**,
-    the note it was taken for. One divided by the other is how far out of
-    tune it is.
+    **Heard** is the pitch of the sound as it is, in Hz, and **In Tune** the
+    note of Key and Scale nearest to that. One divided by the other is how far
+    out of tune it is. Pitch waits for a slide to settle, as notes have to;
+    these two don't wait for anything. They're exactly `heardLatency` behind
+    the sound, whatever its pitch and however fast it slides, so a Delay of
+    the same length lines the sound up with them.
 
     **Exactly when.** Notes are read once per piece of a block, and a
     crossing is only seen while its piece is running, too late to cut the
@@ -57,6 +60,10 @@ public:
 
     static constexpr int latency = 64; // GraphEngine::controlInterval
 
+    /** How far behind the sound Heard and In Tune are, in seconds: as old as an
+        estimate can be, and one more to draw a line to. */
+    static constexpr double heardLatency = PitchFinder::oldest + PitchFinder::interval;
+
     InputPort& audioInput;
     InputPort& thresholdInput; // in dB, or the signal's own value
     InputPort& noteInput;      // 0 - 127
@@ -68,6 +75,7 @@ public:
     OutputPort& velocityOutput;
     OutputPort& noteOutput;
     OutputPort& heardOutput;
+    OutputPort& inTuneOutput;
 
     // -- Settings (any thread) ------------------------------------------------
     enum class Measure { level = 0, value };
@@ -91,7 +99,8 @@ public:
     static int keyFromText (const juce::String& text); // -1 if it isn't one
 
     /** The note of a scale nearest to `note`, which can be between two. */
-    static int nearestInScale (double note, int key, Scale scale) noexcept;
+    static int nearestInScale (double note, int key, Scale scale, int highest = 127) noexcept;
+    static bool isInScale (int note, int key, Scale scale) noexcept;
 
     // -- For the editor ----------------------------------------------------------
     /** The last two seconds of what came in, a column at a time. */
@@ -114,6 +123,9 @@ private:
     void heardPitch (double hz, juce::int64 due) noexcept;
     void choose (int note, juce::int64 due) noexcept;
     void forgetPitch() noexcept;
+    void remember (double hz, juce::int64 at, juce::int64 now) noexcept;
+    void updateHeard (juce::int64 at) noexcept;
+    void updateInTune (bool newSound) noexcept;
     void addToPicture (float x) noexcept;
 
     MidiState state;
@@ -135,9 +147,19 @@ private:
     PitchFinder finder;
     int chosen = -1, away = 0, numHeard = 0;
     std::array<double, 2> heardNotes {};
-    double heard = 0.0, heardTarget = 0.0, heardStep = 0.0;
-    int rampSamples = 240;
     int unclearFor = 0;
+
+    // Heard and In Tune: the last few estimates, each at the moment it's of,
+    // and a line drawn from one to the next.
+    struct Estimate { juce::int64 at = 0; double hz = 0.0; bool slides = false; }; // slides: it's the same sound as the one before
+    std::array<Estimate, 16> estimates {};
+    int numEstimates = 0;
+    int heardDelay = 1152, longestGap = 720;
+    double heard = 0.0, inTune = 0.0;
+    double inTuneFrom = 0.0, inTuneTo = 0.0; // while Heard is between these, In Tune stays
+    int tunedKey = -1;
+    Scale tunedScale = Scale::any;
+    bool lost = false;                       // a sound, but no pitch in it for a while
 
     int lastNote = 60;
     float lastVelocity = 0.0f;

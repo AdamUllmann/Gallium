@@ -433,10 +433,10 @@ the kick through, a band-pass around 3 kHz mostly the snare.
 - **Fixed** plays the note you set. Wire something into the **Note** socket and
   each note is whatever that says as it starts.
 - **Follow pitch** plays the note it hears, so you can hum a bassline and have a
-  bass play it. It follows one note at a time, from a low bass (40 Hz) to a high
-  whistle (3 kHz), but not a chord. It moves when the voice settles on another
-  note, with or without a breath between, and skips the notes a slide passes
-  through.
+  bass play it. It follows one note at a time, from a low bass (40 Hz) to the
+  highest you can hear, but not a chord. It moves when the voice settles on
+  another note, with or without a breath between, and skips the notes a slide
+  passes through.
 - **Velocity** is how hard it plays them, as on a keyboard. At 0% it plays none.
 - **Keep notes in** moves every note to the nearest one in a key.
 
@@ -448,10 +448,14 @@ for a high voice, 30 ms for a low one, and up to 45 ms for the lowest bass.
 
 **Values**: tick **Show values** for the **Pitch**, **Gate**, **Velocity** and
 **Note** of the note it's playing, the same as a [MIDI In's](#playing-with-midi),
-and for **Heard**: with Follow pitch, the exact pitch of the sound in Hz. Wire
-Heard into an Oscillator's Frequency and it follows every slide and wobble.
-Pitch divided by Heard is how far a voice has to move to be in tune, which is all
-the **Pitch Correction** [effect](#effects-and-the-board) needs to know.
+and two more for Follow pitch. **Heard** is the exact pitch of the sound in Hz:
+wire it into an Oscillator's Frequency and it follows every slide and wobble. **In
+Tune** is the nearest note to that in the key you chose. It doesn't wait for a
+slide to settle, as Pitch does, so a slide becomes a run of notes. In Tune divided
+by Heard is how far a voice has to move to be in tune, which is all the **Pitch
+Correction** [effect](#effects-and-the-board) needs to know. Both are always 24 ms
+behind the sound, so put the sound through a Delay of 24 ms to use it together
+with them.
 
 ## Playing once per note
 
@@ -582,12 +586,12 @@ set **Keep notes in** on the Audio to MIDI inside. Left on **Any note**, it pull
 each note to the nearest semitone.
 
 - **Speed** is how quickly it does that. All the way up, every note snaps into
-  place, for the hard, robotic effect. Lower, more of the voice's own slides and
-  vibrato come through.
+  place, for the hard, robotic effect, and a slide turns into steps, one for each
+  note of the key. Lower, more of the voice's own slides and vibrato come through.
 - **Amount** is how far it goes: at 50%, a note 40 cents flat ends up 20 flat.
 
 Put it first in the chain, on a dry recording of a single voice; it can't tune a
-choir or a chord. What comes out is 20 to 30 ms behind what goes in. On a
+choir or a chord. What comes out is about 30 ms behind what goes in. On a
 recorded track, move the recording that much earlier if it drags.
 
 The **Pitch Correction** patch (Patches ▸ Effects) is the same thing laid out on

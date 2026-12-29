@@ -417,7 +417,7 @@ void AudioToMidiNodeComponent::updateValuesToggle()
     valuesToggle.setEnabled (! valueWired);
     valuesToggle.setToggleState (listener.showValues || valueWired, juce::dontSendNotification);
     valuesToggle.setTooltip (valueWired ? "Shown while a value is wired to something"
-                                        : "Show the pitch, gate, velocity and number of the note playing, and the pitch it heard, as outputs to wire into anything");
+                                        : "Show the pitch, gate, velocity and number of the note playing, the pitch it heard, and the nearest one in tune, as outputs to wire into anything");
     if (getVisibleOutputCount() != shownBefore)
     {
         updateSize();
