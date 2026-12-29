@@ -34,6 +34,8 @@ release workflow puts that version's section on the release page.
   pointer reaches a number or a comment.
 - An LFO on an Arpeggiator's Rate can be in the voice box the Arpeggiator plays.
   Gallium took that for a loop and muted the patch.
+- A Sampler with a Speed below 0 and Loop off was silent. It now plays from its
+  End back to its Start.
 
 ## 0.1.3
 

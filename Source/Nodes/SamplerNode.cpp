@@ -296,7 +296,7 @@ void SamplerNode::fadeOutStolen (const Voice& voice) noexcept
     slot->pendingSeek = -1.0;
 }
 
-void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) noexcept
+void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, double startPosition) noexcept
 {
     const auto& heldNotes = midi != nullptr ? midi->getHeldNotes() : noHeldNotes();
 
@@ -338,7 +338,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
                 fadeOutStolen (*existing);
                 existing->held = true;
                 existing->active = true;
-                existing->startAt (0.0);
+                existing->startAt (startPosition);
                 existing->gateEnvelope = 0.0;
                 existing->assignedAtCounter = ++voiceAssignCounter;
             }
@@ -377,7 +377,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld) n
         target->held = true;
         target->keyDown = true;
         target->active = true;
-        target->startAt (0.0); // always a clean retrigger on a fresh assignment -- see this class's own header comment
+        target->startAt (startPosition); // always a clean retrigger on a fresh assignment -- see this class's own header comment
         target->gateEnvelope = 0.0;
         target->assignedAtCounter = ++voiceAssignCounter;
     }
@@ -473,6 +473,9 @@ void SamplerNode::process (const BlockContext& ctx)
     lastCropStartFrame = cropStartFrame;
 
     const bool loopNow = loop.load();
+    // Where Play and new notes start: Start, or going backwards, End. (With
+    // Loop on, going back past Start comes round to End by itself.)
+    const double startPosition = speedValues[0] < 0.0f && ! loopNow ? (double) cropLengthFrames - 1.0 : 0.0;
     // The notes it plays: its MIDI socket's, or (a patch from before MIDI
     // sockets, not yet reloaded) the whole MIDI stream.
     const MidiState* notes = midiInput.midiSource();
@@ -492,7 +495,7 @@ void SamplerNode::process (const BlockContext& ctx)
     {
         manualVoice.active = true;
         manualVoice.held = true;
-        manualVoice.startAt (0.0);
+        manualVoice.startAt (startPosition);
     }
     if (doManualStop)
         manualVoice.held = false;
@@ -531,7 +534,7 @@ void SamplerNode::process (const BlockContext& ctx)
                 fadeOutStolen (midiVoice);
             midiVoice.noteNumber = currentNote;
             if (retrigger || ! midiVoice.active)
-                midiVoice.startAt (0.0);
+                midiVoice.startAt (startPosition);
             midiVoice.active = true;
             midiVoice.held = true;
         }
@@ -548,7 +551,7 @@ void SamplerNode::process (const BlockContext& ctx)
 
     if (poly)
     {
-        updatePolyVoices (notes, onlyHeld);
+        updatePolyVoices (notes, onlyHeld, startPosition);
 
         if (doManualStop)
             for (auto& v : polyVoices)
