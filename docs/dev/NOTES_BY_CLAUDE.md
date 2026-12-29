@@ -1448,7 +1448,7 @@ sample, but not more than one change a millisecond, or a high tone would play
 notes faster than anything could follow.
 
 **Following a pitch** (`Nodes/PitchFinder.h`, McLeod and Wyvill's method, at
-about 12 kHz). Every 5 ms it slides the last 22 ms over what came before and takes
+about 12 kHz, 40 Hz to 20 kHz). Every 5 ms it slides the last 22 ms over what came before and takes
 the shortest shift that matches nearly as well as the best. What it took to get
 that right:
 
@@ -1461,6 +1461,11 @@ that right:
   spent on a wrong note from 5% to 1%.
 - 8 ms is tried when 22 ms isn't clear yet, but trusted only when it matches very
   well. That's what finds a high voice 10 ms after it starts.
+- Above 3.2 kHz a cycle is too short to count at 12 kHz, and what's left there of a
+  sound matches itself after several cycles or is folded down to any pitch at all.
+  When most of what's there is that quick, or next to nothing is, it looks at the
+  sound as it came. A pitch up there counts if it's the last one gone on up, or
+  after 40 ms: an S seems to have one for a moment.
 
 **From a pitch to notes** (`heardPitch()`). Two estimates that agree start a note.
 Another note has to be 0.3 of a semitone nearer than the one playing, for 20 ms,
@@ -1469,24 +1474,34 @@ so a slide doesn't play every note on the way; after 120 ms it moves anyway. On
 four test voices that halved the notes shorter than 50 ms, compared with just
 waiting 25 ms.
 
-**Heard** is the raw pitch, not the note's, and moves the moment the voice does.
-That's what following a slide needs, but it means Pitch ÷ Heard is briefly far
-from 1 while a voice is between notes. The Pitch Shift subgraph in Pitch
-Correction fades itself out past a semitone or two because of that.
+**Heard and In Tune** are for whatever has to follow the sound itself rather than
+play notes. Pitch waits for a slide to settle and Heard doesn't, so for a while
+Pitch Correction worked from the two of them and did nothing at all to a slide:
+Adam put a sine sweep through it and no scale came out right. In Tune is the note of
+the key nearest to Heard, at once.
+
+An estimate is of the middle of the stretch it was made from, which is longer for
+some pitches than for others (`PitchFinder::getAge()`). So each one is kept with the
+moment it's of, and Heard is read off the line between them exactly `heardLatency`
+(24 ms) back. That's what makes a slide come out in tune at any speed: Heard then is
+the pitch of the sound that long ago, within a cent up to 12 semitones a second, and
+a Delay of 24 ms has the sound that goes with it. In the first version the delay was
+20 ms and Heard's own age 24 to 29, and the faster the slide the further off it was.
 
 **In a voice box.** The box's voices wait for whatever plays them, so nothing
 that feeds an Audio to MIDI (or an Arpeggiator: an LFO on its Rate) can be one of
 them: that would be a loop, and used to be reported as one. `NodeGraph::compile()`
 finds those nodes (`whatFeeds()`) and leaves them out of the box, so they run once.
-Heard is read from the node itself rather than from a voice: it's the sixth output,
-where a voice has Bend.
+Heard and In Tune are read from the node itself rather than from a voice: they're the
+sixth and seventh outputs, where a voice has Bend and nothing.
 
 **Tail.** Its notes are the host's only if what it hears is (`notesFromHost()` in
 `Graph/TailLength.cpp`): an LFO into one plays forever.
 
 `gallium-render --listen-check` (the CTest case `audio-to-midi`) checks its notes
-against the sample they should be on, and what it hears for every semitone from
-41 Hz to 2.7 kHz.
+against the sample they should be on, what it hears for every semitone from 41 Hz to
+4.2 kHz, and Heard and In Tune for a sine sliding through every key and scale.
+`--tune-check` (`pitch-correction`) does the same with the effect itself.
 
 ## Resampling
 
@@ -2007,14 +2022,21 @@ Three pieces, each usable without the others:
 
   Pitch Correction is an Audio to MIDI and a Pitch Shift for each side. Two copies
   of the voice glide along a Delay, one wave apart, and it fades from one to the
-  other before either runs out (the rate is half the difference in Hz, as each
-  glides over two waves). Three things made it clean: the voice is held back 20 ms
-  so that it lines up with the pitch found for it; the correction fades out while
-  the voice is far from its note, on the way to another; and the length of a wave
-  is smoothed, or the copies would jump when the pitch does. On recordings of
-  singers 20 to 37 cents off, it left them 5 to 7 off, with no clicks. The key is
-  a setting of the Audio to MIDI rather than a knob, as keys and scales aren't
-  numbers a macro could sweep.
+  other before either runs out. How far along they are, over two waves, is the
+  difference between two saws: one at 10 Hz, the other quicker or slower by half
+  the difference in Hz between Heard and In Tune. But a saw can't run backwards, and
+  above 20 Hz its edge is rounded, so that alone can move a voice by 20 Hz and no
+  more: under a semitone above 350 Hz. So the saws run a hundred times slower, and
+  what they say is multiplied by 100 again before it's wrapped into 0 to 1. Two
+  more things keep it clean: the voice is held back 24 ms, exactly as far as Heard
+  is behind (see [Audio to MIDI](#audio-to-midi)); and the length of a wave is
+  smoothed, or the copies would jump when the pitch does. A sine that slides from
+  41 Hz to 5 kHz comes out in steps, each within 6 cents of its note, in every key
+  and scale. Above that they're still right but less clean, as a Delay reads
+  between samples in a straight line: what isn't the note is 36 dB down at 5 kHz,
+  20 at 10. On recordings of singers 20 to 37 cents off, it left them within 1 to
+  5, with no clicks. The key is a setting of the Audio to MIDI rather than a knob,
+  as keys and scales aren't numbers a macro could sweep.
 
 - **The effect chain** (`Graph/EffectChain.h`): the run of effect-shaped
   Subgraph nodes (two audio inputs, two outputs) just before the root's

@@ -52,6 +52,14 @@ namespace
     constexpr double sliding = 0.2;
     constexpr int longestWait = 24;
 
+    // In Tune moves to another note once Heard is this far past the middle of
+    // the two, in semitones: enough for a pitch right on the edge to stay put.
+    constexpr double pastTheMiddle = 0.2;
+
+    // With no clear pitch in a sound for this many estimates (a long S, or a sound
+    // too low to follow), there's nothing to tune: In Tune says what Heard does.
+    constexpr int estimatesToLose = 20;
+
     constexpr double picturedSeconds = 2.0;
 }
 
@@ -66,7 +74,8 @@ AudioToMidiNode::AudioToMidiNode (juce::String nodeId)
       gateOutput (addOutput ("Gate", SignalKind::value)),
       velocityOutput (addOutput ("Velocity", SignalKind::value)),
       noteOutput (addOutput ("Note", SignalKind::value)),
-      heardOutput (addOutput ("Heard", SignalKind::value))
+      heardOutput (addOutput ("Heard", SignalKind::value)),
+      inTuneOutput (addOutput ("In Tune", SignalKind::value))
 {
     midiOutput.midiData = &state;
     thresholdInput.constantValue = defaultThresholdDb;
@@ -80,7 +89,8 @@ void AudioToMidiNode::prepare (double newSampleRate, int newMaxBlockSize)
     events.ensureSize (1024);
     holdSamples = juce::jmax (1, juce::roundToInt (0.020 * newSampleRate));
     shortestSamples = juce::jmax (1, juce::roundToInt (0.001 * newSampleRate));
-    rampSamples = juce::jmax (1, juce::roundToInt (0.005 * newSampleRate));
+    heardDelay = juce::jmax (1, juce::roundToInt (heardLatency * newSampleRate));
+    longestGap = juce::jmax (1, juce::roundToInt (5.0 * PitchFinder::interval * newSampleRate));
     columnSamples = juce::jmax (1, juce::roundToInt (picturedSeconds * newSampleRate / numColumns));
     finder.prepare (newSampleRate);
 }
@@ -96,7 +106,10 @@ void AudioToMidiNode::reset()
     sinceChange = 1 << 30;
     finder.reset();
     forgetPitch();
-    heard = heardTarget = heardStep = 0.0;
+    numEstimates = 0;
+    heard = inTune = inTuneFrom = inTuneTo = 0.0;
+    tunedKey = -1;
+    lost = false;
     unclearFor = 0;
     lastNote = 60;
     lastVelocity = 0.0f;
@@ -147,22 +160,93 @@ int AudioToMidiNode::keyFromText (const juce::String& text)
     return -1;
 }
 
-int AudioToMidiNode::nearestInScale (double note, int k, Scale s) noexcept
+int AudioToMidiNode::nearestInScale (double note, int k, Scale s, int highest) noexcept
 {
-    note = std::isfinite (note) ? juce::jlimit (0.0, 127.0, note) : 60.0;
-    const int notes = scales[juce::jlimit (0, numScales - 1, (int) s)].notes;
+    note = std::isfinite (note) ? juce::jlimit (0.0, (double) highest, note) : 60.0;
     const int around = (int) std::floor (note + 0.5);
 
     int best = around;
     double nearest = 1.0e9;
-    for (int n = juce::jmax (0, around - 6); n <= juce::jmin (127, around + 6); ++n)
-        if (((notes >> ((n - k + 120) % 12)) & 1) != 0)
+    for (int n = juce::jmax (0, around - 6); n <= juce::jmin (highest, around + 6); ++n)
+        if (isInScale (n, k, s))
             if (const double distance = std::abs (n - note); distance < nearest - 1.0e-6)
             {
                 nearest = distance;
                 best = n;
             }
     return best;
+}
+
+bool AudioToMidiNode::isInScale (int note, int k, Scale s) noexcept
+{
+    return ((scales[juce::jlimit (0, numScales - 1, (int) s)].notes >> ((note - k + 120) % 12)) & 1) != 0;
+}
+
+// -- Heard, and In Tune ------------------------------------------------------------------
+
+void AudioToMidiNode::remember (double hz, juce::int64 at, juce::int64 now) noexcept
+{
+    bool slides = false;
+    if (numEstimates > 0)
+    {
+        const auto& last = estimates[(size_t) numEstimates - 1];
+        if (at <= last.at)
+            return; // a longer look than the last one, so an older pitch
+        const bool goesOn = at - last.at <= longestGap;
+        slides = goesOn && std::abs (std::log2 (hz / last.hz)) < 2.0 / 12.0;
+        if (! slides)
+        {
+            // The start of a sound counts from as soon as it can. A leap came some
+            // time before the middle of the stretch it was heard in: about halfway.
+            const auto soonest = juce::jmin (at, now - heardDelay);
+            at = juce::jmax (last.at + 1, goesOn ? (soonest + at) / 2 : soonest);
+        }
+    }
+    if (numEstimates == (int) estimates.size())
+    {
+        std::copy (estimates.begin() + 1, estimates.end(), estimates.begin());
+        --numEstimates;
+    }
+    estimates[(size_t) numEstimates++] = { at, hz, slides };
+}
+
+void AudioToMidiNode::updateHeard (juce::int64 at) noexcept
+{
+    bool newSound = heard <= 0.0;
+    int passed = 0;
+    while (passed + 1 < numEstimates && estimates[(size_t) passed + 1].at <= at)
+        newSound = ! estimates[(size_t) ++passed].slides || newSound;
+    if (passed > 0)
+    {
+        std::copy (estimates.begin() + passed, estimates.begin() + numEstimates, estimates.begin());
+        numEstimates -= passed;
+    }
+
+    const auto& now = estimates[0];
+    double hz = now.hz;
+    if (numEstimates > 1 && estimates[1].slides && at > now.at)
+        hz += (estimates[1].hz - now.hz) * (double) (at - now.at) / (double) (estimates[1].at - now.at);
+    heard = hz;
+    updateInTune (newSound);
+}
+
+void AudioToMidiNode::updateInTune (bool newSound) noexcept
+{
+    const int k = key.load (std::memory_order_relaxed);
+    const auto s = scale.load (std::memory_order_relaxed);
+    if (! newSound && k == tunedKey && s == tunedScale && heard > inTuneFrom && heard < inTuneTo)
+        return;
+
+    tunedKey = k;
+    tunedScale = s;
+    const int note = nearestInScale (69.0 + 12.0 * std::log2 (heard / 440.0), k, s, 144); // sounds go higher than MIDI's 127
+    int below = note - 1, above = note + 1;
+    while (! isInScale (below, k, s)) --below;
+    while (! isInScale (above, k, s)) ++above;
+    const auto hz = [] (double n) { return 440.0 * std::exp2 ((n - 69.0) / 12.0); };
+    inTune = hz (note);
+    inTuneFrom = hz (0.5 * (below + note) - pastTheMiddle);
+    inTuneTo = hz (0.5 * (note + above) + pastTheMiddle);
 }
 
 // -- Notes -----------------------------------------------------------------------------
@@ -263,6 +347,7 @@ void AudioToMidiNode::process (const BlockContext& ctx)
     const float* in = audioInput.resolve (ctx);
     const float* threshold = thresholdInput.resolve (ctx);
     float* heardOut = heardOutput.buffer.getWritePointer (0);
+    float* inTuneOut = inTuneOutput.buffer.getWritePointer (0);
     const bool following = followPitch.load (std::memory_order_relaxed);
     const bool inDb = measure.load (std::memory_order_relaxed) == Measure::level;
     const float untilHeard = MidiState::noteNumberToFrequencyHz (lastNote, 0.0f); // in tune, for now
@@ -313,10 +398,9 @@ void AudioToMidiNode::process (const BlockContext& ctx)
             const double hz = finder.getHz();
             if (hz > 0.0 && above)
             {
-                // A new sound's pitch at once; from there it glides.
-                heardTarget = hz;
-                heardStep = heard <= 0.0 || std::abs (std::log2 (hz / heard)) > 2.0 / 12.0 ? hz - heard : (hz - heard) / rampSamples;
+                remember (hz, clock + i - juce::roundToInt (finder.getAge() * getSampleRate()), clock + i);
                 unclearFor = 0;
+                lost = false;
                 heardPitch (hz, due);
             }
             else
@@ -324,18 +408,13 @@ void AudioToMidiNode::process (const BlockContext& ctx)
                 numHeard = 0;
                 if (++unclearFor > 10)
                     heardShown.store (-1.0f, std::memory_order_relaxed);
+                lost = lost || (above && unclearFor > estimatesToLose);
             }
         }
-        if (! juce::exactlyEqual (heardStep, 0.0))
-        {
-            heard += heardStep;
-            if ((heardStep > 0.0) == (heard >= heardTarget))
-            {
-                heard = heardTarget;
-                heardStep = 0.0;
-            }
-        }
+        if (following && numEstimates > 0)
+            updateHeard (clock + i - heardDelay);
         heardOut[i] = heard > 0.0 ? (float) heard : untilHeard;
+        inTuneOut[i] = heard > 0.0 && ! lost ? (float) inTune : heardOut[i];
 
         addToPicture (x);
     }

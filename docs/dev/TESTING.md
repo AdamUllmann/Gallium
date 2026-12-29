@@ -226,9 +226,18 @@ voice box following one.
 needed) plays signals into one and checks every note against the sample it
 should start and end on, at several block sizes: drums by level, an LFO by
 value, and made-up voices by pitch (a line without a breath, vibrato, low and
-high notes, a key to keep to, and noise, which has none). It also checks that no
-note is left on when its settings change or its cable goes, that a voice box
-follows it, and that one with nothing to hear costs no extra cuts.
+high notes, a key to keep to, and noise, which has none). A sine slides from 40 Hz
+to 20 kHz and back in every key and scale: Heard has to be where the sine was, and
+In Tune on each note of the scale and no other. It also checks that no note is left
+on when its settings change or its cable goes, that a voice box follows it, and
+that one with nothing to hear costs no extra cuts.
+
+`gallium-render PATCH.json --tune-check` (the CTest case `pitch-correction`)
+slides a sine through Pitch Correction in every key and scale, up through the
+patch and down through the built-in effect, and measures every note that comes
+out: over 12,000, each within 6 cents, or it fails. If you change either one's
+Pitch Shift, or how the listener measures, this is what tells you whether it still
+works.
 
 ## Resampling
 

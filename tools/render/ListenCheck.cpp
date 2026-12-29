@@ -13,6 +13,7 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <set>
 
 using gallium::AudioToMidiNode;
 using Scale = AudioToMidiNode::Scale;
@@ -388,15 +389,123 @@ namespace
 
     void checkEveryPitch()
     {
-        // Every semitone from a bass's low E to a high whistle, each heard as it is.
-        const auto step = [] (double t) { return 440.0 * std::exp2 ((juce::jlimit (0, 72, (int) (t / 0.15)) + 28 - 69 + 0.2) / 12.0); };
+        // Every semitone from a bass's low E to the top of a piano, each heard as it is.
+        const auto step = [] (double t) { return 440.0 * std::exp2 ((juce::jlimit (0, 80, (int) (t / 0.15)) + 28 - 69 + 0.2) / 12.0); };
         Rig rig (singing (step), 5);
         rig.node->followPitch = true;
-        rig.run (73 * 0.15);
-        for (int k = 0; k <= 72; ++k)
+        rig.run (81 * 0.15);
+        for (int k = 0; k <= 80; ++k)
         {
             const double t = (k + 1) * 0.15 - 0.002, off = 1200.0 * std::log2 (rig.list->values[(size_t) (t * sampleRate)] / step (t));
             expect (std::abs (off) < 5.0, juce::String (step (t), 1) + " Hz was heard " + juce::String (off, 1) + " cents off");
+        }
+    }
+
+    /** A sine that slides from one note to another, so many semitones a second,
+        but no faster than leaves a few cycles of each: the note it's at, sample by sample. */
+    struct Slide
+    {
+        std::vector<double> notes;
+
+        Slide (double from, double to, double speed)
+        {
+            const double direction = to > from ? 1.0 : -1.0;
+            notes.assign ((size_t) (0.1 * sampleRate), from);
+            for (double at = from; (to - at) * direction > 0.0; at += direction * juce::jmin (speed, hz (at) / 6.0) / sampleRate)
+                notes.push_back (at);
+        }
+
+        static double hz (double note)       { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }
+        double at (juce::int64 n) const      { return notes[(size_t) juce::jlimit ((juce::int64) 0, (juce::int64) notes.size() - 1, n)]; }
+        double seconds() const               { return (double) notes.size() / sampleRate; }
+
+        std::function<double (juce::int64)> signal() const
+        {
+            auto phase = std::make_shared<double> (0.0);
+            return [this, phase] (juce::int64 n)
+            {
+                *phase += hz (at (n)) / sampleRate;
+                return 0.3 * std::sin (twoPi * *phase);
+            };
+        }
+    };
+
+    void checkSliding()
+    {
+        // From the lowest note it hears to the end of hearing, and back: Heard is what
+        // the sine was, always as long ago.
+        const auto behind = (juce::int64) juce::roundToInt (AudioToMidiNode::heardLatency * sampleRate);
+        const Slide slides[] = { { 28.5, 135.0, 12.0 }, { 135.0, 28.5, 12.0 }, { 28.5, 135.0, 48.0 }, { 135.0, 28.5, 48.0 } };
+        for (const auto& slide : slides)
+        {
+            Rig rig (slide.signal(), 5);
+            rig.node->followPitch = true;
+            rig.run (slide.seconds());
+            double worst = 0.0, where = 0.0;
+            for (auto n = (juce::int64) (0.09 * sampleRate); n < (juce::int64) rig.list->values.size(); ++n)
+                if (const double off = std::abs (69.0 + 12.0 * std::log2 (rig.list->values[(size_t) n] / 440.0) - slide.at (n - behind)); off > worst)
+                {
+                    worst = off;
+                    where = slide.at (n - behind);
+                }
+            expect (worst < 0.2, "a sine sliding from " + juce::String (slide.notes.front(), 0) + " to " + juce::String (slide.notes.back(), 0) + " was heard "
+                                     + juce::String (100.0 * worst, 0) + " cents off, near note " + juce::String (where, 1));
+        }
+
+        // In every key and scale, In Tune is the nearest of its notes, and all of them come.
+        for (int s = 0; s < AudioToMidiNode::numScales; ++s)
+            for (int k = 0; k < 12; ++k)
+            {
+                const auto& slide = slides[2 + (s + k) % 2];
+                Rig rig (slide.signal(), 6);
+                rig.node->followPitch = true;
+                rig.node->scale = (Scale) s;
+                rig.node->key = k;
+                rig.run (slide.seconds() + 0.03);
+
+                std::set<int> came;
+                const auto name = AudioToMidiNode::keyName (k) + " " + AudioToMidiNode::scaleName ((Scale) s);
+                bool right = true;
+                for (auto n = (juce::int64) (0.09 * sampleRate); right && n < (juce::int64) rig.list->values.size(); n += 7)
+                {
+                    const double tuned = 69.0 + 12.0 * std::log2 (rig.list->values[(size_t) n] / 440.0), in = slide.at (n - behind);
+                    const int note = juce::roundToInt (tuned), nearest = AudioToMidiNode::nearestInScale (in, k, (Scale) s, 144);
+                    right = std::abs (tuned - note) < 0.001 && AudioToMidiNode::isInScale (note, k, (Scale) s)
+                            && std::abs (note - in) < std::abs (nearest - in) + 0.6; // at the middle of two, it can be either
+                    if (! right)
+                        expect (false, name + ": near note " + juce::String (in, 2) + ", In Tune was " + juce::String (tuned, 2));
+                    came.insert (note);
+                }
+                for (int n = 30; n < 133; ++n)
+                    if ((came.count (n) > 0) != AudioToMidiNode::isInScale (n, k, (Scale) s))
+                        expect (false, name + ": note " + juce::String (n) + " was " + (came.count (n) ? "" : "not ") + "there");
+            }
+
+        // An S isn't a note: Heard stays where the voice was, and In Tune lets go of it if it's long.
+        for (const int output : { 5, 6 })
+        {
+            juce::Random random (5);
+            double last = 0.0, lastButOne = 0.0;
+            auto voice = singing ([] (double) { return 233.0; });
+            Rig rig ([&, voice] (juce::int64 n)
+            {
+                const double x = random.nextDouble() - 0.5, hiss = x - 2.0 * last + lastButOne; // mostly near the top
+                lastButOne = last;
+                last = x;
+                const double v = voice (n), t = (double) n / sampleRate;
+                return t > 0.4 && t < 0.7 ? 0.2 * hiss : v;
+            }, output);
+            rig.node->followPitch = true;
+            rig.node->scale = Scale::major;
+            rig.run (1.0);
+            const auto at = [&] (double t) { return rig.list->values[(size_t) (t * sampleRate)]; };
+            for (double t = 0.2; t < 0.99; t += 0.01)
+            {
+                const double wanted = output == 5 || (t > 0.6 && t < 0.7) ? 233.0 : 220.0; // A#3 is as near B, but the lower of two wins
+                if (output == 5 || t < 0.45 || (t > 0.6 && t < 0.7) || t > 0.8)
+                    expect (std::abs (1200.0 * std::log2 (at (t) / wanted)) < 10.0 || (output == 6 && std::abs (1200.0 * std::log2 (at (t) / 246.94)) < 10.0),
+                            juce::String (output == 5 ? "Heard" : "In Tune") + " was " + juce::String (at (t), 1) + " Hz " + juce::String (t, 2) + " s into a voice at 233 Hz with an S in it");
+            }
         }
     }
 
@@ -536,6 +645,7 @@ bool checkListening()
     checkWhichNote();
     checkFollowing();
     checkEveryPitch();
+    checkSliding();
     checkNothingSticks();
     checkVoices();
     return ok;
