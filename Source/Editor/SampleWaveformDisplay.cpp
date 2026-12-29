@@ -78,6 +78,22 @@ void SampleWaveformDisplay::rebuildSummary()
 
         summary[(size_t) x] = { columnMin, columnMax };
     }
+
+    // A recording is drawn at one size however loud it is, as in Keep that: one
+    // Oscillator by itself is quiet, and would be a thin line. A file is drawn as
+    // loud as it is.
+    if (sample->recording)
+    {
+        float loudest = 0.02f;
+        for (const auto& [low, high] : summary)
+            loudest = juce::jmax (loudest, -low, high);
+        const float scale = 0.85f / loudest;
+        for (auto& [low, high] : summary)
+        {
+            low *= scale;
+            high *= scale;
+        }
+    }
 }
 
 void SampleWaveformDisplay::resized()
