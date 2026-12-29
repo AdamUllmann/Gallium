@@ -21,6 +21,8 @@ release workflow puts that version's section on the release page.
   you like. Tutorial 10 shows how.
 - Pitch Correction: an effect that tunes a voice to the song's key, from a light
   touch to the hard, robotic sound.
+- Singer: an instrument that sings real words, in chords too. The lowest keys
+  choose the sound, vowels and consonants, and the rest sing it.
 
 **Changed**
 
