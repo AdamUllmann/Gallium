@@ -2446,6 +2446,29 @@ instrument, so it's gone, and only public domain recordings go in now. Its name
 still loads (`makeOldGrandPiano()` in `SampleLibrary.cpp`), with the new piano's
 notes at the old one's places, so that projects made with it keep playing.
 
+## The Singer
+
+The Singer's words come from ordinary nodes, but three things in it aren't
+obvious from looking at it.
+
+- **A list of numbers is a drawn waveform.** There is no table node. Each list
+  in **Sound Table** is an Oscillator whose waveform holds 40 steps of five
+  points, out of a drawn wave's 256, and the place to read is wired into its
+  Phase (FM). One cycle is 0.223872 of input (`OscillatorNode::outputGain`), so
+  a place from 0 to 1 is multiplied by that first. Each step is read at its
+  middle point, which the wave passes through exactly.
+- **An Oscillator can't stand still.** Its lowest frequency is 0.001 Hz, which
+  is a step every 20 seconds: hold a vowel long enough and it would turn into the
+  next one. So a saw at the same frequency is taken away from the place (the
+  nodes `crawl`, `halved` and `crept`), and the two cancel. The Singer still says
+  the same vowel after ten minutes.
+- **The lists overshoot between steps**, like any band-limited wave, so the
+  Range after each one goes a little past the lowest and highest numbers in it.
+
+The folds run once per note and the throats once for the whole chord, as in a
+choir where everyone sings the same word. That's also what makes it affordable:
+a throat each would be ten filters a note.
+
 ## Packs
 
 A pack is a folder of patches in the packs folder, and a `.galliumpack` is
