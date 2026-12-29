@@ -1211,10 +1211,11 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
 
 bool NodeGraphCanvas::connect (const gallium::Node& from, int output, gallium::Node& to, int input)
 {
-    // A Sampler that's only now to be a recording is made at the key you last
-    // played, as when Resample makes one.
+    // A Sampler that's only now to be a recording, of something keys play, is
+    // made at the one you last played, as when Resample makes one.
     auto* sampler = to.inputs[(size_t) input]->recorded ? dynamic_cast<gallium::SamplerNode*> (&to) : nullptr;
-    const bool isNew = sampler != nullptr && ! sampler->isLinked() && ! sampler->hasRecording();
+    const bool isNew = sampler != nullptr && ! sampler->isLinked() && ! sampler->hasRecording()
+                       && gallium::resample::isPlayedByKeys (graph, gallium::resample::soundFrom (graph, from, output));
 
     if (! graph.connect (from.id, output, to.id, input))
         return false;

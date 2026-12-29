@@ -344,6 +344,15 @@ namespace
         return fromOutside;
     }
 
+    bool hasMidiIn (const NodeGraph& graph)
+    {
+        return std::any_of (graph.getNodes().begin(), graph.getNodes().end(), [] (const auto& n)
+        {
+            auto* sub = dynamic_cast<const SubgraphNode*> (n.get());
+            return dynamic_cast<const MidiInNode*> (n.get()) != nullptr || (sub != nullptr && hasMidiIn (sub->getInnerGraph()));
+        });
+    }
+
     bool hasChords (const NodeGraph& graph)
     {
         for (const auto& box : graph.voiceBoxes)
@@ -421,6 +430,7 @@ Recipe describe (const Project& project, const GraphPath& path, const SamplerNod
     {
         r.hearsInput = r.hearsInput || dynamic_cast<const AudioInputNode*> (&n) != nullptr;
         r.isRandom = r.isRandom || dynamic_cast<const RandomNode*> (&n) != nullptr;
+        r.hearsNotes = r.hearsNotes || dynamic_cast<const MidiInNode*> (&n) != nullptr;
         if (auto* s = dynamic_cast<const SamplerNode*> (&n))
         {
             if (auto sample = s->getCurrentSample())
@@ -567,6 +577,17 @@ bool isSound (const Sound& sound)
     return is (sound.left, sound.leftOutput) && (sound.right == nullptr || is (sound.right, sound.rightOutput));
 }
 
+bool isPlayedByKeys (const NodeGraph& graph, const Sound& sound)
+{
+    const auto behind = whatFeeds ({ sound.left, sound.right });
+    return notesFor (graph, { sound.left, sound.right }) != nullptr
+        || std::any_of (behind.begin(), behind.end(), [] (const Node* n)
+           {
+               auto* sub = dynamic_cast<const SubgraphNode*> (n);
+               return sub != nullptr && hasMidiIn (sub->getInnerGraph());
+           });
+}
+
 juce::String whyNot (const Project& project, const GraphPath& path, const Sound& sound)
 {
     if (! isSound (sound))
@@ -611,9 +632,10 @@ SamplerNode& insertSampler (NodeGraph& graph, const Sound& sound, int key)
     }
     else
     {
-        // Nothing plays it: it goes on by itself, and so does this.
+        // Nothing here plays it: it goes on by itself, and so does this. (A
+        // MIDI In inside a subgraph can still make its key matter.)
         sampler.playOnLoad = true;
-        if (key >= 0)
+        if (key >= 0 && isPlayedByKeys (graph, sound))
             sampler.rootNote = juce::jmin (127, key);
     }
 

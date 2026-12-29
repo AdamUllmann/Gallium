@@ -29,6 +29,8 @@ with a drum loop or your voice, and tune a singer, or have Gallium do the singin
   touch to the hard, robotic sound.
 - Singer: an instrument that sings real words, in chords too. The lowest keys
   choose the sound, vowels and consonants, and the rest sing it.
+- A Sampler has a Root note: the key that plays its sound as it is. Set it to the
+  note your sample is of, and every key is in tune.
 
 **Changed**
 

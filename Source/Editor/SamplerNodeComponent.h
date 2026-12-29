@@ -46,10 +46,14 @@ namespace gallium::editor
     node it's attached to) could be deleted while the OS file dialog is
     still open.
 
-    A recording (see "Recordings" in SamplerNode.h) has a row of its own under
-    the waveform: the note and, while it's linked, the length it's made at,
-    and another take if there's anything random in it. What it records goes in
-    at two sockets on the waveform's left edge.
+    While it records what's wired into it (see "Recordings" in SamplerNode.h),
+    at two sockets on the waveform's left edge, there's a row of its own under
+    the waveform: the note it's made at (if keys play it), its length, and
+    another take if there's anything random in it.
+
+    The note box is also there whenever MIDI plays the Sampler, whatever it
+    plays: the key that plays that as it is, among the other MIDI options.
+    With neither, no key makes a difference, so there's no box.
 */
 class SamplerNodeComponent : public NodeComponent,
                              public juce::TooltipClient
@@ -78,6 +82,7 @@ private:
     /** Whether it plays a recording, or will when it's made. */
     bool showsRecording() const;
     void checkRecording();
+    bool isRecordedAtNote() const; // so the note box is beside the length
 
     gallium::SamplerNode& sampler;
     const NodeComponentContext context;
@@ -94,8 +99,10 @@ private:
 
     SampleWaveformDisplay waveformDisplay;
 
-    // Only for a recording.
     NoteBox noteBox { sampler.rootNote };
+    juce::Label rootLabel; // beside it among the MIDI options; over it in the recording's row
+
+    // Only while it records.
     juce::ComboBox lengthBox;
     juce::TextButton takeButton { "New take" };
     bool recordingRow = false;

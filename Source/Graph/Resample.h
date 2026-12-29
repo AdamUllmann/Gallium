@@ -47,6 +47,7 @@ struct Recipe
     bool goesRound = false;  // it would be made from itself: it can't be
     bool hearsInput = false; // part of it is the audio input, which is silent here
     bool isRandom = false;   // another take would be different
+    bool hearsNotes = false; // part of it is played by a MIDI In, so which key is held matters
 
     juce::String id() const;
 };
@@ -77,13 +78,18 @@ Sound soundInto (Node& node, int inputIndex);
 /** Whether it's sound at all, rather than notes or a value. */
 bool isSound (const Sound& sound);
 
+/** Whether a MIDI In (or, in a subgraph, a MIDI input) plays any of it, rather
+    than it all going on by itself. */
+bool isPlayedByKeys (const NodeGraph& graph, const Sound& sound);
+
 /** Why a sound can't be resampled, or empty if it can: what comes from the
     audio input can't be played again, and what isn't sound can't at all. */
 juce::String whyNot (const Project& project, const GraphPath& path, const Sound& sound);
 
 /** Adds a Sampler that records `sound`, straight after it, played by the same
-    keys. `key`: the one to record at (or -1). It has no recording yet (that's
-    LiveRecordings::makeNow()), and nothing hears it: that's playInstead(). */
+    keys, if any do. `key`: the one to record at (or -1). It has no recording
+    yet (that's LiveRecordings::makeNow()), and nothing hears it: that's
+    playInstead(). */
 SamplerNode& insertSampler (NodeGraph& graph, const Sound& sound, int key);
 
 /** Has the Sampler play wherever `sound` went. */

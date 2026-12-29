@@ -428,6 +428,59 @@ namespace
         expect (apart (a, reopened.play (key, bar * 2, bar, 3)) < -60.0, "a recording of two subgraphs isn't the same reopened");
     }
 
+    void knowsWhetherKeysMatter()
+    {
+        const auto played = [] (const juce::String& before, const juce::String& cables)
+        {
+            return R"({ "format": "gallium-project", "version": 8, "root": { "nodes": [ { "id": "out", "type": "AudioOutput" }, )" + before + R"( ], "connections": [ )" + cables + " ] } }";
+        };
+
+        // What goes on by itself is the same at any key, so the last one played isn't its note.
+        Host drone;
+        drone.open (played (R"({ "id": "osc", "type": "Oscillator", "properties": { "volume": 0.5 } })", R"({ "from": "osc.Out", "to": "out.Left" })"));
+        auto& on = drone.resampleAll (41);
+        expect (on.hasRecording() && ! on.recordingHearsNotes && on.rootNote.load() == SamplerNode::midiRootNote, "a drone was recorded at a key");
+
+        Host keys;
+        keys.open (demo ("FM Growl"));
+        auto& growl = keys.resampleAll (41);
+        expect (growl.recordingHearsNotes && growl.rootNote.load() == 41, "what keys play wasn't recorded at one");
+
+        // Nor does it matter how far in the MIDI In is.
+        Host inside;
+        inside.open (R"({ "format": "gallium-project", "version": 8, "graphs": { "tone": {
+            "nodes": [ { "id": "midi", "type": "MidiIn" }, { "id": "osc", "type": "Oscillator", "properties": { "volume": 0.5 } }, { "id": "go", "type": "GraphOutput", "properties": { "name": "Out" } } ],
+            "connections": [ { "from": "midi.MIDI", "to": "osc.MIDI" }, { "from": "osc.Out", "to": "go.In" } ] } },
+            "root": { "nodes": [ { "id": "out", "type": "AudioOutput" }, { "id": "sub", "type": "Subgraph", "properties": { "graph": "tone" } } ],
+            "connections": [ { "from": "sub.Out", "to": "out.Left" } ] } })");
+        auto& tone = inside.resampleAll (41);
+        expect (tone.recordingHearsNotes && tone.rootNote.load() == 41, "a subgraph with its own MIDI In wasn't recorded at a key");
+        expect (levelOf (inside.play (std::vector<int> {}, 0, bar)) > -30.0, "nor does what was recorded of it play");
+
+        // Any sample plays as it is from its root note, and up and down from there.
+        const auto flute = [&played] (int root)
+        {
+            return played (R"({ "id": "midi", "type": "MidiIn" }, { "id": "s", "type": "Sampler", "properties": { "sample": "Tape Flute", "gate": true, "retrigger": true, "root": )" + juce::String (root) + " } }",
+                           R"({ "from": "midi.MIDI", "to": "s.MIDI" }, { "from": "s.Left", "to": "out.Left" }, { "from": "s.Right", "to": "out.Right" })");
+        };
+        Host middle, low;
+        middle.open (flute (SamplerNode::midiRootNote));
+        low.open (flute (43));
+        for (const int up : { -7, 0, 5 })
+        {
+            const auto a = middle.play (SamplerNode::midiRootNote + up);
+            expect (levelOf (a) > -50.0 && apart (a, low.play (43 + up)) < -100.0, "with its root note moved, a sample is different " + juce::String (up) + " semitones from it");
+        }
+
+        // An older Gallium would play it at the wrong pitch, so it has to turn it down. At middle C it needn't.
+        const auto saved = low.save();
+        Host reopened;
+        reopened.open (saved);
+        auto* sampler = dynamic_cast<SamplerNode*> (reopened.find ("s"));
+        expect (sampler != nullptr && sampler->rootNote.load() == 43, "a sample's root note wasn't saved");
+        expect ((int) juce::JSON::parse (saved)["version"] == 8 && (int) juce::JSON::parse (middle.save())["version"] < 8, "a root note is saved in the wrong version of the file");
+    }
+
     void playsChords()
     {
         Host live, host;
@@ -628,6 +681,7 @@ bool checkResampling()
     staysWhenUnplugged();
     insideSubgraphs();
     playsChords();
+    knowsWhetherKeysMatter();
     refusesWhatItCant();
     isTheSameEveryTime();
     loopsWithoutAClick();
