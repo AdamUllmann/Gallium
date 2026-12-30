@@ -101,9 +101,8 @@ namespace
         std::complex<double> sum;
         for (int i = 0; i < waveSize; ++i)
             sum += (double) wave[i] * std::polar (1.0, -juce::MathConstants<double>::twoPi * i / waveSize);
-        const double turn = (-juce::MathConstants<double>::halfPi - std::arg (sum)) / juce::MathConstants<double>::twoPi;
-        const int by = juce::roundToInt ((turn - std::floor (turn)) * waveSize) % waveSize;
-        std::rotate (wave, wave + (waveSize - by) % waveSize, wave + waveSize);
+        const double late = -(std::arg (sum) + juce::MathConstants<double>::halfPi) / juce::MathConstants<double>::twoPi; // of a cycle
+        std::rotate (wave, wave + juce::roundToInt ((late - std::floor (late)) * waveSize) % waveSize, wave + waveSize);
     }
 }
 

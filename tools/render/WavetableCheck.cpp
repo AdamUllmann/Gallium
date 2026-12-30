@@ -582,7 +582,7 @@ namespace
         {
             const auto tone = make ([hz = hz, at = at] (int, double& phase) { phase += hz / at; return 0.1 * (std::sin (twoPi * phase) + 0.5 * std::sin (3 * twoPi * phase)); }, (int) at, at, 1, "a " + juce::String (hz) + " Hz tone");
             const auto h = harmonicsOf (tone, 31);
-            expect (std::abs (h.level[3] / h.level[1] - 0.5f) < 0.03f && h.level[2] < 0.03f && std::abs (h.phase[1]) < 0.3f, "a wave made from a " + juce::String (hz) + " Hz tone isn't one cycle of it: " + juce::String (h.level[1], 2) + ", " + juce::String (h.level[2], 2) + ", " + juce::String (h.level[3], 2));
+            expect (std::abs (h.level[3] / h.level[1] - 0.5f) < 0.03f && h.level[2] < 0.03f && std::abs (h.phase[1]) < 0.1f, "a wave made from a " + juce::String (hz) + " Hz tone isn't one cycle of it: " + juce::String (h.level[1], 2) + ", " + juce::String (h.level[2], 2) + ", " + juce::String (h.level[3], 2));
         }
 
         // No pitch, hardly any sound, and none.
