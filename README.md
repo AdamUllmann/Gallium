@@ -46,7 +46,7 @@ Gallium is free. If it's useful to you, you can support it on
 | All | [CMake](https://cmake.org/) 3.22+ and [Git](https://git-scm.com/) |
 | Windows | [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) with the **Desktop development with C++** workload |
 | macOS | Xcode command-line tools (`xcode-select --install`); [Ninja](https://ninja-build.org/) optional |
-| Linux | GCC 10+ or Clang 11+, Ninja, and `libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxext-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev` |
+| Linux | GCC 10+ or Clang 11+, Ninja, and `libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev libxext-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev libcurl4-openssl-dev` |
 
 [JUCE](https://juce.com/) 8.0.15 is downloaded automatically the first time you build.
 The default skin uses the [Inter](https://rsms.me/inter/) typeface (SIL Open Font License), included in `Resources/Fonts`.

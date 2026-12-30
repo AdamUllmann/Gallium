@@ -253,6 +253,13 @@ void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
 }
 
+void GalliumAudioProcessor::lookForUpdates()
+{
+    if (! updateChecker.has_value())
+        updateChecker.emplace();
+    (*updateChecker)->windowOpened();
+}
+
 juce::AudioProcessorEditor* GalliumAudioProcessor::createEditor()
 {
     return new GalliumAudioProcessorEditor (*this);

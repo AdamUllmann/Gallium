@@ -51,6 +51,7 @@ juce::URL manual()        { return atThisVersion ("docs/manual/USAGE.md"); }
 juce::URL licence()       { return atThisVersion ("LICENSE"); }
 juce::URL changelog()     { return juce::URL (repository + "/blob/main/CHANGELOG.md"); }
 juce::URL latestRelease() { return juce::URL (repository + "/releases/latest"); }
+juce::URL latestVersion() { return juce::URL ("https://api.github.com/repos/AdamUllmann/Gallium/releases/latest"); }
 
 juce::URL newIssue()
 {

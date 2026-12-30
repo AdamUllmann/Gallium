@@ -29,6 +29,17 @@ check and publish.
    it the Mac build). It makes a draft release with the three downloads.
    Check the notes, then press **Publish release**.
 
+Publishing is what tells people about it. Every Gallium from 0.1.5 on asks GitHub
+once a week for this repository's latest release
+(`Source/Editor/UpdateChecker.h`) and mentions it if its tag is a higher version than
+its own. So, for as long as anyone uses one of those:
+
+- Tags stay as they are now: `v` and numbers with dots. Anything else is ignored.
+- The release for everyone has to be the one GitHub calls **Latest**. One marked as a
+  pre-release isn't mentioned to anybody.
+- The repository can be renamed or moved (GitHub sends the old address on), but don't
+  delete it or make another one under its old name.
+
 The workflow fails early if the tag doesn't match the version in
 `CMakeLists.txt`, or if `CHANGELOG.md` has no section for it. To fix a
 mistake before publishing, delete the draft and the tag

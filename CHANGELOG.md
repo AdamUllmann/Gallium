@@ -22,6 +22,9 @@ release workflow puts that version's section on the release page.
   Whoever you send it to drops it on Gallium to open it.
 - Load lists everything in your Sounds folder.
 - On Linux, Gallium plays MP3 files.
+- Gallium tells you when there's a new version, with a line at the top of its
+  window. It looks once a week and never installs anything. You can turn it off in
+  Settings ▸ About.
 
 **Changed**
 

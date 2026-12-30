@@ -129,6 +129,20 @@ option(GALLIUM_COPY_PLUGIN_AFTER_BUILD
     "Auto-copy the built plugin into the system VST3/AU folder. See the comment above this option in CMakeLists.txt."
     OFF)
 
+# Linux: seeing whether there's a new version (Source/Editor/UpdateChecker.h)
+# takes libcurl. Gallium looks for it when it needs it, and runs without it, so
+# all that's needed here is its header (libcurl4-openssl-dev). Without that, the
+# build leaves this out.
+set(GALLIUM_USE_CURL FALSE)
+if(NOT APPLE AND NOT WIN32)
+    find_path(GALLIUM_CURL_INCLUDE_DIR curl/curl.h)
+    if(GALLIUM_CURL_INCLUDE_DIR)
+        set(GALLIUM_USE_CURL TRUE)
+    else()
+        message(STATUS "No curl/curl.h (libcurl4-openssl-dev): this Gallium won't be able to say when there's a new version")
+    endif()
+endif()
+
 juce_add_plugin(Gallium
     COMPANY_NAME                "Ullmann Audio"
     COMPANY_COPYRIGHT           "Copyright 2026 Adam Ullmann"
@@ -143,6 +157,7 @@ juce_add_plugin(Gallium
     NEEDS_MIDI_OUTPUT            FALSE
     IS_MIDI_EFFECT               FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS  FALSE
+    NEEDS_CURL                   ${GALLIUM_USE_CURL}
     VST3_CATEGORIES              ${GALLIUM_VST3_CATEGORIES}
     AU_MAIN_TYPE                 ${GALLIUM_AU_MAIN_TYPE}
     COPY_PLUGIN_AFTER_BUILD      ${GALLIUM_COPY_PLUGIN_AFTER_BUILD}
@@ -265,7 +280,7 @@ target_compile_definitions(Gallium
     PUBLIC
         GALLIUM_VERSION="${Gallium_VERSION}"   # written into saved projects and patches
         JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
+        JUCE_LOAD_CURL_SYMBOLS_LAZILY=1        # see GALLIUM_USE_CURL
         JUCE_USE_MP3AUDIOFORMAT=${GALLIUM_JUCE_MP3}
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
@@ -286,3 +301,7 @@ target_link_libraries(Gallium
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
 )
+
+if(GALLIUM_USE_CURL)
+    target_link_options(Gallium PUBLIC "LINKER:--as-needed") # so that libcurl isn't needed after all
+endif()

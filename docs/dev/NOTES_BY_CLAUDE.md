@@ -274,6 +274,8 @@ Source/
     WavetableView.*               A wavetable in 3D, on its node (and how wavetables are drawn everywhere)
     WavetableBrowser.*            The box of wavetables to choose from
     InfoHeader.*                  Who made a pack, or a folder of wavetables, and a link: above its list
+    UpdateChecker.*               Whether there's a newer Gallium: asks GitHub once a week -- see New versions
+    UpdateNotice.*                The line at the top of the window that says so
     DelayNodeComponent.*          Inline delay-time control + ms/BPM/Samples tempo sync; timeSlider is macro-linkable in ms/Samples mode only
     FeedbackNodeComponent.*       Inline Time/Feedback MacroLinkableSliders -- see Feedback loops
     MathNodeComponent.*           Inline operation selector
@@ -2587,6 +2589,23 @@ and COMPATIBILITY.md has what can't change. The why of the rest:
 A set of wavetables isn't a pack: it's a folder of WAV files, as it is everywhere
 else, so that one zip can be sold to the users of every synth. Its maker and link are in the
 files' own RIFF INFO tags (`wavetables::tagsOf()`).
+
+## New versions
+
+`Editor/UpdateChecker.h`. People who download a plugin seldom go back to its page, so without
+this a fix never reaches most of them. It's as little as does the job: one request a week, for a
+page anyone can read, with nothing in it about the user, and a line of text that can be
+sent away. There's no installer to run, so there's nothing to get wrong.
+
+- The version found is mentioned by the **next** window to open, not the one that's
+  open, whose canvas would move down under somebody's mouse.
+- The processor holds the `Checker`, not the window, so that closing a window never waits for a
+  slow answer. Removing the last Gallium, or quitting, cancels the request first.
+- It waits five seconds after a window opens. Hosts and validators that open one for a
+  moment never go online.
+- **Linux** needs libcurl for https. JUCE looks for it when it's used
+  (`JUCE_LOAD_CURL_SYMBOLS_LAZILY`), so the plugin doesn't depend on it: without it, it just never
+  hears of a new version. Check with `readelf -d` that it isn't among the needed libraries.
 
 ## Packs
 

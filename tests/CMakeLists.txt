@@ -69,6 +69,10 @@ add_test(NAME sounds
 add_test(NAME wavetable
          COMMAND $<TARGET_FILE:GalliumRender> --wavetable-check)
 
+# What's made of the page that says which version is the latest (Editor/UpdateChecker.h). Nothing goes online.
+add_test(NAME update-notice
+         COMMAND $<TARGET_FILE:GalliumRender> --update-check)
+
 # What Keep that remembers is what was heard (HeardLately.h).
 add_test(NAME keep-that
          COMMAND $<TARGET_FILE:GalliumRender> --keep-check)

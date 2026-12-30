@@ -1321,6 +1321,15 @@ copies that, for a bug report. Below are links to this manual, what's new,
 the latest version, reporting a bug (with your version filled in), Gallium's
 Ko-fi page, and the license.
 
+**New versions.** When there's a newer Gallium, a line at the top of the window
+says so. **See what's new** opens its page in your web browser, and **Not now** puts
+the line away until the version after that. Gallium never downloads or installs
+anything by itself. To find out, it asks GitHub, where Gallium is kept, for the number
+of the latest version, once a week at most and only while its window is open. That
+request says nothing about you or your music; like any website, GitHub can see the
+internet address it came from. It's the only thing Gallium ever does online by itself.
+Untick **Tell me when there's a new version** in the About tab and it doesn't.
+
 ## Skins
 
 Open **Settings** and pick a **Skin** to change how Gallium looks. There
