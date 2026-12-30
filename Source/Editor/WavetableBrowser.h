@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CloseButton.h"
 #include "../Graph/WavetableLibrary.h"
 #include "../Nodes/OscillatorNode.h"
 
@@ -10,6 +11,36 @@
 
 namespace gallium::editor
 {
+
+/**
+    What the list says about each wavetable that takes reading it to know: its
+    picture, how many waves it has, and the line about it in its tags. Kept for
+    as long as there's an Oscillator on show, so that the box opens with all of
+    it there.
+*/
+class WavetableCards
+{
+public:
+    struct Card
+    {
+        juce::Image picture;
+        int numWaves = 0; // none: it can't be read
+        juce::String description;
+    };
+    using Ptr = std::shared_ptr<const Card>;
+
+    /** Reads it, unless it has been and hasn't changed since. */
+    Ptr get (const gallium::wavetables::Entry& entry);
+
+private:
+    struct Known
+    {
+        juce::Time modified;
+        Ptr card;
+    };
+    std::map<juce::String, Known> known; // by where it is, or a built-in one's name
+    juce::uint32 drawnIn = 0;            // the skin's colours
+};
 
 /**
     The wavetables to choose from: a box that points at an Oscillator's wavetable,
@@ -43,6 +74,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
+    void lookAndFeelChanged() override;
 
     /** Says what came of loading something, at the bottom. */
     void tell (const juce::String& message, bool worked);
@@ -62,7 +94,8 @@ private:
     class SearchField;
 
     gallium::OscillatorNode* getOscillator() const;
-    void timerCallback() override; // draws the pictures, one at a time
+    void timerCallback() override; // reads the ones that aren't on show yet, one at a time
+    void readShown();
     void selectSection (int index);
     void updateSearch();
     bool isSearching() const;
@@ -72,12 +105,18 @@ private:
     Host host;
     std::vector<gallium::wavetables::Section> sections;
     int section = 0;
-    std::map<juce::String, juce::Image> pictures; // by what a patch would call each
-    std::map<juce::String, int> sizes;
-    std::map<juce::String, juce::String> descriptions; // from the files' own tags, read with the pictures
+    juce::SharedResourcePointer<WavetableCards> cards;
+    bool isReady = false; // it's on the right section, at the right place
 
     std::unique_ptr<SearchField> searchField;
-    juce::Viewport sidebarViewport, viewport;
+    CloseButton closeButton;
+    struct ListViewport : juce::Viewport
+    {
+        std::function<void()> onMoved;
+        void visibleAreaChanged (const juce::Rectangle<int>&) override { if (onMoved) onMoved(); }
+    };
+    juce::Viewport sidebarViewport;
+    ListViewport viewport;
     std::unique_ptr<Sidebar> sidebar;
     std::unique_ptr<List> list;
     juce::Label status, empty;

@@ -1118,6 +1118,13 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
 
     g.setColour (colour.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
 
+    // Only an icon ("icon" property), and nothing to read.
+    if (const auto icon = button.getProperties().getWithDefault ("icon", juce::var()).toString(); icon.isNotEmpty() && button.getButtonText().isEmpty())
+    {
+        drawToolbarIcon (g, icon, button.getLocalBounds().toFloat().withSizeKeepingCentre (10.0f, 10.0f), colour.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+        return;
+    }
+
     // A delete button's "x" is drawn as a cross, centred.
     if (role == "delete" && button.getButtonText() == "x")
     {
@@ -1189,6 +1196,14 @@ void GalliumLookAndFeel::drawToolbarIcon (juce::Graphics& g, const juce::String&
         p.lineTo (x + w - 1.5f, y + h - 1.5f);
         p.startNewSubPath (x + w - 1.5f, y + 1.5f);
         p.lineTo (x + 1.5f, y + h - 1.5f);
+    }
+    else if (icon == "previous" || icon == "next")
+    {
+        // A chevron, like a drop-down's.
+        const float back = icon == "previous" ? 0.32f : 0.68f, front = 1.0f - back;
+        p.startNewSubPath (x + w * front, y + h * 0.14f);
+        p.lineTo (x + w * back, y + h * 0.5f);
+        p.lineTo (x + w * front, y + h * 0.86f);
     }
     else if (icon == "keep")
     {

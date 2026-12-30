@@ -128,6 +128,7 @@ public:
         const Entry* entry = nullptr; // or a heading
         juce::String text;            // the heading, or a line about it
         juce::String key;
+        WavetableCards::Ptr card;     // once it's been read
     };
 
     void update (const juce::StringArray& words)
@@ -136,7 +137,7 @@ public:
         int y = 0;
         const auto add = [&] (int height, const Entry* entry, const juce::String& text)
         {
-            rows.push_back ({ { y, y + height }, entry, text, entry != nullptr ? keyOf (*entry) : juce::String() });
+            rows.push_back ({ { y, y + height }, entry, text, entry != nullptr ? keyOf (*entry) : juce::String(), nullptr });
             y += height;
         };
         auto& section = browser.sections[(size_t) browser.section];
@@ -183,7 +184,7 @@ public:
         repaint();
     }
 
-    const std::vector<Row>& getRows() const noexcept { return rows; }
+    std::vector<Row>& getRows() noexcept { return rows; }
 
     void paint (juce::Graphics& g) override
     {
@@ -218,18 +219,18 @@ public:
             const auto picture = area.removeFromLeft (pictureWidth).withSizeKeepingCentre (pictureWidth, pictureHeight).toFloat();
             g.setColour (s.colours.display);
             g.fillRoundedRectangle (picture, 4.0f);
-            if (const auto it = browser.pictures.find (row.key); it != browser.pictures.end())
-                g.drawImage (it->second, picture);
+            if (row.card != nullptr)
+                g.drawImage (row.card->picture, picture);
             area.removeFromLeft (10);
-            const auto tag = browser.descriptions.find (row.key);
-            const auto text = row.text.isEmpty() && tag != browser.descriptions.end() ? tag->second : row.text;
+            const auto text = row.text.isEmpty() && row.card != nullptr ? row.card->description : row.text;
             auto top = text.isEmpty() ? area : area.removeFromTop (area.getHeight() / 2);
-            if (const auto it = browser.sizes.find (row.key); it != browser.sizes.end())
+            const auto right = top.removeFromRight (62);
+            if (row.card != nullptr)
             {
+                const int waves = row.card->numWaves;
                 g.setColour (s.colours.textDim);
                 g.setFont (juce::Font (juce::FontOptions (11.0f)));
-                g.drawText (it->second > 0 ? juce::String (it->second) + (it->second == 1 ? " wave" : " waves") : juce::String ("can't be read"),
-                            top.removeFromRight (62), juce::Justification::centredRight);
+                g.drawText (waves > 0 ? juce::String (waves) + (waves == 1 ? " wave" : " waves") : juce::String ("can't be read"), right, juce::Justification::centredRight);
             }
             g.setColour (s.colours.text);
             g.setFont (juce::Font (juce::FontOptions (13.5f, juce::Font::bold)));
@@ -328,8 +329,13 @@ public:
             browser.list->step (key == juce::KeyPress::downKey);
             return true;
         }
-        if (key == juce::KeyPress::escapeKey && getText().isNotEmpty())
+        if (key == juce::KeyPress::escapeKey)
         {
+            if (getText().isEmpty())
+            {
+                CloseButton::closeAround (browser);
+                return true;
+            }
             clear();
             browser.updateSearch();
             return true;
@@ -348,6 +354,7 @@ WavetableBrowser::WavetableBrowser (Host h) : host (std::move (h)), sections (ga
 
     searchField = std::make_unique<SearchField> (*this);
     addAndMakeVisible (*searchField);
+    addAndMakeVisible (closeButton);
 
     sidebar = std::make_unique<Sidebar> (*this);
     sidebarViewport.setViewedComponent (sidebar.get(), false);
@@ -356,6 +363,7 @@ WavetableBrowser::WavetableBrowser (Host h) : host (std::move (h)), sections (ga
     list = std::make_unique<List> (*this);
     viewport.setViewedComponent (list.get(), false);
     viewport.setScrollBarsShown (true, false);
+    viewport.onMoved = [this] { readShown(); };
     addAndMakeVisible (viewport);
 
     empty.setFont (juce::Font (juce::FontOptions (12.5f)));
@@ -390,6 +398,8 @@ WavetableBrowser::WavetableBrowser (Host h) : host (std::move (h)), sections (ga
     selectSection (section);
     if (const auto* osc = getOscillator())
         list->reveal (keyOf (*osc));
+    isReady = true;
+    readShown();
     startTimerHz (60);
 }
 
@@ -426,6 +436,7 @@ void WavetableBrowser::updateSearch()
                    : juce::String ("Your own go here: WAV files in your Wavetables folder,\nfrom any synth. Click Open folder, and put them in it.\n\nLoad... plays one from anywhere else, or makes one\nfrom any sound."), juce::dontSendNotification);
     empty.setVisible (nothing);
     resized();
+    readShown();
 }
 
 void WavetableBrowser::load (const Entry& entry)
@@ -534,34 +545,82 @@ juce::String WavetableBrowser::displayName (const OscillatorNode& osc)
 }
 
 //==============================================================================
+WavetableCards::Ptr WavetableCards::get (const Entry& entry)
+{
+    const auto& c = skin::get().colours;
+    if (const auto colours = c.trace.getARGB() * 31u + c.display.getARGB(); std::exchange (drawnIn, colours) != colours || known.size() > 1000)
+        known.clear();
+
+    auto& k = known[entry.isBuiltIn() ? "built in/" + entry.name : entry.file.getFullPathName()];
+    const auto modified = entry.isBuiltIn() ? juce::Time() : entry.file.getLastModificationTime();
+    if (k.card != nullptr && k.modified == modified)
+        return k.card;
+
+    auto card = std::make_shared<Card>();
+    if (! entry.isBuiltIn() && entry.description.isEmpty())
+        card->description = gallium::wavetables::tagsOf (entry.file).description;
+    const auto waves = gallium::wavetables::wavesOf (entry);
+    card->numWaves = (int) (waves.size() / (size_t) Wavetable::waveSize);
+    card->picture = juce::Image (juce::Image::ARGB, pictureWidth * 2, pictureHeight * 2, true);
+    if (card->numWaves > 0)
+    {
+        juce::Graphics g (card->picture);
+        g.addTransform (juce::AffineTransform::scale (2.0f));
+        const auto area = juce::Rectangle<float> (0.0f, 0.0f, (float) pictureWidth, (float) pictureHeight).reduced (4.0f, 3.0f);
+        if (card->numWaves == 1)
+            wavepicture::drawAlone (g, waves.data(), 1, area.reduced (0.0f, 3.0f), 0.0f, c.trace, 1.2f);
+        else
+            wavepicture::drawStack (g, waves.data(), card->numWaves, area, 0.0f, 1.25f);
+    }
+    k = { modified, card };
+    return card;
+}
+
+void WavetableBrowser::readShown()
+{
+    if (! isReady)
+        return;
+
+    // Now, before it's painted, so that nothing pops up a moment later. Only
+    // files that take unusually long, on a slow disk say, follow as they come.
+    const auto view = viewport.getViewArea();
+    const auto start = juce::Time::getMillisecondCounter();
+    for (auto& row : list->getRows())
+        if (row.entry != nullptr && row.card == nullptr && row.y.intersects ({ view.getY(), view.getBottom() }))
+        {
+            row.card = cards->get (*row.entry);
+            if (juce::Time::getMillisecondCounter() - start > 200)
+                return;
+        }
+}
+
 void WavetableBrowser::timerCallback()
 {
-    // The next picture that's needed, of those on show.
+    // The next one that hasn't been read, starting with those on show.
     const auto view = viewport.getViewArea();
-    for (const auto& row : list->getRows())
-    {
-        if (row.entry == nullptr || pictures.count (row.key) > 0 || ! row.y.intersects ({ view.getY(), view.getBottom() }))
-            continue;
-        if (! row.entry->isBuiltIn() && row.entry->description.isEmpty())
-            descriptions[row.key] = gallium::wavetables::tagsOf (row.entry->file).description;
-        const auto waves = gallium::wavetables::wavesOf (*row.entry);
-        const int count = (int) (waves.size() / (size_t) Wavetable::waveSize);
-        juce::Image image (juce::Image::ARGB, pictureWidth * 2, pictureHeight * 2, true);
-        if (count > 0)
+    List::Row* next = nullptr;
+    for (auto& row : list->getRows())
+        if (row.entry != nullptr && row.card == nullptr)
         {
-            juce::Graphics g (image);
-            g.addTransform (juce::AffineTransform::scale (2.0f));
-            const auto area = juce::Rectangle<float> (0.0f, 0.0f, (float) pictureWidth, (float) pictureHeight).reduced (4.0f, 3.0f);
-            if (count == 1)
-                wavepicture::drawAlone (g, waves.data(), 1, area.reduced (0.0f, 3.0f), 0.0f, skin::get().colours.trace, 1.2f);
-            else
-                wavepicture::drawStack (g, waves.data(), count, area, 0.0f, 1.25f);
+            const bool isShown = row.y.intersects ({ view.getY(), view.getBottom() });
+            if (next == nullptr || isShown)
+                next = &row;
+            if (isShown)
+                break;
         }
-        pictures[row.key] = image;
-        sizes[row.key] = count;
-        list->repaint();
+    if (next == nullptr)
         return;
-    }
+    next->card = cards->get (*next->entry);
+    list->repaint (0, next->y.getStart(), list->getWidth(), next->y.getLength());
+}
+
+void WavetableBrowser::lookAndFeelChanged()
+{
+    if (list == nullptr)
+        return;
+    for (auto& row : list->getRows())
+        row.card = nullptr; // it's drawn in the skin's colours
+    readShown();
 }
 
 bool WavetableBrowser::keyPressed (const juce::KeyPress& key)
@@ -590,7 +649,10 @@ void WavetableBrowser::paint (juce::Graphics& g)
 void WavetableBrowser::resized()
 {
     auto area = getLocalBounds().reduced (10);
-    searchField->setBounds (area.removeFromTop (28));
+    auto top = area.removeFromTop (28);
+    closeButton.setBounds (top.removeFromRight (CloseButton::size));
+    top.removeFromRight (6);
+    searchField->setBounds (top);
     area.removeFromTop (8);
 
     auto footer = area.removeFromBottom (26);

@@ -72,6 +72,7 @@ WavePreview::WavePreview (OscillatorNode& node) : osc (node)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     startTimerHz (10);
+    timerCallback();
 }
 
 WavePreview::~WavePreview()
@@ -607,6 +608,7 @@ WaveEditorPanel::WaveEditorPanel (std::weak_ptr<gallium::Node> osc, std::functio
     smoothButton.setTooltip ("Softens sharp corners in the drawing");
     smoothButton.onClick = [this] { smooth(); };
     addAndMakeVisible (smoothButton);
+    addAndMakeVisible (closeButton);
 
     strip = std::make_unique<Strip> (*this);
     stripViewport.setViewedComponent (strip.get(), false);
@@ -947,8 +949,9 @@ void WaveEditorPanel::resized()
     drawTab.setBounds (top.removeFromLeft (70));
     harmonicsTab.setBounds (top.removeFromLeft (86));
     top.removeFromLeft (12);
-    if (smoothButton.isVisible())
-        smoothButton.setBounds (top.removeFromRight (70));
+    closeButton.setBounds (top.removeFromRight (CloseButton::size));
+    top.removeFromRight (8);
+    smoothButton.setBounds (top.removeFromRight (70)); // its place is kept while it's hidden, so the others stay put
     top.removeFromRight (6);
     for (auto* b : { &triangleButton, &squareButton, &sawButton, &sineButton })
     {

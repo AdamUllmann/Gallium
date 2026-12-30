@@ -17,6 +17,7 @@ set(GALLIUM_SOURCES
         Editor/ArpeggiatorNodeComponent.h
         Editor/AudioToMidiNodeComponent.cpp
         Editor/AudioToMidiNodeComponent.h
+        Editor/CloseButton.h
         Editor/CommentNodeComponent.cpp
         Editor/CommentNodeComponent.h
         Editor/ConfirmationOverlay.cpp
