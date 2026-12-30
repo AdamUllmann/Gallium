@@ -6,6 +6,7 @@
 #include "PortNumberBox.h"
 #include "VoicesBox.h"
 #include "WaveformEditor.h"
+#include "WavetableBrowser.h"
 #include "WavetableView.h"
 #include "NodeComponentFactory.h"
 #include "../Nodes/OscillatorNode.h"
@@ -120,6 +121,7 @@ private:
         void showPopup() override;
     };
     TableBox tableBox;
+    juce::SharedResourcePointer<WavetableCards> tableCards; // so that they're only read once
     juce::TextButton previousTable, nextTable;
     WavetableView tableView;
     MacroLinkableSlider positionSlider, blendSlider;

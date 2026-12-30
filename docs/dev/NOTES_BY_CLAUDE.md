@@ -93,6 +93,11 @@ to a direct `cmake -B build ...`/`cmake --preset ...` invocation, same as
 any other CMake cache variable. The two are genuinely different plugin
 files — see immediately below for why this exists and which one you want.
 
+**Characters outside ASCII.** Never write one as `"\u203a"` in a plain string: MSVC turns it
+into Windows-1252, `String::fromUTF8()` can't read that, and on Windows there's nothing
+where it should be. Give the UTF-8 bytes (`"\xe2\x80\xba"`), or draw arrows and such as
+an icon (`GalliumLookAndFeel::drawToolbarIcon()`), which needs no font either.
+
 ## Getting audio in
 
 **Gallium needs both MIDI and real-time audio input to work at once, in the
@@ -273,6 +278,8 @@ Source/
     WaveformEditor.*              The small picture of an Oscillator's waveform, and the editor it opens: Draw, Harmonics, and a wavetable's waves -- see Wavetables
     WavetableView.*               A wavetable in 3D, on its node (and how wavetables are drawn everywhere)
     WavetableBrowser.*            The box of wavetables to choose from
+    CloseButton.h                 The x in the corner of that box and the waveform editor
+    VoicesBox.*                   How many voices Poly has, beside its tick
     InfoHeader.*                  Who made a pack, or a folder of wavetables, and a link: above its list
     UpdateChecker.*               Whether there's a newer Gallium: asks GitHub once a week -- see New versions
     UpdateNotice.*                The line at the top of the window that says so
@@ -2584,6 +2591,10 @@ and COMPATIBILITY.md has what can't change. The why of the rest:
   For the same reason `makeFromSound()` turns each cycle to line up with the one before.
 - **The built-in ones** come from `tools/wavetables/make_builtin.py`, which prints how much
   a blend between neighbours loses and how even their loudness is.
+- **The box of them opens finished.** Its pictures and numbers of waves take reading the
+  files, so those on show are read before it's first painted (`readShown()`), the rest a few
+  at a time while it's open, and all of them are kept while there's an Oscillator on show
+  (`WavetableCards`). Filling them in afterwards flickered.
 - **The 3D picture** (`wavepicture`) draws `hold()` too: between the waves themselves it
   puts lines where WT Blend would be at even steps of WT Position. At 100% those fill the
   gaps, and at 0% they've all gathered onto the waves.

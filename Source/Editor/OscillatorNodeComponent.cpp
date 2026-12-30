@@ -75,6 +75,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
             osc.setTable (gallium::wavetables::defaultName(), false);
         osc.setWaveform (w);
         checkWiring(); // the wavetable's own controls come and go
+        wavePreview.refresh();
     };
     addAndMakeVisible (waveBox);
 
@@ -85,8 +86,8 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     tableBox.setTooltip ("Choose a wavetable: built in, your own, or from a pack");
     tableBox.onOpen = [this] { openTableBrowser(); };
     addChildComponent (tableBox);
-    previousTable.setButtonText (juce::String::fromUTF8 ("\u2039"));
-    nextTable.setButtonText (juce::String::fromUTF8 ("\u203a"));
+    previousTable.getProperties().set ("icon", "previous");
+    nextTable.getProperties().set ("icon", "next");
     previousTable.setTooltip ("The wavetable before this one");
     nextTable.setTooltip ("The next wavetable");
     previousTable.onClick = [this] { WavetableBrowser::step (osc, false); refreshTable(); };
@@ -493,6 +494,7 @@ void OscillatorNodeComponent::refreshTable()
         tableBox.setText (name, juce::dontSendNotification);
     }
     tableView.refresh();
+    wavePreview.refresh();
 }
 
 void OscillatorNodeComponent::openTableBrowser()

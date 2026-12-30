@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "CloseButton.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/WaveHarmonics.h"
 
@@ -32,6 +33,9 @@ public:
     void mouseExit (const juce::MouseEvent&) override { setLit (false); }
 
     std::function<void()> onClick;
+
+    /** Shows what the Oscillator has now, without waiting for the next look at it. */
+    void refresh() { timerCallback(); }
 
     /** The custom shape, or the built-in waveform's. */
     static gallium::CustomWave::Shape shapeFor (const gallium::OscillatorNode& node);
@@ -148,6 +152,7 @@ private:
     juce::Label startLabel { {}, "Start from" };
     juce::TextButton sineButton { "Sine" }, sawButton { "Saw" }, squareButton { "Square" }, triangleButton { "Triangle" };
     juce::TextButton smoothButton { "Smooth" };
+    CloseButton closeButton;
     juce::TextButton addButton { "Add" }, deleteButton { "Delete" }, saveButton { "Save as..." };
     juce::Label hint;
     std::unique_ptr<DrawView> drawView;
