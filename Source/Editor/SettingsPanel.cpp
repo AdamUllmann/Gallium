@@ -6,6 +6,7 @@
 #include "MenuPlacement.h"
 #include "../Graph/PackLibrary.h"
 #include "../Graph/PatchLibrary.h"
+#include "../Graph/Sounds.h"
 
 namespace gallium::editor
 {
@@ -541,6 +542,8 @@ public:
                    "Open the folder Save and the patch browser use");
         addFolder (packsRow, "Your packs", settings::Folder::packs, "packs",
                    "Open the folder the packs you've added are kept in");
+        addFolder (soundsRow, "Your sounds", settings::Folder::sounds, "sounds",
+                   "Open the folder that holds the audio files your patches play");
         addFolder (skinsRow, "Your skins", settings::Folder::skins, "skins",
                    "Open the folder your skins are kept in");
         addFolder (backupsRow, "Backups", settings::Folder::backups, "backups",
@@ -602,7 +605,7 @@ private:
         std::unique_ptr<juce::FileChooser> chooser;
     };
 
-    std::array<Row*, 5> rows() { return { &patchesRow, &packsRow, &skinsRow, &backupsRow, &settingsRow }; }
+    std::array<Row*, 6> rows() { return { &patchesRow, &packsRow, &soundsRow, &skinsRow, &backupsRow, &settingsRow }; }
 
     void styleRow (Row& r)
     {
@@ -668,17 +671,22 @@ private:
         if (newFolder == oldFolder)
             return;
 
-        set ([&r, path = chosen != juce::File() ? chosen.getFullPathName() : juce::String()] (auto& s)
+        set ([&r, &oldFolder, &newFolder, path = chosen != juce::File() ? chosen.getFullPathName() : juce::String()] (auto& s)
         {
             settings::chosenFolder (s, r.which) = path;
+            if (r.which == settings::Folder::sounds)
+            {
+                s.earlierSoundsFolders.removeString (newFolder.getFullPathName());
+                s.earlierSoundsFolders.addIfNotAlreadyThere (oldFolder.getFullPathName());
+            }
         });
         refreshSkinIfMoved (r);
 
-        // A pack is a folder; everything else is a file.
-        const bool packs = r.which == settings::Folder::packs;
+        // A pack is a folder, sounds can be in folders, and everything else is a file.
+        const bool packs = r.which == settings::Folder::packs, sounds = r.which == settings::Folder::sounds;
         juce::Array<juce::File> files;
-        for (const auto& f : oldFolder.findChildFiles (packs ? juce::File::findDirectories : juce::File::findFiles, false))
-            if (! f.isHidden())
+        for (const auto& f : oldFolder.findChildFiles (packs ? juce::File::findDirectories : sounds ? juce::File::findFilesAndDirectories : juce::File::findFiles, false))
+            if (! f.isHidden() && ! newFolder.isAChildOf (f) && f != newFolder)
                 files.add (f);
         if (files.isEmpty())
             return;
@@ -689,12 +697,16 @@ private:
             "Gallium now keeps your " + r.noun + " in " + displayPath (newFolder) + ". There "
                 + (files.size() == 1 ? "is 1 " + one : "are " + juce::String (files.size()) + " " + one + "s")
                 + " in the old folder, " + displayPath (oldFolder) + ". Move them across? "
-                "If you leave them, they stay where they are, and Gallium won't list them.",
+                "If you leave them, they stay where they are, and Gallium won't list them"
+                + (sounds ? ", but patches that play them still will." : "."),
             "Move them",
-            [safe = juce::Component::SafePointer<FilesPage> (this), &r, files, newFolder] (bool move)
+            [safe = juce::Component::SafePointer<FilesPage> (this), &r, files, newFolder, oldFolder] (bool move)
             {
-                if (safe != nullptr && move)
-                    safe->moveFiles (r, files, newFolder);
+                if (safe == nullptr || ! move)
+                    return;
+                safe->moveFiles (r, files, newFolder);
+                if (r.which == settings::Folder::sounds)
+                    gallium::sounds::moved (oldFolder, newFolder);
             },
             "Leave them");
     }
@@ -706,8 +718,7 @@ private:
         for (const auto& f : files)
         {
             const auto target = newFolder.getChildFile (f.getFileName());
-            if (r.which == settings::Folder::packs ? ! gallium::packs::moveFolder (f, target)
-                                                   : target.exists() || ! f.moveFileTo (target))
+            if (f.isDirectory() ? ! gallium::packs::moveFolder (f, target) : target.exists() || ! f.moveFileTo (target))
                 notMoved.add (f.getFileName());
         }
         refreshSkinIfMoved (r);
@@ -730,7 +741,7 @@ private:
             skinManager().select (skinManager().getActiveId());
     }
 
-    Row patchesRow, packsRow, skinsRow, backupsRow, settingsRow;
+    Row patchesRow, packsRow, soundsRow, skinsRow, backupsRow, settingsRow;
 };
 
 //==============================================================================

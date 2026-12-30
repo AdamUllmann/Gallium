@@ -451,6 +451,24 @@ void GraphEditorPanel::refreshFromGraph()
         board.refresh();
 }
 
+void GraphEditorPanel::tellAboutMissingSounds()
+{
+    const auto missing = project.getMissingSounds();
+    if (missing == std::exchange (project.toldMissing, missing) || missing.isEmpty())
+        return;
+
+    const bool one = missing.size() == 1;
+    auto names = missing;
+    if (names.size() > 8)
+    {
+        names.removeRange (7, names.size());
+        names.add ("and " + juce::String (missing.size() - 7) + " more");
+    }
+    showError (one ? "A sound is missing" : juce::String (missing.size()) + " sounds are missing",
+               names.joinIntoString ("\n") + "\n\n" + (one ? "Gallium can't play it, so its Sampler is silent." : "Gallium can't play them, so their Samplers are silent.")
+                   + " Click Find... on the Sampler to choose the file. Until then " + (one ? "its name stays" : "their names stay") + " in the patch, so nothing is lost.");
+}
+
 void GraphEditorPanel::refreshAfterUndo (const juce::String& status)
 {
     showGraph (currentPath); // saves this graph's view first, then puts it back
@@ -1098,7 +1116,9 @@ void GraphEditorPanel::applyView()
 
 void GraphEditorPanel::regenerateTextFromGraph()
 {
-    textAsShown = gallium::serializeGraphToText (currentGraph());
+    auto graph = gallium::serializeGraphToRead (currentGraph());
+    soundsInText = gallium::sounds::makeReadable (graph);
+    textAsShown = juce::JSON::toString (graph);
     textEditor.setText (textAsShown, juce::dontSendNotification);
     textAsShown = textEditor.getText(); // as the editor gives it back
 }
@@ -1111,7 +1131,16 @@ void GraphEditorPanel::applyText()
     project.syncDrafts();
 
     const auto text = textEditor.getText();
-    auto parsed = gallium::parseGraphFromText (text, project.makeParseContext());
+    std::vector<gallium::sounds::Held> sounds; // until the Samplers that play them are here
+    gallium::ParsedGraphResult parsed;
+    if (juce::var graph; juce::JSON::parse (text, graph).wasOk())
+    {
+        gallium::useNewSocketNames (graph);
+        gallium::sounds::resolve (graph, lastProjectFile != juce::File() ? lastProjectFile.getParentDirectory() : juce::File(), sounds, soundsInText);
+        parsed = gallium::parseGraphFromVar (graph, project.makeParseContext());
+    }
+    else
+        parsed = gallium::parseGraphFromText (text, project.makeParseContext()); // which says what's wrong with it
 
     if (! parsed.success)
     {
@@ -1300,6 +1329,7 @@ void GraphEditorPanel::performLoad (const juce::File& file, bool saveBackThere)
     showGraph ({});
     setStatus ("Loaded " + (saveBackThere ? file.getFileName() : file.getFileNameWithoutExtension()));
     markLoaded ("file:" + file.getFullPathName());
+    tellAboutMissingSounds();
 }
 
 void GraphEditorPanel::performLoadText (const juce::String& name, const juce::String& text)
@@ -1429,6 +1459,12 @@ void GraphEditorPanel::addPacks (const juce::Array<juce::File>& files)
     for (const auto& file : files)
     {
         auto unpacked = std::make_shared<gallium::packs::Unpacked> (file);
+        if (files.size() == 1 && unpacked->getPacks().size() == 1 && unpacked->getPacks()[0].isOnePatch)
+        {
+            juce::MouseCursor::hideWaitCursor();
+            openShared (unpacked, unpacked->getPacks()[0]);
+            return;
+        }
         if (unpacked->getError().isNotEmpty())
             problems.addIfNotAlreadyThere (unpacked->getError());
         for (size_t i = 0; i < unpacked->getPacks().size(); ++i)
@@ -1498,6 +1534,26 @@ void GraphEditorPanel::addPacks (const juce::Array<juce::File>& files)
         one ? "Keep mine" : "Keep what I have");
 }
 
+void GraphEditorPanel::openShared (std::shared_ptr<gallium::packs::Unpacked> from, const gallium::packs::Pack& pack)
+{
+    confirmOverlay.show (
+        "Open " + pack.name + "?",
+        "This replaces the entire project with it. " + undoHint.upToFirstOccurrenceOf (" ", false, false) + " brings this one back.",
+        "Open",
+        [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), from, file = pack.patches[0].file] (bool confirmed)
+        {
+            if (safeThis == nullptr || ! confirmed)
+                return;
+            // It isn't anywhere yet but in the project: Save puts it in your
+            // patches, and its sounds with your sounds. What it was unpacked
+            // to is deleted when `from` goes.
+            const auto held = gallium::sounds::keepBigOnes (file.getParentDirectory());
+            safeThis->performLoad (file, false);
+            safeThis->loadedKeysByName.erase (safeThis->project.getRootName());
+            safeThis->markLoaded ({});
+        });
+}
+
 void GraphEditorPanel::requestSavePackFile (const gallium::packs::Pack& pack)
 {
     fileChooser = std::make_unique<juce::FileChooser> (
@@ -1517,10 +1573,13 @@ void GraphEditorPanel::requestSavePackFile (const gallium::packs::Pack& pack)
         if (! file.hasFileExtension (gallium::packs::fileExtension))
             file = file.getSiblingFile (file.getFileName() + gallium::packs::fileExtension);
 
-        if (const auto result = gallium::packs::exportTo (pack, file); result.failed())
+        juce::StringArray missing;
+        if (const auto result = gallium::packs::exportTo (pack, file, missing); result.failed())
             safeThis->showError ("Couldn't save the pack", result.getErrorMessage());
         else
             safeThis->patchBrowser.refresh ("Saved " + file.getFileName() + ".");
+        if (! missing.isEmpty())
+            safeThis->showError ("The pack is missing sounds", "Its patches play these, but they aren't in the pack or in your Sounds folder:\n\n" + missing.joinIntoString ("\n"));
     });
 }
 
@@ -1550,6 +1609,7 @@ void GraphEditorPanel::showSaveMenu()
 
     juce::PopupMenu menu;
     menu.addItem (1, "Save project...");
+    menu.addItem (7, "Save one file to share...");
     menu.addSeparator();
     menu.addSectionHeader ("This graph: " + project.getDisplayName (currentPath));
 
@@ -1575,6 +1635,7 @@ void GraphEditorPanel::showSaveMenu()
             switch (result)
             {
                 case 1: safeThis->requestSaveProject(); break;
+                case 7: safeThis->requestSaveToShare(); break;
                 case 2: safeThis->requestSaveGraph (path); break;
                 case 3: safeThis->requestRevert (path); break;
                 case 4: safeThis->requestExportGraph (path); break;
@@ -1694,7 +1755,8 @@ void GraphEditorPanel::requestSaveProject()
             safeThis->project.setRootName (name);
 
         juce::String error;
-        if (! safeThis->project.saveProject (file, error))
+        juce::StringArray problems;
+        if (! safeThis->project.saveProject (file, error, problems))
         {
             safeThis->project.setRootName (before);
             safeThis->showError ("Couldn't save the project", error);
@@ -1705,6 +1767,41 @@ void GraphEditorPanel::requestSaveProject()
         safeThis->explorer.refresh();
         safeThis->breadcrumb->update();
         safeThis->setStatus ("Saved " + name);
+        if (! problems.isEmpty())
+            safeThis->showError ("Saved, but not its sounds", problems.joinIntoString ("\n\n"));
+    });
+}
+
+void GraphEditorPanel::requestSaveToShare()
+{
+    const auto name = juce::File::createLegalFileName (project.getRootName());
+    fileChooser = std::make_unique<juce::FileChooser> (
+        "Save the patch and its sounds in one file...",
+        juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile (name + gallium::packs::fileExtension),
+        "*" + gallium::packs::fileExtension);
+    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                           | juce::FileBrowserComponent::warnAboutOverwriting;
+    const juce::Component::SafePointer<GraphEditorPanel> safeThis (this);
+
+    fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
+    {
+        auto file = fc.getResult();
+        if (safeThis == nullptr || file == juce::File())
+            return; // dialog cancelled
+
+        if (! file.hasFileExtension (gallium::packs::fileExtension))
+            file = file.getSiblingFile (file.getFileName() + gallium::packs::fileExtension);
+
+        juce::String error;
+        juce::StringArray missing;
+        if (! safeThis->project.saveToShare (file, error, missing))
+        {
+            safeThis->showError ("Couldn't save the file", error);
+            return;
+        }
+        safeThis->setStatus ("Saved " + file.getFileName());
+        if (! missing.isEmpty())
+            safeThis->showError ("The file is missing sounds", "This patch plays these, but Gallium can't find them, so they aren't in the file:\n\n" + missing.joinIntoString ("\n"));
     });
 }
 
@@ -1794,13 +1891,16 @@ void GraphEditorPanel::requestExportGraph (const gallium::GraphPath& path)
             file = file.withFileExtension ("json");
 
         juce::String error;
-        if (! safeThis->project.exportGraph (path, file, error))
+        juce::StringArray problems;
+        if (! safeThis->project.exportGraph (path, file, error, problems))
         {
             safeThis->showError ("Couldn't export the graph", error);
             return;
         }
 
         safeThis->setStatus ("Exported " + file.getFileName());
+        if (! problems.isEmpty())
+            safeThis->showError ("Exported, but not its sounds", problems.joinIntoString ("\n\n"));
     });
 }
 

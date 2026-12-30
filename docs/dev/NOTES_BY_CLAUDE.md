@@ -300,7 +300,8 @@ Source/
     EffectChain.*            The chain of effect subgraphs before Audio Out: find, insert, detach, move
     Resample.*               Records a part of the patch by playing it, and puts a Sampler in its place -- see Resampling
     LiveRecordings.*         Keeps those recordings up to date with the patch, on a background thread
-    Recordings.*             Sounds saved inside a patch
+    Recordings.*             Sounds recorded in Gallium
+    Sounds.*                 The audio files patches play: by name in a patch, whole in a host's project -- see Sounds
     CanvasGeometry.h        Shared world-space sizing (canvas + default node placement agree on this)
     Macro.h                 One macro's own state (id/name/colour/value) -- see Macros. Deliberately not a Node.
   Nodes/
@@ -1544,8 +1545,11 @@ all before anything plays (`makeNow()`), so a fast render has them too.
 a straight line, loops with a 5 ms crossfade into what came next (`afterEnd`), and
 a new take carries on where the last one was. Files play exactly as they did.
 
-**Unplugged, it's kept** (`Graph/Recordings.h`): FLAC in base64 in the patch, under
-an id made from the sound, so any number of Samplers can share one. The registry
+**Unplugged, it's kept** (`Graph/Recordings.h`): FLAC in base64 in the host's project,
+under an id made from the sound, so any number of Samplers can share one. Saving
+the patch writes it as a WAV file, from then on one of its [sounds](#sounds):
+`toWav()` always makes the same bytes of the same recording, so saving again finds
+the file that's there. The registry
 holds weak references: a recording lasts as long as a Sampler, an undo step or a
 file being read has it. Undo's own steps only hold ids. `addTo()` puts them into a
 file as text: through `juce::JSON`, saving took 145 ms for every ten seconds of
@@ -2138,7 +2142,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"Range"` | `log`: `true`/`false` (default `false`). `input`, `min`, `max`, `mid`: numbers or `midi` — `mid` is only consulted while `log` is `true`, but is always a real port on the node (settable and round-tripped either way, same as any other input). |
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
-| `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: a path (rarely portable — see the note below); omitted entirely if no file has been loaded. `sample`: the name of a built-in sample, `packsample`: one in a pack. `root`: the key that plays it as it is, `0`–`127` (default `60`). Wire something into its `Left` (and `Right`) to record it: `beats`: for how long, `0.25`–`64` (default `4`), and `take`: a number that makes a different one if anything in it is random. `recording`: the id of a sound under the file's `recordings`. See [Resampling](#resampling). |
+| `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: the name of an audio file (see the note below); omitted entirely if no file has been loaded. `sample`: the name of a built-in sample, `packsample`: one in a pack. `root`: the key that plays it as it is, `0`–`127` (default `60`). Wire something into its `Left` (and `Right`) to record it: `beats`: for how long, `0.25`–`64` (default `4`), and `take`: a number that makes a different one if anything in it is random. `recording`: the name of a recording's file, or the id of a sound under the file's `recordings`. See [Resampling](#resampling). |
 | `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
 | `"Arpeggiator"` | `rate`: a note length (`"1/16"`, `"1/8 t"`, `"1/4."`, `"5/16"`), or a number, the steps in a whole note as a power of two (`4` is 1/16), which is what a macro's `min` and `max` are in. `gate`: `0.01`–`2`, the part of its length a note is held for. `swing`: `0`–`1`. `octaves`: `1`–`4`. `density`: `0`–`1`, how many of the steps play. `shape`: `up` \| `down` \| `updown` \| `asplayed` \| `random` \| `pattern`. `pattern`: a word per step, the rows it plays (`1` is the lowest note) joined with `+`, each with `:n` if it lasts `n` steps, or `-` for none: `"1 2 3:2 - 1+2+3"`. `steps`: `1`–`32`; after `pattern`, which also sets it. `velocities`: a percentage per step, `"100 60 80 60"`. `restart`: `true`/`false` — each new chord starts from the first step. `syncstraight`/`synctriplet`/`syncdotted`: which lengths a driven `rate` lands on. `values`: `true`/`false` — its value outputs are shown. See [Arpeggiator](#arpeggiator). |
 | `"AudioToMidi"` | `threshold`: in dB, or a value. `measure`: `db` \| `value`. `note`: `0`–`127`. `velocity`: `0`–`1`; at `0` it plays none. `followpitch`: `true`/`false` — it plays the note it hears instead of `note`. `key`: `C`, `C#` (or `Db`) … `B`. `scale`: `any` \| `major` \| `minor` \| `harmonicminor` \| `dorian` \| `phrygian` \| `lydian` \| `mixolydian` \| `majorpentatonic` \| `minorpentatonic` \| `blues`. `values`: `true`/`false` — its value outputs are shown. See [Audio to MIDI](#audio-to-midi). |
@@ -2160,14 +2164,9 @@ types happens to have (see `Source/Nodes/*.h`, whatever's passed to
 plain member fields on those
 node classes rather than ports.
 
-**A Sampler's `file` is an absolute path**, resolved fresh every time the
-patch is loaded — not embedded audio data, so the referenced file has to
-still exist at that exact path for anything to actually play. A patch
-shared with someone else, or opened on a different machine, has no way to
-carry the file along with it; the node simply outputs silence (the same
-as a freshly-created Sampler with nothing loaded yet) rather than failing
-the whole parse when the path doesn't resolve. Same limitation any plugin
-referencing external files by path has.
+**A Sampler's `file` is a name**, `"kick.wav"` or `"Drums/kick.wav"`: a file
+beside the patch, or in the Sounds folder. A full path works too, which is what
+patches had until 0.1.5. See [Sounds](#sounds).
 
 **Port property values** are either a plain JSON number (sets a constant),
 or one of these strings for live MIDI control:
@@ -2387,11 +2386,9 @@ layout fresh on purpose) but does belong in plugin state, where the whole
 point is that a reloaded patch looks exactly like it did when it was
 saved, not just behaves the same.
 
-**The container is plain UTF-8 JSON text, not `MemoryBlock`'s binary-first
-API directly** — `getStateInformation` writes it via
-`juce::MemoryOutputStream::writeString`, `setStateInformation` reads it
-back via `juce::MemoryInputStream::readString`, matching the same
-string-in-a-block idiom most JUCE plugins already use for exactly this.
+**The container is plain UTF-8 JSON text with a 0 after it, not
+`MemoryBlock`'s binary-first API directly** — the same string-in-a-block
+idiom most JUCE plugins already use for exactly this.
 A state blob that fails to parse (corrupted, or from something else
 entirely) leaves the current graph untouched rather than half-applying
 whatever did parse — `setStateInformation` checks `ParsedGraphResult::success`
@@ -2491,6 +2488,43 @@ The folds run once per note and the throats once for the whole chord, as in a
 choir where everyone sings the same word. That's also what makes it affordable:
 a throat each would be ten filters a note.
 
+## Sounds
+
+`Graph/Sounds.h`. Until 0.1.5 a Sampler saved its file's full path and nothing else,
+so a song fell silent, without a word, once a sample was moved. The audio couldn't
+just go inside every file either: a patch is meant to be read and written by hand.
+So a patch *names* its files, a host's project *holds* them, and the Sounds folder is
+where names lead. COMPATIBILITY.md has the rules that can't change. The rest:
+
+- **One shelf for the process** (`Shelf`), like the one for recordings: sounds by
+  id, held weakly. What a Sampler publishes to the audio thread points into the
+  `Sound` itself (`audioOf()`), so a voice, a recipe for Resample or anything else
+  that holds the audio holds the file's bytes too.
+- **Always from the file's bytes**: `open()` reads the whole file, takes its id and
+  decodes from memory. No cache by date: a file saved twice in one second has the
+  same one. A stamp of path, size and date is only used to answer "is there still a
+  file with this in it?" (`fileOf()`), for backups, copies and undo.
+- **`resolve()` and `prepareForFile()`** work on JSON, the first between reading a
+  file and making its nodes, the second between a project's JSON and its file. So
+  only `GraphText.cpp` and those know about names, and a subgraph's saved content
+  gets the same treatment as the root. A bundle shares its objects with the
+  library, so it's cloned before `prepareForFile()` takes the ids out.
+- **What can't be copied goes in the patch file** the way it does in a host's project,
+  and Gallium says so. It still opens anywhere.
+- **Speed**: some hosts save at every step of their undo. `write()` puts base64
+  straight into the host's memory, kept from the time before, and `takeFrom()` cuts
+  it out again before JUCE's JSON gets to see it: for 10 MB of sound, 4 ms to save
+  and 31 to open, where strings and JSON took 114 and 419. If the text isn't laid out just as
+  `write()` does it, it all goes through JSON, which works too.
+- **A linked subgraph** whose Sampler gets a found file is edited by that, like by
+  anything else, so it becomes a modified copy.
+- **MP3s on Linux** are read by JUCE's own decoder, which will make noise of nearly
+  any file: `registerFormats()` only lets it have what starts like an MP3. Windows
+  and macOS keep using their own, or the start of every MP3 would move by a
+  few milliseconds in songs that have one.
+
+`gallium-render --sounds-check` tries everything that can go wrong with a file.
+
 ## Packs
 
 A pack is a folder of patches in the packs folder, and a `.galliumpack` is
@@ -2523,15 +2557,20 @@ one that phones home.
   it. It comes from somebody else's file, so only a plain https address counts
   (`safeWebsite()`: JUCE opens it through a shell on Linux), and the link
   shows the address itself.
-- **Samples** are saved by their place in the packs folder (`packsample`, see
-  `SamplerNode`), not by path. It's a separate key from `file` and `sample`,
+- **Samples** picked from a pack are saved by their place in the packs folder
+  (`packsample`, see `SamplerNode`), and a host's project holds them like any other
+  sound, so a song outlives the pack. A patch in a pack can also just name a file
+  that's in it ([Sounds](#sounds)), and `exportTo()` puts in what isn't. It's a separate key from `file` and `sample`,
   so an older Gallium says the patch is newer than it is instead of loading
   it silent: that key makes the patch file format 5 (COMPATIBILITY.md). A
   patch loaded from a pack looks in its own pack first (`useOwnSamples()`),
   so it doesn't matter what the pack's folder is called here.
-- **In the editor**, `GraphEditorPanel` takes the drop (a pack anywhere on
-  the window; a sound still goes to the Sampler under the mouse) and asks
-  about replacing, and `PatchBrowser` lists each pack as a tab of its own.
+- **One patch to share** (`writePatch()`) is a pack with `"kind": "patch"`.
+  `openShared()` opens it straight from where it was unpacked; its sounds are in
+  memory by then, and big ones are put in the Sounds folder first
+  (`keepBigOnes()`).
+- **In the editor**, `GraphEditorPanel` takes the drop (a pack, anywhere on
+  the window) and asks about replacing, and `PatchBrowser` lists each pack as a tab of its own.
   Load takes a pack as well as a patch, since that's the first button people
   try. The standalone app adds a pack it's started with ("Open with"), except
   on macOS, where JUCE's standalone app ignores files it's asked to open.

@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 #include "Editor/Settings.h"
 #include "Graph/PackLibrary.h"
+#include "Graph/Sounds.h"
 #include "Nodes/SamplerNode.h"
 
 #include <iostream>
@@ -171,7 +172,8 @@ bool checkPacks (const juce::String& patchText)
 
     // -- Saved as a file, taken away, and added back: the same pack.
     const auto file = files.getChildFile ("Night Shift.galliumpack");
-    expect (packs::exportTo (list[0], file).wasOk(), "it couldn't be saved as a file");
+    juce::StringArray missing;
+    expect (packs::exportTo (list[0], file, missing).wasOk() && missing.isEmpty(), "it couldn't be saved as a file");
     expect (entriesOf (file).joinIntoString (", ") == "Bass/One.json, Bass/Three.json, License.txt, Pads/Two.json, Samples/Tone.wav, pack.json",
             "the file holds: " + entriesOf (file).joinIntoString (", "));
     {
@@ -221,15 +223,23 @@ bool checkPacks (const juce::String& patchText)
         expect (p->getUnopenedStateReason().isEmpty(), "a patch with a pack's sample doesn't open: " + p->getUnopenedStateReason());
         expect (peakOf (*p) > 0.1f, "a pack's sample is silent");
         const auto text = saved (*p);
-        expect (text.contains ("\"packsample\": \"Night Shift/Samples/Tone.wav\"") && ! text.contains (packsFolder.getFileName() + "/Night Shift"),
-                "a pack's sample isn't saved by where it is in the pack");
-        expect ((int) juce::JSON::parse (text)["version"] == 5, "a patch with a pack's sample isn't saved as format 5");
+        expect (text.contains ("\"packsample\": \"Night Shift/Samples/Tone.wav|") && text.contains ("\"sounds\"") && ! text.contains (packsFolder.getFileName() + "/Night Shift"),
+                "in a host's project, a pack's sample isn't there by where it is in the pack, with the sample itself");
+
+        // In a patch file, it's only where it is: an older Gallium finds it too.
+        const auto patchFile = files.getChildFile ("Tone.json");
+        juce::String error;
+        juce::StringArray problems;
+        expect (p->project.saveProject (patchFile, error, problems) && problems.isEmpty(), "a patch with a pack's sample couldn't be saved: " + error);
+        const auto inFile = patchFile.loadFileAsString();
+        expect (inFile.contains ("\"packsample\": \"Night Shift/Samples/Tone.wav\"") && ! inFile.contains ("\"sounds\""), "a pack's sample isn't saved by where it is in the pack");
+        expect ((int) juce::JSON::parse (inFile)["version"] == 5, "a patch with a pack's sample isn't saved as format 5");
 
         // The packs folder moves (Settings > Files): what's loaded still points into it.
         const auto moved = temp.getChildFile ("Moved packs");
         expect (packs::moveFolder (packsFolder, moved), "the packs folder couldn't be moved");
         packs::setFolder (moved);
-        expect (saved (*p).contains ("\"packsample\": \"Night Shift/Samples/Tone.wav\""), "after moving the packs folder, a pack's sample is saved some other way");
+        expect (saved (*p).contains ("\"packsample\": \"Night Shift/Samples/Tone.wav|"), "after moving the packs folder, a pack's sample is saved some other way");
         expect (peakOf (*open (saved (*p))) > 0.1f, "after moving the packs folder, a pack's sample is silent");
         expect (packs::moveFolder (moved, packsFolder), "the packs folder couldn't be moved back");
         packs::setFolder (packsFolder);
@@ -250,10 +260,10 @@ bool checkPacks (const juce::String& patchText)
             if (loaded.root != nullptr)
                 for (const auto& n : loaded.root->getNodes())
                     if (auto* sampler = dynamic_cast<gallium::SamplerNode*> (n.get()))
-                        return sampler->getFile();
-            return juce::File();
+                        return gallium::sounds::Reference::fromString (sampler->getSoundName(), sampler->isSoundInPack()).name;
+            return juce::String();
         };
-        const auto own = renamed.getChildFile ("Samples/Tone.wav");
+        const juce::String own = "Late Shift/Samples/Tone.wav";
         expect (sampleOf (renamed.getChildFile ("Tones/Tone.json")) == own, "in a renamed pack, a patch loses its sample");
         writeTone (made.getChildFile ("Samples/Tone.wav")); // another pack with the old name, and a sample called the same
         expect (sampleOf (renamed.getChildFile ("Tones/Tone.json")) == own, "a patch plays another pack's sample instead of its own");

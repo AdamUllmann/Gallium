@@ -167,6 +167,8 @@ set(GALLIUM_SOURCES
         Graph/Resample.h
         Graph/SampleLibrary.cpp
         Graph/SampleLibrary.h
+        Graph/Sounds.cpp
+        Graph/Sounds.h
         Graph/TempoSync.cpp
         Graph/TempoSync.h
         Graph/TransportState.h

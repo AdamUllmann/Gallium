@@ -34,7 +34,12 @@ public:
         found via AudioProcessor::getActiveEditor() and this method,
         without the processor needing to know anything about
         GraphEditorPanel itself. */
-    void refreshFromGraph() { graphEditorPanel.refreshFromGraph(); showUnopenedNotice(); }
+    void refreshFromGraph()
+    {
+        graphEditorPanel.refreshFromGraph();
+        showUnopenedNotice();
+        graphEditorPanel.tellAboutMissingSounds();
+    }
 
     /** Ctrl+Z undoes, Ctrl+Shift+Z redoes (Cmd on a Mac) -- see Graph/UndoHistory.h. */
     bool keyPressed (const juce::KeyPress&) override;

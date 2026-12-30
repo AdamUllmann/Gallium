@@ -1,5 +1,6 @@
 #include "SamplerNode.h"
 #include "../Graph/SampleLibrary.h"
+#include "../Graph/Sounds.h"
 
 #include <cmath>
 
@@ -43,22 +44,25 @@ void SamplerNode::shareSampleFrom (const SamplerNode& other)
         setRecording (std::move (shared), other.recordingId);
         return;
     }
-    sampleFile = other.sampleFile;
+    soundName = other.soundName;
+    soundInPack = other.soundInPack;
+    sound = other.sound;
     builtInName = other.builtInName;
     recordingId = {};
     currentSample.publish (std::move (shared));
 }
 
-void SamplerNode::setRecording (std::shared_ptr<const LoadedSample> sound, const juce::String& keptId)
+void SamplerNode::setRecording (std::shared_ptr<const LoadedSample> recording, const juce::String& keptId)
 {
     recordingId = keptId;
-    sampleFile = juce::File();
+    soundName = {};
+    sound = nullptr;
     builtInName = {};
-    if (sound == currentSample.get())
+    if (recording == currentSample.get())
         return;
 
     lastTake.publish (currentSample.get()); // first, so it's there once the new one plays
-    currentSample.publish (std::move (sound));
+    currentSample.publish (std::move (recording));
 }
 
 bool SamplerNode::hasRecording() const
@@ -75,7 +79,8 @@ bool SamplerNode::loadBuiltIn (const juce::String& name)
 
     builtInName = name;
     recordingId = {};
-    sampleFile = juce::File();
+    soundName = {};
+    sound = nullptr;
     currentSample.publish (std::move (loaded));
     lastTake.publish (nullptr);
     return true;
@@ -83,19 +88,25 @@ bool SamplerNode::loadBuiltIn (const juce::String& name)
 
 bool SamplerNode::loadFile (const juce::File& file)
 {
-    auto loaded = samples::loadFile (file);
-    if (loaded == nullptr && hasRecording())
-        return false; // still a recording
+    const auto loaded = sounds::open (file);
+    if (loaded == nullptr || loaded->audio == nullptr)
+        return false; // whatever was there stays
+    const auto reference = sounds::referenceTo (sounds::Kind::sound, file, loaded);
+    setSound (reference.toString(), reference.inPack);
+    return true;
+}
 
-    sampleFile = file;
+void SamplerNode::setSound (const juce::String& name, bool inPack)
+{
+    auto reference = sounds::Reference::fromString (name, inPack);
+    const auto found = sounds::fetch (sounds::Kind::sound, reference);
+    soundName = reference.toString();
+    soundInPack = reference.inPack;
+    sound = found;
     builtInName = {};
     recordingId = {};
-    if (loaded == nullptr)
-        return false; // leave whatever was already loaded (if anything) in place -- see this method's own header comment
-
-    currentSample.publish (std::move (loaded)); // see this class's own header comment on the handoff
+    currentSample.publish (sounds::audioOf (found)); // see this class's own header comment on the handoff
     lastTake.publish (nullptr);
-    return true;
 }
 
 bool SamplerNode::hasLoadedSample() const noexcept

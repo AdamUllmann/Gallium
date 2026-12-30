@@ -1,6 +1,7 @@
 #include "UndoHistory.h"
 #include "NodeTypes.h"
 #include "Recordings.h"
+#include "Sounds.h"
 
 #include <cmath>
 #include <map>
@@ -76,7 +77,7 @@ void UndoHistory::reset (const juce::String& snapshot)
 }
 
 UndoHistory::Step::Step (const juce::String& snapshot)
-    : text (snapshot), recordings (recordings::holdOn (recordings::idsIn (snapshot)))
+    : text (snapshot), recordings (recordings::holdOn (recordings::idsIn (snapshot))), sounds (sounds::holdOn (sounds::idsIn (snapshot)))
 {
 }
 

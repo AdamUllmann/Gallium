@@ -23,7 +23,7 @@ enum class ZoomCurve    { easeOut, linear, easeInOut };
 enum class ScrollAction { automatic, zoom, pan };
 enum class CableActivity { flow, light, off };
 enum class StartWith    { starter, empty, patchFile };
-enum class Folder       { patches, packs, skins, backups };
+enum class Folder       { patches, packs, sounds, skins, backups };
 
 struct Settings
 {
@@ -57,7 +57,8 @@ struct Settings
     // -- Files -----------------------------------------------------------------
     // Folders chosen instead of the defaults (full paths); empty for the
     // default. Read them through folder() below.
-    juce::String patchesFolder, packsFolder, skinsFolder, backupsFolder;
+    juce::String patchesFolder, packsFolder, soundsFolder, skinsFolder, backupsFolder;
+    juce::StringArray earlierSoundsFolders;   // patches still find sounds that were left in these
 };
 
 /** Ranges for the numeric settings, shared by the settings panel and loading. */
@@ -70,7 +71,7 @@ double nearestInterfaceScale (double scale);
 /** The closest of backups::intervals (Backups.h) to `minutes`. */
 int nearestBackupInterval (int minutes);
 
-/** Where `which` is kept by default: Documents/Gallium/Patches, .../Packs, .../Skins, .../Autosave. */
+/** Where `which` is kept by default: Documents/Gallium/Patches, .../Packs, .../Sounds, .../Skins, .../Autosave. */
 juce::File defaultFolder (Folder which);
 
 /** Where `which` is kept: the folder chosen in Settings > Files, or the

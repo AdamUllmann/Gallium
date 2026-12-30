@@ -103,6 +103,9 @@ bool applyNodeProperties (Node& node, const juce::var& props, juce::String& erro
 std::shared_ptr<Node> cloneNodeForVoice (const Node& master);
 
 /** serializeGraphToText() without the final JSON-to-string step. */
+juce::var serializeGraphToRead (const NodeGraph& graph);
+
+/** The same, but a voice box says where it is and not what's in it. */
 juce::var serializeGraphToVar (const NodeGraph& graph);
 
 /** Just the nodes `only` says yes to, with the cables between them (but not

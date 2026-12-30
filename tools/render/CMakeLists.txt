@@ -6,7 +6,7 @@ juce_add_console_app(GalliumRender PRODUCT_NAME "gallium-render")
 set_target_properties(GalliumRender PROPERTIES OUTPUT_NAME "gallium-render")
 juce_generate_juce_header(GalliumRender)
 
-target_sources(GalliumRender PRIVATE main.cpp ArpCheck.cpp FilterCheck.cpp KeepCheck.cpp ListenCheck.cpp LoudCheck.cpp MacroCheck.cpp PackCheck.cpp RealtimeCheck.cpp ResampleCheck.cpp TextCheck.cpp TuneCheck.cpp ${GALLIUM_SOURCES})
+target_sources(GalliumRender PRIVATE main.cpp ArpCheck.cpp FilterCheck.cpp KeepCheck.cpp ListenCheck.cpp LoudCheck.cpp MacroCheck.cpp PackCheck.cpp RealtimeCheck.cpp ResampleCheck.cpp SoundsCheck.cpp TextCheck.cpp TuneCheck.cpp ${GALLIUM_SOURCES})
 
 # --rt-check (RealtimeCheck.cpp): replaces malloc & co. on Linux, and names
 # the functions in its stack traces.
@@ -22,6 +22,7 @@ target_compile_definitions(GalliumRender
         GALLIUM_VERSION="${Gallium_VERSION}"
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
+        JUCE_USE_MP3AUDIOFORMAT=${GALLIUM_JUCE_MP3}
         JUCE_STRICT_REFCOUNTEDPOINTER=1
 )
 

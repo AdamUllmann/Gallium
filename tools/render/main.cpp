@@ -49,6 +49,7 @@
 #include "PackCheck.h"
 #include "RealtimeCheck.h"
 #include "ResampleCheck.h"
+#include "SoundsCheck.h"
 
 #include <thread>
 
@@ -159,6 +160,10 @@ Options:
   --filter-check           Check that a Filter sounds the way the curve on its
                            node says, and that the curve follows its Cutoff.
                            Needs no patch.
+  --sounds-check           Check that the audio files patches play are found,
+                           copied, kept in a host's project, shared and
+                           missed as they should be, and that none of the
+                           user's own is ever changed. Needs no patch.
   --text-check             Check that applying each demo patch's own text (the
                            Text view) changes nothing, and that voice boxes
                            keep their nodes. Needs no patch.
@@ -176,7 +181,7 @@ locking, 6 --tail-check found the reported tail too short, 7
 failed, 10 --packs-check failed, 11 --arp-check failed, 12 --macros-check
 failed, 13 --filter-check failed, 14 --text-check failed, 15 --listen-check
 failed, 16 --resample-check failed, 17 --keep-check failed, 18 --tune-check
-failed.
+failed, 19 --sounds-check failed.
 )";
 }
 
@@ -187,7 +192,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -240,6 +245,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--macros-check")            args.macrosCheck = true;
         else if (k == "--filter-check")            args.filterCheck = true;
         else if (k == "--text-check")              args.textCheck = true;
+        else if (k == "--sounds-check")            args.soundsCheck = true;
         else if (k == "-o" || k == "--out")        args.out = file (value());
         else if (k == "--midi")                    args.midi = file (value());
         else if (k == "--input")                   args.input = file (value());
@@ -265,7 +271,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck) return true;
+    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && ! args.tuneCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -427,6 +433,14 @@ int main (int argc, char* argv[])
         if (! checkResampling())
             return 16;
         say ("OK: a recording is what it was made from, and stays up to date with it");
+        return 0;
+    }
+
+    if (args.soundsCheck)
+    {
+        if (! checkSounds())
+            return 19;
+        say ("OK: the audio files patches play are found, copied, kept and shared as they should be");
         return 0;
     }
 
@@ -1014,8 +1028,8 @@ int main (int argc, char* argv[])
                 {
                     if (auto* osc = dynamic_cast<gallium::OscillatorNode*> (n.get()); osc != nullptr && osc->hasCustomWave())
                         osc->setCustomWave (osc->getCustomWave());
-                    if (auto* sampler = dynamic_cast<gallium::SamplerNode*> (n.get()); sampler != nullptr && sampler->getFile() != juce::File())
-                        sampler->loadFile (sampler->getFile());
+                    if (auto* sampler = dynamic_cast<gallium::SamplerNode*> (n.get()); sampler != nullptr && sampler->getSoundName().isNotEmpty())
+                        sampler->setSound (juce::String (sampler->getSoundName()), sampler->isSoundInPack());
                 }
             }
             std::this_thread::sleep_for (std::chrono::milliseconds (1));

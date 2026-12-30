@@ -98,20 +98,50 @@ namespace
     }
 
     const juce::String key { "recording" };
+}
 
-    bool isId (const juce::String& text)
-    {
-        return text.length() == 16 && text.containsOnly ("0123456789abcdef");
-    }
+bool isId (const juce::String& text)
+{
+    return text.length() == 16 && text.containsOnly ("0123456789abcdef");
+}
+
+void IdMaker::add (const void* data, size_t size) noexcept
+{
+    // FNV-1a, 64 bits.
+    auto h = hash;
+    for (const auto* p = static_cast<const juce::uint8*> (data), *end = p + size; p != end; ++p)
+        h = (h ^ *p) * 1099511628211ull;
+    hash = h;
+}
+
+juce::String IdMaker::getId() const
+{
+    return juce::String::toHexString ((juce::int64) hash).paddedLeft ('0', 16);
 }
 
 juce::String idFor (const void* data, size_t size)
 {
-    // FNV-1a, 64 bits.
-    juce::uint64 h = 14695981039346656037ull;
-    for (const auto* p = static_cast<const juce::uint8*> (data), *end = p + size; p != end; ++p)
-        h = (h ^ *p) * 1099511628211ull;
-    return juce::String::toHexString ((juce::int64) h).paddedLeft ('0', 16);
+    IdMaker maker;
+    maker.add (data, size);
+    return maker.getId();
+}
+
+juce::MemoryBlock toWav (const juce::String& id)
+{
+    juce::MemoryBlock block;
+    const auto entry = entryFor (id);
+    if (entry == nullptr)
+        return block;
+
+    const auto& audio = entry->audio;
+    auto options = juce::AudioFormatWriterOptions().withSampleRate (audio.sampleRate).withNumChannels (audio.numChannels).withBitsPerSample (32);
+    if (audio.afterEnd > 0)
+        options = options.withMetadataValues ({ { "NumSampleLoops", "1" }, { "Loop0Start", "0" }, { "Loop0End", juce::String (audio.numFrames - 1) } });
+
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (block, false);
+    if (const auto writer = juce::WavAudioFormat().createWriterFor (stream, options))
+        writer->writeFromAudioSampleBuffer (audio.buffer, 0, audio.numFrames + audio.afterEnd);
+    return block;
 }
 
 juce::String keep (const Audio& sound, Kept& kept)
@@ -177,7 +207,7 @@ juce::StringArray idsIn (const juce::var& graph)
         if (const auto* object = v.getDynamicObject())
             for (const auto& p : object->getProperties())
             {
-                if (p.name.toString() == key && p.value.isString())
+                if (p.name.toString() == key && isId (p.value.toString()))
                     ids.addIfNotAlreadyThere (p.value.toString());
                 else if (p.name.toString() != "recordings")
                     lookIn (p.value);

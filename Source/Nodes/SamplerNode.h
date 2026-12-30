@@ -127,16 +127,30 @@ public:
         regardless, so there's no separate resampling step to duplicate
         that logic in.
 
-        Silently leaves the current sample (if any) in place on failure
-        -- an unreadable/missing/corrupt file, or one juce::
-        AudioFormatManager has no reader for -- rather than replacing a
-        working patch with silence; getFile() still updates to `file`
-        either way, so the editor can show what was *attempted* (and,
-        e.g., grey out or flag it) even when the load itself didn't
-        succeed. (Except over a recording: a file that won't load isn't
-        taken instead of that.) Returns whether it loaded.
+        Changes nothing on failure -- an unreadable/missing/corrupt file,
+        or one there's no reader for -- rather than replacing a working
+        sample with silence. Returns whether it loaded.
     */
     bool loadFile (const juce::File& file);
+
+    /**
+        Plays the audio file a patch means by `name` ("my kick.wav", with its
+        id after it if it's known: Graph/Sounds.h), or by where it is in a pack
+        ("Night Shift/Samples/Tone.wav"). If it can't be found, or this
+        computer can't play it, that's silent, and isMissing(): the name is
+        kept, so that saving the patch loses nothing. Message thread.
+    */
+    void setSound (const juce::String& name, bool inPack);
+
+    /** What a patch calls the file it plays, id and all. Empty for a built-in sample, a recording, or nothing. */
+    const juce::String& getSoundName() const noexcept { return soundName; }
+    bool isSoundInPack() const noexcept { return soundInPack; }
+
+    /** Whether it should play a file, or a recording, that isn't here. */
+    bool isMissing() const { return (soundName.isNotEmpty() || recordingId.isNotEmpty()) && ! hasLoadedSample(); }
+
+    /** Whether that's because this computer can't play that type of file: it's here, and saved with the song. */
+    bool isUnplayable() const { return sound != nullptr && ! hasLoadedSample(); }
 
     /**
         Plays one of the samples built into Gallium (Graph/SampleLibrary.h)
@@ -150,18 +164,19 @@ public:
     /** The built-in sample playing, or empty when it's a file (or nothing). */
     const juce::String& getBuiltInName() const noexcept { return builtInName; }
 
-    /** Uses `other`'s already-decoded sample (and file) -- for a voice's copy of this node. Message thread. */
+    /** Uses `other`'s already-decoded sample -- for a voice's copy of this node. Message thread. */
     void shareSampleFrom (const SamplerNode& other);
 
     struct LoadedSample;
 
     /** Plays `sound`, a recording, instead of whatever it had. In place of
         the last take of the same thing it carries on where that was, so a
-        note that's sounding plays on. `keptId`: what a saved patch calls it
-        (Graph/Recordings.h), or empty for one that's linked. Message thread. */
-    void setRecording (std::shared_ptr<const LoadedSample> sound, const juce::String& keptId);
+        note that's sounding plays on. `keptId`: what a patch calls it, its id
+        (Graph/Recordings.h) or its file ("Bass recording.wav": Graph/Sounds.h),
+        or empty for one that's linked. Message thread. */
+    void setRecording (std::shared_ptr<const LoadedSample> recording, const juce::String& keptId);
 
-    /** The id of the kept recording it plays, or empty. */
+    /** The id of the kept recording it plays, or what its file is called, or empty. */
     const juce::String& getRecordingId() const noexcept { return recordingId; }
 
     /** Whether it plays a recording at all, linked or kept. */
@@ -173,9 +188,7 @@ public:
         return recordLeft.mode.load() == InputSourceMode::connection || recordRight.mode.load() == InputSourceMode::connection;
     }
 
-    const juce::File& getFile() const noexcept { return sampleFile; }
-
-    /** True once loadFile() has ever swapped in a real, decoded sample -- false before the first successful load, or if the most recent loadFile() call failed (see its own comment) and there was never an earlier successful one. */
+    /** Whether it has anything to play. */
     bool hasLoadedSample() const noexcept;
 
     // -- Manual transport, called from the node's own Play/Stop buttons --
@@ -487,7 +500,9 @@ private:
 
     float noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) const noexcept;
 
-    juce::File sampleFile;                  // message-thread bookkeeping -- see getFile()
+    juce::String soundName;                 // message-thread bookkeeping -- see getSoundName()
+    bool soundInPack = false;
+    std::shared_ptr<const void> sound;      // held on to, also when it can't be played (Graph/Sounds.h)
     juce::String builtInName;               // message-thread bookkeeping -- see getBuiltInName()
     juce::String recordingId;               // message-thread bookkeeping -- see getRecordingId()
 

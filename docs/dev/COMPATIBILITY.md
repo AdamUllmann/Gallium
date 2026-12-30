@@ -89,9 +89,29 @@ patch saves only how: `root`, `beats` and `take`, and the cables into its `Left`
 and `Right`. It's played again each time the patch opens, so everything that goes
 for how a node sounds goes for its recordings too, and so does how they're made
 (`Source/Graph/Resample.cpp`): the note held for exactly that long, a Random
-node's seed worked out from the take. A sound that can't be made again is saved
-whole, under `recordings` at the top of the file, as FLAC in base64 with its
-`rate`, `peak` and `after`. Keep reading that for good.
+node's seed worked out from the take. A sound that can't be made again was saved
+whole in 0.1.4, under `recordings` at the top of the file, as FLAC in base64 with
+its `rate`, `peak` and `after`. A host's project still holds a new one that way.
+Keep reading that for good.
+
+**Audio files** (from 0.1.5, file version 10; `Source/Graph/Sounds.h`). In a file, a
+Sampler's `file` is a name: `"kick.wav"`, or `"Drums/kick.wav"`. Until then it was
+a full path, which still opens, and is still written for a file that couldn't be
+copied. A `recording` with a type (`"Bass recording.wav"`) is such a file too, one
+that plays as a recording does: its samples are 32-bit float, and what's past the
+end of the WAV's first loop is what came after it. A name is looked for in this
+order, which can never change, or patches would play other sounds: beside the
+patch; in `Sounds` there; the same two places in each folder above, up to its
+pack's; then the user's Sounds folder, ones it was before, and the default one.
+
+In a host's project, in copied nodes and in backups a sound goes by what's in it as
+well: `"kick.wav|1f0c5a..."`, with FNV-1a of the file's bytes as 16 hex digits.
+The bytes themselves are under `sounds` at the end of the text, in base64
+(`data`), or for a file over 200 MB where it is (`path`). Those ids mean that very
+sound: never settle for another with the same name. The rules users rely on: Gallium
+never changes, replaces or deletes an audio file of theirs; a project has its own
+copy of what it plays; and anything that can't be found or copied is said, never
+left silent.
 
 **An Oscillator's Phase** (from 0.1.4, file version 9) is its FM. Until then that
 was the name of what is now its Start Phase, so when an older file opens,
@@ -110,7 +130,10 @@ know, and raise the version only for a pack older Galliums would get wrong. A
 Sampler using a pack's own sample saves it as `"packsample": "Pack
 Name/path/to/file.wav"`, found by the pack's folder name, so never change how
 that name is made (`packs::fileFor()`). While a patch in a pack is being
-loaded, its own pack comes first, whatever its folder is called.
+loaded, its own pack comes first, whatever its folder is called. From 0.1.5 a patch in
+a pack can also name a sound that's in it, like any other patch (above), and
+`"kind": "patch"` in a `pack.json` means one patch that somebody shared, which
+Gallium opens instead of adding.
 
 **Inside a DAW,** an older Gallium that can't open the patch saved in a
 project keeps it, untouched, and saves it back into the project unchanged, so

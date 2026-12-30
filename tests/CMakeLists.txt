@@ -61,6 +61,10 @@ add_test(NAME pitch-correction
 add_test(NAME resample
          COMMAND $<TARGET_FILE:GalliumRender> --resample-check)
 
+# The audio files patches play: found, copied, kept in a project, shared and missed as they should be (Graph/Sounds.h).
+add_test(NAME sounds
+         COMMAND $<TARGET_FILE:GalliumRender> --sounds-check)
+
 # What Keep that remembers is what was heard (HeardLately.h).
 add_test(NAME keep-that
          COMMAND $<TARGET_FILE:GalliumRender> --keep-check)
