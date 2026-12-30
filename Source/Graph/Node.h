@@ -128,8 +128,27 @@ struct InputPort
 
     void prepare (int maxBlockSize);
 
-    /** Returns a pointer to ctx.numSamples resolved, ready-to-read values. */
+    /** Returns a pointer to ctx.numSamples resolved, ready-to-read values. Of a
+        stereo cable (OutputPort::sides), the side this input takes, or both
+        mixed together if it takes neither. */
     const float* resolve (const BlockContext& ctx);
+
+    // -- stereo --
+    // Which side of a stereo cable a socket is for. Left and Right take their
+    // own (Audio Out's, an effect's), so one cable into each keeps the two
+    // apart. Any other takes both. Worked out from its name (sideCalled())
+    // when the port is made. A mono cable is the same everywhere.
+    enum class Side { both, left, right };
+    Side side = Side::both;
+    static Side sideCalled (const juce::String& portName);
+
+    /** Whether what's coming in is different on the left and the right, and this
+        input takes both: then resolveSide() has each. Audio thread. */
+    bool isStereo() const noexcept;
+
+    /** One side of it (0 is the left, 1 the right). The same as resolve() for
+        anything that isn't stereo. */
+    const float* resolveSide (const BlockContext& ctx, int whichSide);
 
     // -- for the editor --
     /** Where the input is now. low and high are apart only while it goes
@@ -148,6 +167,9 @@ struct InputPort
     void watch (const InputPort& running, int numSamples, juce::uint32 nowMs) noexcept;
 
 private:
+    /** The output it's wired to, or nullptr. */
+    const struct OutputPort* source() const noexcept;
+
     static constexpr juce::uint32 watchMs = 15; // how much of the signal each Shown covers
     std::atomic<bool> seen { false };
     std::atomic<float> seenNow { 0.0f }, seenLow { 0.0f }, seenHigh { 0.0f };
@@ -181,6 +203,31 @@ struct OutputPort
     juce::String name;
     juce::AudioBuffer<float> buffer; // mono, sized to the current max block size
 
+    // **Stereo.** A cable can carry a left and a right. They're in `sides`, and
+    // `buffer` has the two mixed together (half of each), so whatever only
+    // wants one number reads it as it reads any other. An Oscillator with
+    // Unison puts it on the cable, and Math, Filter, Shaper, Delay, Feedback
+    // and subgraphs pass it on: they do what they do to each side. Until
+    // something makes it there's none of it anywhere, and everything runs as it
+    // always did.
+    //
+    // Whoever writes the output says each time which it is: setMono(), or both
+    // sides and then mixSides(). An output that never is needs neither.
+    juce::AudioBuffer<float> sides;
+
+    /** Whether it's different on the left and the right just now. */
+    bool isStereo() const noexcept { return stereo.load (std::memory_order_relaxed); }
+    void setMono() noexcept { stereo.store (false, std::memory_order_relaxed); }
+
+    /** Says it's stereo, and works out `buffer` from the two sides. */
+    void mixSides (int numSamples) noexcept;
+
+    /** Only says so: for whoever has written `buffer` as well. */
+    void setStereo() noexcept { stereo.store (true, std::memory_order_relaxed); }
+
+    /** How loud it is just now: the louder side. */
+    float getMagnitude (int numSamples) const noexcept;
+
     // How much signal this output is carrying, for the editor's cables to
     // light up with: the peak magnitude of recent blocks, decaying over
     // about 150 ms, and when it was last measured (Time::getMillisecondCounter()).
@@ -211,6 +258,9 @@ struct OutputPort
     static inline std::atomic<int> watchers { 0 };
 
     void prepare (int maxBlockSize);
+
+private:
+    std::atomic<bool> stereo { false }; // atomic for the editor, which draws the cable
 };
 
 /**

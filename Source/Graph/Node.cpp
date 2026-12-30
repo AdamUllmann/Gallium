@@ -117,20 +117,55 @@ void InputPort::watch (const InputPort& running, int numSamples, juce::uint32 no
     seen.store (true, std::memory_order_release);
 }
 
+InputPort::Side InputPort::sideCalled (const juce::String& portName)
+{
+    for (const auto& word : juce::StringArray::fromTokens (portName.toLowerCase(), " _-", {}))
+    {
+        if (word == "left" || word == "l")
+            return Side::left;
+        if (word == "right" || word == "r")
+            return Side::right;
+    }
+    return Side::both;
+}
+
+const OutputPort* InputPort::source() const noexcept
+{
+    if (mode.load (std::memory_order_relaxed) != InputSourceMode::connection)
+        return nullptr;
+    // Acquire: it may have been plugged in this moment, and then what
+    // it was prepared with has to be seen too.
+    if (const auto* src = sourceNode.load (std::memory_order_acquire))
+    {
+        const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
+        if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+            return src->outputs[(size_t) outIdx].get();
+    }
+    return nullptr;
+}
+
+bool InputPort::isStereo() const noexcept
+{
+    const auto* from = side == Side::both ? source() : nullptr;
+    return from != nullptr && from->isStereo();
+}
+
+const float* InputPort::resolveSide (const BlockContext& ctx, int whichSide)
+{
+    if (const auto* from = source(); from != nullptr && from->isStereo())
+        return from->sides.getReadPointer (side == Side::both ? whichSide : side == Side::left ? 0 : 1);
+    return resolve (ctx);
+}
+
 const float* InputPort::resolve (const BlockContext& ctx)
 {
     switch (mode.load (std::memory_order_relaxed))
     {
         case InputSourceMode::connection:
         {
-            // Acquire: it may have been plugged in this moment, and then what
-            // it was prepared with has to be seen too.
-            if (auto* src = sourceNode.load (std::memory_order_acquire))
-            {
-                const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
-                if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
-                    return src->outputs[(size_t) outIdx]->buffer.getReadPointer (0);
-            }
+            if (const auto* from = source())
+                return side == Side::both || ! from->isStereo() ? from->buffer.getReadPointer (0)
+                                                                : from->sides.getReadPointer (side == Side::left ? 0 : 1);
             // Dangling/mid-rewire connection -- fall back to silence rather
             // than risk reading from an invalid index.
             return steady (0.0f, ctx.numSamples);
@@ -213,6 +248,27 @@ void OutputPort::prepare (int newMaxBlockSize)
     buffer.setSize (1, newMaxBlockSize, false, false, true);
     if (fresh)
         buffer.clear();
+    if (const int longest = juce::jmin (newMaxBlockSize, BlockContext::longestPiece); sides.getNumSamples() != longest)
+    {
+        sides.setSize (2, longest, false, false, true);
+        sides.clear();
+    }
+}
+
+void OutputPort::mixSides (int numSamples) noexcept
+{
+    jassert (numSamples <= sides.getNumSamples());
+    const float *left = sides.getReadPointer (0), *right = sides.getReadPointer (1);
+    float* both = buffer.getWritePointer (0);
+    for (int i = 0; i < numSamples; ++i)
+        both[i] = 0.5f * (left[i] + right[i]);
+    stereo.store (true, std::memory_order_relaxed);
+}
+
+float OutputPort::getMagnitude (int numSamples) const noexcept
+{
+    return isStereo() ? juce::jmax (sides.getMagnitude (0, 0, numSamples), sides.getMagnitude (1, 0, numSamples))
+                      : buffer.getMagnitude (0, 0, numSamples);
 }
 
 Node::Node (juce::String nodeId, juce::String name)
@@ -236,6 +292,7 @@ InputPort& Node::addInput (const juce::String& portName)
 {
     auto port = std::make_unique<InputPort>();
     port->name = portName;
+    port->side = InputPort::sideCalled (portName);
     inputs.push_back (std::move (port));
     return *inputs.back();
 }

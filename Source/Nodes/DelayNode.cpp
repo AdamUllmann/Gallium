@@ -25,28 +25,38 @@ void DelayNode::prepare (double newSampleRate, int newMaxBlockSize)
     // maxDelayMs actually needs.
     const int requiredRingSize = juce::jmax (4, (int) std::ceil (maxDelayMs * 0.001 * newSampleRate)) + 4;
 
-    if (requiredRingSize != ringSize)
-    {
-        // Only reallocate (and therefore only clear) when the required
-        // size actually changes -- the very first prepare(), or a genuine
-        // sample-rate change. GraphEngine::rebuild() re-prepares every
-        // node on *every* structural graph edit (see its own comments for
-        // why), so if this ran unconditionally, adding an unrelated node
-        // anywhere on the canvas would silently wipe every delay line's
-        // history -- exactly the kind of fragile behaviour that made a
-        // cruder "just force the topological order" approach a bad idea
-        // to begin with.
-        ringSize = requiredRingSize;
-        ringBuffer.setSize (1, ringSize, false, false, true);
-        ringBuffer.clear();
-        writePos = 0;
-    }
+    // Only reallocates (and therefore only clears) when the required
+    // size actually changes -- the very first prepare(), or a genuine
+    // sample-rate change. GraphEngine::rebuild() re-prepares every
+    // node on *every* structural graph edit (see its own comments for
+    // why), so if this ran unconditionally, adding an unrelated node
+    // anywhere on the canvas would silently wipe every delay line's
+    // history -- exactly the kind of fragile behaviour that made a
+    // cruder "just force the topological order" approach a bad idea
+    // to begin with.
+    ring.setSize (requiredRingSize);
 }
 
 void DelayNode::reset()
 {
-    ringBuffer.clear();
-    writePos = 0;
+    ring.clear();
+    stereoLeft = 0;
+}
+
+void DelayNode::followSides() noexcept
+{
+    if (audioInput.isStereo())
+    {
+        if (stereoLeft == 0)
+            ring.makeStereo();
+        stereoLeft = ring.size;
+    }
+}
+
+void DelayNode::countDownStereo (int numSamples) noexcept
+{
+    if (stereoLeft > 0 && (stereoLeft = juce::jmax (0, stereoLeft - numSamples)) == 0)
+        ring.makeMono();
 }
 
 void DelayNode::process (const BlockContext& ctx)
@@ -58,13 +68,16 @@ void DelayNode::finishDeferredInput (const BlockContext& ctx)
 {
     // This piece's input, now that the loop feeding it has run, written
     // where render (ctx, true) left off.
-    const float* in = audioInput.resolve (ctx);
-    float* ring = ringBuffer.getWritePointer (0);
+    followSides();
+    const float *left = audioInput.resolveSide (ctx, 0), *right = stereoLeft > 0 ? audioInput.resolveSide (ctx, 1) : nullptr;
     for (int i = 0; i < ctx.numSamples; ++i)
     {
-        ring[writePos] = in[i];
-        writePos = (writePos + 1) % ringSize;
+        ring.left[ring.writePos] = left[i];
+        if (right != nullptr)
+            ring.right[ring.writePos] = right[i];
+        ring.advance();
     }
+    countDownStereo (ctx.numSamples);
 }
 
 void DelayNode::render (const BlockContext& ctx, bool deferred)
@@ -75,13 +88,16 @@ void DelayNode::render (const BlockContext& ctx, bool deferred)
     const double bpm = ctx.transport != nullptr ? ctx.transport->bpm : 120.0;
     lastKnownBpm.store (bpm, std::memory_order_relaxed);
 
-    const float* in = deferred ? nullptr : audioInput.resolve (ctx);
+    if (! deferred)
+        followSides();
+    const bool stereo = stereoLeft > 0;
+    const float *in = deferred ? nullptr : audioInput.resolveSide (ctx, 0), *inRight = deferred || ! stereo ? nullptr : audioInput.resolveSide (ctx, 1);
     const float* timeRaw = timeInput.resolve (ctx);
-    float* out = audioOutput.buffer.getWritePointer (0);
-    float* ring = ringBuffer.getWritePointer (0);
+    float* out = stereo ? audioOutput.sides.getWritePointer (0) : audioOutput.buffer.getWritePointer (0);
+    float* outRight = stereo ? audioOutput.sides.getWritePointer (1) : nullptr;
 
     const TimeMode mode = getTimeMode();
-    const float maxSamplesInRing = (float) (ringSize - 4); // matches the safety margin reserved in prepare()
+    const float maxSamplesInRing = (float) (ring.size - 4); // matches the safety margin reserved in prepare()
 
     // Fixed-size stack array: no allocation on the audio thread.
     double msCandidates[TempoSync::maxCandidates];
@@ -149,7 +165,11 @@ void DelayNode::render (const BlockContext& ctx, bool deferred)
         // just written) rather than stale content from a full lap around
         // the ring buffer ago, which is what read-then-write would give.
         if (! deferred)
-            ring[writePos] = in[i];
+        {
+            ring.left[ring.writePos] = in[i];
+            if (inRight != nullptr)
+                ring.right[ring.writePos] = inRight[i];
+        }
 
         float delaySamples;
 
@@ -193,28 +213,24 @@ void DelayNode::render (const BlockContext& ctx, bool deferred)
         if (deferred)
             delaySamples = juce::jmax (delaySamples, (float) i + 1.0f) - (float) i;
 
-        float readPosF = (float) writePos - delaySamples;
-        while (readPosF < 0.0f)
-            readPosF += (float) ringSize;
-
-        const int truncated = (int) readPosF;
-        const float frac = readPosF - (float) truncated;
-
-        // Defensive modulo even though delaySamples < ringSize should
-        // already guarantee this is in range -- an out-of-bounds read here
-        // would be a memory-safety bug, not just a wrong sample, so it's
-        // worth never trusting the arithmetic alone.
-        const int readPos0 = truncated % ringSize;
-        const int readPos1 = (readPos0 + 1) % ringSize;
-
-        out[i] = ring[readPos0] + frac * (ring[readPos1] - ring[readPos0]);
+        const auto at = ring.before (delaySamples);
+        out[i] = DelayRing::read (ring.left, at);
+        if (outRight != nullptr)
+            outRight[i] = DelayRing::read (ring.right, at);
 
         if (! deferred)
-            writePos = (writePos + 1) % ringSize;
+            ring.advance();
 
         if (i == ctx.numSamples - 1)
             lastEffectiveDelayMs.store (shownDelaySamples / (float) ctx.sampleRate * 1000.0f, std::memory_order_relaxed);
     }
+
+    if (stereo)
+        audioOutput.mixSides (ctx.numSamples);
+    else
+        audioOutput.setMono();
+    if (! deferred)
+        countDownStereo (ctx.numSamples);
 }
 
 } // namespace gallium

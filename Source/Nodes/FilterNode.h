@@ -166,17 +166,26 @@ private:
     std::atomic<int> type { (int) Type::lowPass };
     std::atomic<int> slope { (int) Slope::db12 };
 
+    /** `sides` 1, or 2 for a stereo cable: the same filter on each. */
+    template <int sides>
+    void run (const BlockContext& ctx, const float* const (&in)[sides], float* const (&out)[sides]) noexcept;
+
     // TPT/ZDF integrator state -- audio-thread-only; reset() zeroes all
     // of it. stageA is always the first, user-Resonance stage (the same
     // ic1eq/ic2eq this node has always had); stageB is the second,
     // flat-Q two-pole stage, only ever driven when Slope is db24;
     // onePoleState is the single extra pole for db6/db18, Lowpass/
     // Highpass only.
-    double stageA_ic1eq = 0.0;
-    double stageA_ic2eq = 0.0;
-    double stageB_ic1eq = 0.0;
-    double stageB_ic2eq = 0.0;
-    double onePoleState = 0.0;
+    struct State
+    {
+        double stageA_ic1eq = 0.0;
+        double stageA_ic2eq = 0.0;
+        double stageB_ic1eq = 0.0;
+        double stageB_ic2eq = 0.0;
+        double onePoleState = 0.0;
+    };
+    State state[2];          // the second is the right side's, while there is one
+    bool wasStereo = false;
 };
 
 } // namespace gallium

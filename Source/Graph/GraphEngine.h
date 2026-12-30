@@ -95,7 +95,7 @@ private:
 
 public:
     /** The longest piece the graph runs in, in samples. See process(). */
-    static constexpr int controlInterval = 64;
+    static constexpr int controlInterval = BlockContext::longestPiece;
 private:
 
     std::array<float, 65> meterDecayForLength {};   // cable-meter decay over a piece of n samples (n <= controlInterval)

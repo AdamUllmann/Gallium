@@ -36,6 +36,7 @@ void GraphInputNode::process (const BlockContext& ctx)
         return;
     }
 
+    output.setMono();
     juce::FloatVectorOperations::fill (output.buffer.getWritePointer (0),
                                         defaultValue.load (std::memory_order_relaxed), ctx.numSamples);
 }

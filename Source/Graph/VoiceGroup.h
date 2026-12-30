@@ -120,6 +120,12 @@ private:
 
     static constexpr double stolenFadeSeconds = 0.0025;
     static float fadeGain (int sample, int length) noexcept;
+
+    /** Adds the two sides of one note to those of all of them, if either is
+        stereo. Before the two mixed together are, since a note that isn't
+        stereo goes on both. `alone`: it replaces what's there. fadeStart -1:
+        it isn't fading out. */
+    void addSides (OutputPort& sum, const OutputPort& note, int numSamples, bool alone, bool value, int fadeStart) const noexcept;
     int fadeLength = 128;          // stolenFadeSeconds, in whole control intervals
     int lastPieceLength = 0;
 

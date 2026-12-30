@@ -409,7 +409,10 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
     {
         for (auto& out : master.outputs)
             if (out->buffer.getNumSamples() >= n)
+            {
                 juce::FloatVectorOperations::clear (out->buffer.getWritePointer (0), n);
+                out->setMono();
+            }
         m.silentSamples = voicesPlaying > 0 ? 0 : n;
     }
 
@@ -445,6 +448,7 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
                 continue;
 
             const bool value = master.outputs[k]->kind.load() == SignalKind::value;
+            addSides (*master.outputs[k], *clone.outputs[k], n, value ? (int) v == newestVoice : first, value, fading ? fadeStart : -1);
             if (fading && ! value)                        // (dst is silent until the first voice, so adding will do)
             {
                 auto* d = dst.getWritePointer (0);
@@ -495,11 +499,36 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
     {
         if (out->buffer.getNumSamples() < n)
             continue;
-        const auto peak = out->buffer.getMagnitude (0, 0, n);
+        const auto peak = out->getMagnitude (n);
         const auto held = out->level.load (std::memory_order_relaxed) * decay;
         out->level.store (std::isfinite (peak) ? juce::jmax (peak, held) : held, std::memory_order_relaxed);
         out->levelTimeMs.store (nowMs, std::memory_order_relaxed);
     }
+}
+
+void VoiceGroup::addSides (OutputPort& sum, const OutputPort& note, int n, bool alone, bool value, int fadeStart) const noexcept
+{
+    if (! note.isStereo() && ! sum.isStereo())
+        return;
+    if (value && ! alone)
+        return;
+
+    // The first that's stereo: what the others have added up to so far is the
+    // same on both sides.
+    if (! sum.isStereo() && ! alone)
+        for (int side = 0; side < 2; ++side)
+            juce::FloatVectorOperations::copy (sum.sides.getWritePointer (side), sum.buffer.getReadPointer (0), n);
+
+    for (int side = 0; side < 2; ++side)
+    {
+        float* to = sum.sides.getWritePointer (side);
+        const float* from = note.isStereo() ? note.sides.getReadPointer (side) : note.buffer.getReadPointer (0);
+        if (alone)
+            juce::FloatVectorOperations::clear (to, n);
+        for (int i = 0; i < n; ++i)
+            to[i] += fadeStart >= 0 && ! value ? from[i] * fadeGain (fadeStart + i, fadeLength) : from[i];
+    }
+    sum.setStereo();
 }
 
 void VoiceGroup::resetMember (size_t memberIndex)

@@ -83,19 +83,28 @@ void SubgraphInputStage::process (const BlockContext& ctx)
             continue;
         }
 
-        const float* src = socket.resolve (ctx);
-
         if (t.graphInput != nullptr)
         {
-            auto& buf = t.graphInput->output.buffer;
-            if (buf.getNumSamples() >= ctx.numSamples)
+            auto& inside = t.graphInput->output;
+            if (inside.buffer.getNumSamples() >= ctx.numSamples)
             {
-                juce::FloatVectorOperations::copy (buf.getWritePointer (0), src, ctx.numSamples);
+                if (socket.isStereo())
+                {
+                    for (int side = 0; side < 2; ++side)
+                        juce::FloatVectorOperations::copy (inside.sides.getWritePointer (side), socket.resolveSide (ctx, side), ctx.numSamples);
+                    inside.mixSides (ctx.numSamples);
+                }
+                else
+                {
+                    juce::FloatVectorOperations::copy (inside.buffer.getWritePointer (0), socket.resolve (ctx), ctx.numSamples);
+                    inside.setMono();
+                }
                 t.graphInput->fedThisBlock = true;
             }
         }
         else if (t.macro != nullptr)
         {
+            const float* src = socket.resolve (ctx);
             auto& sig = t.macro->signal;
             if (sig.getNumSamples() < ctx.numSamples)
                 continue; // not prepared yet (shouldn't happen) -- the macro just keeps its last value
@@ -230,6 +239,7 @@ void SubgraphNode::buildFromInterface (const Interface& iface)
 
     for (auto& out : iface.outputs)
     {
+        out.node->input.side = InputPort::sideCalled (out.name); // one called Left passes on the left of a stereo cable
         addOutput (out.name);
         outputKeys.add (out.key);
         outputNodes.push_back (out.node);
@@ -264,33 +274,42 @@ void SubgraphNode::process (const BlockContext& ctx)
     }
     float amount = bypassAmount;
 
+    const bool inUse = bypassAmount <= 0.0f && target <= 0.0f; // not bypassed, and not fading
     for (int k = 0; k < count; ++k)
     {
-        const float* wet = outputNodes[(size_t) k]->input.resolve (ctx);
-        auto& buf = outputs[(size_t) k]->buffer;
-        if (buf.getNumSamples() < ctx.numSamples)
+        auto& wetInput = outputNodes[(size_t) k]->input;
+        auto& output = *outputs[(size_t) k];
+        if (output.buffer.getNumSamples() < ctx.numSamples)
             continue;
 
-        float* out = buf.getWritePointer (0);
+        // While it's bypassed, the input in the same position, or silence.
+        auto* dryInput = ! inUse && k < numSignalInputs && ! inputs[(size_t) k]->acceptsMidi ? inputs[(size_t) k].get() : nullptr;
+        const bool stereo = wetInput.isStereo() || (dryInput != nullptr && dryInput->isStereo());
 
-        if (bypassAmount <= 0.0f && target <= 0.0f) // not bypassed, and not fading
+        for (int side = 0; side < (stereo ? 2 : 1); ++side)
         {
-            juce::FloatVectorOperations::copy (out, wet, ctx.numSamples);
-            continue;
+            const float* wet = stereo ? wetInput.resolveSide (ctx, side) : wetInput.resolve (ctx);
+            float* out = stereo ? output.sides.getWritePointer (side) : output.buffer.getWritePointer (0);
+            if (inUse)
+            {
+                juce::FloatVectorOperations::copy (out, wet, ctx.numSamples);
+                continue;
+            }
+
+            const float* dry = dryInput == nullptr ? nullptr : stereo ? dryInput->resolveSide (ctx, side) : dryInput->resolve (ctx);
+            amount = bypassAmount;
+            for (int s = 0; s < ctx.numSamples; ++s)
+            {
+                amount = amount < target ? juce::jmin (target, amount + step) : juce::jmax (target, amount - step);
+                const float d = dry != nullptr ? dry[s] : 0.0f;
+                out[s] = wet[s] + (d - wet[s]) * amount;
+            }
         }
 
-        // The input in the same position, or silence.
-        const float* dry = nullptr;
-        if (k < numSignalInputs && ! inputs[(size_t) k]->acceptsMidi)
-            dry = inputs[(size_t) k]->resolve (ctx);
-
-        amount = bypassAmount;
-        for (int s = 0; s < ctx.numSamples; ++s)
-        {
-            amount = amount < target ? juce::jmin (target, amount + step) : juce::jmax (target, amount - step);
-            const float d = dry != nullptr ? dry[s] : 0.0f;
-            out[s] = wet[s] + (d - wet[s]) * amount;
-        }
+        if (stereo)
+            output.mixSides (ctx.numSamples);
+        else
+            output.setMono();
     }
 
     bypassAmount = count > 0 ? amount : target;
@@ -345,6 +364,7 @@ SubgraphNode::SyncResult SubgraphNode::syncInterface (NodeGraph& parent, const j
             if (port.name != iface.inputs[i].name)
             {
                 port.name = iface.inputs[i].name;
+                port.side = InputPort::sideCalled (port.name);
                 renamed = true;
             }
         }
@@ -355,6 +375,7 @@ SubgraphNode::SyncResult SubgraphNode::syncInterface (NodeGraph& parent, const j
             if (port.name != iface.outputs[k].name)
             {
                 port.name = iface.outputs[k].name;
+                iface.outputs[k].node->input.side = InputPort::sideCalled (port.name);
                 renamed = true;
             }
         }

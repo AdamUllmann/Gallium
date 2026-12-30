@@ -1,6 +1,7 @@
 #include "FilterNode.h"
 
 #include <cmath>
+#include <utility>
 
 namespace gallium
 {
@@ -18,11 +19,7 @@ FilterNode::FilterNode (juce::String nodeId)
 
 void FilterNode::reset()
 {
-    stageA_ic1eq = 0.0;
-    stageA_ic2eq = 0.0;
-    stageB_ic1eq = 0.0;
-    stageB_ic2eq = 0.0;
-    onePoleState = 0.0;
+    state[0] = state[1] = {};
 }
 
 void FilterNode::setSlope (Slope s) noexcept
@@ -43,9 +40,8 @@ void FilterNode::setSlope (Slope s) noexcept
     // the comparatively rare case of moving to or from db6 cleanly. A
     // brief artifact right after leaving db6 is the accepted trade-off,
     // consistent with how a Type change already isn't glitch-free either.
-    stageB_ic1eq = 0.0;
-    stageB_ic2eq = 0.0;
-    onePoleState = 0.0;
+    for (auto& s : state)
+        s.stageB_ic1eq = s.stageB_ic2eq = s.onePoleState = 0.0;
 }
 
 int FilterNode::getEffectivePoles (Slope s, Type forType) noexcept
@@ -103,10 +99,26 @@ double FilterNode::processOnePoleStage (double x, double g, Type type, double& s
 
 void FilterNode::process (const BlockContext& ctx)
 {
-    const float* in = audioInput.resolve (ctx);
+    if (! audioInput.isStereo())
+    {
+        run<1> (ctx, { audioInput.resolve (ctx) }, { audioOutput.buffer.getWritePointer (0) });
+        audioOutput.setMono();
+        wasStereo = false;
+        return;
+    }
+
+    if (! std::exchange (wasStereo, true))
+        state[1] = state[0]; // both go on from where the one was
+    auto& sides = audioOutput.sides;
+    run<2> (ctx, { audioInput.resolveSide (ctx, 0), audioInput.resolveSide (ctx, 1) }, { sides.getWritePointer (0), sides.getWritePointer (1) });
+    audioOutput.mixSides (ctx.numSamples);
+}
+
+template <int sides>
+void FilterNode::run (const BlockContext& ctx, const float* const (&in)[sides], float* const (&out)[sides]) noexcept
+{
     const float* cutoffHz = cutoffInput.resolve (ctx);
     const float* resonance = resonanceInput.resolve (ctx);
-    float* out = audioOutput.buffer.getWritePointer (0);
 
     const Type currentType = getType();
     const int poles = getEffectivePoles (getSlope(), currentType);
@@ -146,18 +158,22 @@ void FilterNode::process (const BlockContext& ctx)
             g = std::tan (juce::MathConstants<double>::pi * (double) cutoff / ctx.sampleRate);
         }
 
-        double y = (double) in[i];
+        for (int side = 0; side < sides; ++side)
+        {
+            auto& s = state[side];
+            double y = (double) in[side][i];
 
-        if (useStageA)
-            y = processTwoPoleStage (y, g, (double) q, currentType, stageA_ic1eq, stageA_ic2eq);
+            if (useStageA)
+                y = processTwoPoleStage (y, g, (double) q, currentType, s.stageA_ic1eq, s.stageA_ic2eq);
 
-        if (useStageB)
-            y = processTwoPoleStage (y, g, (double) flatStageQ, currentType, stageB_ic1eq, stageB_ic2eq);
+            if (useStageB)
+                y = processTwoPoleStage (y, g, (double) flatStageQ, currentType, s.stageB_ic1eq, s.stageB_ic2eq);
 
-        if (useOnePole)
-            y = processOnePoleStage (y, g, currentType, onePoleState);
+            if (useOnePole)
+                y = processOnePoleStage (y, g, currentType, s.onePoleState);
 
-        out[i] = (float) y;
+            out[side][i] = (float) y;
+        }
     }
 }
 

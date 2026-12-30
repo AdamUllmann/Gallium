@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Graph/Node.h"
+#include "DelayRing.h"
 
 namespace gallium
 {
@@ -92,9 +93,9 @@ private:
     // kept for finishDeferredInput() to write input + feedback * delayed.
     juce::AudioBuffer<float> deferredDelayed, deferredFeedback;
 
-    juce::AudioBuffer<float> ringBuffer;
-    int ringSize = 0;
-    int writePos = 0;
+    // Once something stereo has come in, it goes round and round: the two sides
+    // stay apart until reset().
+    DelayRing ring;
 };
 
 } // namespace gallium

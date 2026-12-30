@@ -25,7 +25,8 @@ SamplerNode::SamplerNode (juce::String nodeId)
       recordLeft (addRecordingInput ("Left")),
       recordRight (addRecordingInput ("Right")),
       audioOutputLeft (addOutput ("Left", SignalKind::audio)),
-      audioOutputRight (addOutput ("Right", SignalKind::audio))
+      audioOutputRight (addOutput ("Right", SignalKind::audio)),
+      audioOutputStereo (addOutput ("Stereo", SignalKind::audio))
 {
     speedInput.constantValue = 1.0f; // 1.0 == the file's own natural speed
     startInput.constantValue = 0.0f; // the whole file, unmodified, until cropped
@@ -413,6 +414,8 @@ void SamplerNode::process (const BlockContext& ctx)
         hidePlayheadsFrom (0);
         audioOutputLeft.buffer.clear (0, ctx.numSamples);
         audioOutputRight.buffer.clear (0, ctx.numSamples);
+        audioOutputStereo.buffer.clear (0, ctx.numSamples);
+        audioOutputStereo.setMono();
         return;
     }
 
@@ -645,6 +648,17 @@ void SamplerNode::process (const BlockContext& ctx)
 
         outL[i] = l * volumeValues[i];
         outR[i] = r * volumeValues[i];
+    }
+    if (sample->numChannels > 1 || changingOver > 0)
+    {
+        juce::FloatVectorOperations::copy (audioOutputStereo.sides.getWritePointer (0), outL, ctx.numSamples);
+        juce::FloatVectorOperations::copy (audioOutputStereo.sides.getWritePointer (1), outR, ctx.numSamples);
+        audioOutputStereo.mixSides (ctx.numSamples);
+    }
+    else
+    {
+        juce::FloatVectorOperations::copy (audioOutputStereo.buffer.getWritePointer (0), outL, ctx.numSamples);
+        audioOutputStereo.setMono();
     }
     changingOver = juce::jmax (0, changingOver - ctx.numSamples);
 

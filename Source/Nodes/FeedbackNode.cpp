@@ -5,6 +5,16 @@
 namespace gallium
 {
 
+namespace
+{
+    // Sanitized the same way MathNode sanitizes every operation's own
+    // result -- this node's whole reason for existing is guaranteeing
+    // a stable loop, so its own internal state shouldn't be the one
+    // place left unguarded against a stray NaN/Inf reaching it from
+    // somewhere further upstream.
+    float toStore (float x) noexcept { return std::isfinite (x) ? x : 0.0f; }
+}
+
 FeedbackNode::FeedbackNode (juce::String nodeId)
     : Node (std::move (nodeId), "Feedback"),
       audioInput (addSignalInput ("In")),
@@ -20,7 +30,7 @@ void FeedbackNode::prepare (double newSampleRate, int newMaxBlockSize)
 {
     Node::prepare (newSampleRate, newMaxBlockSize);
 
-    deferredDelayed.setSize (1, juce::jmax (1, newMaxBlockSize), false, false, true);
+    deferredDelayed.setSize (2, juce::jmax (1, newMaxBlockSize), false, false, true);
     deferredFeedback.setSize (1, juce::jmax (1, newMaxBlockSize), false, false, true);
 
     // Same sizing as DelayNode::prepare() -- +4 samples of margin so the
@@ -28,26 +38,19 @@ void FeedbackNode::prepare (double newSampleRate, int newMaxBlockSize)
     // position) never walks past what maxDelayMs actually needs.
     const int requiredRingSize = juce::jmax (4, (int) std::ceil (maxDelayMs * 0.001 * newSampleRate)) + 4;
 
-    if (requiredRingSize != ringSize)
-    {
-        // Only reallocate (and therefore only clear) when the required
-        // size actually changes -- see DelayNode::prepare()'s own comment
-        // on why: GraphEngine::rebuild() re-prepares every node on every
-        // structural graph edit, so doing this unconditionally would
-        // silently wipe this node's own feedback history (not just an
-        // input signal's history, its *own accumulated repeats*) any time
-        // an unrelated node was added anywhere on the canvas.
-        ringSize = requiredRingSize;
-        ringBuffer.setSize (1, ringSize, false, false, true);
-        ringBuffer.clear();
-        writePos = 0;
-    }
+    // Only reallocates (and therefore only clears) when the required
+    // size actually changes -- see DelayNode::prepare()'s own comment
+    // on why: GraphEngine::rebuild() re-prepares every node on every
+    // structural graph edit, so doing this unconditionally would
+    // silently wipe this node's own feedback history (not just an
+    // input signal's history, its *own accumulated repeats*) any time
+    // an unrelated node was added anywhere on the canvas.
+    ring.setSize (requiredRingSize);
 }
 
 void FeedbackNode::reset()
 {
-    ringBuffer.clear();
-    writePos = 0;
+    ring.clear();
 }
 
 void FeedbackNode::processBeforeInput (const BlockContext& ctx)
@@ -59,11 +62,10 @@ void FeedbackNode::processBeforeInput (const BlockContext& ctx)
     // finishDeferredInput() to write input + feedback * delayed.
     const float* timeRaw = timeInput.resolve (ctx);
     const float* fbRaw = feedbackInput.resolve (ctx);
-    float* out = audioOutput.buffer.getWritePointer (0);
-    float* delayed = deferredDelayed.getWritePointer (0);
+    float *delayed = deferredDelayed.getWritePointer (0), *delayedRight = deferredDelayed.getWritePointer (1);
     float* fbOut = deferredFeedback.getWritePointer (0);
-    const float* ring = ringBuffer.getReadPointer (0);
-    const float maxSamplesInRing = (float) (ringSize - 4);
+    const float maxSamplesInRing = (float) (ring.size - 4);
+    const bool stereo = ring.isStereo();
 
     for (int i = 0; i < ctx.numSamples; ++i)
     {
@@ -71,43 +73,54 @@ void FeedbackNode::processBeforeInput (const BlockContext& ctx)
         const float delaySamples = juce::jlimit (1.0f, maxSamplesInRing, ms * 0.001f * (float) ctx.sampleRate);
         const float relative = juce::jmax (delaySamples, (float) i + 1.0f) - (float) i;
 
-        float readPosF = (float) writePos - relative;
-        while (readPosF < 0.0f)
-            readPosF += (float) ringSize;
-        const int truncated = (int) readPosF;
-        const float frac = readPosF - (float) truncated;
-        const int readPos0 = truncated % ringSize;
-        const int readPos1 = (readPos0 + 1) % ringSize;
-
-        delayed[i] = ring[readPos0] + frac * (ring[readPos1] - ring[readPos0]);
-        out[i] = delayed[i];
+        const auto at = ring.before (relative);
+        delayed[i] = DelayRing::read (ring.left, at);
+        if (stereo)
+            delayedRight[i] = DelayRing::read (ring.right, at);
         fbOut[i] = juce::jlimit (-maxFeedback, maxFeedback, fbRaw[i]);
     }
+
+    if (stereo)
+    {
+        for (int side = 0; side < 2; ++side)
+            juce::FloatVectorOperations::copy (audioOutput.sides.getWritePointer (side), deferredDelayed.getReadPointer (side), ctx.numSamples);
+        audioOutput.mixSides (ctx.numSamples);
+        return;
+    }
+    juce::FloatVectorOperations::copy (audioOutput.buffer.getWritePointer (0), delayed, ctx.numSamples);
+    audioOutput.setMono();
 }
 
 void FeedbackNode::finishDeferredInput (const BlockContext& ctx)
 {
-    const float* in = audioInput.resolve (ctx);
-    const float* delayed = deferredDelayed.getReadPointer (0);
+    const bool wasStereo = ring.isStereo();
+    if (audioInput.isStereo())
+        ring.makeStereo();
+    const bool stereo = ring.isStereo();
+    const float *in = audioInput.resolveSide (ctx, 0), *inRight = stereo ? audioInput.resolveSide (ctx, 1) : nullptr;
+    const float *delayed = deferredDelayed.getReadPointer (0), *delayedRight = deferredDelayed.getReadPointer (wasStereo ? 1 : 0);
     const float* fb = deferredFeedback.getReadPointer (0);
-    float* ring = ringBuffer.getWritePointer (0);
     for (int i = 0; i < ctx.numSamples; ++i)
     {
-        const float toWrite = in[i] + fb[i] * delayed[i];
-        ring[writePos] = std::isfinite (toWrite) ? toWrite : 0.0f;
-        writePos = (writePos + 1) % ringSize;
+        ring.left[ring.writePos] = toStore (in[i] + fb[i] * delayed[i]);
+        if (stereo)
+            ring.right[ring.writePos] = toStore (inRight[i] + fb[i] * delayedRight[i]);
+        ring.advance();
     }
 }
 
 void FeedbackNode::process (const BlockContext& ctx)
 {
-    const float* in = audioInput.resolve (ctx);
+    if (audioInput.isStereo())
+        ring.makeStereo();
+    const bool stereo = ring.isStereo();
+    const float *in = audioInput.resolveSide (ctx, 0), *inRight = stereo ? audioInput.resolveSide (ctx, 1) : nullptr;
     const float* timeRaw = timeInput.resolve (ctx);
     const float* fbRaw = feedbackInput.resolve (ctx);
-    float* out = audioOutput.buffer.getWritePointer (0);
-    float* ring = ringBuffer.getWritePointer (0);
+    float* out = stereo ? audioOutput.sides.getWritePointer (0) : audioOutput.buffer.getWritePointer (0);
+    float* outRight = stereo ? audioOutput.sides.getWritePointer (1) : nullptr;
 
-    const float maxSamplesInRing = (float) (ringSize - 4); // matches the safety margin reserved in prepare()
+    const float maxSamplesInRing = (float) (ring.size - 4); // matches the safety margin reserved in prepare()
 
     for (int i = 0; i < ctx.numSamples; ++i)
     {
@@ -127,36 +140,25 @@ void FeedbackNode::process (const BlockContext& ctx)
         // makes the 1-sample-minimum case well-defined ("what was written
         // here one sample ago"), the same way DelayNode's write-then-read
         // is what makes *its* 0-sample case well-defined.
-        float readPosF = (float) writePos - delaySamples;
-        while (readPosF < 0.0f)
-            readPosF += (float) ringSize;
-
-        const int truncated = (int) readPosF;
-        const float frac = readPosF - (float) truncated;
-
-        // Defensive modulo even though delaySamples < ringSize should
-        // already guarantee this is in range -- an out-of-bounds read
-        // here would be a memory-safety bug, not just a wrong sample, so
-        // it's worth never trusting the arithmetic alone (same reasoning
-        // as DelayNode::process()).
-        const int readPos0 = truncated % ringSize;
-        const int readPos1 = (readPos0 + 1) % ringSize;
-
-        const float delayedValue = ring[readPos0] + frac * (ring[readPos1] - ring[readPos0]);
+        const auto at = ring.before (delaySamples);
+        const float delayedValue = DelayRing::read (ring.left, at);
         out[i] = delayedValue; // 100% wet -- see this class's own header comment
 
         const float fb = juce::jlimit (-maxFeedback, maxFeedback, fbRaw[i]);
-        const float toWrite = in[i] + fb * delayedValue;
-
-        // Sanitized the same way MathNode sanitizes every operation's own
-        // result -- this node's whole reason for existing is guaranteeing
-        // a stable loop, so its own internal state shouldn't be the one
-        // place left unguarded against a stray NaN/Inf reaching it from
-        // somewhere further upstream.
-        ring[writePos] = std::isfinite (toWrite) ? toWrite : 0.0f;
-
-        writePos = (writePos + 1) % ringSize;
+        ring.left[ring.writePos] = toStore (in[i] + fb * delayedValue);
+        if (stereo)
+        {
+            const float delayedRight = DelayRing::read (ring.right, at);
+            outRight[i] = delayedRight;
+            ring.right[ring.writePos] = toStore (inRight[i] + fb * delayedRight);
+        }
+        ring.advance();
     }
+
+    if (stereo)
+        audioOutput.mixSides (ctx.numSamples);
+    else
+        audioOutput.setMono();
 }
 
 } // namespace gallium

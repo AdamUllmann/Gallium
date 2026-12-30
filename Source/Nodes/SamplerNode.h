@@ -369,6 +369,7 @@ public:
 
     OutputPort& audioOutputLeft;
     OutputPort& audioOutputRight;
+    OutputPort& audioOutputStereo; // the two of them in one cable
 
     // An immutable snapshot of one fully-decoded file -- see this
     // class's own header comment on the handoff. Never mutated once

@@ -85,39 +85,48 @@ MathNode::MathNode (juce::String nodeId)
 
 void MathNode::process (const BlockContext& ctx)
 {
-    const float* a = inputA.resolve (ctx);
-    const float* b = inputB.resolve (ctx);
-    float* out = result.buffer.getWritePointer (0);
+    if (inputA.isStereo() || inputB.isStereo())
+    {
+        for (int side = 0; side < 2; ++side)
+            work (inputA.resolveSide (ctx, side), inputB.resolveSide (ctx, side), result.sides.getWritePointer (side), ctx.numSamples);
+        result.mixSides (ctx.numSamples);
+        return;
+    }
+    result.setMono();
+    work (inputA.resolve (ctx), inputB.resolve (ctx), result.buffer.getWritePointer (0), ctx.numSamples);
+}
 
+void MathNode::work (const float* a, const float* b, float* out, int numSamples) const noexcept
+{
     switch (getOperation())
     {
         case Operation::add:
-            juce::FloatVectorOperations::add (out, a, b, ctx.numSamples);
-            sanitize (out, ctx.numSamples);
+            juce::FloatVectorOperations::add (out, a, b, numSamples);
+            sanitize (out, numSamples);
             break;
 
         case Operation::subtract:
-            juce::FloatVectorOperations::subtract (out, a, b, ctx.numSamples);
-            sanitize (out, ctx.numSamples);
+            juce::FloatVectorOperations::subtract (out, a, b, numSamples);
+            sanitize (out, numSamples);
             break;
 
         case Operation::multiply:
-            juce::FloatVectorOperations::multiply (out, a, b, ctx.numSamples);
-            sanitize (out, ctx.numSamples);
+            juce::FloatVectorOperations::multiply (out, a, b, numSamples);
+            sanitize (out, numSamples);
             break;
 
         case Operation::divide:
-            for (int i = 0; i < ctx.numSamples; ++i)
+            for (int i = 0; i < numSamples; ++i)
                 out[i] = std::abs (b[i]) > minDivisorMagnitude ? sanitize (a[i] / b[i]) : 0.0f;
             break;
 
         case Operation::modulo:
-            for (int i = 0; i < ctx.numSamples; ++i)
+            for (int i = 0; i < numSamples; ++i)
                 out[i] = std::abs (b[i]) > minDivisorMagnitude ? sanitize (std::fmod (a[i], b[i])) : 0.0f;
             break;
 
         case Operation::power:
-            for (int i = 0; i < ctx.numSamples; ++i)
+            for (int i = 0; i < numSamples; ++i)
             {
                 if (i > 0 && juce::exactlyEqual (a[i], a[i - 1]) && juce::exactlyEqual (b[i], b[i - 1]))
                     out[i] = out[i - 1]; // nothing has moved

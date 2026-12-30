@@ -58,8 +58,7 @@ ShaperNode::ShaperNode (juce::String nodeId)
 
 void ShaperNode::reset()
 {
-    halfBand = {};
-    fresh = silent = true;
+    state[0] = state[1] = {};
 }
 
 void ShaperNode::copyDisplayStateFrom (const Node& voice) noexcept
@@ -83,12 +82,10 @@ float ShaperNode::shape (Curve curve, float input, float driveDb, float bias) no
 }
 
 template <typename Shape>
-void ShaperNode::run (const BlockContext& ctx, const Shape&) noexcept
+void ShaperNode::run (const BlockContext& ctx, const Shape&, const float* in, float* out, State& s) noexcept
 {
-    const float* in = audioInput.resolve (ctx);
     const float* driveDb = driveInput.resolve (ctx);
     const float* bias = biasInput.resolve (ctx);
-    float* out = audioOutput.buffer.getWritePointer (0);
 
     float lastBias = 2.0f;
     double b = 0.0, atRest = 0.0;
@@ -109,59 +106,76 @@ void ShaperNode::run (const BlockContext& ctx, const Shape&) noexcept
 
         const double x = std::isfinite (in[i]) ? (double) in[i] : 0.0;
         double bent[2], up[2];
-        halfBand.up (x, up);
+        s.halfBand.up (x, up);
         for (int k = 0; k < 2; ++k)
         {
             const double u = up[k] * gain + b;
             const double integral = Shape::integral (u);
-            if (std::exchange (fresh, false))
+            if (std::exchange (s.fresh, false))
             {
-                lastBent = b;
-                lastIntegral = Shape::integral (b);
+                s.lastBent = b;
+                s.lastIntegral = Shape::integral (b);
             }
-            const double step = u - lastBent;
-            bent[k] = (std::abs (step) > 1.0e-5 ? (integral - lastIntegral) / step : Shape::at (0.5 * (u + lastBent))) - atRest;
-            lastBent = u;
-            lastIntegral = integral;
+            const double step = u - s.lastBent;
+            bent[k] = (std::abs (step) > 1.0e-5 ? (integral - s.lastIntegral) / step : Shape::at (0.5 * (u + s.lastBent))) - atRest;
+            s.lastBent = u;
+            s.lastIntegral = integral;
         }
-        out[i] = (float) halfBand.down (bent);
+        out[i] = (float) s.halfBand.down (bent);
     }
 }
 
 void ShaperNode::process (const BlockContext& ctx)
 {
-    const auto in = juce::FloatVectorOperations::findMinAndMax (audioInput.resolve (ctx), ctx.numSamples);
-    const bool nothingIn = juce::exactlyEqual (in.getStart(), 0.0f) && juce::exactlyEqual (in.getEnd(), 0.0f);
-
-    if (OutputPort::watchers.load (std::memory_order_relaxed) > 0)
-    {
-        const float reach = juce::jmax (-in.getStart(), in.getEnd());
-        displayPeak.store (juce::jmax (std::isfinite (reach) ? reach : 0.0f, displayPeak.load (std::memory_order_relaxed) * ctx.meterDecay),
-                           std::memory_order_relaxed);
-    }
-
-    // Silence costs nothing, once the filters have emptied.
-    if (nothingIn && silent)
-    {
-        audioOutput.buffer.clear (0, 0, ctx.numSamples);
-        return;
-    }
-
     const auto now = getCurve();
     if (now != lastCurve)
-        fresh = true;
+        state[0].fresh = state[1].fresh = true;
     lastCurve = now;
 
-    switch (now)
+    const bool stereo = audioInput.isStereo();
+    if (stereo && ! wasStereo)
+        state[1] = state[0]; // both go on from where the one was
+    wasStereo = stereo;
+
+    float reach = 0.0f;
+    for (int side = 0; side < (stereo ? 2 : 1); ++side)
     {
-        case Curve::tube: run (ctx, Tube()); break;
-        case Curve::hard: run (ctx, Hard()); break;
-        case Curve::fold: run (ctx, Fold()); break;
-        case Curve::soft: run (ctx, Soft()); break;
+        const float* in = stereo ? audioInput.resolveSide (ctx, side) : audioInput.resolve (ctx);
+        float* out = stereo ? audioOutput.sides.getWritePointer (side) : audioOutput.buffer.getWritePointer (0);
+        auto& s = state[side];
+
+        const auto range = juce::FloatVectorOperations::findMinAndMax (in, ctx.numSamples);
+        const bool nothingIn = juce::exactlyEqual (range.getStart(), 0.0f) && juce::exactlyEqual (range.getEnd(), 0.0f);
+        reach = juce::jmax (reach, -range.getStart(), range.getEnd());
+
+        // Silence costs nothing, once the filters have emptied.
+        if (nothingIn && s.silent)
+        {
+            juce::FloatVectorOperations::clear (out, ctx.numSamples);
+            continue;
+        }
+
+        switch (now)
+        {
+            case Curve::tube: run (ctx, Tube(), in, out, s); break;
+            case Curve::hard: run (ctx, Hard(), in, out, s); break;
+            case Curve::fold: run (ctx, Fold(), in, out, s); break;
+            case Curve::soft: run (ctx, Soft(), in, out, s); break;
+        }
+
+        const auto left = juce::FloatVectorOperations::findMinAndMax (out, ctx.numSamples);
+        s.silent = nothingIn && juce::jmax (-left.getStart(), left.getEnd()) < 1.0e-7f;
+        s.fresh = s.fresh || s.silent;
     }
 
-    silent = nothingIn && audioOutput.buffer.getMagnitude (0, 0, ctx.numSamples) < 1.0e-7f;
-    fresh = fresh || silent;
+    if (stereo)
+        audioOutput.mixSides (ctx.numSamples);
+    else
+        audioOutput.setMono();
+
+    if (OutputPort::watchers.load (std::memory_order_relaxed) > 0)
+        displayPeak.store (juce::jmax (std::isfinite (reach) ? reach : 0.0f, displayPeak.load (std::memory_order_relaxed) * ctx.meterDecay),
+                           std::memory_order_relaxed);
 }
 
 } // namespace gallium
