@@ -4,6 +4,101 @@
       "file": "Basic Shapes.flac",
       "category": "Basics",
       "description": "Sine, triangle, square and saw, and everything in between"
+    },
+    {
+      "file": "Pulse Width.flac",
+      "category": "Basics",
+      "description": "A square that narrows to a thin, reedy pulse"
+    },
+    {
+      "file": "Harmonic Ladder.flac",
+      "category": "Basics",
+      "description": "A sine that gains one harmonic at a time"
+    },
+    {
+      "file": "Drawbars.flac",
+      "category": "Basics",
+      "description": "An organ with one stop after another pulled out"
+    },
+    {
+      "file": "Hard Sync.flac",
+      "category": "Analog",
+      "description": "The classic tearing lead: a saw that keeps starting over"
+    },
+    {
+      "file": "Acid Sweep.flac",
+      "category": "Analog",
+      "description": "A saw through a squelching filter as it opens"
+    },
+    {
+      "file": "Wavefolder.flac",
+      "category": "Analog",
+      "description": "A sine folded over and over, from warm to wild"
+    },
+    {
+      "file": "Reese.flac",
+      "category": "Analog",
+      "description": "Detuned saws drifting past each other. It loops"
+    },
+    {
+      "file": "FM Sweep.flac",
+      "category": "Digital",
+      "description": "One sine bending another, from pure to clanging"
+    },
+    {
+      "file": "Phase Bend.flac",
+      "category": "Digital",
+      "description": "The glossy resonance of early digital synths"
+    },
+    {
+      "file": "Bit Steps.flac",
+      "category": "Digital",
+      "description": "A sine cut into fewer and fewer steps"
+    },
+    {
+      "file": "Glass.flac",
+      "category": "Digital",
+      "description": "Bell-like harmonics that come and go. It loops"
+    },
+    {
+      "file": "Ooh Aah.flac",
+      "category": "Voice",
+      "description": "A soft choir opening from ooh to aah"
+    },
+    {
+      "file": "Overtone Singer.flac",
+      "category": "Voice",
+      "description": "A low hum with a whistle on top, one note per wave"
+    },
+    {
+      "file": "Bloom.flac",
+      "category": "Bass",
+      "description": "A soft sub that opens into rich harmonics"
+    },
+    {
+      "file": "Overdrive.flac",
+      "category": "Bass",
+      "description": "A sine pushed until it clips"
+    },
+    {
+      "file": "Growl.flac",
+      "category": "Bass",
+      "description": "A snarling mouth that opens and closes"
+    },
+    {
+      "file": "Metal.flac",
+      "category": "Bass",
+      "description": "Clashing steel, from a hum to a scrape"
+    },
+    {
+      "file": "Drift.flac",
+      "category": "Motion",
+      "description": "Harmonics that wander slowly, for pads. It loops"
+    },
+    {
+      "file": "Comb.flac",
+      "category": "Motion",
+      "description": "Notches sweeping through a saw, like a flanger"
     }
   ]
 }
