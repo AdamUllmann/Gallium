@@ -121,6 +121,8 @@ file's name, looked for and carried just as a Sampler's is, but in folders calle
 in a pack, like `packsample`. Three things can't change once released:
 
 - The built-in ones (`Resources/Wavetables`), like the built-in samples.
+  `--wavetable-check` knows what's in each one that's been released. Add new ones to
+  its list.
 - Which waves a file is taken to hold (`Source/Graph/WavetableLibrary.h`): as
   many samples each as its `clm ` chunk says; or else 2048, if it's that many
   times a whole number, up to 256; or else one wave, if it's no longer than 4096.

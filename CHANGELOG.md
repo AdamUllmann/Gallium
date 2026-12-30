@@ -11,7 +11,8 @@ release workflow puts that version's section on the release page.
 - Wavetables: an Oscillator can play a whole row of waveforms and move through
   them, blending from one to the next or jumping. Twenty come with Gallium, and
   WAV wavetables made for Serum and other synths work as they are. See one in 3D,
-  change any wave in it, draw your own, or make one from any sound.
+  change any wave in it, draw your own, or make one from any sound. Tutorial 12
+  shows how they work.
 - Your samples are safe. A song keeps a copy of every sample it plays inside your
   DAW's project, so moving or deleting a file can't silence it. Saving a patch
   copies its samples to your Sounds folder, `Documents/Gallium/Sounds`, and the

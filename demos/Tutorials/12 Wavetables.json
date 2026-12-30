@@ -1,0 +1,127 @@
+{
+  "format": "gallium-project",
+  "version": 10,
+  "name": "12 Wavetables",
+  "root": {
+    "id": "main",
+    "name": "12 Wavetables",
+    "nodes": [
+      {
+        "id": "intro",
+        "type": "Comment",
+        "x": 25000.0,
+        "y": 24830.0,
+        "properties": {
+          "text": "A wavetable is a row of waves, and WT Position says which one the Oscillator plays. This one is a choir, from an ooh to an aah. Hold a chord.\nThe Envelope turns two sockets: Volume, so a note swells, and WT Position, so its mouth opens as it does. The voice box gives each note an Envelope of its own."
+        },
+        "editorwidth": 1240,
+        "editorheight": 85
+      },
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25330.0,
+        "y": 25080.0,
+        "properties": {
+          "attack": 900,
+          "decay": 100,
+          "sustain": 1.0,
+          "release": 700
+        }
+      },
+      {
+        "id": "osc",
+        "type": "Oscillator",
+        "x": 25680.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "wavetable",
+          "table": "Ooh Aah"
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26000.0,
+        "y": 25000.0
+      },
+      {
+        "id": "n1",
+        "type": "Comment",
+        "x": 25290.0,
+        "y": 25610.0,
+        "properties": {
+          "text": "Make the Attack longer, and it opens more slowly. Or unplug the cable from WT Position, and drag up and down on the big picture to go through the waves yourself."
+        },
+        "editorwidth": 310,
+        "editorheight": 131
+      },
+      {
+        "id": "n2",
+        "type": "Comment",
+        "x": 25620.0,
+        "y": 25610.0,
+        "properties": {
+          "text": "Click Ooh Aah to choose another. Bloom and Growl are for basses, Glass and Drift for pads.\n\nTurn WT Blend down, and it jumps from wave to wave instead of blending."
+        },
+        "editorwidth": 330,
+        "editorheight": 131
+      },
+      {
+        "id": "n3",
+        "type": "Comment",
+        "x": 26000.0,
+        "y": 25110.0,
+        "properties": {
+          "text": "To change the wave it's playing, click the small picture. You can draw one, or set its harmonics."
+        },
+        "editorwidth": 240,
+        "editorheight": 101
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "osc.MIDI"
+      },
+      {
+        "from": "env.Out",
+        "to": "osc.WT Position"
+      },
+      {
+        "from": "env.Out",
+        "to": "osc.Volume"
+      },
+      {
+        "from": "osc.Out",
+        "to": "out.Left"
+      },
+      {
+        "from": "osc.Out",
+        "to": "out.Right"
+      }
+    ],
+    "macros": [],
+    "voiceboxes": [
+      {
+        "id": "voicebox-1",
+        "x": 25290.0,
+        "y": 24940.0,
+        "w": 660,
+        "h": 655,
+        "voices": 8
+      }
+    ]
+  },
+  "graphs": {}
+}
