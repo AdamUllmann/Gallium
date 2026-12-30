@@ -1,4 +1,5 @@
 #include "WavetableBrowser.h"
+#include "InfoHeader.h"
 #include "Skin.h"
 #include "WavetableView.h"
 #include "../Graph/WavetableMaker.h"
@@ -49,9 +50,13 @@ namespace
 class WavetableBrowser::Sidebar : public juce::Component
 {
 public:
-    explicit Sidebar (WavetableBrowser& b) : browser (b) {}
+    explicit Sidebar (WavetableBrowser& b) : browser (b)
+    {
+        for (const auto& s : b.sections)
+            numOwn += s.isPack ? 0 : 1;
+    }
 
-    juce::Rectangle<int> boundsOf (int index) const { return { 0, index * 30 + (index > 1 ? 24 : 0), getWidth(), 27 }; }
+    juce::Rectangle<int> boundsOf (int index) const { return { 0, index * 30 + (index >= numOwn ? 24 : 0), getWidth(), 27 }; }
     int getFullHeight() const { return boundsOf ((int) browser.sections.size() - 1).getBottom(); }
 
     void paint (juce::Graphics& g) override
@@ -76,11 +81,11 @@ public:
             g.setColour (chosen ? s.colours.text : s.colours.textSecondary);
             g.drawText (i == 1 ? "Yours" : part.name, text, juce::Justification::centredLeft, true);
         }
-        if (browser.sections.size() > 2)
+        if ((int) browser.sections.size() > numOwn)
         {
             g.setColour (s.colours.textDim);
             g.setFont (juce::Font (juce::FontOptions (11.5f)));
-            g.drawText ("Packs", boundsOf (2).translated (9, -22).withHeight (20), juce::Justification::centredLeft);
+            g.drawText ("From packs", boundsOf (numOwn).translated (9, -22).withHeight (20), juce::Justification::centredLeft);
         }
     }
 
@@ -107,6 +112,7 @@ private:
     }
 
     WavetableBrowser& browser;
+    int numOwn = 0; // the sections that didn't come with a pack
     int hovered = -1;
 };
 
@@ -114,7 +120,7 @@ private:
 class WavetableBrowser::List : public juce::Component
 {
 public:
-    explicit List (WavetableBrowser& b) : browser (b) {}
+    explicit List (WavetableBrowser& b) : browser (b) { addChildComponent (about); }
 
     struct Row
     {
@@ -133,10 +139,24 @@ public:
             rows.push_back ({ { y, y + height }, entry, text, entry != nullptr ? keyOf (*entry) : juce::String() });
             y += height;
         };
+        auto& section = browser.sections[(size_t) browser.section];
+        if (words.isEmpty() && ! section.isPack && section.author.isEmpty() && section.website.isEmpty())
+        {
+            const auto tags = gallium::wavetables::tagsOf (section);
+            section.author = tags.author;
+            section.website = tags.website;
+        }
+        about.setVisible (words.isEmpty() && (section.author + section.description + section.website).isNotEmpty());
+        if (about.isVisible())
+        {
+            about.set (section.name + (section.author.isNotEmpty() ? " by " + section.author : juce::String()), section.description, section.website);
+            about.setWidth (getWidth());
+            y = about.getHeight();
+        }
         if (words.isEmpty())
         {
             juce::String category;
-            for (const auto& e : browser.sections[(size_t) browser.section].tables)
+            for (const auto& e : section.tables)
             {
                 if (std::exchange (category, e.category) != e.category)
                     add (headingHeight, nullptr, e.category);
@@ -201,7 +221,9 @@ public:
             if (const auto it = browser.pictures.find (row.key); it != browser.pictures.end())
                 g.drawImage (it->second, picture);
             area.removeFromLeft (10);
-            auto top = row.text.isEmpty() ? area : area.removeFromTop (area.getHeight() / 2);
+            const auto tag = browser.descriptions.find (row.key);
+            const auto text = row.text.isEmpty() && tag != browser.descriptions.end() ? tag->second : row.text;
+            auto top = text.isEmpty() ? area : area.removeFromTop (area.getHeight() / 2);
             if (const auto it = browser.sizes.find (row.key); it != browser.sizes.end())
             {
                 g.setColour (s.colours.textDim);
@@ -212,11 +234,11 @@ public:
             g.setColour (s.colours.text);
             g.setFont (juce::Font (juce::FontOptions (13.5f, juce::Font::bold)));
             g.drawText (row.entry->name, top, juce::Justification::centredLeft, true);
-            if (row.text.isNotEmpty())
+            if (text.isNotEmpty())
             {
                 g.setColour (s.colours.textDim);
                 g.setFont (juce::Font (juce::FontOptions (11.5f)));
-                g.drawText (row.text, area, juce::Justification::centredLeft, true);
+                g.drawText (text, area, juce::Justification::centredLeft, true);
             }
         }
     }
@@ -282,6 +304,7 @@ private:
 
     WavetableBrowser& browser;
     std::vector<Row> rows;
+    InfoHeader about; // who made these, above them
     int hovered = -1;
 };
 
@@ -355,16 +378,6 @@ WavetableBrowser::WavetableBrowser (Host h) : host (std::move (h)), sections (ga
         folder.startAsProcess();
     };
     addAndMakeVisible (folderButton);
-    packButton.setTooltip ("Add a pack with wavetables in it (a .galliumpack file)");
-    packButton.onClick = [this]
-    {
-        const auto add = host.addPack; // this goes with the box
-        if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
-            box->dismiss();
-        if (add)
-            add();
-    };
-    addAndMakeVisible (packButton);
 
     // It opens where the one that's playing is.
     if (const auto* osc = getOscillator())
@@ -410,7 +423,7 @@ void WavetableBrowser::updateSearch()
     const bool nothing = list->getRows().empty();
     empty.setText (! nothing ? juce::String()
                    : isSearching() ? "Nothing matches \"" + searchField->getText().trim() + "\"."
-                   : juce::String ("Wavetables you save go here.\n\nClick Load... to play a WAV from another synth,\nor to make a wavetable from any sound."), juce::dontSendNotification);
+                   : juce::String ("Your own go here: WAV files in your Wavetables folder,\nfrom any synth. Click Open folder, and put them in it.\n\nLoad... plays one from anywhere else, or makes one\nfrom any sound."), juce::dontSendNotification);
     empty.setVisible (nothing);
     resized();
 }
@@ -529,6 +542,8 @@ void WavetableBrowser::timerCallback()
     {
         if (row.entry == nullptr || pictures.count (row.key) > 0 || ! row.y.intersects ({ view.getY(), view.getBottom() }))
             continue;
+        if (! row.entry->isBuiltIn() && row.entry->description.isEmpty())
+            descriptions[row.key] = gallium::wavetables::tagsOf (row.entry->file).description;
         const auto waves = gallium::wavetables::wavesOf (*row.entry);
         const int count = (int) (waves.size() / (size_t) Wavetable::waveSize);
         juce::Image image (juce::Image::ARGB, pictureWidth * 2, pictureHeight * 2, true);
@@ -582,8 +597,6 @@ void WavetableBrowser::resized()
     loadButton.setBounds (footer.removeFromLeft (74));
     footer.removeFromLeft (6);
     folderButton.setBounds (footer.removeFromLeft (90));
-    footer.removeFromLeft (6);
-    packButton.setBounds (footer.removeFromLeft (102));
     footer.removeFromLeft (10);
     status.setBounds (footer);
     area.removeFromBottom (8);
@@ -594,7 +607,11 @@ void WavetableBrowser::resized()
         sidebar->setSize (sidebarWidth - sidebarViewport.getScrollBarThickness(), sidebar->getFullHeight());
     area.removeFromLeft (13);
     viewport.setBounds (area);
-    list->setSize (area.getWidth() - viewport.getScrollBarThickness() - 2, list->getHeight());
+    if (const int width = area.getWidth() - viewport.getScrollBarThickness() - 2; width != list->getWidth())
+    {
+        list->setSize (width, list->getHeight());
+        list->update (juce::StringArray::fromTokens (searchField->getText().toLowerCase(), " ", ""));
+    }
     empty.setBounds (area.withTrimmedTop (60));
 }
 

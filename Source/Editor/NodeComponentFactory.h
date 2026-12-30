@@ -30,9 +30,6 @@ struct NodeComponentContext
 
     /** The last key played, or -1: what a recording is made at to begin with. */
     std::function<int()> getLastKey;
-
-    /** Asks for a pack file to add. */
-    std::function<void()> addPack;
 };
 
 /**

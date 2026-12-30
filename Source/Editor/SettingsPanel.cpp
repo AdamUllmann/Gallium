@@ -544,6 +544,8 @@ public:
                    "Open the folder the packs you've added are kept in");
         addFolder (soundsRow, "Your sounds", settings::Folder::sounds, "sounds",
                    "Open the folder that holds the audio files your patches play");
+        addFolder (wavetablesRow, "Your wavetables", settings::Folder::wavetables, "wavetables",
+                   "Open the folder your wavetables are kept in. Any you put here are listed when you choose one for an Oscillator");
         addFolder (skinsRow, "Your skins", settings::Folder::skins, "skins",
                    "Open the folder your skins are kept in");
         addFolder (backupsRow, "Backups", settings::Folder::backups, "backups",
@@ -605,7 +607,7 @@ private:
         std::unique_ptr<juce::FileChooser> chooser;
     };
 
-    std::array<Row*, 6> rows() { return { &patchesRow, &packsRow, &soundsRow, &skinsRow, &backupsRow, &settingsRow }; }
+    std::array<Row*, 7> rows() { return { &patchesRow, &packsRow, &soundsRow, &wavetablesRow, &skinsRow, &backupsRow, &settingsRow }; }
 
     void styleRow (Row& r)
     {
@@ -674,16 +676,16 @@ private:
         set ([&r, &oldFolder, &newFolder, path = chosen != juce::File() ? chosen.getFullPathName() : juce::String()] (auto& s)
         {
             settings::chosenFolder (s, r.which) = path;
-            if (r.which == settings::Folder::sounds)
+            if (auto* earlier = settings::earlierFolders (s, r.which))
             {
-                s.earlierSoundsFolders.removeString (newFolder.getFullPathName());
-                s.earlierSoundsFolders.addIfNotAlreadyThere (oldFolder.getFullPathName());
+                earlier->removeString (newFolder.getFullPathName());
+                earlier->addIfNotAlreadyThere (oldFolder.getFullPathName());
             }
         });
         refreshSkinIfMoved (r);
 
-        // A pack is a folder, sounds can be in folders, and everything else is a file.
-        const bool packs = r.which == settings::Folder::packs, sounds = r.which == settings::Folder::sounds;
+        // A pack is a folder, sounds and wavetables can be in folders, and everything else is a file.
+        const bool packs = r.which == settings::Folder::packs, sounds = r.which == settings::Folder::sounds || r.which == settings::Folder::wavetables;
         juce::Array<juce::File> files;
         for (const auto& f : oldFolder.findChildFiles (packs ? juce::File::findDirectories : sounds ? juce::File::findFilesAndDirectories : juce::File::findFiles, false))
             if (! f.isHidden() && ! newFolder.isAChildOf (f) && f != newFolder)
@@ -700,12 +702,12 @@ private:
                 "If you leave them, they stay where they are, and Gallium won't list them"
                 + (sounds ? ", but patches that play them still will." : "."),
             "Move them",
-            [safe = juce::Component::SafePointer<FilesPage> (this), &r, files, newFolder, oldFolder] (bool move)
+            [safe = juce::Component::SafePointer<FilesPage> (this), &r, files, newFolder, oldFolder, sounds] (bool move)
             {
                 if (safe == nullptr || ! move)
                     return;
                 safe->moveFiles (r, files, newFolder);
-                if (r.which == settings::Folder::sounds)
+                if (sounds)
                     gallium::sounds::moved (oldFolder, newFolder);
             },
             "Leave them");
@@ -741,7 +743,7 @@ private:
             skinManager().select (skinManager().getActiveId());
     }
 
-    Row patchesRow, packsRow, soundsRow, skinsRow, backupsRow, settingsRow;
+    Row patchesRow, packsRow, soundsRow, wavetablesRow, skinsRow, backupsRow, settingsRow;
 };
 
 //==============================================================================

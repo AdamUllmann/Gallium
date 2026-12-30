@@ -1,4 +1,5 @@
 #include "PatchBrowser.h"
+#include "InfoHeader.h"
 #include "MenuPlacement.h"
 #include "Skin.h"
 
@@ -64,7 +65,8 @@ public:
             auto text = r.reduced (10, 0);
             g.setFont (juce::Font (juce::FontOptions (12.0f)));
             g.setColour (s.colours.textDim);
-            g.drawText (juce::String ((int) list.patches.size()), text.removeFromRight (28), juce::Justification::centredRight);
+            const int count = list.patches.empty() && list.pack.has_value() ? list.pack->numWavetables : (int) list.patches.size();
+            g.drawText (juce::String (count), text.removeFromRight (28), juce::Justification::centredRight);
             g.setFont (juce::Font (juce::FontOptions (13.5f, chosen ? juce::Font::bold : juce::Font::plain)));
             g.setColour (chosen ? s.colours.text : s.colours.textSecondary);
             g.drawText (list.name, text, juce::Justification::centredLeft, true);
@@ -123,12 +125,7 @@ private:
 class PatchBrowser::List : public juce::Component
 {
 public:
-    explicit List (PatchBrowser& b) : browser (b)
-    {
-        website.setFont (juce::Font (juce::FontOptions (12.5f)), false, juce::Justification::centredLeft);
-        website.setMouseClickGrabsKeyboardFocus (false); // the arrow keys stay with the list
-        addChildComponent (website);
-    }
+    explicit List (PatchBrowser& b) : browser (b) { addChildComponent (about); }
 
     void update()
     {
@@ -136,7 +133,6 @@ public:
         // is, and each group ("Bass") below its name.
         const auto& patches = browser.visible();
         rows.clear();
-        about = {};
         int y = 0;
         const auto addRow = [&] (int height, int patch, const juce::String& heading)
         {
@@ -146,32 +142,15 @@ public:
 
         const auto& pack = browser.sections[(size_t) browser.section].pack;
         const bool showingPack = pack.has_value() && ! browser.isSearching();
+        about.setVisible (showingPack);
         if (showingPack)
         {
-            const auto& s = skin::get();
-            juce::AttributedString text;
-            text.setWordWrap (juce::AttributedString::byWord);
-            text.append (pack->describe(), juce::Font (juce::FontOptions (14.5f, juce::Font::bold)), s.colours.text);
-            if (pack->description.isNotEmpty())
-                text.append ("\n" + pack->description, juce::Font (juce::FontOptions (12.5f)), s.colours.textSecondary);
-            const int width = juce::jmax (50, getWidth() - 24);
-            about.createLayout (text, (float) width);
-            const int height = juce::roundToInt (about.getHeight());
-            if (pack->website.isNotEmpty())
-            {
-                // Always the address itself, so it's clear where it goes.
-                const auto address = pack->website.fromFirstOccurrenceOf ("://", false, false);
-                website.setButtonText ("More at " + (address.startsWith ("www.") ? address.substring (4) : address).trimCharactersAtEnd ("/"));
-                website.setURL (juce::URL (pack->website));
-                website.setTooltip (pack->website);
-                website.setColour (juce::HyperlinkButton::textColourId, s.colours.accent);
-                website.setBounds (11, height + 5, width, 20);
-                website.changeWidthToFitText();
-                website.setSize (juce::jmin (width, website.getWidth()), 20);
-            }
-            addRow (height + 14 + (pack->website.isNotEmpty() ? 20 : 0), -1, {});
+            about.set (pack->describe(), pack->description, pack->website,
+                       pack->numWavetables == 0 ? juce::String()
+                           : gallium::packs::describeContents (0, pack->numWavetables) + (patches.empty() ? ". To play one, set" : " too: set") + " an Oscillator to Wavetable and click the name below that.");
+            about.setWidth (getWidth());
+            addRow (about.getHeight(), -1, {});
         }
-        website.setVisible (showingPack && pack->website.isNotEmpty());
 
         for (int i = 0; i < (int) patches.size(); ++i)
         {
@@ -209,11 +188,7 @@ public:
 
             if (row.patch < 0)
             {
-                if (row.heading.isEmpty())
-                {
-                    about.draw (g, whole.reduced (12, 2).toFloat());
-                }
-                else
+                if (row.heading.isNotEmpty())
                 {
                     g.setColour (s.colours.textDim);
                     g.setFont (juce::Font (juce::FontOptions (12.5f)));
@@ -253,7 +228,6 @@ public:
         }
     }
 
-    void lookAndFeelChanged() override                   { update(); } // the pack's own text keeps its colours
     void mouseMove (const juce::MouseEvent& e) override  { setHovered (patchAt (e.y)); }
     void mouseExit (const juce::MouseEvent&) override    { setHovered (-1); }
     void mouseDown (const juce::MouseEvent& e) override
@@ -285,8 +259,7 @@ private:
 
     PatchBrowser& browser;
     std::vector<Row> rows;
-    juce::TextLayout about;
-    juce::HyperlinkButton website; // the pack maker's, below that
+    InfoHeader about; // the pack, above its patches
     int hovered = -1;
 };
 
@@ -547,7 +520,8 @@ void PatchBrowser::selectSection (int index)
     const bool yours = section == yoursSection;
     openFolderButton.setVisible (yours);
     packButton.setVisible (section > yoursSection);
-    emptyLabel.setVisible (visible().empty());
+    const auto& pack = sections[(size_t) section].pack;
+    emptyLabel.setVisible (visible().empty() && ! (pack.has_value() && pack->numWavetables > 0));
     emptyLabel.setText (yours ? "No patches here yet. Save a project into\n" + gallium::patches::userFolder().getFullPathName()
                                     + "\n(where Save starts) and it appears here."
                               : "No patches.",

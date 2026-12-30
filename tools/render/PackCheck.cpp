@@ -5,8 +5,13 @@
 #include "Editor/Settings.h"
 #include "Graph/PackLibrary.h"
 #include "Graph/Sounds.h"
+#include "Graph/WavetableLibrary.h"
+#include "Nodes/OscillatorNode.h"
 #include "Nodes/SamplerNode.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstring>
 #include <iostream>
 
 namespace packs = gallium::packs;
@@ -278,7 +283,7 @@ bool checkPacks (const juce::String& patchText)
     {
         juce::StringArray n;
         for (const auto& p : u.getPacks())
-            n.add (p.name + " (" + juce::String ((int) p.patches.size()) + ")");
+            n.add (p.name + " (" + juce::String ((int) p.patches.size()) + (p.numWavetables > 0 ? " + " + juce::String (p.numWavetables) : juce::String()) + ")");
         n.sort (false);
         return n.joinIntoString (", ") + (u.getError().isNotEmpty() ? " error: " + u.getError() : juce::String());
     };
@@ -362,6 +367,136 @@ bool checkPacks (const juce::String& patchText)
     }
     packs::putAway (file, true);
     expect (file.existsAsFile(), "a pack file outside Gallium's folders was moved");
+
+    // -- Wavetables: beside a pack's patches, listed in the order its pack.json gives.
+    namespace wavetables = gallium::wavetables;
+    std::vector<float> waves (5 * 2048);
+    for (size_t i = 0; i < waves.size(); ++i)
+        waves[i] = std::sin (juce::MathConstants<float>::twoPi * (float) (i / 2048 + 1) * (float) i / 2048.0f);
+    const auto table = wavetables::toWav (waves.data(), 5);
+    const auto tone = bytes (packsFolder.getChildFile ("Night Shift/Samples/Tone.wav"));
+    {
+        const auto listed = [] (const juce::File& pack)
+        {
+            juce::StringArray n;
+            for (const auto& t : wavetables::inPack (pack))
+                n.add (t.category + "/" + t.name + (t.description.isNotEmpty() ? "=" + t.description : juce::String()));
+            return n.joinIntoString (", ");
+        };
+        const juce::String manifest = R"({ "format": "gallium-pack", "version": 1, "name": "Deep", "patches": [ { "file": "A.json" } ], "wavetables": [
+            { "file": "Wavetables/Pads/Air.wav", "category": "Airy", "description": "Thin." }, { "file": "Wavetables/Growls/Jaw.wav", "name": "The Jaw" }, { "file": "Wavetables/Gone.wav" }, { "file": "../Night Shift/Samples/Tone.wav" } ] })";
+        const auto zip = writeZip (files.getChildFile ("Deep.galliumpack"), { { "pack.json", bytes (manifest) }, { "A.json", patch }, { "Wavetables/Growls/Bite.wav", table }, { "Wavetables/Growls/Jaw.wav", table }, { "Wavetables/Pads/Air.wav", table } });
+        opens (zip, "Deep (1 + 3)", "a pack with patches and wavetables");
+        expect (! packs::holdsWavetables (zip) || ! packs::Unpacked (zip).getPacks().empty(), "a pack with wavetables is taken for a set of them");
+
+        packs::Unpacked unpacked (zip);
+        expect (unpacked.getPacks().size() == 1 && unpacked.install (0).wasOk(), "a pack with wavetables can't be added");
+        const auto folder = packsFolder.getChildFile ("Deep");
+        const juce::String inOrder = "Airy/Air=Thin., Growls/The Jaw, Growls/Bite";
+        expect (listed (folder) == inOrder, "a pack's wavetables are listed as: " + listed (folder));
+        expect (packs::describeContents (36, 12) == "36 patches and 12 wavetables" && packs::describeContents (1, 0) == "1 patch" && packs::describeContents (0, 1) == "1 wavetable", "what's in a pack is described wrongly");
+
+        // Saved as a file.
+        const auto packed = files.getChildFile ("Deep again.galliumpack");
+        const auto all = packs::installed();
+        const auto pack = std::find_if (all.begin(), all.end(), [] (const packs::Pack& p) { return p.name == "Deep"; });
+        juce::StringArray lost;
+        expect (pack != all.end() && pack->numWavetables == 3 && packs::exportTo (*pack, packed, lost).wasOk() && lost.isEmpty(), "a pack with wavetables can't be saved as a file");
+        {
+            packs::Unpacked again (packed);
+            expect (again.getPacks().size() == 1 && listed (again.getPacks()[0].folder) == inOrder, "a saved pack's wavetables are listed as: " + (again.getPacks().empty() ? again.getError() : listed (again.getPacks()[0].folder)));
+        }
+
+        // A patch that plays one: by where it is in the pack, whatever the pack's folder is called here.
+        const juce::String playing = R"({ "format": "gallium-project", "version": 10, "name": "T", "graphs": {}, "root": { "id": "main", "name": "T", "nodes": [
+            { "id": "osc", "type": "Oscillator", "x": 25000, "y": 25000, "properties": { "waveform": "wavetable", "packtable": "Deep/Wavetables/Growls/Jaw.wav" } },
+            { "id": "out", "type": "AudioOutput", "x": 25400, "y": 25000 } ], "connections": [ { "from": "osc.Out", "to": "out.Left" } ], "macros": [] } })";
+        {
+            auto p = open (playing);
+            expect (peakOf (*p) > 0.1f, "a pack's wavetable is silent");
+            juce::String error;
+            juce::StringArray problems;
+            const auto patchFile = temp.getChildFile ("With a table.json");
+            expect (p->project.saveProject (patchFile, error, problems) && problems.isEmpty() && patchFile.loadFileAsString().contains ("\"packtable\": \"Deep/Wavetables/Growls/Jaw.wav\""),
+                    "a patch with a pack's wavetable isn't saved with where it is in the pack: " + error);
+        }
+        folder.getChildFile ("Uses it.json").replaceWithText (playing);
+        const auto renamed = packsFolder.getChildFile ("Deep down");
+        expect (packs::moveFolder (folder, renamed), "a pack's folder couldn't be renamed");
+        {
+            const auto loaded = gallium::Project::loadFile (renamed.getChildFile ("Uses it.json"));
+            const auto* osc = loaded.root != nullptr ? dynamic_cast<const gallium::OscillatorNode*> (loaded.root->findNode ("osc")) : nullptr;
+            expect (osc != nullptr && osc->getTable() != nullptr && osc->getTableName().startsWith ("Deep down/Wavetables/Growls/Jaw.wav|"),
+                    "in a renamed pack, a patch loses its wavetable: " + (osc != nullptr ? osc->getTableName() : loaded.error));
+        }
+        renamed.deleteRecursively();
+    }
+
+    // -- A set of wavetables as they're sold for any synth: a zip of WAV files, which goes in the Wavetables folder.
+    {
+        auto plain = table; // with nothing in it to say what it is
+        for (size_t i = 0; i + 4 < 200; ++i)
+            if (std::memcmp (plain.begin() + i, "clm ", 4) == 0)
+                plain[i] = 'x';
+        const auto tagged = [&table] (const std::vector<std::pair<const char*, juce::String>>& tags)
+        {
+            juce::MemoryOutputStream info, file;
+            info.write ("INFO", 4);
+            for (const auto& [id, text] : tags)
+            {
+                const auto length = (int) text.getNumBytesAsUTF8() + 1;
+                info.write (id, 4);
+                info.writeInt (length);
+                info.write (text.toRawUTF8(), (size_t) length);
+                if (length & 1)
+                    info.writeByte (0);
+            }
+            file << table;
+            file.write ("LIST", 4);
+            file.writeInt ((int) info.getDataSize());
+            file << info.getMemoryBlock();
+            return file.getMemoryBlock();
+        };
+        const auto jaw = tagged ({ { "INAM", "x" }, { "IART", juce::String::fromUTF8 ("Søren") }, { "ICMT", "Opens and\nsnaps shut" }, { "ICOP", "2026 Deep Tables (www.example.com/deep)." } });
+        const auto bite = tagged ({ { "IART", juce::String::fromUTF8 ("Søren") }, { "ICMT", "See http://example.com/deep, or \"https://evil$x.com\"" } });
+
+        const auto folder = temp.getChildFile ("Wavetables");
+        gallium::sounds::setFolder (gallium::sounds::Kind::wavetable, folder);
+        const auto putBack = juce::ScopeGuard { [] { gallium::sounds::setFolder (gallium::sounds::Kind::wavetable, juce::File()); } };
+        const auto inFolder = [&folder]
+        {
+            juce::StringArray n;
+            for (const auto& s : wavetables::sections())
+                for (const auto& t : s.tables)
+                    if (! t.isBuiltIn() && ! s.isPack)
+                        n.add (s.name + ": " + t.category + "/" + t.name);
+            return n.joinIntoString (", ");
+        };
+
+        const auto set = writeZip (files.getChildFile ("download (3).zip"), { { "Deep Tables/Growls/Jaw.wav", jaw }, { "Deep Tables/Growls/Bite.wav", bite }, { "Deep Tables/Pads/Air.wav", plain },
+                                                                              { "Deep Tables/License.txt", bytes ("Hello") }, { "Deep Tables/demo.mp3", bytes ("x") }, { "__MACOSX/Deep Tables/._Air.wav", bytes ("x") } });
+        juce::String name;
+        int count = 0;
+        expect (packs::Unpacked (set).getPacks().empty() && packs::holdsWavetables (set) && packs::addWavetables (set, name, count).wasOk() && name == "Deep Tables" && count == 3, "a zip of wavetables can't be added");
+        const juce::String as = "Deep Tables: Growls/Bite, Deep Tables: Growls/Jaw, Deep Tables: Pads/Air";
+        expect (inFolder() == as && folder.getChildFile ("Deep Tables/License.txt").existsAsFile() && ! folder.getChildFile ("Deep Tables/demo.mp3").exists(), "a set of wavetables is listed as: " + inFolder());
+        expect (packs::addWavetables (set, name, count).wasOk() && inFolder() == as, "the same wavetables added again aren't the same");
+        folder.getChildFile ("Deep Tables/Growls/Jaw.wav").replaceWithData (plain.getData(), plain.getSize());
+        expect (packs::addWavetables (set, name, count).wasOk() && inFolder() == as.replace ("Growls/Jaw,", "Growls/Jaw, Deep Tables: Growls/Jaw2,") && bytes (folder.getChildFile ("Deep Tables/Growls/Jaw.wav")) == plain,
+                "adding a wavetable changed one of the user's own: " + inFolder());
+        expect (! packs::holdsWavetables (writeZip (files.getChildFile ("Some.zip"), { { "Loop.wav", tone }, { "Loop 2.wav", tone }, { "Two.wav", plain } })), "a zip of sounds, one of which could be a wavetable, is taken for a set of them");
+        expect (packs::holdsWavetables (writeZip (files.getChildFile ("Loose.zip"), { { "One.wav", table } })) && ! packs::holdsWavetables (files), "a zip with only a wavetable in it isn't one");
+
+        // Who made them, and where there's more: from the tags any WAV file can have.
+        const auto a = files.getChildFile ("jaw.wav"), b = files.getChildFile ("bite.wav");
+        a.replaceWithData (jaw.getData(), jaw.getSize());
+        b.replaceWithData (bite.getData(), bite.getSize());
+        const auto one = wavetables::tagsOf (a), two = wavetables::tagsOf (b), none = wavetables::tagsOf (temp.getChildFile ("not there.wav"));
+        expect (one.author == juce::String::fromUTF8 ("Søren") && one.description == "Opens and snaps shut" && one.website == "https://www.example.com/deep", "a wavetable's tags are read as: " + one.author + ", " + one.description + ", " + one.website);
+        expect (two.website == "https://example.com/deep" && none.author.isEmpty() && none.website.isEmpty(), "a link in a comment is read as: " + two.website);
+        const auto wave = wavetables::from (gallium::sounds::open (a));
+        expect (wave != nullptr && wave->getNumWaves() == 5, "a wavetable with tags in it can't be read");
+    }
 
     // -- Files that can't be added say why, and nothing gets out of the pack's folder.
     opens (writeZip (files.getChildFile ("empty.zip"), { { "Read me.txt", bytes ("Hello") } }), " error: There are no Gallium patches in \"empty.zip\".", "a .zip without patches");

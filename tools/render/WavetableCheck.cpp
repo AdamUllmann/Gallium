@@ -8,6 +8,7 @@
 #include "Graph/PatchLibrary.h"
 #include "Graph/Recordings.h"
 #include "Graph/WavetableLibrary.h"
+#include "Graph/WavetableMaker.h"
 #include "Nodes/OscillatorNode.h"
 #include "Nodes/WaveHarmonics.h"
 #include "Nodes/Wavetable.h"
@@ -507,6 +508,91 @@ namespace
     }
 
     //==========================================================================
+    void fromSounds()
+    {
+        // Any sound can be made into a wavetable.
+        const auto make = [] (const std::function<double (int, double&)>& sound, int length, double rate, int channels, const juce::String& what)
+        {
+            sounds::Audio audio;
+            audio.buffer.setSize (channels, length);
+            audio.numFrames = length;
+            audio.numChannels = channels;
+            audio.sampleRate = rate;
+            double phase = 0.0;
+            for (int i = 0; i < length; ++i)
+            {
+                const auto v = (float) sound (i, phase);
+                for (int c = 0; c < channels; ++c)
+                    audio.buffer.setSample (c, i, v);
+            }
+            const auto began = juce::Time::getMillisecondCounterHiRes();
+            const auto waves = wavetables::makeFromSound (audio);
+            const auto took = juce::Time::getMillisecondCounterHiRes() - began;
+            if (std::getenv ("TIMING") != nullptr)
+                std::cerr << "  " << what << ": " << juce::String (took, 0) << " ms\n";
+            expect (took < 3000.0, what + " takes " + juce::String (took / 1000.0, 1) + " s");
+            expect (std::all_of (waves.begin(), waves.end(), [] (float v) { return std::abs (v) <= 1.0001f; }), what + " makes waves past full scale");
+            return waves;
+        };
+        const auto harmonicsOf = [] (const std::vector<float>& waves, int wave) { return gallium::WaveHarmonics (waves.data() + (size_t) wave * waveSize, waveSize); };
+        // How much quieter a blend half-way between two neighbours is than they are, at worst.
+        const auto dip = [] (const std::vector<float>& waves)
+        {
+            double worst = 0.0;
+            for (size_t w = 0; w + 1 < waves.size() / waveSize; ++w)
+            {
+                double alone = 0.0, together = 0.0;
+                for (size_t i = 0; i < waveSize; ++i)
+                {
+                    const double a = waves[w * waveSize + i], b = waves[(w + 1) * waveSize + i];
+                    alone += (a * a + b * b) / 2;
+                    together += juce::square ((a + b) / 2);
+                }
+                worst = juce::jmin (worst, 0.5 * toDb (together / alone));
+            }
+            return worst;
+        };
+
+        // A note that slides up a fifth as its harmonics open up, on two channels.
+        const double rate = 48000.0;
+        const int length = 2 * (int) rate;
+        auto waves = make ([&] (int i, double& phase)
+        {
+            const double t = (double) i / length, hz = 110.0 * std::pow (1.5, t);
+            phase += hz / rate;
+            double v = 0.0;
+            for (int h = 1; h <= 40; ++h)
+                v += std::sin (twoPi * h * phase) / h * std::exp (-h / (1.0 + 20.0 * t));
+            return 0.4 * v * (1.0 - 0.7 * t);
+        }, length, rate, 2, "a note that slides up");
+        expect (waves.size() == 64 * waveSize, "a note makes " + juce::String (waves.size() / waveSize) + " waves, not 64");
+        if (waves.size() == 64 * waveSize)
+        {
+            for (const int w : { 0, 21, 42, 63 })
+            {
+                const auto h = harmonicsOf (waves, w);
+                const double t = w / 63.0, should = 0.25 * std::exp (-3.0 / (1.0 + 20.0 * t)), is = h.level[4] / h.level[1];
+                expect (std::abs (is - should) < 0.02 + 0.1 * should, "wave " + juce::String (w + 1) + " made from a note has its 4th harmonic at " + juce::String (is, 3) + ", not " + juce::String (should, 3));
+            }
+            expect (dip (waves) > -0.3, "waves made from a note don't line up: a blend is " + juce::String (dip (waves), 1) + " dB quieter");
+        }
+
+        // The lowest note there is, the highest, and at other rates.
+        for (const auto& [hz, at] : { std::pair<double, double> { 31.0, 44100.0 }, { 1300.0, 44100.0 }, { 55.0, 96000.0 }, { 220.0, 22050.0 } })
+        {
+            const auto tone = make ([hz = hz, at = at] (int, double& phase) { phase += hz / at; return 0.1 * (std::sin (twoPi * phase) + 0.5 * std::sin (3 * twoPi * phase)); }, (int) at, at, 1, "a " + juce::String (hz) + " Hz tone");
+            const auto h = harmonicsOf (tone, 31);
+            expect (std::abs (h.level[3] / h.level[1] - 0.5f) < 0.03f && h.level[2] < 0.03f && std::abs (h.phase[1]) < 0.3f, "a wave made from a " + juce::String (hz) + " Hz tone isn't one cycle of it: " + juce::String (h.level[1], 2) + ", " + juce::String (h.level[2], 2) + ", " + juce::String (h.level[3], 2));
+        }
+
+        // No pitch, hardly any sound, and none.
+        juce::Random random (3);
+        expect (make ([&] (int, double&) { return random.nextFloat() - 0.5; }, 100000, rate, 1, "noise").size() == 64 * waveSize, "noise can't be made into a wavetable");
+        expect (make ([] (int i, double&) { return i < 5 ? 0.5 : 0.0; }, 100, rate, 1, "a click").size() == 64 * waveSize, "a click can't be made into a wavetable");
+        expect (make ([] (int, double&) { return 0.0; }, 10000, rate, 2, "silence").empty(), "silence makes a wavetable");
+    }
+
+    //==========================================================================
     /** The harmonics of a sound with 512 samples to a cycle, over 8 cycles of it. */
     gallium::WaveHarmonics heard (const std::vector<float>& sound)
     {
@@ -679,5 +765,6 @@ bool checkWavetables()
     files();
     patches();
     harmonics();
+    fromSounds();
     return ok;
 }

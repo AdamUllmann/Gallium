@@ -70,6 +70,8 @@ set(GALLIUM_SOURCES
         Editor/NodeComponent.cpp
         Editor/NodeComponent.h
         Editor/HoverReveal.h
+        Editor/InfoHeader.cpp
+        Editor/InfoHeader.h
         Editor/NodeComponentFactory.cpp
         Editor/NodeComponentFactory.h
         Editor/NodeGraphCanvas.cpp

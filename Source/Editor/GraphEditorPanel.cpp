@@ -308,7 +308,6 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     };
     context.path = currentPath;
     context.onResample = [this] (const gallium::resample::Sound& sound) { resampleSound (sound); };
-    context.addPack = [this] { showAddPackChooser(); };
     context.getLastKey = [this] { return getLastKey ? getLastKey() : -1; };
 
     nodeEditor = std::make_unique<NodeGraphEditor> (graph, [this] { handleGraphEdited(); }, context, isInSubgraph());
@@ -1454,12 +1453,24 @@ void GraphEditorPanel::addPacks (const juce::Array<juce::File>& files)
     // do about packs that are already there.
     struct Found { std::shared_ptr<gallium::packs::Unpacked> from; size_t index; };
     std::vector<Found> found;
-    juce::StringArray problems, toReplace, unchanged;
+    juce::StringArray problems, toReplace, unchanged, tables;
 
     juce::MouseCursor::showWaitCursor();
     for (const auto& file : files)
     {
         auto unpacked = std::make_shared<gallium::packs::Unpacked> (file);
+        if (unpacked->getPacks().empty() && gallium::packs::holdsWavetables (file))
+        {
+            juce::String name;
+            int count = 0;
+            const auto result = gallium::packs::addWavetables (file, name, count);
+            if (count > 0)
+                tables.add (name + ": " + gallium::packs::describeContents (0, count));
+            if (result.failed())
+                problems.add (result.getErrorMessage());
+            gallium::packs::putAway (file, result.wasOk());
+            continue;
+        }
         if (files.size() == 1 && unpacked->getPacks().size() == 1 && unpacked->getPacks()[0].isOnePatch)
         {
             juce::MouseCursor::hideWaitCursor();
@@ -1487,13 +1498,13 @@ void GraphEditorPanel::addPacks (const juce::Array<juce::File>& files)
     }
     juce::MouseCursor::hideWaitCursor();
 
-    auto add = [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), found, problems, unchanged] (bool replaceOld) mutable
+    auto add = [safeThis = juce::Component::SafePointer<GraphEditorPanel> (this), found, problems, unchanged, tables] (bool replaceOld) mutable
     {
         if (safeThis == nullptr)
             return;
 
         juce::StringArray added;
-        int numPatches = 0;
+        int numPatches = 0, numWavetables = 0;
         for (const auto& f : found)
         {
             const auto& pack = f.from->getPacks()[f.index];
@@ -1506,17 +1517,20 @@ void GraphEditorPanel::addPacks (const juce::Array<juce::File>& files)
             }
             added.add (pack.name);
             numPatches += (int) pack.patches.size();
+            numWavetables += pack.numWavetables;
         }
 
         juce::StringArray message;
         if (! added.isEmpty())
-            message.add ("Added " + added.joinIntoString (", ") + ": " + juce::String (numPatches) + (numPatches == 1 ? " patch." : " patches."));
+            message.add ("Added " + added.joinIntoString (", ") + ": " + gallium::packs::describeContents (numPatches, numWavetables) + ".");
         if (! unchanged.isEmpty())
             message.add ((added.isEmpty() ? "You already have " : "You already had ") + unchanged.joinIntoString (", ") + ".");
         if (! message.isEmpty())
             safeThis->patchBrowser.showPack ((added.isEmpty() ? unchanged : added)[0], message.joinIntoString (" "));
         if (! problems.isEmpty())
-            safeThis->showError (message.isEmpty() ? "Couldn't add the pack" : "Couldn't add everything", problems.joinIntoString ("\n\n"));
+            safeThis->showError (message.isEmpty() && tables.isEmpty() ? "Couldn't add it" : "Couldn't add everything", problems.joinIntoString ("\n\n"));
+        else if (! tables.isEmpty())
+            safeThis->showError ("Added to your wavetables", tables.joinIntoString ("\n") + "\n\nTo play one, set an Oscillator to Wavetable and click the name below that.");
     };
 
     if (toReplace.isEmpty())
@@ -1588,8 +1602,8 @@ void GraphEditorPanel::requestRemovePack (const gallium::packs::Pack& pack)
 {
     confirmOverlay.show (
         "Remove " + pack.name + "?",
-        "Its folder goes to the " + gallium::packs::trashName + ", with every patch in it. Projects and patches you've made from them keep working, "
-        "except for any samples that came with the pack.",
+        "Its folder goes to the " + gallium::packs::trashName + ", with everything in it. Projects in your DAW keep working. Patches you've saved "
+        "from it do too, except for any samples and wavetables that came with the pack.",
         "Remove",
         [this, pack] (bool confirmed)
         {

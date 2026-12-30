@@ -13,9 +13,10 @@ namespace gallium::editor
 
 /**
     The wavetables to choose from: a box that points at an Oscillator's wavetable,
-    laid out like the patch browser. Down the left, the built-in ones, yours, and
-    each pack's; on the right, those, by category, each with its picture. The
-    search box (or just typing) looks through all of them at once.
+    laid out like the patch browser. Down the left, the built-in ones, yours (the
+    WAV files in your Wavetables folder), and those that came with a pack's
+    patches; on the right, those, by category, each with its picture. The search
+    box (or just typing) looks through all of them at once.
 
     A click plays one straight away and the box stays open, so you can hold a
     note and go through them; Up and Down do the same. Any audio file can be
@@ -32,7 +33,6 @@ public:
         std::function<void()> onLoaded; // it has another table now
         /** Asks for a file and loads it. Not done here: on some systems this box closes when the dialog opens. */
         std::function<void()> chooseFile;
-        std::function<void()> addPack;
         /** The Samplers to make one from: what each is called, and its sound. */
         std::function<std::vector<std::pair<juce::String, std::shared_ptr<const gallium::sounds::Audio>>>()> getSamplers;
     };
@@ -74,13 +74,14 @@ private:
     int section = 0;
     std::map<juce::String, juce::Image> pictures; // by what a patch would call each
     std::map<juce::String, int> sizes;
+    std::map<juce::String, juce::String> descriptions; // from the files' own tags, read with the pictures
 
     std::unique_ptr<SearchField> searchField;
     juce::Viewport sidebarViewport, viewport;
     std::unique_ptr<Sidebar> sidebar;
     std::unique_ptr<List> list;
     juce::Label status, empty;
-    juce::TextButton loadButton { "Load..." }, folderButton { "Open folder" }, packButton { "Add a pack..." };
+    juce::TextButton loadButton { "Load..." }, folderButton { "Open folder" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WavetableBrowser)
 };

@@ -45,16 +45,39 @@ namespace
         return table;
     }
 
-    /** The samples in each wave, as a file's "clm " chunk says: "<!>2048 ...", from Serum. 0 if it doesn't. */
-    int waveLengthIn (juce::InputStream& in)
+    /** What a WAV file says about itself. */
+    struct WavFacts
     {
+        int waveLength = 0; // the samples in each wave, in its "clm " chunk: "<!>2048 ...", from Serum. 0 if it doesn't say
+        int channels = 0;
+        juce::int64 frames = 0;
+        std::map<juce::String, juce::String> tags; // its INFO tags: "IART", ...
+    };
+
+    /** Text in a WAV file's tags: UTF-8, or else what Windows used to write. */
+    juce::String tagText (const juce::MemoryBlock& bytes)
+    {
+        const auto* const text = static_cast<const char*> (bytes.getData());
+        const int length = (int) std::distance (text, std::find (text, text + bytes.getSize(), '\0'));
+        if (juce::CharPointer_UTF8::isValidString (text, length))
+            return juce::String::fromUTF8 (text, length).trim();
+        juce::String latin;
+        for (int i = 0; i < length; ++i)
+            latin << juce::String::charToString ((juce::juce_wchar) (juce::uint8) text[i]);
+        return latin.trim();
+    }
+
+    WavFacts factsOf (juce::InputStream& in, bool stopAtSound, bool wantsTags = false)
+    {
+        WavFacts facts;
+        int bytesPerFrame = 0;
         const auto idOf = [&in] { char id[4] {}; in.read (id, 4); return juce::String (juce::CharPointer_ASCII (id), 4); };
         const auto total = in.getTotalLength();
         if (total < 12 || idOf() != "RIFF")
-            return 0;
+            return facts;
         in.readInt();
         if (idOf() != "WAVE")
-            return 0;
+            return facts;
 
         while (in.getPosition() + 8 <= total)
         {
@@ -66,12 +89,41 @@ namespace
                 juce::MemoryBlock text;
                 in.readIntoMemoryBlock (text, (int) size);
                 const int length = text.toString().fromFirstOccurrenceOf ("<!>", false, false).getIntValue();
-                return length >= 16 && length <= 65536 ? length : 0;
+                facts.waveLength = length >= 16 && length <= 65536 ? length : 0;
+                if (! wantsTags)
+                    return facts;
+            }
+            if (id == "LIST" && wantsTags && size >= 4 && size < 100000 && idOf() == "INFO")
+                while (in.getPosition() + 8 <= start + size)
+                {
+                    const auto tag = idOf();
+                    const auto length = (juce::int64) (juce::uint32) in.readInt();
+                    const auto from = in.getPosition();
+                    if (from + length > start + size)
+                        break;
+                    juce::MemoryBlock text;
+                    in.readIntoMemoryBlock (text, (int) length);
+                    facts.tags[tag] = tagText (text);
+                    in.setPosition (from + length + (length & 1));
+                }
+            if (id == "fmt " && size >= 16)
+            {
+                in.readShort();
+                facts.channels = in.readShort();
+                in.readInt();
+                in.readInt();
+                bytesPerFrame = in.readShort();
+            }
+            if (id == "data" && bytesPerFrame > 0)
+            {
+                facts.frames = size / bytesPerFrame;
+                if (stopAtSound)
+                    return facts;
             }
             if (! in.setPosition (start + size + (size & 1)))
                 break;
         }
-        return 0;
+        return facts;
     }
 
     /** How many samples each wave has, or 0 for a sound that isn't a wavetable. */
@@ -79,7 +131,7 @@ namespace
     {
         const int frames = sound->audio->numFrames;
         if (const auto in = sound->read())
-            if (const int length = waveLengthIn (*in); length > 0 && length <= frames)
+            if (const int length = factsOf (*in, false).waveLength; length > 0 && length <= frames)
                 return length;
         if (frames % waveSize == 0 && frames / waveSize <= Wavetable::maxWaves)
             return waveSize;
@@ -183,64 +235,132 @@ sounds::Reference Entry::getReference() const
     return isBuiltIn() ? sounds::Reference { name, {}, false } : sounds::referenceTo (sounds::Kind::wavetable, file, nullptr);
 }
 
-std::vector<Entry> inFolder (const juce::File& folder)
+namespace
 {
-    std::vector<Entry> list;
-    for (const auto& path : sounds::namesInFolder (folder))
-        list.push_back ({ path.fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false),
-                          path.containsChar ('/') ? path.upToFirstOccurrenceOf ("/", false, false) : juce::String(), {}, folder.getChildFile (path) });
-    return list;
-}
-
-std::vector<Entry> inPack (const juce::File& packFolder)
-{
-    const auto found = inFolder (packFolder.getChildFile ("Wavetables"));
-    const auto manifest = juce::JSON::parse (packFolder.getChildFile ("pack.json").loadFileAsString());
-    const auto* listed = manifest.getProperty ("wavetables", juce::var()).getArray();
-    if (listed == nullptr || found.empty())
-        return found;
-
-    // The ones it lists, as it does, and then any others.
-    std::vector<Entry> list;
-    const auto isIn = [&list] (const juce::File& file) { return std::any_of (list.begin(), list.end(), [&file] (const Entry& e) { return e.file == file; }); };
-    for (const auto& item : *listed)
+    /** The audio files in `folder`, with what a pack's pack.json says about them. */
+    Section read (const juce::File& folder, const juce::File& packFile = {})
     {
-        const auto path = item.getProperty ("file", juce::var()).toString();
-        const auto file = path.isEmpty() || juce::File::isAbsolutePath (path) ? juce::File() : packFolder.getChildFile (path);
-        for (const auto& e : found)
-            if (e.file == file && ! isIn (file))
-            {
-                const auto name = item.getProperty ("name", juce::var()).toString().trim();
-                list.push_back ({ name.isNotEmpty() ? name : e.name, item.getProperty ("category", e.category).toString(),
-                                  item.getProperty ("description", juce::var()).toString(), file });
-            }
-    }
-    for (const auto& e : found)
-        if (! isIn (e.file))
-            list.push_back (e);
+        const auto info = packFile != juce::File() ? juce::JSON::parse (packFile.loadFileAsString()) : juce::var();
+        const auto text = [] (const juce::var& v, const char* key) { return v.getProperty (key, juce::var()).toString().trim(); };
 
-    // Each category's together, in the order they first come up.
-    juce::StringArray categories;
-    for (const auto& e : list)
-        categories.addIfNotAlreadyThere (e.category);
-    std::stable_sort (list.begin(), list.end(), [&categories] (const Entry& a, const Entry& b) { return categories.indexOf (a.category) < categories.indexOf (b.category); });
-    return list;
+        Section section;
+        section.folder = folder;
+        section.author = text (info, "author");
+        section.description = text (info, "description");
+        section.website = packs::safeWebsite (text (info, "website"));
+
+        std::vector<Entry> found;
+        for (const auto& path : sounds::namesInFolder (folder))
+            found.push_back ({ path.fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false),
+                               path.upToLastOccurrenceOf ("/", false, false).replace ("/", " / "), {}, folder.getChildFile (path) });
+
+        // The ones it lists, as it does, and then any others.
+        auto& list = section.tables;
+        const auto isIn = [&list] (const juce::File& file) { return std::any_of (list.begin(), list.end(), [&file] (const Entry& e) { return e.file == file; }); };
+        if (const auto* listed = info.getProperty ("wavetables", juce::var()).getArray())
+            for (const auto& item : *listed)
+            {
+                const auto path = text (item, "file");
+                const auto file = path.isEmpty() || juce::File::isAbsolutePath (path) ? juce::File() : packFile.getSiblingFile (path);
+                for (const auto& e : found)
+                    if (e.file == file && ! isIn (file))
+                        list.push_back ({ text (item, "name").isNotEmpty() ? text (item, "name") : e.name,
+                                          item.hasProperty ("category") ? text (item, "category") : e.category, text (item, "description"), file });
+            }
+        for (const auto& e : found)
+            if (! isIn (e.file))
+                list.push_back (e);
+
+        // Each category's together, in the order they first come up.
+        juce::StringArray categories;
+        for (const auto& e : list)
+            categories.addIfNotAlreadyThere (e.category);
+        std::stable_sort (list.begin(), list.end(), [&categories] (const Entry& x, const Entry& y) { return categories.indexOf (x.category) < categories.indexOf (y.category); });
+        return section;
+    }
+
+    Section readPack (const juce::File& packFolder) { return read (packFolder.getChildFile ("Wavetables"), packFolder.getChildFile ("pack.json")); }
+
+    std::vector<juce::File> foldersIn (const juce::File& folder)
+    {
+        std::vector<juce::File> folders;
+        for (const auto& f : folder.findChildFiles (juce::File::findDirectories | juce::File::ignoreHiddenFiles, false))
+            if (! f.getFileName().startsWithChar ('.'))
+                folders.push_back (f);
+        std::sort (folders.begin(), folders.end(), [] (const juce::File& x, const juce::File& y) { return x.getFileName().compareNatural (y.getFileName()) < 0; });
+        return folders;
+    }
 }
+
+std::vector<Entry> inPack (const juce::File& packFolder) { return readPack (packFolder).tables; }
 
 std::vector<Section> sections()
 {
-    std::vector<Section> all;
-    all.push_back ({ "Built in", builtIn(), {}, false });
-    const auto yours = sounds::folder (sounds::Kind::wavetable);
-    all.push_back ({ "Your wavetables", inFolder (yours), yours, false });
+    std::vector<Section> all { { "Built in", builtIn(), {}, false, {}, {}, {} } };
 
-    auto packs = packs::folder().findChildFiles (juce::File::findDirectories | juce::File::ignoreHiddenFiles, false);
-    std::sort (packs.begin(), packs.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
-    for (const auto& pack : packs)
-        if (! pack.getFileName().startsWithChar ('.'))
-            if (auto tables = inPack (pack); ! tables.empty())
-                all.push_back ({ pack.getFileName(), std::move (tables), pack, true });
+    const auto add = [&all] (Section section, const juce::String& name, bool isPack)
+    {
+        section.name = name;
+        section.isPack = isPack;
+        all.push_back (std::move (section));
+    };
+
+    // The files in your folder itself, and then each folder in it.
+    const auto yours = sounds::folder (sounds::Kind::wavetable);
+    auto loose = read (yours);
+    loose.tables.erase (std::remove_if (loose.tables.begin(), loose.tables.end(), [&yours] (const Entry& e) { return e.file.getParentDirectory() != yours; }), loose.tables.end());
+    add (std::move (loose), "Your wavetables", false);
+    for (const auto& folder : foldersIn (yours))
+        if (auto section = read (folder); ! section.tables.empty())
+            add (std::move (section), folder.getFileName(), false);
+
+    for (const auto& pack : foldersIn (packs::folder()))
+        if (auto section = readPack (pack); ! section.tables.empty())
+            add (std::move (section), pack.getFileName(), true);
     return all;
+}
+
+Tags tagsOf (const juce::File& file)
+{
+    juce::FileInputStream in (file);
+    if (! in.openedOk())
+        return {};
+    auto tags = factsOf (in, false, true).tags;
+
+    const auto line = [] (const juce::String& text) { return text.replaceCharacters ("\r\n\t", "   ").trim().substring (0, 300); };
+    Tags result { line (tags["IART"]), line (tags["ICMT"]), {} };
+    for (const auto* tag : { "ICOP", "ICMT" })
+        for (auto word : juce::StringArray::fromTokens (tags[tag], " \r\n\t,;<>()\"'", {}))
+            if (result.website.isEmpty())
+            {
+                word = word.trimCharactersAtEnd (".");
+                result.website = packs::safeWebsite (word.startsWith ("www.") ? "https://" + word : word.replace ("http://", "https://"));
+            }
+    return result;
+}
+
+Tags tagsOf (const Section& section)
+{
+    std::vector<Tags> some;
+    for (size_t i = 0; i < section.tables.size() && some.size() < 5; i += juce::jmax ((size_t) 1, section.tables.size() / 5))
+        if (! section.tables[i].isBuiltIn())
+            some.push_back (tagsOf (section.tables[i].file));
+
+    const auto agreed = [&some] (juce::String Tags::* what)
+    {
+        for (const auto& a : some)
+            if ((a.*what).isNotEmpty() && 2 * std::count_if (some.begin(), some.end(), [&a, what] (const Tags& b) { return a.*what == b.*what; }) > (int) some.size())
+                return a.*what;
+        return juce::String();
+    };
+    return { agreed (&Tags::author), {}, agreed (&Tags::website) };
+}
+
+bool looksLikeWavetable (juce::InputStream& wavFile)
+{
+    const auto facts = factsOf (wavFile, true);
+    return facts.waveLength > 0
+        || (facts.channels == 1 && facts.frames >= 16 && (facts.frames <= 2 * waveSize || (facts.frames % waveSize == 0 && facts.frames / waveSize <= Wavetable::maxWaves)));
 }
 
 bool isWavetable (const sounds::Ptr& sound)
@@ -337,13 +457,23 @@ void stretchCycle (const float* cycle, int size, float* wave)
             harmonics[(size_t) h] = all[(size_t) h];
     }
     else
+    {
+        std::vector<std::complex<double>> turns ((size_t) size);
+        for (int i = 0; i < size; ++i)
+            turns[(size_t) i] = std::polar (1.0, -twoPi * i / size);
         for (int h = 0; h <= top; ++h)
         {
-            std::complex<double> sum;
-            for (int i = 0; i < size; ++i)
-                sum += (double) cycle[i] * std::polar (1.0, -twoPi * (double) ((juce::int64) h * i % size) / size);
-            harmonics[(size_t) h] = Complex ((float) sum.real(), (float) sum.imag());
+            double re = 0.0, im = 0.0;
+            for (int i = 0, at = 0; i < size; ++i)
+            {
+                re += cycle[i] * turns[(size_t) at].real();
+                im += cycle[i] * turns[(size_t) at].imag();
+                if ((at += h) >= size)
+                    at -= size;
+            }
+            harmonics[(size_t) h] = Complex ((float) re, (float) im);
         }
+    }
 
     const float scale = (float) waveSize / (float) size;
     harmonics[0] *= scale;

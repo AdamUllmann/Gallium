@@ -501,7 +501,6 @@ void OscillatorNodeComponent::openTableBrowser()
     host.oscillator = getSharedNode();
     host.onLoaded = [safe] { if (safe != nullptr) safe->refreshTable(); };
     host.chooseFile = [safe] { if (safe != nullptr) safe->chooseTableFile ("Load a wavetable, or a sound to make one from..."); };
-    host.addPack = context.addPack;
     host.getSamplers = [safe]
     {
         std::vector<std::pair<juce::String, std::shared_ptr<const gallium::sounds::Audio>>> found;

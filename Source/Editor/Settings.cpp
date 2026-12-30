@@ -51,6 +51,8 @@ juce::File defaultFolder (Folder which)
         return packs::defaultFolder();
     if (which == Folder::sounds)
         return sounds::defaultFolder (sounds::Kind::sound);
+    if (which == Folder::wavetables)
+        return sounds::defaultFolder (sounds::Kind::wavetable);
 
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                .getChildFile ("Gallium").getChildFile (which == Folder::skins ? "Skins" : "Autosave");
@@ -62,6 +64,7 @@ juce::String& chosenFolder (Settings& s, Folder which)
     {
         case Folder::packs:   return s.packsFolder;
         case Folder::sounds:  return s.soundsFolder;
+        case Folder::wavetables: return s.wavetablesFolder;
         case Folder::skins:   return s.skinsFolder;
         case Folder::backups: return s.backupsFolder;
         case Folder::patches: break;
@@ -75,11 +78,17 @@ const juce::String& chosenFolder (const Settings& s, Folder which)
     {
         case Folder::packs:   return s.packsFolder;
         case Folder::sounds:  return s.soundsFolder;
+        case Folder::wavetables: return s.wavetablesFolder;
         case Folder::skins:   return s.skinsFolder;
         case Folder::backups: return s.backupsFolder;
         case Folder::patches: break;
     }
     return s.patchesFolder;
+}
+
+juce::StringArray* earlierFolders (Settings& s, Folder which)
+{
+    return which == Folder::sounds ? &s.earlierSoundsFolders : which == Folder::wavetables ? &s.earlierWavetablesFolders : nullptr;
 }
 
 juce::File folder (const Settings& s, Folder which)
@@ -158,6 +167,8 @@ void SettingsManager::load()
     current.packsFolder    = f.getValue ("packsFolder", d.packsFolder);
     current.soundsFolder   = f.getValue ("soundsFolder", d.soundsFolder);
     current.earlierSoundsFolders = juce::StringArray::fromTokens (f.getValue ("earlierSoundsFolders"), "|", "");
+    current.wavetablesFolder = f.getValue ("wavetablesFolder", d.wavetablesFolder);
+    current.earlierWavetablesFolders = juce::StringArray::fromTokens (f.getValue ("earlierWavetablesFolders"), "|", "");
     current.skinsFolder    = f.getValue ("skinsFolder", d.skinsFolder);
     current.backupsFolder  = f.getValue ("backupsFolder", d.backupsFolder);
     applyFolders();
@@ -169,11 +180,16 @@ void SettingsManager::applyFolders()
     const auto fileOrDefault = [] (const juce::String& path) { return juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File(); };
     patches::setUserFolder (fileOrDefault (current.patchesFolder));
     packs::setFolder (fileOrDefault (current.packsFolder));
-    std::vector<juce::File> earlier;
-    for (const auto& path : current.earlierSoundsFolders)
-        if (const auto dir = fileOrDefault (path); dir != juce::File())
-            earlier.push_back (dir);
-    sounds::setFolder (sounds::Kind::sound, fileOrDefault (current.soundsFolder), std::move (earlier));
+    const auto setFolder = [&] (sounds::Kind kind, const juce::String& path, const juce::StringArray& before)
+    {
+        std::vector<juce::File> earlier;
+        for (const auto& p : before)
+            if (const auto dir = fileOrDefault (p); dir != juce::File())
+                earlier.push_back (dir);
+        sounds::setFolder (kind, fileOrDefault (path), std::move (earlier));
+    };
+    setFolder (sounds::Kind::sound, current.soundsFolder, current.earlierSoundsFolders);
+    setFolder (sounds::Kind::wavetable, current.wavetablesFolder, current.earlierWavetablesFolders);
 }
 
 void SettingsManager::save()
@@ -203,6 +219,8 @@ void SettingsManager::save()
     f.setValue ("packsFolder", current.packsFolder);
     f.setValue ("soundsFolder", current.soundsFolder);
     f.setValue ("earlierSoundsFolders", current.earlierSoundsFolders.joinIntoString ("|"));
+    f.setValue ("wavetablesFolder", current.wavetablesFolder);
+    f.setValue ("earlierWavetablesFolders", current.earlierWavetablesFolders.joinIntoString ("|"));
     f.setValue ("skinsFolder", current.skinsFolder);
     f.setValue ("backupsFolder", current.backupsFolder);
     // Written to disk a moment later by PropertiesFile itself (and on
