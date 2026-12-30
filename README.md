@@ -94,8 +94,10 @@ To try Gallium without a DAW, run the app in `Standalone/`.
 
 Gallium is free to download and use for any music or sound work, including
 commercial work, but it isn't open source: the code is published to be read,
-and all rights are reserved. See [LICENSE](LICENSE). For that reason, pull
-requests can't be accepted; bug reports and ideas are welcome as issues.
+and all rights are reserved. See [LICENSE](LICENSE).
+
+Bug reports and ideas are welcome as issues. Code isn't, unless we've talked first:
+see [Contributing](CONTRIBUTING.md).
 
 ## Documentation
 
