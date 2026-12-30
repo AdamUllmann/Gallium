@@ -293,27 +293,29 @@ void SamplerNode::advanceVoice (Voice& voice, const Playing& now, float speedMul
         voice.active = false; // fully faded out and not wanted -- genuinely idle now
 }
 
-void SamplerNode::fadeOutStolen (const Voice& voice) noexcept
+void SamplerNode::fadeOutStolen (const Voice& voice, int limit) noexcept
 {
     if (! voice.active || voice.gateEnvelope <= 0.0)
         return;
 
     auto* slot = &stolenVoices[0]; // a free one, or the one nearest its end
-    for (auto& v : stolenVoices)
-        if (! v.active || (slot->active && v.gateEnvelope < slot->gateEnvelope))
+    for (int i = 0; i < limit; ++i)
+        if (auto& v = stolenVoices[(size_t) i]; ! v.active || (slot->active && v.gateEnvelope < slot->gateEnvelope))
             slot = &v;
     *slot = voice;
     slot->held = false; // so it fades
     slot->pendingSeek = -1.0;
 }
 
-void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, double startPosition) noexcept
+void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, double startPosition, int limit, int inUse) noexcept
 {
+    const auto playing = juce::Span<Voice> (polyVoices.data(), (size_t) inUse);
+    const auto available = juce::Span<Voice> (polyVoices.data(), (size_t) limit);
     const auto& heldNotes = midi != nullptr ? midi->getHeldNotes() : noHeldNotes();
 
     // Whose key was down last block -- a key down now that wasn't (or one
     // pressed again within the block) is a new press, see below.
-    for (auto& v : polyVoices)
+    for (auto& v : playing)
     {
         v.keyWasDown = v.noteNumber >= 0 && v.keyDown;
         v.keyDown = v.noteNumber >= 0 && heldNotes.contains (v.noteNumber);
@@ -325,14 +327,14 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, d
     // it was set when assigned below, per playOnlyWhileMidiHeld's own
     // comment in SamplerNode.h.
     if (onlyWhileHeld)
-        for (auto& v : polyVoices)
+        for (auto& v : playing)
             if (v.noteNumber >= 0)
                 v.held = heldNotes.contains (v.noteNumber);
 
     for (const int note : heldNotes)
     {
         Voice* existing = nullptr;
-        for (auto& v : polyVoices)
+        for (auto& v : playing)
         {
             if (v.noteNumber == note)
             {
@@ -346,7 +348,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, d
             // pressed again plays it again from the start, on the same voice.
             if (! existing->keyWasDown || (midi != nullptr && midi->wasPressed (note)))
             {
-                fadeOutStolen (*existing);
+                fadeOutStolen (*existing, limit);
                 existing->held = true;
                 existing->active = true;
                 existing->startAt (startPosition);
@@ -363,7 +365,7 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, d
             continue;
 
         Voice* target = nullptr;
-        for (auto& v : polyVoices)
+        for (auto& v : available)
         {
             if (v.noteNumber < 0)
             {
@@ -378,12 +380,12 @@ void SamplerNode::updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, d
         // longest ago.
         if (target == nullptr)
         {
-            for (auto& v : polyVoices)
+            for (auto& v : available)
                 if (target == nullptr || v.assignedAtCounter < target->assignedAtCounter)
                     target = &v;
         }
 
-        fadeOutStolen (*target);
+        fadeOutStolen (*target, limit);
         target->noteNumber = note;
         target->held = true;
         target->keyDown = true;
@@ -408,8 +410,7 @@ void SamplerNode::process (const BlockContext& ctx)
     if (! sample || sample->numFrames <= 0)
     {
         seekRequest.store (-1.0f);
-        for (auto& p : playheads)
-            p.store (-1.0f, std::memory_order_relaxed);
+        hidePlayheadsFrom (0);
         audioOutputLeft.buffer.clear (0, ctx.numSamples);
         audioOutputRight.buffer.clear (0, ctx.numSamples);
         return;
@@ -494,6 +495,10 @@ void SamplerNode::process (const BlockContext& ctx)
         notes = ctx.midi;
     const bool followMidi = notes != nullptr;
     const bool poly = followMidi && polyMode.load();
+    const int limit = getPolyVoices();
+    int inUse = maxPolyVoices; // see updatePolyVoices()
+    while (inUse > limit && polyVoices[(size_t) inUse - 1].noteNumber < 0)
+        --inUse;
     const bool onlyHeld = playOnlyWhileMidiHeld.load();
     const bool retrigger = retriggerOnMidi.load();
 
@@ -542,7 +547,7 @@ void SamplerNode::process (const BlockContext& ctx)
         if (noteChanged)
         {
             if (retrigger)
-                fadeOutStolen (midiVoice);
+                fadeOutStolen (midiVoice, limit);
             midiVoice.noteNumber = currentNote;
             if (retrigger || ! midiVoice.active)
                 midiVoice.startAt (startPosition);
@@ -562,13 +567,13 @@ void SamplerNode::process (const BlockContext& ctx)
 
     if (poly)
     {
-        updatePolyVoices (notes, onlyHeld, startPosition);
+        updatePolyVoices (notes, onlyHeld, startPosition, limit, inUse);
 
         if (doManualStop)
             for (auto& v : polyVoices)
                 v.held = false;
 
-        for (int v = 0; v < maxPolyVoices; ++v)
+        for (int v = 0; v < inUse; ++v)
             polyVoiceSpeedRatio[(size_t) v] = noteNumberToSpeedRatio (polyVoices[(size_t) v].noteNumber, midiPitchBend);
     }
 
@@ -629,7 +634,7 @@ void SamplerNode::process (const BlockContext& ctx)
                            gateIncrement, releaseIncrement, lastTakeGain, l, r);
 
         if (poly)
-            for (int v = 0; v < maxPolyVoices; ++v)
+            for (int v = 0; v < inUse; ++v)
                 advanceVoice (polyVoices[(size_t) v], now, juce::jlimit (backwards, fastest, baseSpeed * polyVoiceSpeedRatio[(size_t) v]),
                                gateIncrement, releaseIncrement, lastTakeGain, l, r);
 
@@ -654,16 +659,18 @@ void SamplerNode::process (const BlockContext& ctx)
     };
     publish (0, manualVoice);
     publish (1, midiVoice);
-    for (int v = 0; v < maxPolyVoices; ++v)
+    for (int v = 0; v < inUse; ++v)
         publish (2 + v, polyVoices[(size_t) v]);
+    playheadsShown = juce::jmax (playheadsShown, (size_t) (2 + inUse));
+    hidePlayheadsFrom ((size_t) (2 + inUse));
 
     // Fully free any Poly voice that finished fading out after release --
     // see updatePolyVoices()'s own comment on why this doesn't happen
     // immediately.
     if (poly)
-        for (auto& v : polyVoices)
-            if (! v.active)
-                v.noteNumber = -1;
+        for (int v = 0; v < inUse; ++v)
+            if (! polyVoices[(size_t) v].active)
+                polyVoices[(size_t) v].noteNumber = -1;
 }
 
 } // namespace gallium

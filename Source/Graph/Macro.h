@@ -66,7 +66,13 @@ struct Macro
     // on how many macros can exist at once -- MacroToolbar disables its
     // own "+" button once this many already exist, rather than silently
     // creating a macro with no hostSlot and no way to ever get one.
-    static constexpr int maxMacroSlots = 16;
+    // It was 16 up to 0.1.4, and can be raised again: the new parameters
+    // go after the ones there are (docs/dev/COMPATIBILITY.md).
+    static constexpr int maxMacroSlots = 32;
+
+    // A subgraph's macros are the knobs on its node, and this many already
+    // make a very tall one.
+    static constexpr int maxInSubgraph = 16;
 
     juce::String id;
     juce::String name;

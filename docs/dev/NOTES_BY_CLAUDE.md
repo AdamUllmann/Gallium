@@ -903,20 +903,20 @@ automatable (`GalliumAudioProcessor`'s own constructor, see
 nodes and macros come and go at runtime as you edit it, so there's no
 fixed set of InputPorts to declare parameters for in the first place.
 Rather than fight that mismatch, Gallium declares a fixed pool of
-`Macro::maxMacroSlots` (16) plain, generically-named host parameters
-("Macro 1" through "Macro 16") up front, and lets each *macro* claim one
+`Macro::maxMacroSlots` (32) plain, generically-named host parameters
+("Macro 1" through "Macro 32") up front, and lets each *macro* claim one
 of them -- "automate any parameter" then falls out of the mapping this
 app already had before this feature existed (see [Macros](#macros)
 above: a macro can already attach to any modulatable InputPort) rather
 than needing a second, parallel automation-target mechanism of its own.
-**This does mean 16 macros is a real, user-facing limit now**, in a way
+**This does mean 32 macros is a real, user-facing limit now**, in a way
 it wasn't before -- the "+" button in the macro toolbar greys itself out
 once every slot is already claimed, with a tooltip explaining why, rather
-than letting you create a 17th macro that could never actually become
-automatable.
+than letting you create a 33rd macro that could never actually become
+automatable. (A subgraph takes 16: each is a knob on its node.)
 
 **Slot assignment is stable and persists with the patch, but isn't part
-of the portable text format.** Each macro remembers which of the 16
+of the portable text format.** Each macro remembers which of the 32
 slots it owns (`Macro::hostSlot`, assigned the moment a macro is created
 and kept for its whole lifetime -- never renumbered just because some
 *other* macro was added or removed around it) so a saved project's
@@ -1376,6 +1376,8 @@ narrower one well: "I want to hear a chord out of my oscillator."
 `"Oscillator"` node's own `"properties"` — a plain on/off setting, not an
 `InputPort`, for the same reason `Filter`'s `Slope` isn't one either (see
 [Status](#status)): there's no meaningful value "between" off and on.
+`"voices"` is how many notes it plays, 8 if it's not there, as it always was
+before 0.1.5. It's only written when it's something else.
 
 ## Repeated notes, and more notes than voices
 
@@ -2159,7 +2161,7 @@ by an LLM from a plain description, not just built by clicking.
 
 | `"type"` | Properties |
 |---|---|
-| `"Oscillator"` | `waveform`: `sine` \| `saw` \| `square` \| `triangle` \| `custom` \| `wavetable`. `wave`: for `custom`, one cycle as a list of numbers from -1 to 1. `table`: for `wavetable`, a built-in one's name (`"Growl"`), a file's (`"My growl.wav"`), or a list of waves, each a list like `wave`'s with straight lines between its points: `[[0, 1, 0, -1], [1, 1, -1, -1]]`. `packtable`: one in a pack. `wtposition`, `wtblend`: `0`–`1` — see [Wavetables](#wavetables). `frequency`: a number, or `midi` (see below). `freqmode`: `hz` \| `bpm`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `freqmode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). `poly`: `true`/`false` (default `false`) — see [Chords / polyphony](#chords--polyphony). |
+| `"Oscillator"` | `waveform`: `sine` \| `saw` \| `square` \| `triangle` \| `custom` \| `wavetable`. `wave`: for `custom`, one cycle as a list of numbers from -1 to 1. `table`: for `wavetable`, a built-in one's name (`"Growl"`), a file's (`"My growl.wav"`), or a list of waves, each a list like `wave`'s with straight lines between its points: `[[0, 1, 0, -1], [1, 1, -1, -1]]`. `packtable`: one in a pack. `wtposition`, `wtblend`: `0`–`1` — see [Wavetables](#wavetables). `frequency`: a number, or `midi` (see below). `freqmode`: `hz` \| `bpm`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `freqmode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). `poly`: `true`/`false` (default `false`) — see [Chords / polyphony](#chords--polyphony). `voices`: how many notes `poly` plays at once, 1 to 32 (default 8). |
 | `"Constant"` | `value`: a number or `midi`, same format as every other InputPort-backed property in this table — though the editor's own UI only ever offers a plain number or a macro attachment for it (see [Macros](#macros)'s own note on why this node's `InputPort` exists in the first place); `midi` here is reachable only by hand-editing text. |
 | `"AudioOutput"` | None (`left`/`right` accept a property too, per the generic rule below, but there's rarely a reason to). |
 | `"AudioInput"` | None. Reads whatever your DAW has routed into Gallium's own input bus directly out to its `Left`/`Right` ports — see [Status](#status) for what that does and doesn't mean. |
@@ -2169,7 +2171,7 @@ by an LLM from a plain description, not just built by clicking.
 | `"Range"` | `log`: `true`/`false` (default `false`). `input`, `min`, `max`, `mid`: numbers or `midi` — `mid` is only consulted while `log` is `true`, but is always a real port on the node (settable and round-tripped either way, same as any other input). |
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
-| `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: the name of an audio file (see the note below); omitted entirely if no file has been loaded. `sample`: the name of a built-in sample, `packsample`: one in a pack. `root`: the key that plays it as it is, `0`–`127` (default `60`). Wire something into its `Left` (and `Right`) to record it: `beats`: for how long, `0.25`–`64` (default `4`), and `take`: a number that makes a different one if anything in it is random. `recording`: the name of a recording's file, or the id of a sound under the file's `recordings`. See [Resampling](#resampling). |
+| `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `voices`: how many notes `poly` plays at once, 1 to 32 (default 8). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: the name of an audio file (see the note below); omitted entirely if no file has been loaded. `sample`: the name of a built-in sample, `packsample`: one in a pack. `root`: the key that plays it as it is, `0`–`127` (default `60`). Wire something into its `Left` (and `Right`) to record it: `beats`: for how long, `0.25`–`64` (default `4`), and `take`: a number that makes a different one if anything in it is random. `recording`: the name of a recording's file, or the id of a sound under the file's `recordings`. See [Resampling](#resampling). |
 | `"MidiIn"` | `channel`: `0` (all) or `1`–`16`. `low`, `high`: the lowest and highest key it passes on, `0`–`127`. `transpose`: semitones, `-48`–`48`. `values`: `true`/`false` — its value outputs are shown. `cc`: which controller its `CC` output follows. |
 | `"Arpeggiator"` | `rate`: a note length (`"1/16"`, `"1/8 t"`, `"1/4."`, `"5/16"`), or a number, the steps in a whole note as a power of two (`4` is 1/16), which is what a macro's `min` and `max` are in. `gate`: `0.01`–`2`, the part of its length a note is held for. `swing`: `0`–`1`. `octaves`: `1`–`4`. `density`: `0`–`1`, how many of the steps play. `shape`: `up` \| `down` \| `updown` \| `asplayed` \| `random` \| `pattern`. `pattern`: a word per step, the rows it plays (`1` is the lowest note) joined with `+`, each with `:n` if it lasts `n` steps, or `-` for none: `"1 2 3:2 - 1+2+3"`. `steps`: `1`–`32`; after `pattern`, which also sets it. `velocities`: a percentage per step, `"100 60 80 60"`. `restart`: `true`/`false` — each new chord starts from the first step. `syncstraight`/`synctriplet`/`syncdotted`: which lengths a driven `rate` lands on. `values`: `true`/`false` — its value outputs are shown. See [Arpeggiator](#arpeggiator). |
 | `"AudioToMidi"` | `threshold`: in dB, or a value. `measure`: `db` \| `value`. `note`: `0`–`127`. `velocity`: `0`–`1`; at `0` it plays none. `followpitch`: `true`/`false` — it plays the note it hears instead of `note`. `key`: `C`, `C#` (or `Db`) … `B`. `scale`: `any` \| `major` \| `minor` \| `harmonicminor` \| `dorian` \| `phrygian` \| `lydian` \| `mixolydian` \| `majorpentatonic` \| `minorpentatonic` \| `blues`. `values`: `true`/`false` — its value outputs are shown. See [Audio to MIDI](#audio-to-midi). |
@@ -2186,7 +2188,7 @@ value, exactly like dragging a slider on the node. This is why `frequency`,
 special-cased anywhere — they're just the input ports each of those node
 types happens to have (see `Source/Nodes/*.h`, whatever's passed to
 `addInput(...)` in each constructor). `waveform`, `operation`,
-`filtertype`, `log`, `loop`, `gate`, `midi`, `poly`, `retrigger`, `root` and
+`filtertype`, `log`, `loop`, `gate`, `midi`, `poly`, `voices`, `retrigger`, `root` and
 `file` are the only genuinely node-type-specific properties, since they're
 plain member fields on those
 node classes rather than ports.

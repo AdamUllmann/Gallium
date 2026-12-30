@@ -337,6 +337,7 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     };
     macroToolbar->onPreferredHeightChanged = [this] { resized(); };
     nodeEditor->getLinkController().addMacro = [this] { return macroToolbar != nullptr ? macroToolbar->addMacro() : nullptr; };
+    nodeEditor->getLinkController().isFull = [this] { return macroToolbar == nullptr || macroToolbar->isFull(); };
     macroToolbar->onRequestDeleteConfirmation = [this] (const juce::String& macroId, const juce::String& macroName)
     {
         requestDeleteMacro (macroId, macroName);

@@ -175,8 +175,13 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     polyToggle.setButtonText ("Poly");
     polyToggle.setTooltip ("Play chords: each key gets its own copy of the sample. Off, it plays one note at a time.");
     polyToggle.setToggleState (sampler.polyMode.load(), juce::dontSendNotification);
-    polyToggle.onClick = [this] { sampler.polyMode = polyToggle.getToggleState(); };
+    polyToggle.onClick = [this]
+    {
+        sampler.polyMode = polyToggle.getToggleState();
+        resized(); // how many voices it plays shows while it's on
+    };
     addChildComponent (polyToggle); // added, but hidden until Follow MIDI is on -- see layoutExtraContent()
+    addChildComponent (voicesBox);
 
     onlyWhileHeldToggle.setButtonText ("Only while held");
     onlyWhileHeldToggle.setTooltip ("Sound only while a MIDI note is currently held. Off lets a triggered sample keep playing (or looping) through note release.");
@@ -574,6 +579,7 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     polyToggle.setVisible (midiMode);
     onlyWhileHeldToggle.setVisible (midiMode);
     retriggerToggle.setVisible (midiMode);
+    voicesBox.setVisible (midiMode && sampler.polyMode.load());
 
     if (midiMode)
     {
@@ -587,7 +593,9 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
         }
         polyToggle.setBounds (polyRow);
         area.removeFromTop (6);
-        onlyWhileHeldToggle.setBounds (area.removeFromTop (20));
+        auto heldRow = area.removeFromTop (20);
+        voicesBox.setBounds (heldRow.removeFromRight (VoicesBox::width));
+        onlyWhileHeldToggle.setBounds (heldRow);
         area.removeFromTop (6);
         retriggerToggle.setBounds (area.removeFromTop (20));
     }

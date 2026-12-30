@@ -45,6 +45,7 @@ public:
     /** The graph's macros, and a way to add one (nullptr if there's no room), for the menu that links an input. */
     std::function<std::vector<gallium::Macro*>()> getMacros;
     std::function<gallium::Macro*()> addMacro;
+    std::function<bool()> isFull; // no room for another
 
 private:
     gallium::Macro* armedMacro = nullptr;

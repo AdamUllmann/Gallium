@@ -4,6 +4,7 @@
 #include "SegmentedModeToggle.h"
 #include "MacroLinkableSlider.h"
 #include "PortNumberBox.h"
+#include "VoicesBox.h"
 #include "WaveformEditor.h"
 #include "WavetableView.h"
 #include "NodeComponentFactory.h"
@@ -140,6 +141,7 @@ private:
     // does and the one other setting (Hz, not BPM, frequency mode) it
     // also needs to actually take effect.
     juce::ToggleButton polyToggle;
+    VoicesBox voicesBox { [this] { return osc.getPolyVoices(); }, [this] (int count) { osc.setPolyVoices (count); } }; // while it's on
 
     // Only shown/laid out while polyToggle is actually checked -- unlike
     // detuneSlider's Hz-mode gating (which merely excludes one mode

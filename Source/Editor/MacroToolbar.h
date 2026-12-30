@@ -129,6 +129,7 @@ public:
 
     /** Adds a macro, or returns nullptr if there's no room for one. */
     gallium::Macro* addMacro();
+    bool isFull() const;
 
     /** Actually removes the macro (via NodeGraph::removeMacro(), which also reverts every port it was attached to) -- called by GraphEditorPanel once the user has confirmed. */
     void deleteMacroConfirmed (const juce::String& macroId);
@@ -154,8 +155,6 @@ private:
     gallium::NodeGraph& graph;
     MacroLinkController& linkController;
     gallium::MacroParameterPool* macroParameterPool; // nullptr for a subgraph's toolbar
-
-    bool isFull() const;
 
     // More knobs than fit scroll sideways: with the mouse wheel, or the thin
     // scroll bar under them.

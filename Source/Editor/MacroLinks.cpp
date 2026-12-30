@@ -195,7 +195,7 @@ void showMenu (const Target& target, MacroLinkController& controller)
     if (controller.addMacro)
     {
         choices.addSeparator();
-        choices.addItem (newMacro, "New macro", (int) macros.size() < gallium::Macro::maxMacroSlots);
+        choices.addItem (newMacro, "New macro", ! controller.isFull || ! controller.isFull());
     }
 
     juce::PopupMenu menu;

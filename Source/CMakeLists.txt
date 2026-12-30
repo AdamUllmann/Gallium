@@ -86,6 +86,8 @@ set(GALLIUM_SOURCES
         Editor/PortNumberBox.h
         Editor/WaveformEditor.cpp
         Editor/WaveformEditor.h
+        Editor/VoicesBox.cpp
+        Editor/VoicesBox.h
         Editor/WavetableView.cpp
         Editor/WavetableView.h
         Editor/WavetableBrowser.cpp

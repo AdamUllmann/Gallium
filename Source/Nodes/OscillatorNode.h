@@ -80,7 +80,7 @@ namespace gallium
     at all, so a full chord genuinely does come out louder rather than
     being squashed back down to what one note alone would measure.
 
-    Up to maxPolyVoices notes at once; holding more than that steals the
+    Up to getPolyVoices() notes at once; holding more than that steals the
     voice that was assigned longest ago (a standard, simple stealing rule
     -- see updatePolyVoices()). Voice assignment is "sticky": once a voice
     is bound to a note, it keeps sounding at exactly that note's own pitch
@@ -273,8 +273,12 @@ public:
     static constexpr float minHz = 0.001f;
     static constexpr float maxHz = 20000.0f;
 
-    // See this class's own header comment on Poly mode.
-    static constexpr int maxPolyVoices = 8;
+    // How many notes Poly plays at once. 8 unless the patch says ("voices"),
+    // which is what it always was before 0.1.5: a patch without it has to go on
+    // playing 8, taking the oldest one's voice for a ninth.
+    static constexpr int maxPolyVoices = 32, defaultPolyVoices = 8;
+    void setPolyVoices (int count) noexcept { polyVoices.store (juce::jlimit (1, maxPolyVoices, count), std::memory_order_relaxed); }
+    int getPolyVoices() const noexcept { return polyVoices.load (std::memory_order_relaxed); }
 
     // See this class's own header comment on the click-guard ramp. 1ms --
     // short enough that it's never audible as an actual fade (at 44.1kHz
@@ -321,10 +325,10 @@ public:
     // separate Oscillator nodes, each independently Poly'd and each with
     // its own Detune, is how you build a unison/ensemble texture here --
     // e.g. three saws at -7/0/+7 cents, each still getting its own full
-    // 8-note polyphony -- rather than one node spawning several
+    // polyphony -- rather than one node spawning several
     // sub-voices per note internally. The latter (a true built-in
     // "Voices"/"Spread" unison mode) is a real, larger feature of its
-    // own: it would mean rethinking what maxPolyVoices' fixed pool of 8
+    // own: it would mean rethinking what maxPolyVoices' fixed pool
     // actually budgets once each held note wants several voices at once,
     // not just adding a parameter -- left for later, see the Roadmap in
     // docs/dev/NOTES_BY_CLAUDE.md.
@@ -489,7 +493,11 @@ private:
     // than resolved again in here, since it only actually needs
     // resolving once per block regardless of how many voices this call
     // happens to freshly assign.
-    void updatePolyVoices (const MidiState& midi, float initialPhase) noexcept;
+    //
+    // Notes get one of the first `limit` voices (getPolyVoices()). The first
+    // `inUse` are the ones to look at, which can be more: notes that were
+    // playing when that was turned down play to their ends.
+    void updatePolyVoices (const MidiState& midi, float initialPhase, int limit, int inUse) noexcept;
 
     std::atomic<int> waveform { (int) Waveform::sine };
 
@@ -579,6 +587,7 @@ private:
     std::atomic<bool> noteLengthChosen { false }; // see chooseNoteLength()
 
     std::atomic<bool> polyMode { false };
+    std::atomic<int> polyVoices { defaultPolyVoices };
 
     double phase = 0.0; // 0..1, audio-thread-only state -- the single, non-Poly voice only
 
@@ -629,7 +638,7 @@ private:
         float fade = 0.0f; // 1 as it's taken, 0 when it's done
     };
     std::array<StolenVoice, (size_t) maxPolyVoices> stolen;
-    void fadeOutStolen (const Voice& voice) noexcept;
+    void fadeOutStolen (const Voice& voice, int limit) noexcept;
 };
 
 } // namespace gallium
