@@ -971,6 +971,21 @@ header comment for every rule. `tests/audio/run.py --tail` renders each
 test case only as far as a host would (input end + reported tail) and
 fails if the sound is still within 60 dB of its peak there.
 
+## Latency
+
+`Graph/Latency.h`. A host makes up for a plugin that's late by starting its track
+that much earlier, if it's told (`GalliumAudioProcessor::updateLatency()`). Nothing in
+Gallium's own engine is late, but a patch can be: Pitch Correction holds the voice back
+24 ms to line it up with the note it hears, and then the copies it fades between are a wave
+behind on average, 27 to 34 ms altogether from 440 Hz down to 110.
+
+That can't be told from the nodes, since a Delay is mostly there to be heard. So the
+graph says: `"latency": 30` beside its `nodes`, in ms. It counts for that graph and whatever's
+in it, and `latencyOf()` adds up the ones a sound goes through on its way to Audio Out. A
+song from before 0.1.5 has its own copy of Pitch Correction, which says nothing, so nothing in it
+moves. Never put it in a graph of a file that's been released without it, for the
+same reason, unless only new copies of it get it, as with a built-in effect.
+
 ## Feedback loops
 
 A cycle in the graph — anything whose output eventually feeds back into
@@ -2131,6 +2146,8 @@ by an LLM from a plain description, not just built by clicking.
   uses). Applied to the graph it came from, `arrangeAsBefore()`
   (`Graph/Arrange.h`) gives every node with the same id and type its place back,
   puts new ones beside what they're wired to, and macros keep their host slots.
+- **`latency`** — optional: how late what this graph plays is, in ms, for the host to
+  make up for. See [Latency](#latency).
 - **`voiceboxes`** — a voice box is a frame, so without positions the text says
   which `nodes` it holds, and `fitVoiceBoxes()` draws it round exactly those.
   (Saved files have `x`, `y`, `w` and `h` instead.) `--text-check` tries all of

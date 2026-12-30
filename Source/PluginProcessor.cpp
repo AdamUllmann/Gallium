@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "Graph/Latency.h"
 #include "Graph/TailLength.h"
 #include "PluginEditor.h"
 #include "Graph/GraphState.h"
@@ -103,6 +104,7 @@ void GalliumAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     takePlayer.stop(); // at another rate it would be out of tune
     heard.prepare (sampleRate);
     updateTailLength();
+    updateLatency();
 
     // Pre-sized here so processBlock()'s setSize() call on inputCopy never
     // needs to reallocate on the audio thread in the steady state -- hosts
@@ -121,17 +123,26 @@ void GalliumAudioProcessor::updateTailLength()
     tailSeconds.store (gallium::estimateTailSeconds (graph), std::memory_order_relaxed);
 }
 
+void GalliumAudioProcessor::updateLatency()
+{
+    // Tells the host if it's changed.
+    setLatencySamples (juce::roundToInt (gallium::latencyOf (graph) * 0.001 * getSampleRate()));
+}
+
 void GalliumAudioProcessor::timerCallback()
 {
     const std::unique_lock<std::recursive_mutex> guard (project.beingReplaced(), std::try_to_lock);
-    if (guard.owns_lock())
-        updateTailLength();
+    if (! guard.owns_lock())
+        return;
+    updateTailLength();
+    updateLatency(); // an effect can be bypassed
 }
 
 void GalliumAudioProcessor::notifyGraphChanged()
 {
     engine.rebuild (graph);
     updateTailLength();
+    updateLatency();
     liveRecordings.lookSoon();
 }
 
@@ -423,6 +434,7 @@ void GalliumAudioProcessor::adoptLoadedProject (gallium::Project::LoadResult& pa
     for (auto& m : parsed.root->getMacros())
         graph.addMacro (m);
     graph.voiceBoxes = parsed.root->voiceBoxes;
+    graph.latency = parsed.root->latency;
     project.adopt (parsed);
 
     // Fixes up hostSlot for any macro whose own saved slot (see

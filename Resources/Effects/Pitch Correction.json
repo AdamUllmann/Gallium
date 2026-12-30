@@ -1,6 +1,6 @@
 {
   "format": "gallium-project",
-  "version": 7,
+  "version": 10,
   "name": "Pitch Correction",
   "root": {
     "id": "pitch-correction",
@@ -194,6 +194,7 @@
     "pitch-shift": {
       "id": "pitch-shift",
       "name": "Pitch Shift",
+      "latency": 30,
       "nodes": [
         {
           "id": "note0",

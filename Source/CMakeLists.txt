@@ -178,6 +178,8 @@ set(GALLIUM_SOURCES
         Graph/TempoSync.cpp
         Graph/TempoSync.h
         Graph/TransportState.h
+        Graph/Latency.cpp
+        Graph/Latency.h
         Graph/WavetableLibrary.cpp
         Graph/WavetableLibrary.h
         Graph/WavetableMaker.cpp

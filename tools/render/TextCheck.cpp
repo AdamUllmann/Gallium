@@ -137,11 +137,11 @@ namespace
                     "an old cable into Phase inside a subgraph doesn't go where it should " + used.loaded.error);
         }
 
-        // All of a graph that the patch uses is saved: its voice boxes, too.
+        // All of a graph that the patch uses is saved: its voice boxes and how late it is, too.
         {
-            const Reopened first (R"({ "format": "gallium-project", "version": 10, "name": "t", "root": { "id": "main", "name": "t",
+            const Reopened first (R"({ "format": "gallium-project", "version": 10, "name": "t", "root": { "id": "main", "name": "t", "latency": 5,
                 "nodes": [ { "id": "s", "type": "Subgraph", "properties": { "graph": "g" } }, { "id": "out", "type": "AudioOutput" } ], "connections": [ { "from": "s.Out", "to": "out.Left" } ] },
-                "graphs": { "g": { "id": "g", "name": "g", "voiceboxes": [ { "id": "v", "nodes": [ "b" ], "voices": 3 } ],
+                "graphs": { "g": { "id": "g", "name": "g", "latency": 12, "voiceboxes": [ { "id": "v", "nodes": [ "b" ], "voices": 3 } ],
                 "nodes": [ { "id": "b", "type": "Oscillator" }, { "id": "o", "type": "GraphOutput" } ], "connections": [ { "from": "b.Out", "to": "o.In" } ] } } })");
             const auto inside = [] (const Reopened& r) -> const gallium::NodeGraph*
             {
@@ -151,11 +151,12 @@ namespace
             const auto isWhole = [&inside] (const Reopened& r)
             {
                 const auto* g = inside (r);
-                return g != nullptr && boxMembers (*g) == std::vector<std::set<juce::String>> { { "b" } } && g->voiceBoxes.front().voices == 3;
+                return g != nullptr && boxMembers (*g) == std::vector<std::set<juce::String>> { { "b" } } && g->voiceBoxes.front().voices == 3
+                    && juce::exactlyEqual (g->latency, 12.0) && juce::exactlyEqual (r.loaded.root->latency, 5.0);
             };
             const Reopened again (first.saved);
             expect (isWhole (first), "a graph inside a patch doesn't open whole " + first.loaded.error);
-            expect (isWhole (again) && again.saved == first.saved, "a graph inside a patch loses its voice box when it's saved");
+            expect (isWhole (again) && again.saved == first.saved, "a graph inside a patch loses its voice box or its latency when it's saved");
         }
 
         // Text without a version: copied out of an older Gallium if it has positions, or else written by hand, today.
