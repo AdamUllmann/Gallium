@@ -11,6 +11,10 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
     scaled.getProperties().set ("interfaceScaleRoot", true);
     addAndMakeVisible (scaled);
     scaled.addAndMakeVisible (graphEditorPanel);
+    scaled.addChildComponent (updateNotice);
+    updateNotice.showIfNewer();
+    updateNotice.onHidden = [this] { resized(); };
+    processor.lookForUpdates();
 
     setResizable (true, true);
     interfaceScale = settings->get().interfaceScale;
@@ -158,6 +162,7 @@ void GalliumAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaste
     {
         updateTooltipWindow();
         applyInterfaceScale();
+        updateNotice.hideIfOld();
         gallium::HeardLately::setLength (settings->get().keepSeconds);
         repaint(); // settings that change how things are drawn (the logo behind the canvas)
         return;
@@ -179,7 +184,10 @@ void GalliumAudioProcessorEditor::resized()
 {
     scaled.setTransform (juce::AffineTransform::scale ((float) interfaceScale));
     scaled.setBounds (0, 0, (int) std::ceil (getWidth() / interfaceScale), (int) std::ceil (getHeight() / interfaceScale));
-    graphEditorPanel.setBounds (scaled.getLocalBounds()); // it keeps its own margin, which its dialogs dim too
+    auto area = scaled.getLocalBounds();
+    if (updateNotice.isVisible())
+        updateNotice.setBounds (area.removeFromTop (gallium::editor::UpdateNotice::height));
+    graphEditorPanel.setBounds (area); // it keeps its own margin, which its dialogs dim too
     unopenedNotice.setBounds (scaled.getLocalBounds());
 }
 

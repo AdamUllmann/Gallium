@@ -171,6 +171,10 @@ void SettingsManager::load()
     current.earlierWavetablesFolders = juce::StringArray::fromTokens (f.getValue ("earlierWavetablesFolders"), "|", "");
     current.skinsFolder    = f.getValue ("skinsFolder", d.skinsFolder);
     current.backupsFolder  = f.getValue ("backupsFolder", d.backupsFolder);
+    current.lookForUpdates = f.getBoolValue ("lookForUpdates", d.lookForUpdates);
+    current.latestVersion  = f.getValue ("latestVersion", d.latestVersion);
+    current.skippedVersion = f.getValue ("skippedVersion", d.skippedVersion);
+    current.lastLooked     = f.getValue ("lastLooked").getLargeIntValue();
     applyFolders();
 }
 
@@ -223,6 +227,10 @@ void SettingsManager::save()
     f.setValue ("earlierWavetablesFolders", current.earlierWavetablesFolders.joinIntoString ("|"));
     f.setValue ("skinsFolder", current.skinsFolder);
     f.setValue ("backupsFolder", current.backupsFolder);
+    f.setValue ("lookForUpdates", current.lookForUpdates);
+    f.setValue ("latestVersion", current.latestVersion);
+    f.setValue ("skippedVersion", current.skippedVersion);
+    f.setValue ("lastLooked", current.lastLooked);
     // Written to disk a moment later by PropertiesFile itself (and on
     // exit), so dragging a slider doesn't rewrite the file on every move.
 }

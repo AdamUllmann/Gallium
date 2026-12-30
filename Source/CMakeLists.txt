@@ -125,6 +125,10 @@ set(GALLIUM_SOURCES
         Editor/SampleWaveformDisplay.h
         Editor/SubgraphNodeComponent.cpp
         Editor/SubgraphNodeComponent.h
+        Editor/UpdateChecker.cpp
+        Editor/UpdateChecker.h
+        Editor/UpdateNotice.cpp
+        Editor/UpdateNotice.h
 
         Graph/BlockContext.h
         Graph/CanvasGeometry.h

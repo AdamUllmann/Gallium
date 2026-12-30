@@ -236,6 +236,13 @@ it prints how long tables take to build and play.
 
 `--packs-check` covers tables in packs, sets of WAV files and their tags.
 
+## New versions
+
+`gallium-render --update-check` (the CTest case `update-notice`, and no patch
+needed) checks which version is read out of GitHub's answer, or out of whatever
+came instead; which of two versions is the newer one; and when Gallium asks, and
+mentions what it heard. It doesn't go online.
+
 ## Arpeggiator
 
 `gallium-render --arp-check` (the CTest case `arpeggiator`, and no patch

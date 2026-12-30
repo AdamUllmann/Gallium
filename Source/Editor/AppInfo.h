@@ -33,6 +33,7 @@ inline const juce::String koFi       = "https://ko-fi.com/adamullmann";
 juce::URL manual();            // this version's manual
 juce::URL changelog();         // the latest changelog, which lists newer versions too
 juce::URL latestRelease();     // where a newer version would be
+juce::URL latestVersion();     // the same for UpdateChecker to read. Every released Gallium keeps asking there: never change it
 juce::URL newIssue();          // a new bug report, with versionInfo() filled in
 juce::URL licence();           // this version's LICENSE
 

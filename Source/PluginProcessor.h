@@ -3,6 +3,8 @@
 #include <JuceHeader.h>
 #include <array>
 #include <atomic>
+#include <optional>
+#include "Editor/UpdateChecker.h"
 #include "Graph/UndoHistory.h"
 
 #include "Graph/GraphEngine.h"
@@ -149,6 +151,9 @@ public:
         project. Doesn't touch the editor: the caller refreshes it. */
     bool restoreUndoSnapshot (const juce::String& currentSnapshot, const juce::String& snapshot);
 
+    /** A window has opened: now and then, that's when to see whether there's a newer Gallium (Editor/UpdateChecker.h). */
+    void lookForUpdates();
+
     /** Why the patch saved in the host's project couldn't be opened (made
         with a newer Gallium, say), or empty when it was. While it's set,
         that patch is kept, untouched, and saved back into the project as it
@@ -157,6 +162,9 @@ public:
 
 private:
     void buildDefaultPatch();
+
+    // Kept here from the first window on, not by the window: closing one never has to wait for an answer.
+    std::optional<juce::SharedResourcePointer<gallium::updates::Checker>> updateChecker;
 
     // The tail reported to the host (getTailLengthSeconds()): worked out on
     // the message thread when the graph changes, and twice a second for

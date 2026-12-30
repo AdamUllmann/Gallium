@@ -7,6 +7,7 @@
 #include "Editor/GraphEditorPanel.h"
 #include "Editor/SkinManager.h"
 #include "Editor/ConfirmationOverlay.h"
+#include "Editor/UpdateNotice.h"
 
 /**
     Editor: just the graph editor panel -- which itself switches between
@@ -107,6 +108,7 @@ private:
     double interfaceScale = 1.0;
 
     gallium::editor::GraphEditorPanel graphEditorPanel;
+    gallium::editor::UpdateNotice updateNotice; // above it
 
     // Shows the tooltips set throughout the editor; only exists while the
     // "Show tooltips" setting is on.

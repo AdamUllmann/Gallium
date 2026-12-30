@@ -4,6 +4,7 @@
 #include "AppInfo.h"
 #include "Backups.h"
 #include "MenuPlacement.h"
+#include "UpdateChecker.h"
 #include "../Graph/PackLibrary.h"
 #include "../Graph/PatchLibrary.h"
 #include "../Graph/Sounds.h"
@@ -787,14 +788,22 @@ public:
 
         link (manualLink, "Manual", app::manual());
         link (changesLink, "What's new", app::changelog());
-        link (updateLink, "Check for a newer version", app::latestRelease());
+        link (updateLink, {}, app::latestRelease());
         link (bugLink, "Report a bug", app::newIssue());
         link (koFiLink, "Support Gallium on Ko-fi", juce::URL (app::koFi));
         link (licenceLink, "License", app::licence());
+
+        updatesToggle.setTooltip ("Once a week, Gallium asks GitHub which version is the latest. It sends nothing about you or your music");
+        updatesToggle.onClick = [this] { set ([v = updatesToggle.getToggleState()] (auto& s) { s.lookForUpdates = v; }); };
+        addAndMakeVisible (updatesToggle);
     }
 
     void refresh() override
     {
+        const juce::ScopedValueSetter<bool> guard (refreshing, true);
+        const auto newer = updates::newerVersion (current());
+        updateLink.setButtonText (newer.isNotEmpty() ? "Gallium " + newer + " is out" : "Check for a newer version");
+        updatesToggle.setToggleState (current().lookForUpdates, juce::dontSendNotification);
         runningLabel.setText (app::runningAs() + juce::String (juce::CharPointer_UTF8 ("  \xc2\xb7  ")) + app::system(),
                               juce::dontSendNotification);
 
@@ -826,6 +835,8 @@ public:
         for (auto* l : links())
             if (l != &licenceLink)
                 place (*l, 20, 260);
+        rows.gap (4);
+        rows.toggle (updatesToggle);
         rows.gap (8);
         place (licenceLink, 20, 260);
         rows.y -= rowGap - 2;
@@ -860,6 +871,7 @@ private:
     juce::Label nameLabel, runningLabel, byLabel, noticesLabel;
     juce::TextButton copyButton { copyText };
     juce::HyperlinkButton manualLink, changesLink, updateLink, bugLink, koFiLink, licenceLink;
+    juce::ToggleButton updatesToggle { "Tell me when there's a new version" };
 };
 } // namespace
 

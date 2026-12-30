@@ -59,6 +59,12 @@ struct Settings
     // default. Read them through folder() below.
     juce::String patchesFolder, packsFolder, soundsFolder, wavetablesFolder, skinsFolder, backupsFolder;
     juce::StringArray earlierSoundsFolders, earlierWavetablesFolders; // patches still find what was left in these
+
+    // -- About -----------------------------------------------------------------
+    bool lookForUpdates = true;               // once a week, see whether there's a newer Gallium (UpdateChecker.h)
+    juce::String latestVersion;               // the newest that was heard of
+    juce::String skippedVersion;              // the one the user has said "Not now" to
+    juce::int64 lastLooked = 0;               // when, in ms since 1970
 };
 
 /** Ranges for the numeric settings, shared by the settings panel and loading. */

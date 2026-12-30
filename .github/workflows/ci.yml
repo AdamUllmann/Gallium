@@ -56,7 +56,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build valgrind \
             libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev libxinerama-dev \
-            libxext-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
+            libxext-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev \
+            libcurl4-openssl-dev
 
       # JUCE is downloaded by CMake (FetchContent); keep it between runs. The
       # key follows CMakeLists.txt, so changing GALLIUM_JUCE_TAG fetches anew.
