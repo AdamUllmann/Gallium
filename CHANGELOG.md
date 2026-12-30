@@ -21,6 +21,9 @@ release workflow puts that version's section on the release page.
 - Save ▸ Save one file to share puts a patch and all its sounds in one file.
   Whoever you send it to drops it on Gallium to open it.
 - Load lists everything in your Sounds folder.
+- Poly plays up to 32 notes at once, on an Oscillator or a Sampler. Set how many
+  beside it. Patches you've already made go on playing 8.
+- 32 macros instead of 16, all of which your DAW can automate.
 - On Linux, Gallium plays MP3 files.
 - Gallium tells you when there's a new version, with a line at the top of its
   window. It looks once a week and never installs anything. You can turn it off in

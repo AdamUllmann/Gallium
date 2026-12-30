@@ -332,7 +332,7 @@ then plays whatever the MIDI In hears:
 
 | Node | With its MIDI socket wired |
 |---|---|
-| **Oscillator** | Plays the note's pitch, with pitch bend, and goes silent when no key is held. Its Frequency slider is set aside. Tick **Poly** to play chords (up to 8 notes). |
+| **Oscillator** | Plays the note's pitch, with pitch bend, and goes silent when no key is held. Its Frequency slider is set aside. Tick **Poly** to play chords: up to 8 notes, or as many as you set beside it, up to 32. |
 | **Sampler** | Plays the sample transposed to each key (its Root note plays it as recorded: middle C, unless you change it). See [Sampler](#sampler). |
 | **Envelope** | Starts with each note and releases when you let go. See [Envelope](#envelope). |
 | **Subgraph** | Passes the notes to the MIDI sockets inside, through a MIDI Graph Input. See [Subgraphs](#subgraphs). |
@@ -725,7 +725,7 @@ macro's **x** (point at the macro to see it) deletes the macro. Either way,
 sliders, knobs and numbers keep the value they had at that moment.
 
 **DAW automation:** each macro in the top-level graph appears in your DAW as
-**Macro 1** … **Macro 16**. Automate those, and the macro moves exactly as if you
+**Macro 1** … **Macro 32**. Automate those, and the macro moves exactly as if you
 turned it. A parameter that isn't linked to a macro can't be automated, so
 link anything you want to automate to a macro first.
 
@@ -828,7 +828,10 @@ settings appear:
   with. The others play it higher and faster, or lower and slower. Set it to the
   note your sample is of, and every key is in tune. Loading another sample sets
   it back to C3.
-- **Poly** — each key gets its own copy, so you can play chords.
+- **Poly** — each key gets its own copy, so you can play chords. The box beside
+  **Only while held** then says how many can sound at once, from 1 to 32. After that,
+  the oldest gives way to each new one. Drums and long sounds that play to their end
+  use them up quickest.
 - **Only while held** — the sample stops when you let go of the key.
 - **Retrigger** — every new note starts the sample from the beginning.
 

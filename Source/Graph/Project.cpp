@@ -44,8 +44,8 @@ namespace
     //    called Phase before this
     // 10: a Sampler's "file" (or "recording") is the name of a file in the
     //    Sounds folder or beside the patch (Sounds.h), not a full path;
-    //    "sounds" in a host's project; an Oscillator's wavetable; a graph's
-    //    "latency"
+    //    "sounds" in a host's project; an Oscillator's wavetable; how many
+    //    "voices" Poly has; a graph's "latency"
     constexpr int projectFormatVersion = Project::formatVersion;
     static_assert (projectFormatVersion >= newSocketNamesVersion);
 
@@ -53,11 +53,14 @@ namespace
     bool needsVersion10 (const juce::var& node)
     {
         const auto p = node.getProperty ("properties", juce::var());
+        const auto type = node.getProperty ("type", juce::var()).toString();
         for (const auto* key : { "table", "packtable", "wtposition", "wtblend" })
             if (p.hasProperty (key))
                 return true;
+        if (p.hasProperty ("voices") && ! type.equalsIgnoreCase ("Subgraph")) // a per-note one has always had them
+            return true;
         const auto recording = p.getProperty ("recording", juce::var()).toString();
-        return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Sampler")
+        return type.equalsIgnoreCase ("Sampler")
             && (sounds::isNewInFiles (p.getProperty ("file", juce::var()).toString())
                 || sounds::Reference::fromString (p.getProperty ("packsample", juce::var()).toString(), true).id.isNotEmpty()
                 || (recording.isNotEmpty() && ! recordings::isId (recording)));

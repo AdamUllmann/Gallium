@@ -236,6 +236,13 @@ it prints how long tables take to build and play.
 
 `--packs-check` covers tables in packs, sets of WAV files and their tags.
 
+## Voices
+
+`gallium-render --voices-check` (the CTest case `poly-voices`, and no patch needed)
+holds more and more keys down and checks which of them a Poly Oscillator and Sampler
+play: 8 when the patch doesn't say, or as many as it does, and always the newest.
+Given fewer while they play, notes that are held go on without a click.
+
 ## New versions
 
 `gallium-render --update-check` (the CTest case `update-notice`, and no patch

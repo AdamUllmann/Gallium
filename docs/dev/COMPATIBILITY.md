@@ -28,7 +28,8 @@ installed files are named after them. The vendor name (`COMPANY_NAME`) can be
 changed, but hosts that sort by vendor will move Gallium in their lists.
 
 **Host parameters.** DAW automation points at a parameter's ID. The macros are
-`macro1` to `macro16` (`Source/PluginProcessor.cpp`), each 0 to 1.
+`macro1` to `macro32` (`Source/PluginProcessor.cpp`), each 0 to 1. The last sixteen
+came with 0.1.5; older versions open a patch that uses them, but can't automate them.
 
 - Never remove one, change its ID, or change its range.
 - New parameters may be added after the existing ones.
@@ -129,6 +130,10 @@ in a pack, like `packsample`. Three things can't change once released:
 How a table is made *from* some other sound can change, since it's the result that's
 saved. The files have nothing of Gallium's own in them, so that they work in other
 synths and other synths' work here. Keep it that way.
+
+**Poly's voices.** A Poly Oscillator or Sampler without `voices` (from 0.1.5, file
+version 10) plays 8 notes at once, and a ninth takes the oldest one's place. Songs
+depend on that, so 8 can't become some other default. New nodes start with 8 too.
 
 **A drawn waveform's points** (`wave`) can be past -1 and 1 in files from before
 0.1.5: several harmonics turned up made them so. They're cut off flat on reading, as

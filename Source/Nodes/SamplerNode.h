@@ -205,7 +205,7 @@ public:
     // voice): where it is, as a fraction of the whole file (the same
     // scale as Start and End), or -1 when that voice isn't playing.
     // Written by process() once a block.
-    static constexpr int maxPlayheads = 2 + 8; // manual + MIDI + maxPolyVoices (checked in SamplerNode.cpp)
+    static constexpr int maxPlayheads = 2 + 32; // manual + MIDI + maxPolyVoices (checked in SamplerNode.cpp)
     std::array<std::atomic<float>, (size_t) maxPlayheads> playheads;
 
     /** Moves every playing voice to `fileFraction` (0 - 1 across the
@@ -224,22 +224,22 @@ public:
     void showPlayheadsOf (const SamplerNode* const* playingCopies, size_t count) noexcept
     {
         std::array<float, (size_t) maxPlayheads> shown;
-        shown.fill (-1.0f);
         size_t slot = 0;
         for (size_t c = 0; c < count; ++c)
         {
             const auto* copy = playingCopies[c];
             if (copy == nullptr || slot >= shown.size())
                 continue;
-            for (const auto& p : copy->playheads)
+            for (size_t p = 0; p < 2; ++p) // a copy plays one note, so it has no more
             {
-                const float at = p.load (std::memory_order_relaxed);
+                const float at = copy->playheads[p].load (std::memory_order_relaxed);
                 if (at >= 0.0f && slot < shown.size())
                     shown[slot++] = at;
             }
         }
-        for (size_t i = 0; i < shown.size(); ++i)
+        for (size_t i = 0; i < slot; ++i)
             playheads[i].store (shown[i], std::memory_order_relaxed);
+        hidePlayheadsFrom (slot);
     }
 
     std::atomic<bool> loop { false };
@@ -291,8 +291,10 @@ public:
     static constexpr float minSpeed = -8.0f;
     static constexpr float maxSpeed = 8.0f;
 
-    // See this class's own header comment on Poly mode.
-    static constexpr int maxPolyVoices = 8;
+    // How many notes Poly plays at once: see OscillatorNode's.
+    static constexpr int maxPolyVoices = 32, defaultPolyVoices = 8;
+    void setPolyVoices (int count) noexcept { polyVoiceCount.store (juce::jlimit (1, maxPolyVoices, count), std::memory_order_relaxed); }
+    int getPolyVoices() const noexcept { return polyVoiceCount.load (std::memory_order_relaxed); }
 
     // The note MIDI pitch-tracking treats as "unmodified speed" unless
     // rootNote says otherwise: middle C, as it always was for a file.
@@ -496,7 +498,8 @@ private:
     // free), always starting a freshly (re)assigned voice at position 0
     // -- see retriggerOnMidi's own comment for why that's unconditional
     // here even though the single MIDI voice's own retrigger is not.
-    void updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, double startPosition) noexcept;
+    // `limit` and `inUse` are OscillatorNode's too.
+    void updatePolyVoices (const MidiState* midi, bool onlyWhileHeld, double startPosition, int limit, int inUse) noexcept;
 
     float noteNumberToSpeedRatio (int noteNumber, float pitchBendSemitones) const noexcept;
 
@@ -523,7 +526,17 @@ private:
     // Notes cut off by a newer one, or by their own key starting them
     // again: copies that play on while they fade out, so it doesn't click.
     std::array<Voice, (size_t) maxPolyVoices> stolenVoices;
-    void fadeOutStolen (const Voice& voice) noexcept;
+    void fadeOutStolen (const Voice& voice, int limit) noexcept;
+    std::atomic<int> polyVoiceCount { defaultPolyVoices };
+
+    // Audio thread: no playhead is showing from this one on.
+    size_t playheadsShown = 0;
+    void hidePlayheadsFrom (size_t first) noexcept
+    {
+        for (size_t i = first; i < playheadsShown; ++i)
+            playheads[i].store (-1.0f, std::memory_order_relaxed);
+        playheadsShown = first;
+    }
 
     int previousMidiNote = -1; // edge detection for the single MIDI voice's own retrigger -- see process()
 

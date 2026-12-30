@@ -349,7 +349,7 @@ void MacroToolbar::rebuildWidgets()
     addButton.getProperties().set ("skinRole", widgets.empty() ? juce::var ("toolbar") : juce::var());
     addButton.getProperties().set ("icon", widgets.empty() ? juce::var ("new") : juce::var());
     addButton.setTooltip (full
-        ? "Every macro slot (" + juce::String (gallium::Macro::maxMacroSlots) + ") is already in use. Delete one to free a slot"
+        ? "There's room for " + juce::String (macroParameterPool != nullptr ? gallium::Macro::maxMacroSlots : gallium::Macro::maxInSubgraph) + " macros. Delete one to make room for another"
         : juce::String ("Add a macro: one knob that turns many parameters, and that your DAW can automate"));
 
     resized();
@@ -365,10 +365,8 @@ void MacroToolbar::rebuildWidgets()
 
 bool MacroToolbar::isFull() const
 {
-    // The same cap applies inside a subgraph -- there, every macro is a
-    // knob on the Subgraph node, and 16 is already a very tall node.
     return macroParameterPool != nullptr ? macroParameterPool->isFull (graph)
-                                         : (int) graph.getMacros().size() >= gallium::Macro::maxMacroSlots;
+                                         : (int) graph.getMacros().size() >= gallium::Macro::maxInSubgraph;
 }
 
 void MacroToolbar::paint (juce::Graphics& g)

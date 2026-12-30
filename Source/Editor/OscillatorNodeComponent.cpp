@@ -131,7 +131,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     wiringWatch.startTimerHz (8);
 
     polyToggle.setButtonText ("Poly");
-    polyToggle.setTooltip ("Play chords: each key gets its own voice (up to 8). Off, it plays one note at a time.");
+    polyToggle.setTooltip ("Play chords: each key gets its own voice. Off, it plays one note at a time.");
     polyToggle.setToggleState (osc.getPolyMode(), juce::dontSendNotification);
     polyToggle.onClick = [this]
     {
@@ -140,6 +140,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
         updateSize(); // startPhaseSlider's own visibility depends on this same state -- see layoutExtraContent()
     };
     addChildComponent (polyToggle); // added, but hidden until MIDI-follow is on -- see layoutExtraContent()
+    addChildComponent (voicesBox);
 
     startPhaseSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     startPhaseSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
@@ -632,9 +633,16 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     polyToggle.setVisible (midiMode);
     if (midiMode)
     {
-        polyToggle.setBounds (area.removeFromTop (20));
-
+        auto polyRow = area.removeFromTop (20);
         const bool polyOn = osc.getPolyMode();
+        voicesBox.setVisible (polyOn);
+        if (polyOn)
+        {
+            voicesBox.setBounds (polyRow.removeFromRight (VoicesBox::width));
+            polyRow.removeFromRight (4);
+        }
+        polyToggle.setBounds (polyRow);
+
         startPhaseSlider.setVisible (polyOn);
         if (polyOn)
         {
@@ -645,6 +653,7 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     else
     {
         startPhaseSlider.setVisible (false);
+        voicesBox.setVisible (false);
     }
 
     const bool bpmMode = osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm;

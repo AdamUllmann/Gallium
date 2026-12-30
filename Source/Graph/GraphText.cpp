@@ -311,6 +311,7 @@ namespace
             if (key == "syncdotted")   { osc->setSyncDotted ((bool) value);   return true; }
             if (key == "followlivetempo") { osc->setFollowLiveTempo ((bool) value); return true; }
             if (key == "poly") { osc->setPolyMode ((bool) value); return true; }
+            if (key == "voices") { osc->setPolyVoices ((int) value); return true; }
         }
         else if (auto* delayNode = dynamic_cast<DelayNode*> (&node))
         {
@@ -523,6 +524,7 @@ namespace
             if (key == "gate") { sampler->playOnlyWhileMidiHeld = (bool) value; return true; }
             if (key == "midi") { sampler->followMidiPitch = (bool) value; return true; }
             if (key == "poly") { sampler->polyMode = (bool) value; return true; }
+            if (key == "voices") { sampler->setPolyVoices ((int) value); return true; }
             if (key == "retrigger") { sampler->retriggerOnMidi = (bool) value; return true; }
             if (key == "file") { sampler->setSound (value.toString(), false); return true; }
             if (key == "packsample") { sampler->setSound (value.toString(), true); return true; }
@@ -1361,6 +1363,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("syncdotted", osc->getSyncDotted());
         propsObj->setProperty ("followlivetempo", osc->getFollowLiveTempo());
         propsObj->setProperty ("poly", osc->getPolyMode());
+        if (osc->getPolyVoices() != OscillatorNode::defaultPolyVoices)
+            propsObj->setProperty ("voices", osc->getPolyVoices());
         hasProps = true;
     }
     else if (auto* delayNode = dynamic_cast<DelayNode*> (n))
@@ -1528,6 +1532,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("playonload", sampler->playOnLoad.load());
         propsObj->setProperty ("gate", sampler->playOnlyWhileMidiHeld.load());
         propsObj->setProperty ("poly", sampler->polyMode.load());
+        if (sampler->getPolyVoices() != SamplerNode::defaultPolyVoices)
+            propsObj->setProperty ("voices", sampler->getPolyVoices());
         propsObj->setProperty ("retrigger", sampler->retriggerOnMidi.load());
 
         // A file goes by its name (see Sounds.h), and one that came with a

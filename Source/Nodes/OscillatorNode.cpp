@@ -453,22 +453,25 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     }
 }
 
-void OscillatorNode::fadeOutStolen (const Voice& voice) noexcept
+void OscillatorNode::fadeOutStolen (const Voice& voice, int limit) noexcept
 {
     if (voice.noteNumber < 0 || voice.gateEnvelope <= 0.0)
         return;
 
     auto* slot = &stolen[0]; // a free one, or the one nearest its end
-    for (auto& s : stolen)
-        if (s.fade < slot->fade)
-            slot = &s;
+    for (int i = 0; i < limit; ++i)
+        if (stolen[(size_t) i].fade < slot->fade)
+            slot = &stolen[(size_t) i];
     slot->voice = voice;
     slot->fade = 1.0f;
 }
 
-void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase) noexcept
+void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase, int limit, int inUse) noexcept
 {
-    for (auto& v : voices)
+    const auto playing = juce::Span<Voice> (voices.data(), (size_t) inUse);
+    const auto available = juce::Span<Voice> (voices.data(), (size_t) limit);
+
+    for (auto& v : playing)
         v.wasHeld = v.noteNumber >= 0 && v.held;
 
     // Mark whether each currently-assigned voice's own note is still
@@ -478,7 +481,7 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
     // mid-fade; this just decides which direction each voice's own gate
     // should currently be heading, not how fast it gets there.
     const auto& heldNotes = midi.getHeldNotes();
-    for (auto& v : voices)
+    for (auto& v : playing)
         if (v.noteNumber >= 0)
             v.held = heldNotes.contains (v.noteNumber);
 
@@ -486,7 +489,7 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
     for (const int note : heldNotes)
     {
         Voice* existing = nullptr;
-        for (auto& v : voices)
+        for (auto& v : playing)
         {
             if (v.noteNumber == note)
             {
@@ -518,7 +521,7 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
             continue;
 
         Voice* target = nullptr;
-        for (auto& v : voices)
+        for (auto& v : available)
         {
             if (v.noteNumber < 0)
             {
@@ -531,17 +534,17 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
         // fade doesn't count as free -- see the Voice struct's own
         // comment): steal whichever one was assigned longest ago (lowest
         // assignedAtCounter) -- a standard, simple voice-stealing rule,
-        // and the only one of these maxPolyVoices voices that isn't
+        // and the only one of these voices that isn't
         // still sounding a note someone's own finger is still holding
         // down right now.
         if (target == nullptr)
         {
-            for (auto& v : voices)
+            for (auto& v : available)
                 if (target == nullptr || v.assignedAtCounter < target->assignedAtCounter)
                     target = &v;
         }
 
-        fadeOutStolen (*target);
+        fadeOutStolen (*target, limit);
         target->noteNumber = note;
         target->held = true;
 
@@ -575,7 +578,12 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
     const float rawPhase = startPhaseInput.resolve (ctx)[0];
     const float initialPhase = rawPhase - std::floor (rawPhase);
 
-    updatePolyVoices (*ctx.midi, initialPhase);
+    const int limit = getPolyVoices();
+    int inUse = maxPolyVoices;
+    while (inUse > limit && voices[(size_t) inUse - 1].noteNumber < 0)
+        --inUse;
+
+    updatePolyVoices (*ctx.midi, initialPhase, limit, inUse);
 
     // Fast exit: no voice active or still fading out -- the common case
     // once nothing's held and every voice already finished its own
@@ -585,14 +593,8 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
     // it short the way the old, pre-click-guard version of this function
     // effectively did.
     bool anyVoiceActive = false;
-    for (auto& v : voices)
-    {
-        if (v.noteNumber >= 0)
-        {
-            anyVoiceActive = true;
-            break;
-        }
-    }
+    for (int v = 0; v < inUse && ! anyVoiceActive; ++v)
+        anyVoiceActive = voices[(size_t) v].noteNumber >= 0;
     bool anyStolen = false;
     for (auto& s : stolen)
         anyStolen = anyStolen || s.fade > 0.0f;
@@ -617,7 +619,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
     // detuneInput's own header comment on why a *spread* across voices
     // (true unison) is a different, larger feature this doesn't attempt.
     float voiceFreqHz[maxPolyVoices];
-    for (int v = 0; v < maxPolyVoices; ++v)
+    for (int v = 0; v < inUse; ++v)
     {
         const int note = voices[(size_t) v].noteNumber;
         voiceFreqHz[(size_t) v] = note >= 0 ? MidiState::noteNumberToFrequencyHz (note, pitchBendSemitones) : 0.0f;
@@ -657,7 +659,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
         if (fm != nullptr)
             push.next (fm[i], steps);
 
-        for (int v = 0; v < maxPolyVoices; ++v)
+        for (int v = 0; v < inUse; ++v)
         {
             auto& voice = voices[(size_t) v];
             if (voice.noteNumber < 0)
@@ -703,9 +705,9 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
     // happen immediately on release, and updatePolyVoices()'s own comment
     // on why a voice in this state still counts as "busy" for stealing
     // purposes until this actually runs.
-    for (auto& v : voices)
-        if (! v.held && v.gateEnvelope <= 0.0)
-            v.noteNumber = -1;
+    for (int v = 0; v < inUse; ++v)
+        if (auto& voice = voices[(size_t) v]; ! voice.held && voice.gateEnvelope <= 0.0)
+            voice.noteNumber = -1;
 }
 
 } // namespace gallium

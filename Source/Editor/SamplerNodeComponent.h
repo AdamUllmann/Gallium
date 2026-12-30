@@ -6,6 +6,7 @@
 #include "SampleWaveformDisplay.h"
 #include "DragOutButton.h"
 #include "NoteBox.h"
+#include "VoicesBox.h"
 #include "../Nodes/SamplerNode.h"
 
 #include <memory>
@@ -131,6 +132,7 @@ private:
     // Only shown/laid out while it plays MIDI -- see
     // SamplerNode.h's own comments on what each actually does.
     juce::ToggleButton polyToggle;
+    VoicesBox voicesBox { [this] { return sampler.getPolyVoices(); }, [this] (int count) { sampler.setPolyVoices (count); } }; // while it's on
     juce::ToggleButton onlyWhileHeldToggle;
     juce::ToggleButton retriggerToggle;
 
