@@ -5,6 +5,8 @@
 #include "MacroLinkableSlider.h"
 #include "PortNumberBox.h"
 #include "WaveformEditor.h"
+#include "WavetableView.h"
+#include "NodeComponentFactory.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Graph/TempoSync.h"
 
@@ -52,10 +54,13 @@ class OscillatorNodeComponent : public NodeComponent,
                                  private juce::Timer
 {
 public:
-    OscillatorNodeComponent (gallium::OscillatorNode& oscillatorNode, MacroLinkController& linkController);
+    OscillatorNodeComponent (gallium::OscillatorNode& oscillatorNode, MacroLinkController& linkController, const NodeComponentContext& nodeContext);
     ~OscillatorNodeComponent() override;
 
-    int getVisibleInputCount() const override { return (int) osc.inputs.size() - (startPhaseShown ? 0 : 1); }
+    // The sockets there's no use for just now are left out.
+    int getVisibleInputCount() const override;
+    bool isInputShown (int index) const override;
+    bool isInputConnectable (int index) const override { return isInputShown (index); }
 
 protected:
     int getInputRow (int index) const override;
@@ -78,6 +83,7 @@ private:
     void rebuildSteps (bool deriveAnchorFromConstantValue);
 
     gallium::OscillatorNode& osc;
+    const NodeComponentContext context;
 
     SegmentedModeToggle freqModeToggle { "Hz", "BPM" };
     MacroLinkableSlider freqSlider;
@@ -100,9 +106,33 @@ private:
     bool playsMidi = false;
 
     // Whether the Start Phase socket is there: only with its slider, or
-    // while something is still plugged into it.
+    // while something is still plugged into it. WT Position's is while it
+    // plays a wavetable, and WT Blend's only with something plugged into it.
     bool needsStartPhase() const;
-    bool startPhaseShown = false;
+    bool startPhaseShown = false, tableShown = false, positionShown = false, blendShown = false;
+
+    // Its wavetable: what it's called, which opens the browser; the ones
+    // before and after it; its picture; and the way through it.
+    struct TableBox : juce::ComboBox
+    {
+        std::function<void()> onOpen;
+        void showPopup() override;
+    };
+    TableBox tableBox;
+    juce::TextButton previousTable, nextTable;
+    WavetableView tableView;
+    MacroLinkableSlider positionSlider, blendSlider;
+    static constexpr int tableViewHeight = 104;
+    juce::String shownTable; // the name in the box
+    void refreshTable();
+    void openTableBrowser();
+    void chooseTableFile (const juce::String& title);
+    void saveTable();
+    void pointBoxAt (std::unique_ptr<juce::Component> content);
+    std::weak_ptr<gallium::Node> getSharedNode() const;
+    std::unique_ptr<juce::FileChooser> fileChooser;
+    juce::Component::SafePointer<class WavetableBrowser> browser; // while they're open
+    juce::Component::SafePointer<WaveEditorPanel> editor;
     juce::TimedCallback wiringWatch { [this] { checkWiring(); } };
 
     // Only shown/laid out while it plays MIDI -- see

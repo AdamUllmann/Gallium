@@ -167,8 +167,9 @@ Options:
                            user's own is ever changed. Needs no patch.
   --wavetable-check        Check that a wavetable plays each harmonic at its
                            level and nothing else, moves without clicks, and
-                           is read from files and saved as it should be. Needs
-                           no patch.
+                           is read from files and saved as it should be, and
+                           that the waveform editor makes the harmonics that
+                           were asked for. Needs no patch.
   --text-check             Check that applying each demo patch's own text (the
                            Text view) changes nothing, and that voice boxes
                            keep their nodes. Needs no patch.

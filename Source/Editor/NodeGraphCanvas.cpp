@@ -4,6 +4,8 @@
 #include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioToMidiNode.h"
 #include "../Nodes/MidiInNode.h"
+#include "../Nodes/OscillatorNode.h"
+#include "../Nodes/SamplerNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "Skin.h"
 #include "Settings.h"
@@ -220,6 +222,19 @@ namespace
         for (auto* child : c.getChildren())
             letWheelThrough (*child);
     }
+}
+
+void NodeGraphCanvas::findMissingIn (const juce::File& folder)
+{
+    const auto fileFor = [&folder] (const juce::String& name, bool inPack) { return folder.getChildFile (gallium::sounds::Reference::fromString (name, inPack).getFileName()); };
+    bool found = false;
+    for (const auto& n : graph.getNodes())
+        if (auto* sampler = dynamic_cast<gallium::SamplerNode*> (n.get()); sampler != nullptr && sampler->isMissing() && ! sampler->isUnplayable() && sampler->getSoundName().isNotEmpty())
+            found = sampler->loadFile (fileFor (sampler->getSoundName(), sampler->isSoundInPack())) || found;
+        else if (auto* osc = dynamic_cast<gallium::OscillatorNode*> (n.get()); osc != nullptr && osc->isTableMissing())
+            found = osc->loadTable (fileFor (osc->getTableName(), osc->isTableInPack())) || found;
+    if (found)
+        graphChangedByNode();
 }
 
 void NodeGraphCanvas::refreshFromGraph()
@@ -1179,9 +1194,9 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
 
         if (pending.anchorIsOutput)
         {
-            for (int i = 0; i < juce::jmin (comp.getConnectableInputCount(), (int) targetNode.inputs.size()) && ! connected; ++i)
+            for (int i = 0; i < (int) targetNode.inputs.size() && ! connected; ++i)
             {
-                if (targetNode.inputs[(size_t) i]->acceptsMidi != wantMidi)
+                if (! comp.isInputConnectable (i) || targetNode.inputs[(size_t) i]->acceptsMidi != wantMidi)
                     continue; // can't take this cable: look past it
                 const auto portPos = comp.getPosition().toFloat() + comp.getInputPortCenter (i);
                 if (portPos.getDistanceFrom (canvasPos) <= hitRadius)

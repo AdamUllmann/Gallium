@@ -40,8 +40,9 @@ public:
     static constexpr int maxWaves = 256;
 
     /** From `numWaves` waves of waveSize samples, one after another. Scaled so
-        that the loudest peaks at 1. nullptr for none. */
-    static std::shared_ptr<const Wavetable> make (const float* waves, int numWaves);
+        that the loudest peaks at 1. nullptr for none. Much quicker given one
+        that most of the waves are in already, while one's being drawn. */
+    static std::shared_ptr<const Wavetable> make (const float* waves, int numWaves, const Wavetable* likeThis = nullptr);
 
     int getNumWaves() const noexcept { return numWaves; }
 
@@ -132,7 +133,7 @@ private:
     Where an Oscillator is in its wavetable, sample by sample: which wave, and
     how far to the next.
 
-    WT Smooth says how it gets from one to the next. At 1 it goes through
+    WT Blend says how it gets from one to the next. At 1 it goes through
     everything in between; at 0 it stays on a wave until it's nearer the next,
     and goes there at once; anything else is that long a blend, half-way between
     the two. "At once" still takes 2 ms, however slowly the position moves, or
@@ -148,9 +149,9 @@ public:
     void prepare (int maxBlockSize);
     void reset() noexcept { started = false; }
 
-    /** For the next numSamples: `position` and `smooth` are 0 to 1, one value
+    /** For the next numSamples: `position` and `blend` are 0 to 1, one value
         for all of them if they're steady. */
-    void run (const float* position, bool positionSteady, const float* smooth, bool smoothSteady,
+    void run (const float* position, bool positionSteady, const float* blend, bool blendSteady,
               int numWaves, double sampleRate, int numSamples) noexcept;
 
     /** The table's sound at sample i of that: Wavetable::sample() where it is. */
@@ -167,7 +168,7 @@ public:
     float getLast() const noexcept { return last; }
 
     /** Where `position` is, once it has settled: for the editor. */
-    static float settled (float position, float smooth, int numWaves) noexcept { return hold (clean (position) * (float) (numWaves - 1), clean (smooth)); }
+    static float settled (float position, float blend, int numWaves) noexcept { return hold (clean (position) * (float) (numWaves - 1), clean (blend)); }
 
 private:
     static constexpr double glideSeconds = 0.010, fadeSeconds = 0.002, stepSeconds = 0.002;
@@ -214,7 +215,7 @@ private:
     float from = 0.0f;   // while fading: where it jumped from
     bool fading = false; // in any of this run
     float fade = 0.0f;   // how much of that is left
-    Glide position, smoothing;
+    Glide position, blending;
     float last = 0.0f, lastPosition = 0.0f;
     float speed = 0.0f;  // waves per sample, lately
     int sinceJump = 0;

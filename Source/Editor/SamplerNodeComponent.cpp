@@ -336,18 +336,8 @@ void SamplerNodeComponent::afterFinding (const juce::File& file)
     waveformDisplay.refreshSample();
     checkRecording();
 
-    auto* canvas = findParentComponentOfClass<NodeGraphCanvas>();
-    if (canvas == nullptr)
-        return;
-    bool foundMore = false;
-    for (const auto& n : canvas->getGraph().getNodes())
-        if (auto* other = dynamic_cast<gallium::SamplerNode*> (n.get()); other != nullptr && other->isMissing() && ! other->isUnplayable())
-        {
-            const auto name = gallium::sounds::Reference::fromString (other->getSoundName(), other->isSoundInPack()).getFileName();
-            foundMore = (name.isNotEmpty() && other->loadFile (file.getSiblingFile (name))) || foundMore;
-        }
-    if (foundMore)
-        canvas->graphChangedByNode();
+    if (auto* canvas = findParentComponentOfClass<NodeGraphCanvas>())
+        canvas->findMissingIn (file.getParentDirectory());
 }
 
 void SamplerNodeComponent::afterLoading()

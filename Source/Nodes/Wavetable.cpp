@@ -55,7 +55,7 @@ namespace
     using Complex = juce::dsp::Complex<float>;
 }
 
-std::shared_ptr<const Wavetable> Wavetable::make (const float* source, int count)
+std::shared_ptr<const Wavetable> Wavetable::make (const float* source, int count, const Wavetable* likeThis)
 {
     count = juce::jmin (count, maxWaves);
     if (source == nullptr || count < 1)
@@ -103,6 +103,17 @@ std::shared_ptr<const Wavetable> Wavetable::make (const float* source, int count
     {
         const float* const a = table->getWave (w);
         const float* const b = w + 1 < count ? table->getWave (w + 1) : nullptr;
+        if (const int together = b != nullptr ? 2 : 1;
+            likeThis != nullptr && likeThis->numWaves == count && std::equal (a, a + together * waveSize, likeThis->getWave (w)))
+        {
+            for (size_t l = 0; l < table->levels.size(); ++l)
+            {
+                auto& level = table->levels[l];
+                const size_t stride = (size_t) level.size + 3, from = (size_t) w * stride;
+                std::copy_n (likeThis->levels[l].data.begin() + (std::ptrdiff_t) from, (size_t) together * stride, level.data.begin() + (std::ptrdiff_t) from);
+            }
+            continue;
+        }
         for (int i = 0; i < waveSize; ++i)
             in[(size_t) i] = { a[i], b != nullptr ? b[i] : 0.0f };
         forwards.perform (in.data(), harmonics.data(), false);
@@ -146,7 +157,7 @@ void WavetableScan::prepare (int maxBlockSize)
     started = false;
 }
 
-void WavetableScan::run (const float* positions, bool positionSteady, const float* smooths, bool smoothSteady,
+void WavetableScan::run (const float* positions, bool positionSteady, const float* blends, bool blendSteady,
                          int numWaves, double sampleRate, int numSamples) noexcept
 {
     numSamples = juce::jmin (numSamples, (int) at.size());
@@ -156,23 +167,23 @@ void WavetableScan::run (const float* positions, bool positionSteady, const floa
     if (! std::exchange (started, true))
     {
         position.set (clean (positions[0]));
-        smoothing.set (clean (smooths[0]));
+        blending.set (clean (blends[0]));
         lastPosition = position.now * top;
-        last = hold (lastPosition, smoothing.now);
+        last = hold (lastPosition, blending.now);
         speed = fade = 0.0f;
         sinceJump = 0;
     }
     if (positionSteady)
         position.aim (clean (positions[0]), glide);
-    if (smoothSteady)
-        smoothing.aim (clean (smooths[0]), glide);
+    if (blendSteady)
+        blending.aim (clean (blends[0]), glide);
 
     // Nothing moving, as mostly: the same wave all along.
     fading = fade > 0.0f;
-    if (positionSteady && smoothSteady && position.left == 0 && smoothing.left == 0 && ! fading && speed < 1.0e-7f)
+    if (positionSteady && blendSteady && position.left == 0 && blending.left == 0 && ! fading && speed < 1.0e-7f)
     {
         lastPosition = position.now * top;
-        last = hold (lastPosition, smoothing.now);
+        last = hold (lastPosition, blending.now);
         std::fill (at.begin(), at.begin() + numSamples, last);
         sinceJump = juce::jmin (1 << 28, sinceJump + numSamples);
         return;
@@ -186,8 +197,8 @@ void WavetableScan::run (const float* positions, bool positionSteady, const floa
     {
         if (! positionSteady)
             position.set (clean (positions[i]));
-        if (! smoothSteady)
-            smoothing.set (clean (smooths[i]));
+        if (! blendSteady)
+            blending.set (clean (blends[i]));
 
         const float p = position.next() * top, moved = std::abs (p - lastPosition);
         // Far in one sample, and nothing like how it was moving: that's a jump.
@@ -204,7 +215,7 @@ void WavetableScan::run (const float* positions, bool positionSteady, const floa
         sinceJump = juce::jmin (1 << 28, sinceJump + 1);
         lastPosition = p;
 
-        at[(size_t) i] = last = hold (p, juce::jmax (smoothing.next(), speed * stepSamples));
+        at[(size_t) i] = last = hold (p, juce::jmax (blending.next(), speed * stepSamples));
         leaving[(size_t) i] = eased (fade);
         fade = juce::jmax (0.0f, fade - fadeStep);
     }

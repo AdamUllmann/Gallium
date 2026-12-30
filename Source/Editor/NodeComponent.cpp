@@ -169,8 +169,10 @@ void NodeComponent::paintOverview (juce::Graphics& g)
     drawOverviewTitle (g, bounds.reduced ((isOverviewTextProse() ? 7.0f : 4.0f) * px, 1.5f * px));
 
     // The ports, unlabelled, so cables still meet something.
-    for (int i = 0; i < getVisibleInputCount(); ++i)
+    for (int i = 0; i < (int) node.inputs.size(); ++i)
     {
+        if (! isInputShown (i))
+            continue;
         const auto& in = *node.inputs[(size_t) i];
         const auto mode = in.mode.load();
         drawOverviewPort (g, portDotBounds (true, i), in.acceptsMidi ? c.portMidi : c.portIn,
@@ -359,8 +361,10 @@ void NodeComponent::paint (juce::Graphics& g)
         g.fillEllipse (dot.expanded (7.0f));
     };
 
-    for (int i = 0; i < getVisibleInputCount(); ++i)
+    for (int i = 0; i < (int) node.inputs.size(); ++i)
     {
+        if (! isInputShown (i))
+            continue;
         auto& in = *node.inputs[(size_t) i];
         const auto dot = portDotBounds (true, i);
         const float alpha = fits (in.acceptsMidi) ? 1.0f : 0.25f;
@@ -455,8 +459,8 @@ int NodeComponent::getInputPortIndexAt (juce::Point<float> localPos) const
 {
     // Via getInputPortCenter() (virtual), not portDotBounds() directly, so
     // inputs a subclass draws in its own content are grabbable too.
-    for (int i = 0; i < juce::jmin (getConnectableInputCount(), (int) node.inputs.size()); ++i)
-        if (getInputPortCenter (i).getDistanceFrom (localPos) <= 8.0f)
+    for (int i = 0; i < (int) node.inputs.size(); ++i)
+        if (isInputConnectable (i) && getInputPortCenter (i).getDistanceFrom (localPos) <= 8.0f)
             return i;
     return -1;
 }
@@ -468,8 +472,10 @@ int NodeComponent::getInputAt (juce::Point<float> localPos) const
 
     // Beside each socket, in its row (after a swatch, for a Subgraph's
     // knobs). Zoomed far out, the names aren't there.
-    for (int i = 0; i < juce::jmin (getConnectableInputCount(), (int) node.inputs.size()) && ! overview; ++i)
+    for (int i = 0; i < (int) node.inputs.size() && ! overview; ++i)
     {
+        if (! isInputConnectable (i))
+            continue;
         const auto socket = getInputPortCenter (i);
         const float nameWidth = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (12.5f)), node.inputs[(size_t) i]->getLabel());
         if (juce::Rectangle<float> (socket.x, socket.y - rowHeight * 0.5f, nameWidth + 20.0f, rowHeight).contains (localPos))
@@ -553,8 +559,8 @@ bool NodeComponent::hasPortFor (DragKind kind, bool wantInput) const
     const bool wantMidi = kind == DragKind::midi;
     if (wantInput)
     {
-        for (int i = 0; i < juce::jmin (getConnectableInputCount(), (int) node.inputs.size()); ++i)
-            if (node.inputs[(size_t) i]->acceptsMidi == wantMidi)
+        for (int i = 0; i < (int) node.inputs.size(); ++i)
+            if (isInputConnectable (i) && node.inputs[(size_t) i]->acceptsMidi == wantMidi)
                 return true;
         return false;
     }

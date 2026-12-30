@@ -9,6 +9,7 @@
 #include "Graph/Recordings.h"
 #include "Graph/WavetableLibrary.h"
 #include "Nodes/OscillatorNode.h"
+#include "Nodes/WaveHarmonics.h"
 #include "Nodes/Wavetable.h"
 
 #include <cmath>
@@ -180,7 +181,7 @@ namespace
 
     //==========================================================================
     /** Plays a table whose waves are all different while the position does something, and returns the sound. */
-    std::vector<float> played (const Wavetable& table, const std::function<float (int)>& position, bool steady, float smooth, double hz, int length, int block = 64)
+    std::vector<float> played (const Wavetable& table, const std::function<float (int)>& position, bool steady, float blend, double hz, int length, int block = 64)
     {
         constexpr double rate = 48000.0;
         WavetableScan scan;
@@ -191,7 +192,7 @@ namespace
         {
             for (int k = 0; k < block; ++k)
                 positions[(size_t) k] = position (steady ? i : i + k);
-            scan.run (positions.data(), steady, &smooth, true, table.getNumWaves(), rate, block);
+            scan.run (positions.data(), steady, &blend, true, table.getNumWaves(), rate, block);
             for (int k = 0; k < block; ++k)
             {
                 out.push_back (scan.play (table, k, phase, Wavetable::harmonicsFor (hz / rate, rate)));
@@ -214,11 +215,11 @@ namespace
     void moving()
     {
         // Where it is, once it has settled.
-        const auto at = [] (float position, float smooth, int waves) { return WavetableScan::settled (position, smooth, waves); };
-        expect (std::abs (at (0.0f, 1.0f, 5)) < 1.0e-5f && std::abs (at (1.0f, 1.0f, 5) - 4.0f) < 1.0e-5f && std::abs (at (0.55f, 1.0f, 5) - 2.2f) < 1.0e-5f, "smooth, WT Position isn't where it should be");
+        const auto at = [] (float position, float blend, int waves) { return WavetableScan::settled (position, blend, waves); };
+        expect (std::abs (at (0.0f, 1.0f, 5)) < 1.0e-5f && std::abs (at (1.0f, 1.0f, 5) - 4.0f) < 1.0e-5f && std::abs (at (0.55f, 1.0f, 5) - 2.2f) < 1.0e-5f, "blending, WT Position isn't where it should be");
         const auto is = [] (float a, float b) { return std::abs (a - b) < 1.0e-5f; };
-        expect (is (at (0.55f, 0.0f, 5), 2.0f) && is (at (0.64f, 0.0f, 5), 3.0f) && is (at (0.0f, 0.0f, 5), 0.0f) && is (at (1.0f, 0.0f, 5), 4.0f), "snapping, WT Position isn't on the nearest wave");
-        expect (is (at (0.55f, 0.5f, 5), 2.0f) && is (at (0.625f, 0.5f, 5), 2.5f) && is (at (0.69f, 0.5f, 5), 3.0f), "half smooth, it doesn't hold each wave and blend in between");
+        expect (is (at (0.55f, 0.0f, 5), 2.0f) && is (at (0.64f, 0.0f, 5), 3.0f) && is (at (0.0f, 0.0f, 5), 0.0f) && is (at (1.0f, 0.0f, 5), 4.0f), "not blending, WT Position isn't on the nearest wave");
+        expect (is (at (0.55f, 0.5f, 5), 2.0f) && is (at (0.625f, 0.5f, 5), 2.5f) && is (at (0.69f, 0.5f, 5), 3.0f), "half blending, it doesn't hold each wave and blend in between");
         expect (is (at (0.7f, 1.0f, 1), 0.0f) && is (at (std::nanf (""), 0.3f, 7), 0.0f) && is (at (99.0f, 1.0f, 7), 6.0f) && is (at (-3.0f, 0.0f, 7), 0.0f), "a position that isn't from 0 to 1 is somewhere odd");
 
         // Four sines of one pitch, each louder than the last or upside down:
@@ -244,11 +245,11 @@ namespace
             { "automation", [] (int i) { return (float) std::fmod (i / 40000.0, 1.0); }, true },
         };
         for (const auto& c : cases)
-            for (const float smooth : { 0.0f, 0.3f, 1.0f })
+            for (const float blend : { 0.0f, 0.3f, 1.0f })
             {
                 // A sine that fades into another turns a little sharper. A step would be a thousand times as sharp.
-                const float s = sharpest (played (*table, c.position, c.steady, smooth, hz, 96000));
-                expect (s < still * 40.0f, juce::String (c.what) + " moving WT Position clicks, at Smooth " + juce::String (smooth) + ": " + juce::String (s / still, 1) + " times as sharp as the wave");
+                const float s = sharpest (played (*table, c.position, c.steady, blend, hz, 96000));
+                expect (s < still * 40.0f, juce::String (c.what) + " moving WT Position clicks, at WT Blend " + juce::String (blend) + ": " + juce::String (s / still, 1) + " times as sharp as the wave");
             }
 
         // Moved as fast as sound, it follows every sample.
@@ -441,7 +442,7 @@ namespace
 
         // A built-in one, by name.
         {
-            auto p = open (patchWith ("\"waveform\": \"wavetable\", \"table\": \"" + name + "\", \"wtposition\": 0.4, \"wtsmooth\": 0.25"));
+            auto p = open (patchWith ("\"waveform\": \"wavetable\", \"table\": \"" + name + "\", \"wtposition\": 0.4, \"wtblend\": 0.25"));
             const auto before = play (*p);
             const auto text = save (*p);
             expect (loudest (before) > 0.1f && text.contains ("\"table\": \"" + name + "\"") && text.contains ("\"wtposition\"") && ! text.contains ("\"sounds\""), "a built-in table isn't saved by its name");
@@ -494,15 +495,144 @@ namespace
 
         // One note at a time or a chord, in a voice box or not, moved by a cable or not: the same at any block size.
         const juce::String lfo = " { \"id\": \"lfo\", \"type\": \"Oscillator\", \"properties\": { \"frequency\": 3, \"volume\": 4 } },", cable = " { \"from\": \"lfo.Out\", \"to\": \"osc.WT Position\" },";
-        for (const auto* smooth : { "0", "0.5", "1" })
+        for (const auto* blend : { "0", "0.5", "1" })
         {
-            const auto text = patchWith ("\"waveform\": \"wavetable\", \"wtsmooth\": " + juce::String (smooth), lfo, cable);
+            const auto text = patchWith ("\"waveform\": \"wavetable\", \"wtblend\": " + juce::String (blend), lfo, cable);
             const auto big = play (*open (text), 9600, 960), small = play (*open (text), 9600, 32);
             float off = 0.0f;
             for (size_t i = 0; i < big.size(); ++i)
                 off = juce::jmax (off, std::abs (big[i] - small[i]));
             expect (off < 1.0e-5f, "a moving wavetable sounds different at another block size: " + juce::String (off));
         }
+    }
+
+    //==========================================================================
+    /** The harmonics of a sound with 512 samples to a cycle, over 8 cycles of it. */
+    gallium::WaveHarmonics heard (const std::vector<float>& sound)
+    {
+        std::vector<float> cycle (512, 0.0f);
+        for (size_t i = 0; i < 8 * cycle.size(); ++i)
+            cycle[i % cycle.size()] += sound[4096 + i] / 8.0f;
+        return { cycle.data(), (int) cycle.size() };
+    }
+
+    /** Whether they're the harmonics that were asked for, both up to 64. */
+    void compare (const gallium::WaveHarmonics& found, const gallium::WaveHarmonics& wanted, const juce::String& what)
+    {
+        float loudest = 0.0f;
+        for (int h = 1; h <= 64; ++h)
+            loudest = juce::jmax (loudest, wanted.level[(size_t) h]);
+        double off = 0.0, turned = 0.0;
+        int where = 0;
+        for (size_t h = 1; h <= 64; ++h)
+        {
+            const double should = wanted.level[h] / loudest, is = found.level[h];
+            const double error = should > 0.02 ? std::abs (toDb (is / should)) : 20.0 * std::abs (is - should);
+            if (error > off)
+            {
+                off = error;
+                where = (int) h;
+            }
+            if (should > 0.05)
+                turned = juce::jmax (turned, std::abs (std::remainder ((double) found.phase[h] - wanted.phase[h], twoPi)));
+        }
+        expect (off < 0.2, what + ": harmonic " + juce::String (where) + " is " + juce::String (off, 2) + " dB off");
+        expect (turned < 0.03, what + ": a harmonic's phase is off by " + juce::String (turned * 180.0 / juce::MathConstants<double>::pi, 1) + " degrees");
+    }
+
+    void harmonics()
+    {
+        // What the waveform editor's Harmonics view makes: just the harmonics
+        // that were asked for, in the wave, out of the Oscillator, and once the
+        // patch has been saved and opened again.
+        const auto osc = [] (GalliumAudioProcessor& p) -> gallium::OscillatorNode& { return dynamic_cast<gallium::OscillatorNode&> (*p.graph.findNode ("osc")); };
+        juce::Random random (5);
+        for (int trial = 0; trial < 48; ++trial)
+        {
+            const bool isTable = trial % 2 == 1;
+            const int size = isTable ? waveSize : gallium::CustomWave::numPoints;
+            std::vector<float> wave ((size_t) size);
+            for (int i = 0; i < size; ++i)
+                switch (trial / 2 % 4)
+                {
+                    case 0:  break; // silence
+                    case 1:  wave[(size_t) i] = (float) std::sin (twoPi * i / size); break;
+                    case 2:  wave[(size_t) i] = 0.7f - 1.4f * (float) i / (float) size; break;
+                    default: wave[(size_t) i] = random.nextFloat() * 1.6f - 0.8f; break;
+                }
+            const auto original = wave;
+            const auto which = (isTable ? "a wavetable's wave, " : "a waveform, ") + juce::String (trial);
+            const auto difference = [&] { float most = 0.0f; for (size_t i = 0; i < wave.size(); ++i) most = juce::jmax (most, std::abs (wave[i] - original[i])); return most; };
+
+            // There and back. Everything up as far as it goes, and back down.
+            gallium::WaveHarmonics h (wave.data(), size);
+            if (trial / 2 % 4 != 2) // that has a little DC, which is left out
+            {
+                float middle = 0.0f;
+                for (float v : original) middle += v / (float) size;
+                h.write (wave.data(), size);
+                for (auto& v : wave) v += middle;
+                expect (difference() < 2.0e-5f, which + " isn't the same from its harmonics: " + juce::String (difference(), 6));
+                const auto levels = h.level;
+                for (int i = 1; i <= 64; ++i)
+                    h.level[(size_t) i] = 1.0f;
+                h.write (wave.data(), size);
+                h.level = levels;
+                h.write (wave.data(), size);
+                for (auto& v : wave) v += middle;
+                expect (difference() < 2.0e-5f, which + " isn't the same once its harmonics have been turned up and back down: " + juce::String (difference(), 6));
+            }
+
+            // Changed as a hand on the bars would.
+            for (int i = 1; i <= 64; ++i)
+                if (random.nextInt (3) > 0)
+                {
+                    h.setLevel (i, random.nextInt (4) == 0 ? 1.0f : random.nextInt (4) == 0 ? 0.0f : random.nextFloat());
+                    if (random.nextInt (3) == 0)
+                        h.phase[(size_t) i] = (float) (random.nextDouble() * twoPi - twoPi / 2);
+                }
+            h.write (wave.data(), size);
+            for (float v : wave)
+                expect (std::abs (v) <= 1.0f, which + " goes past full scale");
+            compare ({ wave.data(), size }, h, which);
+
+            auto p = open (patchWith ("\"waveform\": \"saw\""));
+            osc (*p).frequencyInput.constantValue = 48000.0f / 512.0f;
+            if (isTable)
+            {
+                const auto all = joined ({ waveOf (saw), wave, waveOf (square) });
+                osc (*p).setOwnTable (all.data(), 3, "Mine");
+                osc (*p).tablePositionInput.constantValue = 0.5f;
+                osc (*p).setWaveform (gallium::OscillatorNode::Waveform::wavetable);
+            }
+            else
+            {
+                gallium::CustomWave::Shape shape;
+                std::copy (wave.begin(), wave.end(), shape.begin());
+                osc (*p).setCustomWave (shape);
+                osc (*p).setWaveform (gallium::OscillatorNode::Waveform::custom);
+            }
+            compare (heard (play (*p)), h, which + ", played");
+            auto again = open (save (*p));
+            compare (heard (play (*again)), h, which + ", saved, opened and played");
+            compare (heard (play (*open (save (*again)))), h, which + ", saved, opened and played twice");
+        }
+
+        // Shapes that went past full scale were saved that way, up to 0.1.4.
+        gallium::WaveHarmonics tall (std::vector<float> (256, 0.0f).data(), 256);
+        juce::StringArray points;
+        for (int i = 0; i < 256; ++i)
+        {
+            double v = 0.0;
+            for (int n = 1; n <= 5; ++n)
+                v += std::sin (twoPi * n * i / 256.0);
+            points.add (juce::String (v, 3));
+        }
+        for (int n = 1; n <= 5; ++n)
+            tall.setLevel (n, 1.0f);
+        auto p = open (patchWith ("\"waveform\": \"custom\", \"wave\": [" + points.joinIntoString (", ") + "]").replace ("\"version\": 10", "\"version\": 4"));
+        osc (*p).frequencyInput.constantValue = 48000.0f / 512.0f;
+        compare (heard (play (*p)), tall, "a shape from 0.1.4 that goes past full scale");
     }
 }
 
@@ -548,5 +678,6 @@ bool checkWavetables()
     moving();
     files();
     patches();
+    harmonics();
     return ok;
 }

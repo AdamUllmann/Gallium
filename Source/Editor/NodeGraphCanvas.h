@@ -73,6 +73,9 @@ public:
         if (onGraphChanged)
             onGraphChanged();
     }
+    /** A missing file turned up in `folder`: loads the others this graph misses that are there too. */
+    void findMissingIn (const juce::File& folder);
+
     bool isShowingSubgraph() const noexcept { return subgraphView; }
     gallium::Project* getProject() const noexcept { return componentContext.project; }
 

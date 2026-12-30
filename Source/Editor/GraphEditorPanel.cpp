@@ -308,6 +308,7 @@ void GraphEditorPanel::showGraph (const gallium::GraphPath& requestedPath)
     };
     context.path = currentPath;
     context.onResample = [this] (const gallium::resample::Sound& sound) { resampleSound (sound); };
+    context.addPack = [this] { showAddPackChooser(); };
     context.getLastKey = [this] { return getLastKey ? getLastKey() : -1; };
 
     nodeEditor = std::make_unique<NodeGraphEditor> (graph, [this] { handleGraphEdited(); }, context, isInSubgraph());
@@ -465,8 +466,8 @@ void GraphEditorPanel::tellAboutMissingSounds()
         names.add ("and " + juce::String (missing.size() - 7) + " more");
     }
     showError (one ? "A sound is missing" : juce::String (missing.size()) + " sounds are missing",
-               names.joinIntoString ("\n") + "\n\n" + (one ? "Gallium can't play it, so its Sampler is silent." : "Gallium can't play them, so their Samplers are silent.")
-                   + " Click Find... on the Sampler to choose the file. Until then " + (one ? "its name stays" : "their names stay") + " in the patch, so nothing is lost.");
+               names.joinIntoString ("\n") + "\n\n" + (one ? "Gallium can't play it, so the node it's for is silent." : "Gallium can't play them, so the nodes they're for are silent.")
+                   + " Click where it's missing, on the Sampler or the Oscillator, to choose the file. Until then " + (one ? "its name stays" : "their names stay") + " in the patch, so nothing is lost.");
 }
 
 void GraphEditorPanel::refreshAfterUndo (const juce::String& status)

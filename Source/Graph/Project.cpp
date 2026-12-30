@@ -52,7 +52,7 @@ namespace
     bool needsVersion10 (const juce::var& node)
     {
         const auto p = node.getProperty ("properties", juce::var());
-        for (const auto* key : { "table", "packtable", "wtposition", "wtsmooth" })
+        for (const auto* key : { "table", "packtable", "wtposition", "wtblend" })
             if (p.hasProperty (key))
                 return true;
         const auto recording = p.getProperty ("recording", juce::var()).toString();
@@ -154,7 +154,7 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Smooth" }) ? 10
+            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Blend" }) ? 10
                  : needsVersion9 (g) ? 9
                  : needsVersion8 (g) ? 8
                  : any ("nodes", needsVersion7) ? 7

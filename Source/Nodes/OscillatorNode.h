@@ -153,6 +153,13 @@ public:
         one cycle of any length. False if that isn't what this is. */
     bool setTableWaves (const juce::var& lists);
 
+    /** Plays waves that were just made, in the editor or from a sound: a file
+        called `name`, though there's none of it until the patch is saved. */
+    void setOwnTable (const float* waves, int numWaves, const juce::String& name);
+
+    /** Plays a table for now, whatever a patch would say it plays: while one's being drawn. */
+    void tryTable (std::shared_ptr<const Wavetable> tableToPlay) { table.publish (std::move (tableToPlay)); }
+
     /** Plays the same table as another. */
     void shareTableFrom (const OscillatorNode& other);
 
@@ -412,13 +419,13 @@ public:
     // be moved as fast as sound. One for the whole node: Poly voices share it,
     // and one per note takes a voice box.
     //
-    // **WT Smooth**: how it goes from one wave to the next (see WavetableScan).
+    // **WT Blend**: how it goes from one wave to the next (see WavetableScan).
     // 1 plays everything in between, 0 steps from wave to wave. The editor has a
     // slider for it but shows its socket only while something's wired to it.
     //
     // Only a wavetable uses either.
     InputPort& tablePositionInput;
-    InputPort& tableSmoothInput;
+    InputPort& tableBlendInput;
 
     /** Its own copy of a Volume envelope is still releasing. */
     bool isStillSounding() const noexcept override { return monoEnv.stage != EnvelopeNode::Stage::idle; }

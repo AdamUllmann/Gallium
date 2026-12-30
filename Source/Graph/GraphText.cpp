@@ -277,6 +277,7 @@ namespace
                 }
                 CustomWave::Shape shape {};
                 const int count = points->size();
+                float peak = 0.0f;
                 for (int i = 0; i < CustomWave::numPoints; ++i)
                 {
                     const double pos = (double) i * count / CustomWave::numPoints;
@@ -284,9 +285,13 @@ namespace
                     const double frac = pos - a;
                     const double va = (double) (*points)[a % count];
                     const double vb = (double) (*points)[(a + 1) % count];
-                    shape[(size_t) i] = (float) juce::jlimit (-1.0, 1.0, va + (vb - va) * frac);
+                    shape[(size_t) i] = (float) juce::jlimit (-1000.0, 1000.0, va + (vb - va) * frac);
+                    peak = juce::jmax (peak, std::abs (shape[(size_t) i]));
                 }
-                osc->setCustomWave (shape);
+                // Up to 0.1.4, harmonics that were turned up could make one go
+                // past full scale, and it was cut off flat here: not what was
+                // heard when it was made. It keeps its shape.
+                osc->setCustomWave (peak > 1.0f ? CustomWave::normalised (shape) : shape);
                 return true;
             }
 
@@ -1306,7 +1311,7 @@ juce::var serializeNodeProperties (const Node& nodeRef)
                 if (auto* osc = dynamic_cast<OscillatorNode*> (n); osc != nullptr
                         && (in.get() == &osc->phaseInput
                             || (in.get() == &osc->startPhaseInput && juce::exactlyEqual (in->constantValue.load(), 0.0f))
-                            || ((in.get() == &osc->tablePositionInput || in.get() == &osc->tableSmoothInput) && ! osc->hasTable())))
+                            || ((in.get() == &osc->tablePositionInput || in.get() == &osc->tableBlendInput) && ! osc->hasTable())))
                     break;
                 propsObj->setProperty (key, (double) in->constantValue.load());
                 hasProps = true;
@@ -1343,7 +1348,7 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         {
             juce::Array<juce::var> points;
             for (float v : osc->getCustomWave())
-                points.add (std::round ((double) v * 1000.0) / 1000.0);
+                points.add (std::round ((double) v * 100000.0) / 100000.0);
             propsObj->setProperty ("wave", points);
         }
         if (osc->getTableName().isNotEmpty())

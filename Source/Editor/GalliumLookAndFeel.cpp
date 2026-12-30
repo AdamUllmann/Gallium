@@ -1373,6 +1373,22 @@ void GalliumLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, 
     g.drawRect (0, 0, width, height, 1);
 }
 
+void GalliumLookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box, juce::Graphics& g, const juce::Path& outline, juce::Image& cachedShadow)
+{
+    if (cachedShadow.isNull())
+    {
+        cachedShadow = { juce::Image::ARGB, box.getWidth(), box.getHeight(), true };
+        juce::Graphics shadow (cachedShadow);
+        juce::DropShadow (S().colours.shadow.withAlpha (juce::jmin (1.0f, S().shape.shadow * 1.4f)), 8, { 0, 2 }).drawForPath (shadow, outline);
+    }
+    g.setColour (juce::Colours::black);
+    g.drawImageAt (cachedShadow, 0, 0);
+    g.setColour (S().colours.menu.withAlpha (1.0f)); // a list to read, over a graph full of text
+    g.fillPath (outline);
+    g.setColour (S().colours.menuBorder);
+    g.strokePath (outline, juce::PathStrokeType (1.5f));
+}
+
 void GalliumLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator,
                                             bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
                                             const juce::String& text, const juce::String& shortcutKeyText,

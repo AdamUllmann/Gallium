@@ -18,12 +18,12 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       volumeInput (addInput ("Volume")),
       startPhaseInput (addInput ("Start Phase")),
       tablePositionInput (addInput ("WT Position")),
-      tableSmoothInput (addInput ("WT Smooth")),
+      tableBlendInput (addInput ("WT Blend")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
     frequencyInput.constantValue = 440.0f;
     volumeInput.constantValue = 1.0f;
-    tableSmoothInput.constantValue = 1.0f;
+    tableBlendInput.constantValue = 1.0f;
     phaseInput.otherName = "FM";
     // detuneInput and startPhaseInput both deliberately left at InputPort's
     // own base default (0.0f) -- 0 cents / phase 0 are already each
@@ -154,6 +154,12 @@ bool OscillatorNode::setTableWaves (const juce::var& lists)
     return true;
 }
 
+void OscillatorNode::setOwnTable (const float* waves, int numWaves, const juce::String& name)
+{
+    const auto file = sounds::fromContents (wavetables::toWav (waves, numWaves));
+    setTable (sounds::Reference { name + ".wav", file->id, false }.toString(), false);
+}
+
 void OscillatorNode::shareTableFrom (const OscillatorNode& other)
 {
     tableName = other.tableName;
@@ -171,9 +177,9 @@ float OscillatorNode::getShownTablePosition() const
         return 0.0f;
     const float played = shownPosition.load (std::memory_order_relaxed);
     const auto isStill = [] (const InputPort& in) { return in.mode.load() == InputSourceMode::constant || in.mode.load() == InputSourceMode::macro; };
-    if (played >= 0.0f && ! (isStill (tablePositionInput) && isStill (tableSmoothInput)))
+    if (played >= 0.0f && ! (isStill (tablePositionInput) && isStill (tableBlendInput)))
         return juce::jmin (played, (float) (playing->getNumWaves() - 1));
-    return WavetableScan::settled (tablePositionInput.getShown().now, tableSmoothInput.getShown().now, playing->getNumWaves());
+    return WavetableScan::settled (tablePositionInput.getShown().now, tableBlendInput.getShown().now, playing->getNumWaves());
 }
 
 float OscillatorNode::centsToRatio (float cents) noexcept
@@ -237,7 +243,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
             const auto* macro = inputMode == InputSourceMode::macro ? in.macroSource.load (std::memory_order_relaxed) : nullptr;
             return inputMode != InputSourceMode::connection && ! (macro != nullptr && macro->signalActive.load (std::memory_order_relaxed));
         };
-        scan.run (tablePositionInput.resolve (ctx), isSteady (tablePositionInput), tableSmoothInput.resolve (ctx), isSteady (tableSmoothInput),
+        scan.run (tablePositionInput.resolve (ctx), isSteady (tablePositionInput), tableBlendInput.resolve (ctx), isSteady (tableBlendInput),
                   wavetable->getNumWaves(), ctx.sampleRate, ctx.numSamples);
         shownPosition.store (scan.getLast(), std::memory_order_relaxed);
         playing.table = wavetable.get();

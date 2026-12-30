@@ -143,16 +143,18 @@ public:
         itself has no visibility concept and will still compute *some*
         position for it. Defaults to every input -- override only for a
         node type that can hide its own trailing input(s) at runtime (see
-        RangeNode's own Mid input for the only current example). Always a
-        prefix count, never a sparse subset: a node hiding an input must
-        keep it last, since nothing here supports skipping over a hidden
-        port in the middle of the list and renumbering the ones after it.
+        RangeNode's own Mid input for an example). One that hides others
+        too (Oscillator) says which in isInputShown(), and here how many
+        are left.
     */
     virtual int getVisibleInputCount() const { return (int) node.inputs.size(); }
+    virtual bool isInputShown (int index) const { return index < getVisibleInputCount(); }
+
+    /** Whether it can be wired: the shown ones, and any that are drawn somewhere of their own. */
+    virtual bool isInputConnectable (int index) const { return index < getConnectableInputCount(); }
 
     /** Which row a visible input is drawn in, from the top: normally its place
-        in the list. For a node whose last input, the one it can hide, belongs
-        higher up when it's shown. */
+        in the list. For a node that hides some, or shows them in another order. */
     virtual int getInputRow (int index) const { return index; }
 
     /** How many outputs are drawn (the first ones): a MIDI In hides its values until asked. */

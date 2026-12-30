@@ -1,5 +1,6 @@
 #include "WavetableLibrary.h"
 #include "GalliumWavetables.h"
+#include "PackLibrary.h"
 #include "SampleLibrary.h"
 
 #include <juce_dsp/juce_dsp.h>
@@ -85,13 +86,39 @@ namespace
         return frames <= 2 * waveSize ? frames : 0;
     }
 
-    std::shared_ptr<const Wavetable> cut (const float* samples, int frames, int length)
+    std::vector<float> cut (const sounds::Audio& audio, int length)
     {
-        const int count = juce::jlimit (1, Wavetable::maxWaves, frames / length);
-        std::vector<float> waves ((size_t) count * waveSize);
+        const int count = juce::jlimit (1, Wavetable::maxWaves, audio.numFrames / length);
+        std::vector<float> waves ((size_t) count * waveSize), part;
         for (int w = 0; w < count; ++w)
-            stretchCycle (samples + (size_t) w * (size_t) length, length, waves.data() + (size_t) w * waveSize);
-        return Wavetable::make (waves.data(), count);
+        {
+            const float* cycle = audio.buffer.getReadPointer (0) + (size_t) w * (size_t) length;
+            if (audio.numFrames < length) // a sound shorter than one wave
+            {
+                part.assign (cycle, cycle + audio.numFrames);
+                part.resize ((size_t) length);
+                cycle = part.data();
+            }
+            stretchCycle (cycle, length, waves.data() + (size_t) w * waveSize);
+        }
+        return waves;
+    }
+
+    /** What's in an audio file, as waves. A sound that a patch calls a table all the same is one, from its start. */
+    std::vector<float> wavesIn (const sounds::Ptr& sound)
+    {
+        const int length = waveLengthOf (sound);
+        return cut (*sound->audio, length > 0 ? length : waveSize);
+    }
+
+    std::shared_ptr<const sounds::Audio> decodeBuiltIn (const juce::String& name)
+    {
+        int size = 0;
+        const char* const data = resource (name + ".flac", size);
+        if (data == nullptr)
+            return nullptr;
+        juce::FlacAudioFormat flac;
+        return samples::decode (std::unique_ptr<juce::AudioFormatReader> (flac.createReaderFor (new juce::MemoryInputStream (data, (size_t) size, false), true)));
     }
 
     std::vector<Entry> readIndex()
@@ -132,15 +159,28 @@ std::shared_ptr<const Wavetable> builtIn (const juce::String& name)
 {
     return shared ("built in/" + name, [&name]() -> std::shared_ptr<const Wavetable>
     {
-        int size = 0;
-        const char* const data = resource (name + ".flac", size);
-        if (data == nullptr)
+        const auto audio = decodeBuiltIn (name);
+        if (audio == nullptr)
             return nullptr;
-        juce::FlacAudioFormat flac;
-        const auto audio = samples::decode (std::unique_ptr<juce::AudioFormatReader> (
-            flac.createReaderFor (new juce::MemoryInputStream (data, (size_t) size, false), true)));
-        return audio != nullptr ? cut (audio->buffer.getReadPointer (0), audio->numFrames, waveSize) : nullptr;
+        const auto waves = cut (*audio, waveSize);
+        return Wavetable::make (waves.data(), (int) (waves.size() / waveSize));
     });
+}
+
+std::vector<float> wavesOf (const Entry& entry)
+{
+    if (entry.isBuiltIn())
+    {
+        const auto audio = decodeBuiltIn (entry.name);
+        return audio != nullptr ? cut (*audio, waveSize) : std::vector<float>();
+    }
+    const auto sound = sounds::open (entry.file);
+    return sound != nullptr && sound->audio != nullptr ? wavesIn (sound) : std::vector<float>();
+}
+
+sounds::Reference Entry::getReference() const
+{
+    return isBuiltIn() ? sounds::Reference { name, {}, false } : sounds::referenceTo (sounds::Kind::wavetable, file, nullptr);
 }
 
 std::vector<Entry> inFolder (const juce::File& folder)
@@ -150,6 +190,57 @@ std::vector<Entry> inFolder (const juce::File& folder)
         list.push_back ({ path.fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false),
                           path.containsChar ('/') ? path.upToFirstOccurrenceOf ("/", false, false) : juce::String(), {}, folder.getChildFile (path) });
     return list;
+}
+
+std::vector<Entry> inPack (const juce::File& packFolder)
+{
+    const auto found = inFolder (packFolder.getChildFile ("Wavetables"));
+    const auto manifest = juce::JSON::parse (packFolder.getChildFile ("pack.json").loadFileAsString());
+    const auto* listed = manifest.getProperty ("wavetables", juce::var()).getArray();
+    if (listed == nullptr || found.empty())
+        return found;
+
+    // The ones it lists, as it does, and then any others.
+    std::vector<Entry> list;
+    const auto isIn = [&list] (const juce::File& file) { return std::any_of (list.begin(), list.end(), [&file] (const Entry& e) { return e.file == file; }); };
+    for (const auto& item : *listed)
+    {
+        const auto path = item.getProperty ("file", juce::var()).toString();
+        const auto file = path.isEmpty() || juce::File::isAbsolutePath (path) ? juce::File() : packFolder.getChildFile (path);
+        for (const auto& e : found)
+            if (e.file == file && ! isIn (file))
+            {
+                const auto name = item.getProperty ("name", juce::var()).toString().trim();
+                list.push_back ({ name.isNotEmpty() ? name : e.name, item.getProperty ("category", e.category).toString(),
+                                  item.getProperty ("description", juce::var()).toString(), file });
+            }
+    }
+    for (const auto& e : found)
+        if (! isIn (e.file))
+            list.push_back (e);
+
+    // Each category's together, in the order they first come up.
+    juce::StringArray categories;
+    for (const auto& e : list)
+        categories.addIfNotAlreadyThere (e.category);
+    std::stable_sort (list.begin(), list.end(), [&categories] (const Entry& a, const Entry& b) { return categories.indexOf (a.category) < categories.indexOf (b.category); });
+    return list;
+}
+
+std::vector<Section> sections()
+{
+    std::vector<Section> all;
+    all.push_back ({ "Built in", builtIn(), {}, false });
+    const auto yours = sounds::folder (sounds::Kind::wavetable);
+    all.push_back ({ "Your wavetables", inFolder (yours), yours, false });
+
+    auto packs = packs::folder().findChildFiles (juce::File::findDirectories | juce::File::ignoreHiddenFiles, false);
+    std::sort (packs.begin(), packs.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
+    for (const auto& pack : packs)
+        if (! pack.getFileName().startsWithChar ('.'))
+            if (auto tables = inPack (pack); ! tables.empty())
+                all.push_back ({ pack.getFileName(), std::move (tables), pack, true });
+    return all;
 }
 
 bool isWavetable (const sounds::Ptr& sound)
@@ -163,10 +254,8 @@ std::shared_ptr<const Wavetable> from (const sounds::Ptr& sound)
         return nullptr;
     return shared ("file/" + sound->id, [&sound]
     {
-        const int length = waveLengthOf (sound);
-        const auto& audio = *sound->audio;
-        // A sound that a patch calls a table all the same is one, from its start.
-        return cut (audio.buffer.getReadPointer (0), audio.numFrames, length > 0 ? length : waveSize);
+        const auto waves = wavesIn (sound);
+        return Wavetable::make (waves.data(), (int) (waves.size() / waveSize));
     });
 }
 
@@ -191,7 +280,7 @@ std::shared_ptr<const Wavetable> fromLists (const juce::var& lists)
             const double pos = (double) i * n / waveSize;
             const int a = (int) pos;
             const double va = (double) points->getReference (a % n), vb = (double) points->getReference ((a + 1) % n);
-            waves[(size_t) w * waveSize + (size_t) i] = (float) juce::jlimit (-1.0, 1.0, va + (vb - va) * (pos - a));
+            waves[(size_t) w * waveSize + (size_t) i] = (float) juce::jlimit (-1000.0, 1000.0, va + (vb - va) * (pos - a)); // make() brings it all down to full scale
         }
     }
     return Wavetable::make (waves.data(), count);

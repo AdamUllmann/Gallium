@@ -95,6 +95,7 @@ public:
     void drawTreeviewPlusMinusBox (juce::Graphics&, const juce::Rectangle<float>& area, juce::Colour backgroundColour,
                                    bool isOpen, bool isMouseOver) override;
     void drawTooltip (juce::Graphics&, const juce::String& text, int width, int height) override;
+    void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics&, const juce::Path& outline, juce::Image& cachedShadow) override;
     void drawCornerResizer (juce::Graphics&, int w, int h, bool isMouseOver, bool isMouseDragging) override;
 
 private:
