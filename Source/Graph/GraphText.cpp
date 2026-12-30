@@ -30,6 +30,7 @@
 #include "../Nodes/SamplerNode.h"
 #include "Recordings.h"
 #include "Sounds.h"
+#include "WavetableLibrary.h"
 #include "../Nodes/ShaperNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "../Nodes/VisualizerNode.h"
@@ -240,7 +241,27 @@ namespace
                     osc->setWaveform (OscillatorNode::Waveform::custom);
                     return true;
                 }
-                error = context + ": unknown waveform \"" + value.toString() + "\" (try sine, saw, square, triangle, or custom).";
+                if (w == "wavetable")
+                {
+                    if (osc->getTable() == nullptr && osc->getTableName().isEmpty())
+                        osc->setTable (wavetables::defaultName(), false); // until its "table" arrives
+                    osc->setWaveform (OscillatorNode::Waveform::wavetable);
+                    return true;
+                }
+                error = context + ": unknown waveform \"" + value.toString() + "\" (try sine, saw, square, triangle, custom, or wavetable).";
+                return false;
+            }
+
+            if (key == "table" || key == "packtable")
+            {
+                if (value.isString())
+                {
+                    osc->setTable (value.toString(), key == "packtable");
+                    return true;
+                }
+                if (key == "table" && osc->setTableWaves (value))
+                    return true;
+                error = context + ": \"table\" should be a wavetable's name, or a list of waves, each a list of numbers (one cycle, -1 to 1).";
                 return false;
             }
 
@@ -1281,9 +1302,11 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         {
             case InputSourceMode::constant:
                 // An Oscillator's Phase has no number. Its Start Phase is left out at 0, so 0.1.3 can still open the patch.
+                // What only a wavetable uses is left out until there is one.
                 if (auto* osc = dynamic_cast<OscillatorNode*> (n); osc != nullptr
                         && (in.get() == &osc->phaseInput
-                            || (in.get() == &osc->startPhaseInput && juce::exactlyEqual (in->constantValue.load(), 0.0f))))
+                            || (in.get() == &osc->startPhaseInput && juce::exactlyEqual (in->constantValue.load(), 0.0f))
+                            || ((in.get() == &osc->tablePositionInput || in.get() == &osc->tableBlendInput) && ! osc->hasTable())))
                     break;
                 propsObj->setProperty (key, (double) in->constantValue.load());
                 hasProps = true;
@@ -1313,6 +1336,7 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             case OscillatorNode::Waveform::square:   w = "square";   break;
             case OscillatorNode::Waveform::triangle: w = "triangle"; break;
             case OscillatorNode::Waveform::custom:   w = "custom";   break;
+            case OscillatorNode::Waveform::wavetable: w = "wavetable"; break;
         }
         propsObj->setProperty ("waveform", juce::String (w));
         if (osc->hasCustomWave())
@@ -1322,6 +1346,10 @@ juce::var serializeNodeProperties (const Node& nodeRef)
                 points.add (std::round ((double) v * 1000.0) / 1000.0);
             propsObj->setProperty ("wave", points);
         }
+        if (osc->getTableName().isNotEmpty())
+            propsObj->setProperty (osc->isTableInPack() ? "packtable" : "table", osc->getTableName());
+        else if (osc->getTableWaves().isArray())
+            propsObj->setProperty ("table", osc->getTableWaves());
         propsObj->setProperty ("freqmode", osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm ? "bpm" : "hz");
         if (osc->getFrequencyMode() == OscillatorNode::FrequencyMode::bpm && osc->isNoteLengthChosen())
             propsObj->setProperty ("notelength", osc->getAnchoredLength());
@@ -1590,6 +1618,12 @@ bool applyNodeProperties (Node& node, const juce::var& props, juce::String& erro
     return true;
 }
 
+const juce::StringArray& sharedProperties()
+{
+    static const juce::StringArray keys { "file", "packsample", "sample", "recording", "table", "packtable" };
+    return keys;
+}
+
 std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
 {
     const auto type = identifyNodeType (master);
@@ -1601,12 +1635,18 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
         return nullptr;
 
     juce::String ignored;
-    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, { "file", "packsample", "sample", "recording" });
+    applyNodeProperties (*clone, serializeNodeProperties (master), ignored, sharedProperties());
 
+    // One decoded sample or wavetable, not one per voice.
     if (auto* s = dynamic_cast<SamplerNode*> (clone.get()))
-        s->shareSampleFrom (dynamic_cast<const SamplerNode&> (master)); // one decoded copy, not one per voice
+        if (const auto* from = dynamic_cast<const SamplerNode*> (&master))
+            s->shareSampleFrom (*from);
+    if (auto* o = dynamic_cast<OscillatorNode*> (clone.get()))
+        if (const auto* from = dynamic_cast<const OscillatorNode*> (&master))
+            o->shareTableFrom (*from);
     if (auto* r = dynamic_cast<RandomNode*> (clone.get()))
-        r->useSeedFrom (dynamic_cast<const RandomNode&> (master));
+        if (const auto* from = dynamic_cast<const RandomNode*> (&master))
+            r->useSeedFrom (*from);
 
     return clone;
 }

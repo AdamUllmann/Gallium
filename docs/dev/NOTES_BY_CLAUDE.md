@@ -269,7 +269,11 @@ Source/
     MacroToolbar.*                 The macro control strip itself: one MacroWidget per macro, plus "+" -- see Macros
     NodeComponent.*               One node's box: title + delete button, ports, selection/group-dragging, port-drag-to-connect
     NodeComponentFactory.*        Picks the right NodeComponent subclass per node (see below)
-    OscillatorNodeComponent.*     Inline frequency/waveform/MIDI-follow controls + Hz/BPM tempo sync + Poly checkbox; freqSlider is macro-linkable in Hz mode only
+    OscillatorNodeComponent.*     Inline frequency/waveform/MIDI-follow controls + Hz/BPM tempo sync + Poly checkbox; freqSlider is macro-linkable in Hz mode only. With a wavetable, its name, picture, position and blend
+    WaveformEditor.*              The small picture of an Oscillator's waveform, and the editor it opens: Draw, Harmonics, and a wavetable's waves -- see Wavetables
+    WavetableView.*               A wavetable in 3D, on its node (and how wavetables are drawn everywhere)
+    WavetableBrowser.*            The box of wavetables to choose from
+    InfoHeader.*                  Who made a pack, or a folder of wavetables, and a link: above its list
     DelayNodeComponent.*          Inline delay-time control + ms/BPM/Samples tempo sync; timeSlider is macro-linkable in ms/Samples mode only
     FeedbackNodeComponent.*       Inline Time/Feedback MacroLinkableSliders -- see Feedback loops
     MathNodeComponent.*           Inline operation selector
@@ -302,10 +306,14 @@ Source/
     LiveRecordings.*         Keeps those recordings up to date with the patch, on a background thread
     Recordings.*             Sounds recorded in Gallium
     Sounds.*                 The audio files patches play: by name in a patch, whole in a host's project -- see Sounds
+    WavetableLibrary.*       The wavetables there are, and reading them from files -- see Wavetables
+    WavetableMaker.*         Makes one from any sound
     CanvasGeometry.h        Shared world-space sizing (canvas + default node placement agree on this)
     Macro.h                 One macro's own state (id/name/colour/value) -- see Macros. Deliberately not a Node.
   Nodes/
     OscillatorNode.*, AudioOutputNode.*,
+    Wavetable.*, CustomWave.*                   What an Oscillator plays a table or a drawn waveform from -- see Wavetables
+    WaveHarmonics.*                             A wave as its harmonics and back, for the editor
     AudioInputNode.*, ConstantNode.*,
     DelayNode.*, FeedbackNode.*, MathNode.*, VisualizerNode.*,
     FilterNode.*                               Fully implemented
@@ -2132,7 +2140,7 @@ by an LLM from a plain description, not just built by clicking.
 
 | `"type"` | Properties |
 |---|---|
-| `"Oscillator"` | `waveform`: `sine` \| `saw` \| `square` \| `triangle`. `frequency`: a number, or `midi` (see below). `freqmode`: `hz` \| `bpm`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `freqmode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). `poly`: `true`/`false` (default `false`) — see [Chords / polyphony](#chords--polyphony). |
+| `"Oscillator"` | `waveform`: `sine` \| `saw` \| `square` \| `triangle` \| `custom` \| `wavetable`. `wave`: for `custom`, one cycle as a list of numbers from -1 to 1. `table`: for `wavetable`, a built-in one's name (`"Growl"`), a file's (`"My growl.wav"`), or a list of waves, each a list like `wave`'s with straight lines between its points: `[[0, 1, 0, -1], [1, 1, -1, -1]]`. `packtable`: one in a pack. `wtposition`, `wtblend`: `0`–`1` — see [Wavetables](#wavetables). `frequency`: a number, or `midi` (see below). `freqmode`: `hz` \| `bpm`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `freqmode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). `poly`: `true`/`false` (default `false`) — see [Chords / polyphony](#chords--polyphony). |
 | `"Constant"` | `value`: a number or `midi`, same format as every other InputPort-backed property in this table — though the editor's own UI only ever offers a plain number or a macro attachment for it (see [Macros](#macros)'s own note on why this node's `InputPort` exists in the first place); `midi` here is reachable only by hand-editing text. |
 | `"AudioOutput"` | None (`left`/`right` accept a property too, per the generic rule below, but there's rarely a reason to). |
 | `"AudioInput"` | None. Reads whatever your DAW has routed into Gallium's own input bus directly out to its `Left`/`Right` ports — see [Status](#status) for what that does and doesn't mean. |
@@ -2524,6 +2532,44 @@ where names lead. COMPATIBILITY.md has the rules that can't change. The rest:
   few milliseconds in songs that have one.
 
 `gallium-render --sounds-check` tries everything that can go wrong with a file.
+
+## Wavetables
+
+`Nodes/Wavetable.h` plays them, `Graph/WavetableLibrary.h` finds and reads them,
+and COMPATIBILITY.md has what can't change. The why of the rest:
+
+- **Levels a third of an octave apart.** Each wave is kept 31 times over with fewer
+  and fewer harmonics, and `sample()` blends from one level to the next over the last
+  8% before harmonics stop fitting under the sample rate. Levels half an octave apart, as a
+  drawn waveform has (`CustomWave`), lose what's above 14 to 16 kHz on some notes. Every
+  level has at least four samples to a cycle of its highest harmonic and is read through
+  Olli Niemitalo's optimal 4-point curve for that, with what the curve takes off the
+  top put back when the level's made. Building one takes about 0.2 ms a wave.
+- **`WavetableScan`** turns WT Position and WT Blend into a place among the waves for
+  every sample. `hold()` is all WT Blend is: how much of the way from one wave to the
+  next is spent on getting there. A step takes 2 ms at the least, or it would click, and
+  a position that jumps by itself is faded over instead of swept.
+- **Peak level.** `Wavetable::make()` scales a table so its loudest wave peaks at 1,
+  like every other waveform. The waves in it keep their levels, so a quiet one is quiet.
+- **Drawing one** calls `make()` 30 times a second. It's given the table it had, and
+  waves that are the same are copied from that instead of worked out: 13 ms for 256 waves,
+  not 52.
+- **What the editor makes is a file from the start** (`OscillatorNode::setOwnTable()`):
+  a WAV in memory, known by its contents like any other sound, so undo, copies, DAW
+  projects and saved patches need nothing new. While the mouse is down it only plays
+  (`tryTable()`); letting go keeps it.
+- **The basic shapes** in the editor and in Basic Shapes are all sums of sines that start
+  with the cycle. Halfway between two waves whose harmonics don't line up, they cancel.
+  For the same reason `makeFromSound()` turns each cycle to line up with the one before.
+- **The built-in ones** come from `tools/wavetables/make_builtin.py`, which prints how much
+  a blend between neighbours loses and how even their loudness is.
+- **The 3D picture** (`wavepicture`) draws `hold()` too: between the waves themselves it
+  puts lines where WT Blend would be at even steps of WT Position. At 100% those fill the
+  gaps, and at 0% they've all gathered onto the waves.
+
+A set of wavetables isn't a pack: it's a folder of WAV files, as it is everywhere
+else, so that one zip can be sold to the users of every synth. Its maker and link are in the
+files' own RIFF INFO tags (`wavetables::tagsOf()`).
 
 ## Packs
 

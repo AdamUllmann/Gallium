@@ -45,7 +45,7 @@ std::unique_ptr<NodeComponent> createNodeComponent (gallium::Node& node, MacroLi
         return std::make_unique<GraphOutputNodeComponent> (*gout);
 
     if (auto* osc = dynamic_cast<gallium::OscillatorNode*> (&node))
-        return std::make_unique<OscillatorNodeComponent> (*osc, linkController);
+        return std::make_unique<OscillatorNodeComponent> (*osc, linkController, context);
 
     if (auto* delay = dynamic_cast<gallium::DelayNode*> (&node))
         return std::make_unique<DelayNodeComponent> (*delay, linkController);

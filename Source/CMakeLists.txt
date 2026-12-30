@@ -70,6 +70,8 @@ set(GALLIUM_SOURCES
         Editor/NodeComponent.cpp
         Editor/NodeComponent.h
         Editor/HoverReveal.h
+        Editor/InfoHeader.cpp
+        Editor/InfoHeader.h
         Editor/NodeComponentFactory.cpp
         Editor/NodeComponentFactory.h
         Editor/NodeGraphCanvas.cpp
@@ -84,6 +86,10 @@ set(GALLIUM_SOURCES
         Editor/PortNumberBox.h
         Editor/WaveformEditor.cpp
         Editor/WaveformEditor.h
+        Editor/WavetableView.cpp
+        Editor/WavetableView.h
+        Editor/WavetableBrowser.cpp
+        Editor/WavetableBrowser.h
         Editor/OscillatorNodeComponent.cpp
         Editor/OscillatorNodeComponent.h
         Editor/EnvelopeNodeComponent.cpp
@@ -172,6 +178,10 @@ set(GALLIUM_SOURCES
         Graph/TempoSync.cpp
         Graph/TempoSync.h
         Graph/TransportState.h
+        Graph/WavetableLibrary.cpp
+        Graph/WavetableLibrary.h
+        Graph/WavetableMaker.cpp
+        Graph/WavetableMaker.h
         Graph/VoiceGroup.cpp
         Graph/VoiceGroup.h
 
@@ -203,6 +213,10 @@ set(GALLIUM_SOURCES
         Nodes/MathNode.h
         Nodes/CustomWave.cpp
         Nodes/CustomWave.h
+        Nodes/WaveHarmonics.cpp
+        Nodes/WaveHarmonics.h
+        Nodes/Wavetable.cpp
+        Nodes/Wavetable.h
         Nodes/OscillatorNode.cpp
         Nodes/BandLimitedWaves.cpp
         Nodes/BandLimitedWaves.h

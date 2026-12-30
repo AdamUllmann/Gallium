@@ -8,6 +8,10 @@ release workflow puts that version's section on the release page.
 
 **New**
 
+- Wavetables: an Oscillator can play a whole row of waveforms and move through
+  them, blending from one to the next or jumping. Twenty come with Gallium, and
+  WAV wavetables made for Serum and other synths work as they are. See one in 3D,
+  change any wave in it, draw your own, or make one from any sound.
 - Your samples are safe. A song keeps a copy of every sample it plays inside your
   DAW's project, so moving or deleting a file can't silence it. Saving a patch
   copies its samples to your Sounds folder, `Documents/Gallium/Sounds`, and the
@@ -23,10 +27,17 @@ release workflow puts that version's section on the release page.
 
 - Saving a patch turns any recordings in it into WAV files in your Sounds folder,
   instead of storing them inside the patch.
-- Patches saved with samples or recordings need Gallium 0.1.5. Older ones say so.
+- Patches saved with samples, recordings or wavetables need Gallium 0.1.5. Older
+  ones say so.
 - Gallium's maker is now called Ullmann Audio. If your DAW sorts plugins by
   maker, look for it there instead of under Adam Ullmann. Your projects open
   as before.
+
+**Fixed**
+
+- A waveform built from harmonics stays as you made it. With several of them
+  turned up high, it was cut off flat when the patch was next opened, which
+  changed how it sounded.
 
 ## 0.1.4
 

@@ -1,16 +1,22 @@
 #include "OscillatorNodeComponent.h"
 #include "NodeGraphCanvas.h"
+#include "ValueFormat.h"
+#include "WavetableBrowser.h"
+#include "../Nodes/SamplerNode.h"
 
 namespace gallium::editor
 {
 
-OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscillatorNode, MacroLinkController& linkController)
-    : NodeComponent (oscillatorNode), osc (oscillatorNode),
+OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscillatorNode, MacroLinkController& linkController, const NodeComponentContext& nodeContext)
+    : NodeComponent (oscillatorNode), osc (oscillatorNode), context (nodeContext),
       freqSlider (osc.frequencyInput, linkController),
       detuneSlider (osc.detuneInput, linkController),
-      startPhaseSlider (osc.startPhaseInput, linkController),
       wavePreview (osc),
-      volumeBox (oscillatorNode.volumeInput, linkController)
+      volumeBox (oscillatorNode.volumeInput, linkController),
+      tableView (osc),
+      positionSlider (osc.tablePositionInput, linkController),
+      blendSlider (osc.tableBlendInput, linkController),
+      startPhaseSlider (osc.startPhaseInput, linkController)
 {
     freqModeToggle.setSelectedIndex ((int) osc.getFrequencyMode());
     freqModeToggle.onChange = [this] (int newIndex)
@@ -53,6 +59,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     waveBox.addItem ("Square", 3);
     waveBox.addItem ("Triangle", 4);
     waveBox.addItem ("Custom", 5);
+    waveBox.addItem ("Wavetable", 6);
     waveBox.setSelectedId ((int) osc.getWaveform() + 1, juce::dontSendNotification);
     waveBox.onChange = [this]
     {
@@ -64,7 +71,10 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
             openWaveEditor();
             return;
         }
+        if (w == gallium::OscillatorNode::Waveform::wavetable && ! osc.hasTable())
+            osc.setTable (gallium::wavetables::defaultName(), false);
         osc.setWaveform (w);
+        checkWiring(); // the wavetable's own controls come and go
     };
     addAndMakeVisible (waveBox);
 
@@ -72,10 +82,49 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     addAndMakeVisible (wavePreview);
     addChildComponent (volumeBox); // shows itself
 
+    tableBox.setTooltip ("Choose a wavetable: built in, your own, or from a pack");
+    tableBox.onOpen = [this] { openTableBrowser(); };
+    addChildComponent (tableBox);
+    previousTable.setButtonText (juce::String::fromUTF8 ("\u2039"));
+    nextTable.setButtonText (juce::String::fromUTF8 ("\u203a"));
+    previousTable.setTooltip ("The wavetable before this one");
+    nextTable.setTooltip ("The next wavetable");
+    previousTable.onClick = [this] { WavetableBrowser::step (osc, false); refreshTable(); };
+    nextTable.onClick = [this] { WavetableBrowser::step (osc, true); refreshTable(); };
+    addChildComponent (previousTable);
+    addChildComponent (nextTable);
+    tableView.onEdit = [this] { openWaveEditor(); };
+    tableView.onDrag = [this] (float position) { positionSlider.setValue (position); };
+    tableView.onFind = [this] { chooseTableFile ("Find " + gallium::sounds::Reference::fromString (osc.getTableName(), osc.isTableInPack()).getFileName()); };
+    addChildComponent (tableView);
+
+    const auto percentToText = [] (double v) { return valueformat::number (v * 100.0, v > 0.0 && v < 1.0 ? 1 : 0) + "%"; };
+    const auto textToPercent = [] (const juce::String& text) { return text.getDoubleValue() / 100.0; };
+    for (auto* slider : { &positionSlider, &blendSlider })
+    {
+        slider->setSliderStyle (juce::Slider::LinearHorizontal);
+        slider->setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
+        slider->setRange (0.0, 1.0, 0.001);
+        slider->textFromValueFunction = percentToText;
+        slider->valueFromTextFunction = textToPercent;
+        addChildComponent (slider);
+    }
+    setSliderCaption (positionSlider, "WT Position");
+    positionSlider.setTooltip ("Which of the wavetable's waves plays: 0% is the first and 100% the last. Move it while a note sounds");
+    positionSlider.setValue (osc.tablePositionInput.constantValue.load(), juce::dontSendNotification);
+    positionSlider.updateText();
+    positionSlider.onValueChange = [this] { osc.tablePositionInput.constantValue = (float) positionSlider.getValue(); };
+    setSliderCaption (blendSlider, "WT Blend");
+    blendSlider.setTooltip ("How it goes from one wave to the next. At 100% each blends into the next, at 0% it jumps from wave to wave");
+    blendSlider.setValue (osc.tableBlendInput.constantValue.load(), juce::dontSendNotification);
+    blendSlider.updateText();
+    blendSlider.onValueChange = [this] { osc.tableBlendInput.constantValue = (float) blendSlider.getValue(); };
+
     // Wired to a MIDI In, the note sets the frequency: the slider steps
     // aside, and Poly appears. Wiring changes from the canvas, so watch for it.
     playsMidi = isPlayingMidi();
     startPhaseShown = needsStartPhase();
+    checkWiring();
     freqSlider.setOverridden (playsMidi);
     if (playsMidi && osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
         setSliderCaption (freqSlider, "Freq (set by MIDI)");
@@ -313,21 +362,50 @@ bool OscillatorNodeComponent::needsStartPhase() const
     return (isPlayingMidi() && osc.getPolyMode()) || osc.startPhaseInput.mode.load() != gallium::InputSourceMode::constant;
 }
 
+bool OscillatorNodeComponent::isInputShown (int index) const
+{
+    if (! juce::isPositiveAndBelow (index, (int) osc.inputs.size()))
+        return false;
+    const auto* in = osc.inputs[(size_t) index].get();
+    return in == &osc.startPhaseInput ? startPhaseShown : in == &osc.tablePositionInput ? positionShown : in == &osc.tableBlendInput ? blendShown : true;
+}
+
+int OscillatorNodeComponent::getVisibleInputCount() const
+{
+    int shown = 0;
+    for (int i = 0; i < (int) osc.inputs.size(); ++i)
+        shown += isInputShown (i) ? 1 : 0;
+    return shown;
+}
+
 int OscillatorNodeComponent::getInputRow (int index) const
 {
-    // Start Phase is the last of the inputs, but Volume goes at the bottom.
-    const int last = (int) osc.inputs.size() - 1;
-    if (! startPhaseShown || index < last - 1)
-        return index;
-    return index == last ? last - 1 : last;
+    // Volume goes at the bottom, below those that aren't always there.
+    int row = 0;
+    const bool isVolume = osc.inputs[(size_t) index].get() == &osc.volumeInput;
+    for (int i = 0; i < (int) osc.inputs.size(); ++i)
+        if (isInputShown (i) && i != index && (isVolume || (i < index && osc.inputs[(size_t) i].get() != &osc.volumeInput)))
+            ++row;
+    return row;
 }
 
 void OscillatorNodeComponent::checkWiring()
 {
+    const auto isWired = [] (const gallium::InputPort& in) { return in.mode.load() == gallium::InputSourceMode::connection; };
     const bool now = isPlayingMidi(), startPhase = needsStartPhase();
-    if (now == playsMidi && startPhase == startPhaseShown)
+    const bool table = osc.getWaveform() == gallium::OscillatorNode::Waveform::wavetable;
+    const bool position = table || isWired (osc.tablePositionInput), blend = isWired (osc.tableBlendInput);
+    if (table)
+        refreshTable();
+    if (waveBox.getSelectedId() != (int) osc.getWaveform() + 1)
+        waveBox.setSelectedId ((int) osc.getWaveform() + 1, juce::dontSendNotification);
+    if (now == playsMidi && startPhase == startPhaseShown && table == tableShown && position == positionShown && blend == blendShown)
         return;
     startPhaseShown = startPhase;
+    tableShown = table;
+    positionShown = position;
+    blendShown = blend;
+    nodeWidth = table ? 220 : 190; // more to see
     if (std::exchange (playsMidi, now) != now)
     {
         freqSlider.setOverridden (now);
@@ -346,6 +424,11 @@ int OscillatorNodeComponent::getExtraContentHeight() const
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
         height += sliderRowHeight + 6; // detune slider -- see detuneSlider's own comment on why Hz-only
 
+    if (tableShown)
+        height += 22 + 6                    // which wavetable
+                + tableViewHeight + 6       // its picture
+                + (sliderRowHeight + 6) * 2; // where it is in it, and how it moves
+
     if (isPlayingMidi())
     {
         height += 20 + 6; // poly toggle
@@ -361,29 +444,136 @@ int OscillatorNodeComponent::getExtraContentHeight() const
     return height;
 }
 
+std::weak_ptr<gallium::Node> OscillatorNodeComponent::getSharedNode() const
+{
+    if (const auto* canvas = findParentComponentOfClass<NodeGraphCanvas>())
+        for (auto& n : const_cast<NodeGraphCanvas*> (canvas)->getGraph().getNodes())
+            if (n.get() == &osc)
+                return n;
+    return {};
+}
+
+void OscillatorNodeComponent::pointBoxAt (std::unique_ptr<juce::Component> content)
+{
+    // Inside the plugin window, beside the node if there's room (in that
+    // window's coordinates -- the canvas is zoomed by a transform).
+    auto* top = getTopLevelComponent();
+    juce::CallOutBox::launchAsynchronously (std::move (content), top->getLocalArea (nullptr, localAreaToGlobal (getLocalBounds())), top);
+}
+
 void OscillatorNodeComponent::openWaveEditor()
 {
-    auto* canvas = dynamic_cast<NodeGraphCanvas*> (getParentComponent());
-    if (canvas == nullptr)
-        return;
+    const juce::Component::SafePointer<OscillatorNodeComponent> safe (this);
+    auto panel = std::make_unique<WaveEditorPanel> (getSharedNode(), [safe]
+    {
+        if (safe == nullptr)
+            return;
+        safe->positionSlider.setValue (safe->osc.tablePositionInput.constantValue.load(), juce::dontSendNotification);
+        safe->checkWiring();
+    });
+    panel->onSave = [safe] { if (safe != nullptr) safe->saveTable(); };
+    editor = panel.get();
+    pointBoxAt (std::move (panel));
+}
 
-    std::weak_ptr<gallium::Node> self;
-    for (auto& n : canvas->getGraph().getNodes())
-        if (n.get() == &osc)
-            self = n;
+//==============================================================================
+void OscillatorNodeComponent::TableBox::showPopup()
+{
+    hidePopup(); // it has none of its own
+    if (onOpen)
+        onOpen();
+}
 
-    auto panel = std::make_unique<WaveEditorPanel> (self,
-        [safe = juce::Component::SafePointer<OscillatorNodeComponent> (this)]
-        {
-            if (safe != nullptr)
-                safe->waveBox.setSelectedId ((int) gallium::OscillatorNode::Waveform::custom + 1, juce::dontSendNotification);
-        });
+void OscillatorNodeComponent::refreshTable()
+{
+    if (const auto name = WavetableBrowser::displayName (osc); name != shownTable)
+    {
+        shownTable = name;
+        tableBox.setText (name, juce::dontSendNotification);
+    }
+    tableView.refresh();
+}
 
-    // Inside the plugin window, pointing at the preview (in that window's
-    // coordinates -- the canvas is zoomed by a transform).
-    auto* top = getTopLevelComponent();
-    const auto target = top->getLocalArea (nullptr, wavePreview.localAreaToGlobal (wavePreview.getLocalBounds()));
-    juce::CallOutBox::launchAsynchronously (std::move (panel), target, top);
+void OscillatorNodeComponent::openTableBrowser()
+{
+    const juce::Component::SafePointer<OscillatorNodeComponent> safe (this);
+    WavetableBrowser::Host host;
+    host.oscillator = getSharedNode();
+    host.onLoaded = [safe] { if (safe != nullptr) safe->refreshTable(); };
+    host.chooseFile = [safe] { if (safe != nullptr) safe->chooseTableFile ("Load a wavetable, or a sound to make one from..."); };
+    host.getSamplers = [safe]
+    {
+        std::vector<std::pair<juce::String, std::shared_ptr<const gallium::sounds::Audio>>> found;
+        if (safe == nullptr)
+            return found;
+        if (auto* canvas = safe->findParentComponentOfClass<NodeGraphCanvas>())
+            for (const auto& n : canvas->getGraph().getNodes())
+                if (const auto* sampler = dynamic_cast<const gallium::SamplerNode*> (n.get()); sampler != nullptr && sampler->hasLoadedSample())
+                {
+                    const auto file = gallium::sounds::Reference::fromString (sampler->getSoundName(), sampler->isSoundInPack()).getFileName();
+                    found.emplace_back (file.isNotEmpty() ? file.upToLastOccurrenceOf (".", false, false)
+                                            : sampler->getBuiltInName().isNotEmpty() ? sampler->getBuiltInName() : juce::String ("Recording"), sampler->getCurrentSample());
+                }
+        return found;
+    };
+    auto panel = std::make_unique<WavetableBrowser> (std::move (host));
+    browser = panel.get();
+    pointBoxAt (std::move (panel));
+}
+
+void OscillatorNodeComponent::chooseTableFile (const juce::String& title)
+{
+    static juce::File lastFolder;
+    fileChooser = std::make_unique<juce::FileChooser> (title, lastFolder, gallium::sounds::filePatterns());
+    fileChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safe = juce::Component::SafePointer<OscillatorNodeComponent> (this)] (const juce::FileChooser& fc)
+    {
+        const auto file = fc.getResult();
+        if (safe == nullptr || file == juce::File())
+            return;
+        lastFolder = file.getParentDirectory();
+        const bool wasMissing = safe->osc.isTableMissing();
+        bool worked = false;
+        const auto message = WavetableBrowser::loadFile (safe->osc, file, worked);
+        safe->refreshTable();
+
+        auto* canvas = safe->findParentComponentOfClass<NodeGraphCanvas>();
+        if (safe->browser != nullptr)
+            safe->browser->tell (message, worked);
+        else if (! worked && canvas != nullptr && canvas->onError)
+            canvas->onError ("Couldn't load " + file.getFileName(), message);
+        if (wasMissing && worked && canvas != nullptr)
+            canvas->findMissingIn (file.getParentDirectory()); // last: it can make this component again
+    });
+}
+
+void OscillatorNodeComponent::saveTable()
+{
+    const auto folder = gallium::sounds::folder (gallium::sounds::Kind::wavetable);
+    folder.createDirectory();
+    fileChooser = std::make_unique<juce::FileChooser> ("Save this wavetable as...",
+                                                       folder.getNonexistentChildFile (WavetableBrowser::displayName (osc), ".wav", false), "*.wav");
+    fileChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [safe = juce::Component::SafePointer<OscillatorNodeComponent> (this)] (const juce::FileChooser& fc)
+    {
+        auto file = fc.getResult();
+        if (safe == nullptr || file == juce::File())
+            return;
+        if (! file.hasFileExtension ("wav"))
+            file = file.getSiblingFile (file.getFileName() + ".wav");
+
+        const auto table = safe->osc.getTable();
+        if (table == nullptr)
+            return;
+        const auto contents = gallium::wavetables::toWav (table->getWave (0), table->getNumWaves());
+        const bool saved = file.replaceWithData (contents.getData(), contents.getSize()) && safe->osc.loadTable (file);
+        safe->refreshTable();
+        const auto message = saved ? "Saved " + file.getFileName() + "." : file.getFileName() + " couldn't be saved there.";
+        if (safe->editor != nullptr)
+            safe->editor->tell (message);
+        else if (auto* canvas = safe->findParentComponentOfClass<NodeGraphCanvas>(); ! saved && canvas != nullptr && canvas->onError)
+            canvas->onError ("Couldn't save the wavetable", message);
+    });
 }
 
 void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
@@ -418,6 +608,25 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 
     waveBox.setBounds (area.removeFromTop (22));
     area.removeFromTop (6);
+
+    for (auto* c : std::initializer_list<juce::Component*> { &tableBox, &previousTable, &nextTable, &tableView, &positionSlider, &blendSlider })
+        c->setVisible (tableShown);
+    if (tableShown)
+    {
+        auto row = area.removeFromTop (22);
+        previousTable.setBounds (row.removeFromLeft (22));
+        row.removeFromLeft (4);
+        nextTable.setBounds (row.removeFromRight (22));
+        row.removeFromRight (4);
+        tableBox.setBounds (row);
+        area.removeFromTop (6);
+        tableView.setBounds (area.removeFromTop (tableViewHeight));
+        area.removeFromTop (6);
+        positionSlider.setBounds (area.removeFromTop (sliderRowHeight));
+        area.removeFromTop (6);
+        blendSlider.setBounds (area.removeFromTop (sliderRowHeight));
+        area.removeFromTop (6);
+    }
 
     const bool midiMode = isPlayingMidi();
     polyToggle.setVisible (midiMode);

@@ -65,6 +65,10 @@ add_test(NAME resample
 add_test(NAME sounds
          COMMAND $<TARGET_FILE:GalliumRender> --sounds-check)
 
+# An Oscillator's wavetable: every harmonic at its level and nothing else, no clicks as it moves, and the files it comes from (Nodes/Wavetable.h).
+add_test(NAME wavetable
+         COMMAND $<TARGET_FILE:GalliumRender> --wavetable-check)
+
 # What Keep that remembers is what was heard (HeardLately.h).
 add_test(NAME keep-that
          COMMAND $<TARGET_FILE:GalliumRender> --keep-check)

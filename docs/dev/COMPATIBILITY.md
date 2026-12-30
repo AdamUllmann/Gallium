@@ -113,6 +113,30 @@ never changes, replaces or deletes an audio file of theirs; a project has its ow
 copy of what it plays; and anything that can't be found or copied is said, never
 left silent.
 
+**Wavetables** (from 0.1.5, file version 10). An Oscillator whose `waveform` is
+`wavetable` plays its `table`: a built-in one's name, which has no dot in it; a
+file's name, looked for and carried just as a Sampler's is, but in folders called
+`Wavetables`; or the waves themselves, each a list of points. `packtable` is one
+in a pack, like `packsample`. Three things can't change once released:
+
+- The built-in ones (`Resources/Wavetables`), like the built-in samples.
+- Which waves a file is taken to hold (`Source/Graph/WavetableLibrary.h`): as
+  many samples each as its `clm ` chunk says; or else 2048, if it's that many
+  times a whole number, up to 256; or else one wave, if it's no longer than 4096.
+- How `wtposition` and `wtblend` move through them (`WavetableScan`), and how a
+  wave sounds at each pitch (`Source/Nodes/Wavetable.h`).
+
+How a table is made *from* some other sound can change, since it's the result that's
+saved. The files have nothing of Gallium's own in them, so that they work in other
+synths and other synths' work here. Keep it that way.
+
+**A drawn waveform's points** (`wave`) can be past -1 and 1 in files from before
+0.1.5: several harmonics turned up made them so. They're cut off flat on reading, as
+they always were, or those patches would sound different. The editor no longer
+makes shapes like that. The points are written with three decimals, and that has to
+stay too: a voice box's voices get theirs through the same text, so more of them
+would change how a shape typed in with four or five decimals plays in one.
+
 **An Oscillator's Phase** (from 0.1.4, file version 9) is its FM. Until then that
 was the name of what is now its Start Phase, so when an older file opens,
 `useNewSocketNames()` (`Source/Graph/GraphText.cpp`) renames the cables and macros
@@ -133,7 +157,9 @@ that name is made (`packs::fileFor()`). While a patch in a pack is being
 loaded, its own pack comes first, whatever its folder is called. From 0.1.5 a patch in
 a pack can also name a sound that's in it, like any other patch (above), and
 `"kind": "patch"` in a `pack.json` means one patch that somebody shared, which
-Gallium opens instead of adding.
+Gallium opens instead of adding. A pack's wavetables are the files in its
+`Wavetables` folder, and `"wavetables"` in `pack.json` describes them as
+`"patches"` does its patches.
 
 **Inside a DAW,** an older Gallium that can't open the patch saved in a
 project keeps it, untouched, and saves it back into the project unchanged, so

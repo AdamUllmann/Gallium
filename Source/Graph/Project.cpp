@@ -6,6 +6,7 @@
 #include "CanvasGeometry.h"
 #include "TempoSync.h"
 #include "../Nodes/GraphIONodes.h"
+#include "../Nodes/OscillatorNode.h"
 #include "../Nodes/SamplerNode.h"
 #include "../Nodes/SubgraphNode.h"
 
@@ -43,7 +44,7 @@ namespace
     //    called Phase before this
     // 10: a Sampler's "file" (or "recording") is the name of a file in the
     //    Sounds folder or beside the patch (Sounds.h), not a full path;
-    //    "sounds" in a host's project
+    //    "sounds" in a host's project; an Oscillator's wavetable
     constexpr int projectFormatVersion = Project::formatVersion;
     static_assert (projectFormatVersion >= newSocketNamesVersion);
 
@@ -51,6 +52,9 @@ namespace
     bool needsVersion10 (const juce::var& node)
     {
         const auto p = node.getProperty ("properties", juce::var());
+        for (const auto* key : { "table", "packtable", "wtposition", "wtblend" })
+            if (p.hasProperty (key))
+                return true;
         const auto recording = p.getProperty ("recording", juce::var()).toString();
         return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Sampler")
             && (sounds::isNewInFiles (p.getProperty ("file", juce::var()).toString())
@@ -58,8 +62,8 @@ namespace
                 || (recording.isNotEmpty() && ! recordings::isId (recording)));
     }
 
-    /** Whether a graph uses either of an Oscillator's sockets that got their names in version 9. */
-    bool needsVersion9 (const juce::var& graph)
+    /** Whether a graph has something in one of these sockets of an Oscillator ("Phase"). */
+    bool usesSocket (const juce::var& graph, std::initializer_list<const char*> names)
     {
         const auto each = [] (const juce::var& list, auto&& fn)
         {
@@ -69,15 +73,14 @@ namespace
         };
 
         juce::StringArray sockets; // "osc.Phase"
-        bool used = false;
         each (graph.getProperty ("nodes", juce::var()), [&] (const juce::var& node)
         {
-            if (! node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Oscillator"))
-                return;
-            for (const auto* name : { ".Phase", ".FM", ".Phase (FM)", ".Start Phase" })
-                sockets.add (node.getProperty ("id", juce::var()).toString() + name);
-            used = used || node.getProperty ("properties", juce::var()).hasProperty ("startphase");
+            if (node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Oscillator"))
+                for (const auto* name : names)
+                    sockets.add (node.getProperty ("id", juce::var()).toString() + "." + name);
         });
+
+        bool used = false;
         each (graph.getProperty ("connections", juce::var()), [&] (const juce::var& cable)
         {
             used = used || sockets.contains (cable.getProperty ("to", juce::var()).toString(), true);
@@ -91,6 +94,18 @@ namespace
             });
         });
         return used;
+    }
+
+    /** Whether a graph uses either of an Oscillator's sockets that got their names in version 9. */
+    bool needsVersion9 (const juce::var& graph)
+    {
+        const auto* nodes = graph.getProperty ("nodes", juce::var()).getArray();
+        return usesSocket (graph, { "Phase", "FM", "Phase (FM)", "Start Phase" })
+            || (nodes != nullptr && std::any_of (nodes->begin(), nodes->end(), [] (const juce::var& node)
+        {
+            return node.getProperty ("type", juce::var()).toString().equalsIgnoreCase ("Oscillator")
+                && node.getProperty ("properties", juce::var()).hasProperty ("startphase");
+        }));
     }
 
     /** Whether a graph uses anything from version 8, first written by 0.1.4. */
@@ -139,7 +154,7 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return any ("nodes", needsVersion10) ? 10
+            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Blend" }) ? 10
                  : needsVersion9 (g) ? 9
                  : needsVersion8 (g) ? 8
                  : any ("nodes", needsVersion7) ? 7
@@ -856,7 +871,9 @@ juce::StringArray Project::getMissingSounds() const
     const auto look = [&missing] (const NodeGraph& graph)
     {
         for (const auto& n : graph.getNodes())
-            if (const auto* sampler = dynamic_cast<const SamplerNode*> (n.get()); sampler != nullptr && sampler->isMissing() && ! sampler->isLinked())
+            if (const auto* osc = dynamic_cast<const OscillatorNode*> (n.get()); osc != nullptr && osc->isTableMissing())
+                missing.addIfNotAlreadyThere (sounds::Reference::fromString (osc->getTableName(), osc->isTableInPack()).getFileName());
+            else if (const auto* sampler = dynamic_cast<const SamplerNode*> (n.get()); sampler != nullptr && sampler->isMissing() && ! sampler->isLinked())
             {
                 const auto name = sampler->getSoundName().isNotEmpty() ? sampler->getSoundName() : sampler->getRecordingId();
                 missing.addIfNotAlreadyThere (recordings::isId (name) ? juce::String ("A recording")

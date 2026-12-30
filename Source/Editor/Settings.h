@@ -23,7 +23,7 @@ enum class ZoomCurve    { easeOut, linear, easeInOut };
 enum class ScrollAction { automatic, zoom, pan };
 enum class CableActivity { flow, light, off };
 enum class StartWith    { starter, empty, patchFile };
-enum class Folder       { patches, packs, sounds, skins, backups };
+enum class Folder       { patches, packs, sounds, wavetables, skins, backups };
 
 struct Settings
 {
@@ -57,8 +57,8 @@ struct Settings
     // -- Files -----------------------------------------------------------------
     // Folders chosen instead of the defaults (full paths); empty for the
     // default. Read them through folder() below.
-    juce::String patchesFolder, packsFolder, soundsFolder, skinsFolder, backupsFolder;
-    juce::StringArray earlierSoundsFolders;   // patches still find sounds that were left in these
+    juce::String patchesFolder, packsFolder, soundsFolder, wavetablesFolder, skinsFolder, backupsFolder;
+    juce::StringArray earlierSoundsFolders, earlierWavetablesFolders; // patches still find what was left in these
 };
 
 /** Ranges for the numeric settings, shared by the settings panel and loading. */
@@ -71,7 +71,7 @@ double nearestInterfaceScale (double scale);
 /** The closest of backups::intervals (Backups.h) to `minutes`. */
 int nearestBackupInterval (int minutes);
 
-/** Where `which` is kept by default: Documents/Gallium/Patches, .../Packs, .../Sounds, .../Skins, .../Autosave. */
+/** Where `which` is kept by default: Documents/Gallium/Patches, .../Packs, .../Sounds, .../Wavetables, .../Skins, .../Autosave. */
 juce::File defaultFolder (Folder which);
 
 /** Where `which` is kept: the folder chosen in Settings > Files, or the
@@ -81,6 +81,9 @@ juce::File folder (const Settings& settings, Folder which);
 /** The setting holding `which`'s chosen folder (empty for the default). */
 juce::String& chosenFolder (Settings& settings, Folder which);
 const juce::String& chosenFolder (const Settings& settings, Folder which);
+
+/** The setting holding the folders `which` was kept in before, for the ones that patches find files in: nullptr for the others. */
+juce::StringArray* earlierFolders (Settings& settings, Folder which);
 inline constexpr double minCableThickness = 0.5, maxCableThickness = 3.0;
 inline constexpr double maxCanvasLogo = 0.1;
 

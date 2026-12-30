@@ -229,6 +229,19 @@ juce_add_binary_data(GalliumSamples
 )
 set_target_properties(GalliumSamples PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
+# The built-in wavetables (Graph/WavetableLibrary.h): every .flac in
+# Resources/Wavetables, played by name by an Oscillator ("table" in a patch),
+# with index.json giving their order, category and one-line description.
+file(GLOB GALLIUM_WAVETABLES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Wavetables/*.flac")
+juce_add_binary_data(GalliumWavetables
+    HEADER_NAME GalliumWavetables.h
+    NAMESPACE   GalliumWavetables
+    SOURCES
+        Resources/Wavetables/index.json
+        ${GALLIUM_WAVETABLES}
+)
+set_target_properties(GalliumWavetables PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+
 # Windows and macOS play MP3s by themselves. On Linux, JUCE's own reader does,
 # so that a patch with one in it plays the same everywhere.
 set(GALLIUM_JUCE_MP3 $<BOOL:$<PLATFORM_ID:Linux>>)
@@ -265,6 +278,7 @@ target_link_libraries(Gallium
         GalliumDemos
         GalliumEffects
         GalliumSamples
+        GalliumWavetables
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC

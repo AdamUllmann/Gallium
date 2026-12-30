@@ -31,7 +31,7 @@ namespace
 {
     const juce::StringArray types { ".wav", ".aif", ".aiff", ".flac", ".ogg", ".mp3", ".m4a", ".wma" };
 
-    juce::String folderName (Kind) { return "Sounds"; }
+    juce::String folderName (Kind kind) { return kind == Kind::wavetable ? "Wavetables" : "Sounds"; }
 
     //==========================================================================
     // JUCE's Base64 goes through a stream a letter at a time. These are for whole samples.
@@ -410,11 +410,15 @@ namespace
         NodeType node;
         Kind kind;
         juce::String own, inPack, recording;
+
+        /** A table's name without a type is a built-in one. */
+        bool isFile (const juce::String& name) const { return kind != Kind::wavetable || name.containsChar ('.'); }
     };
 
     const std::vector<Keys>& keys()
     {
-        static const std::vector<Keys> all { { NodeType::sampler, Kind::sound, "file", "packsample", "recording" } };
+        static const std::vector<Keys> all { { NodeType::sampler, Kind::sound, "file", "packsample", "recording" },
+                                             { NodeType::oscillator, Kind::wavetable, "table", "packtable", {} } };
         return all;
     }
 
@@ -469,7 +473,7 @@ namespace
                     {
                         const auto name = p.name.toString().toLowerCase().removeCharacters (" _-");
                         const bool inPack = name == k.inPack, isRecording = name == k.recording;
-                        if ((inPack || isRecording || name == k.own) && p.value.isString())
+                        if ((inPack || isRecording || name == k.own) && p.value.isString() && k.isFile (p.value.toString()))
                             found.push_back ({ &k, properties.getDynamicObject(), p.name, inPack, isRecording });
                     }
             return;
@@ -604,7 +608,7 @@ juce::File fileOf (const juce::String& id)
     for (const auto& [file, stamp] : known)
         if (stamp.isStill (file))
         {
-            if (file.isAChildOf (folder (Kind::sound)))
+            if (file.isAChildOf (folder (Kind::sound)) || file.isAChildOf (folder (Kind::wavetable)))
                 return file; // the one that's there to stay
             if (found == juce::File())
                 found = file;
@@ -706,8 +710,12 @@ juce::String filePatterns()
 
 juce::StringArray namesInFolder (Kind kind)
 {
+    return namesInFolder (folder (kind));
+}
+
+juce::StringArray namesInFolder (const juce::File& base)
+{
     constexpr int most = 5000, deepest = 5;
-    const auto base = folder (kind);
     juce::StringArray names;
     const std::function<void (const juce::File&, int)> lookIn = [&] (const juce::File& dir, int depth)
     {
@@ -955,7 +963,7 @@ std::vector<Held> keepBigOnes (const juce::File& patchFolder)
         if (file.getSize() > maxKept)
             if (auto sound = open (file))
             {
-                store (Kind::sound, sound, file.getFileName(), {});
+                store (file.getParentDirectory().getFileName() == folderName (Kind::wavetable) ? Kind::wavetable : Kind::sound, sound, file.getFileName(), {});
                 held.push_back (std::move (sound));
             }
     return held;

@@ -9,6 +9,7 @@ through everything you can do with one.
 - [Building a patch](#building-a-patch)
 - [Setting inputs](#setting-inputs)
 - [Nodes](#nodes)
+- [Wavetables](#wavetables)
 - [Playing with MIDI](#playing-with-midi)
 - [Arpeggiator](#arpeggiator)
 - [Audio to MIDI](#audio-to-midi)
@@ -175,7 +176,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square, triangle, or a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level, a number in the box beside the socket until you wire something in. Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
+| **Oscillator** | Sine, saw, square, triangle, a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)), or a whole row of shapes to move through (see [Wavetables](#wavetables)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level, a number in the box beside the socket until you wire something in. Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its slider goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. An input with no cable uses the number in the box beside it: click it to type, or drag it up and down (Shift for fine steps). So a Multiply with only **A** wired and 0.5 in **B** halves its input. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph shows what it does to each frequency from 20 Hz to 20 kHz, and moves with anything that moves the filter. Drag the dot sideways for Cutoff, up or down for Resonance. |
@@ -223,6 +224,68 @@ The two views are the same waveform: draw something, then switch to
 Harmonics to see (and change) what it's made of. Custom waveforms are
 band-limited, so they stay clean on high notes instead of turning harsh,
 and they're saved with the patch.
+
+**Add a wave** makes a [wavetable](#wavetables) of it, starting with two of the
+same: change one, and you can move between them.
+
+## Wavetables
+
+![An Oscillator playing a wavetable](images/wavetable.png)
+
+A wavetable is a row of waveforms, and an Oscillator can play any of them or
+move through them as a note sounds: a sine that opens into a saw, a bass that
+growls, a pad that never sits still. Pick **Wavetable** in an Oscillator's
+waveform menu.
+
+- **WT Position** is where in the row it is: 0% is the first wave and 100% the
+  last. Wire an Envelope, an LFO or anything else into its socket to move it as
+  you play, or give it a macro. You can also drag up and down on the big picture.
+- **WT Blend** is how it gets from one wave to the next. At 100% each blends into
+  the next, so there are no steps. At 0% it jumps from wave to wave. In between,
+  it stays on each one for a while and blends quickly.
+- **The big picture** is the whole wavetable, with the wave that's playing lit up.
+  The small one beside the sockets is that wave by itself.
+
+**Choosing one.** Click the name of the wavetable, or the arrows either side of it
+for the next and the last.
+
+![Choosing a wavetable](images/wavetable-browser.png)
+
+Twenty come with Gallium. A click plays one straight away and the box stays open, so
+you can hold a note and go through them; the up and down arrow keys do that too.
+Type to search. **Load…** plays a file from anywhere else, and makes a wavetable
+from any other sound: a voice, a chord, a growl, or what a Sampler in the same
+graph plays.
+
+**Changing one.** Click the small picture to change the wave at the WT Position,
+the same way as a [custom waveform](#custom-waveforms). The waves are all along
+the bottom: click one to go to it, drag it to move it, **Add** a copy of it to
+change, or **Delete** it. Ctrl+Z (Cmd+Z) goes back a step.
+
+![Changing a wave in a wavetable](images/wavetable-editor.png)
+
+What you change is yours, and goes by another name ("Growl edited"): the wavetable
+it was made from stays as it is. It's saved with the patch, like a
+[sample](#where-your-samples-are-kept). **Save as…** also puts it in your
+wavetables, for other patches.
+
+### Your own wavetables
+
+They're WAV files, in `Documents/Gallium/Wavetables`. Any made for Serum, Vital and
+most other synths work: put them in that folder, which **Open folder** shows. Each
+folder in it is listed by itself, and the folders inside that are its groups. If a
+set came as a zip, you can also just drop it on Gallium's window.
+
+**Selling or sharing some?** There's nothing to make for Gallium: a zip of WAV
+files works here and in other synths. Each file is one wave after another, 2048
+samples a wave and at most 256 waves, in mono, which is what **Save as…** writes.
+Gallium also reads the tags any WAV file can have, which most audio editors and
+tag editors can fill in:
+
+- **Artist**: who made it, shown above the list.
+- **Copyright**: a web address in this one (or in the comment) becomes a link
+  there, to your shop, say.
+- **Comment**: a line about the wavetable, shown below its name.
 
 ## FM
 
@@ -792,6 +855,10 @@ A patch written by hand names a sample the same way: `"file": "kick.wav"` is a
 file beside the patch, or in a folder called `Sounds` there, or in your Sounds
 folder. `"file": "Drums/kick.wav"` is one in a folder in any of those.
 
+[Wavetables](#wavetables) are kept the same way, in folders of their own:
+`Documents/Gallium/Wavetables`, or `Wavetables` beside the patch. The ones that
+come with Gallium are part of it, so a patch just names those.
+
 ## Resampling
 
 Resampling is recording a sound you've made, and playing the recording like an
@@ -1110,6 +1177,11 @@ Everything but `format` and `version` can be left out, and patches it doesn't
 mention are still listed. `website` is shown as a link above the patches; it
 has to start with `https://`.
 
+A pack can bring [wavetables](#wavetables) for its patches: WAV files in a folder
+called `Wavetables` in it. They're also listed when you choose a wavetable, below
+your own. To describe them, add `"wavetables"` to `pack.json`, with the same
+things about each as `"patches"` has.
+
 ## Subgraphs
 
 A subgraph is a graph used as a node: build something once — a filter section,
@@ -1215,17 +1287,18 @@ open tab's settings back to their defaults (Appearance keeps your skin).
 | **Show the graph explorer when Gallium opens** | On | Whether the explorer starts open. **Graphs** still shows or hides it. |
 
 **Files** shows where Gallium keeps your files, with a button to open
-each. **Change…** keeps your patches, packs, sounds, skins or backups in another
+each. **Change…** keeps your patches, packs, sounds, wavetables, skins or backups in another
 folder instead (one that's synced or backed up, say) or goes back to the
 default. Gallium then offers to move what's in the old folder across;
 if you leave them, they stay where they are, and Gallium won't list
-them. (Patches still find sounds you leave behind.)
+them. (Patches still find sounds and wavetables you leave behind.)
 
 | What | Where, unless you change it |
 |---|---|
 | Your patches | `Documents/Gallium/Patches` |
 | Your packs | `Documents/Gallium/Packs` |
 | Your sounds | `Documents/Gallium/Sounds` |
+| Your wavetables | `Documents/Gallium/Wavetables` |
 | Your skins | `Documents/Gallium/Skins` |
 | Backups | `Documents/Gallium/Autosave` |
 | WAV files dragged out of Gallium | `Documents/Gallium/Recordings` (always) |

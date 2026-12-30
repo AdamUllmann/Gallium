@@ -1,5 +1,6 @@
 #include "PackLibrary.h"
 #include "Sounds.h"
+#include "WavetableLibrary.h"
 
 #include <algorithm>
 #include <functional>
@@ -23,16 +24,14 @@ namespace
     const juce::String addedFilesName { "Added pack files" }; // see putAway()
 
     // What a pack is made of. Anything else in a pack file is left out.
-    const juce::StringArray packFileTypes { ".json", ".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".mid",
-                                            ".wav", ".aif", ".aiff", ".flac", ".ogg", ".mp3", ".m4a", ".wma" };
+    const juce::StringArray soundFileTypes { ".wav", ".aif", ".aiff", ".flac", ".ogg", ".mp3", ".m4a", ".wma" };
+    const juce::StringArray otherFileTypes { ".json", ".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".mid" };
 
-    bool isPackFileType (const juce::String& fileName)
+    bool isOneOf (const juce::StringArray& types, const juce::String& fileName)
     {
-        for (const auto& type : packFileTypes)
-            if (fileName.endsWithIgnoreCase (type))
-                return true;
-        return false;
+        return std::any_of (types.begin(), types.end(), [&fileName] (const juce::String& type) { return fileName.endsWithIgnoreCase (type); });
     }
+    bool isPackFileType (const juce::String& fileName) { return isOneOf (soundFileTypes, fileName) || isOneOf (otherFileTypes, fileName); }
 
     bool isHidden (const juce::File& f) { return f.getFileName().startsWithChar ('.') || f.getFileName() == "__MACOSX"; }
 
@@ -67,17 +66,6 @@ namespace
     juce::String text (const juce::var& v, const char* key)
     {
         return v.getProperty (key, juce::var()).toString().trim();
-    }
-
-    /** A web address somebody else wrote, if it's one to show and open: plain
-        https. No $ or quotes, since on Linux JUCE opens it through a shell,
-        and nothing before an @, which looks like the site it goes to but isn't. */
-    juce::String safeWebsite (const juce::String& address)
-    {
-        const juce::String start { "https://" };
-        const auto site = address.substring (start.length()).initialSectionNotContaining ("/?#");
-        const bool plain = address.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~:/?#[]@!&()*+,;=%");
-        return address.startsWith (start) && plain && site.containsChar ('.') && ! site.containsChar ('@') ? address : juce::String();
     }
 
     juce::String relativePath (const juce::File& file, const juce::File& dir)
@@ -142,6 +130,7 @@ namespace
             }
         }
         findPatches (dir, {}, listed, pack.patches);
+        pack.numWavetables = (int) wavetables::inPack (dir).size();
         pack.isOnePatch = text (manifest, "kind") == "patch" && pack.patches.size() == 1;
 
         // Each group's patches together, the groups in the order they first come up.
@@ -218,6 +207,35 @@ namespace
         return "There are no Gallium patches in \"" + source.getFileName() + "\".";
     }
 
+    /** A zip's entries by where they go: the wavetables among its WAV files, and anything to read that came with them. */
+    struct Wavetables
+    {
+        std::vector<std::pair<int, juce::String>> tables, documents;
+        int numWavFiles = 0;
+    };
+
+    Wavetables wavetablesIn (juce::ZipFile& zip)
+    {
+        const juce::StringArray toRead { ".txt", ".md", ".pdf", ".rtf" };
+        Wavetables found;
+        for (int i = 0; i < zip.getNumEntries(); ++i)
+        {
+            const auto path = safePath (zip.getEntry (i)->filename);
+            if (path.isEmpty() || zip.getEntry (i)->isSymbolicLink)
+                continue;
+            if (isOneOf (toRead, path))
+                found.documents.emplace_back (i, path);
+            if (! path.endsWithIgnoreCase (".wav"))
+                continue;
+            ++found.numWavFiles;
+            if (const std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (i)); in != nullptr && wavetables::looksLikeWavetable (*in))
+                found.tables.emplace_back (i, path);
+            if (found.numWavFiles == 200 && found.tables.size() < 100)
+                break; // somebody's sample library: that's enough of it
+        }
+        return found;
+    }
+
     void addText (juce::ZipFile::Builder& zip, const juce::String& path, const juce::String& content)
     {
         zip.addEntry (std::make_unique<juce::MemoryInputStream> (content.toRawUTF8(), content.getNumBytesAsUTF8(), true), 9, path, juce::Time::getCurrentTime());
@@ -252,10 +270,28 @@ namespace
 }
 
 //==============================================================================
+juce::String safeWebsite (const juce::String& address)
+{
+    // No $ or quotes, since on Linux JUCE opens it through a shell, and nothing
+    // before an @, which looks like the site it goes to but isn't.
+    const juce::String start { "https://" };
+    const auto site = address.substring (start.length()).initialSectionNotContaining ("/?#");
+    const bool plain = address.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~:/?#[]@!&()*+,;=%");
+    return address.startsWith (start) && plain && site.containsChar ('.') && ! site.containsChar ('@') ? address : juce::String();
+}
+
 juce::String Pack::describe() const
 {
     return name + (packVersion.isNotEmpty() ? " " + packVersion : juce::String())
                 + (author.isNotEmpty() ? " by " + author : juce::String());
+}
+
+juce::String describeContents (int numPatches, int numWavetables)
+{
+    const auto count = [] (int n, const juce::String& what) { return juce::String (n) + " " + what + (n == 1 ? "" : what.endsWith ("ch") ? "es" : "s"); };
+    if (numWavetables == 0)
+        return count (numPatches, "patch");
+    return (numPatches > 0 ? count (numPatches, "patch") + " and " : juce::String()) + count (numWavetables, "wavetable");
 }
 
 juce::File defaultFolder()
@@ -286,7 +322,7 @@ std::vector<Pack> installed()
     for (const auto& dir : children (folder(), juce::File::findDirectories))
     {
         auto pack = readPack (dir);
-        if (pack.patches.empty() && ! readManifest (dir).isObject())
+        if (pack.isEmpty() && ! readManifest (dir).isObject())
             continue; // some other folder
         pack.name = dir.getFileName();
         nameList (pack);
@@ -542,7 +578,7 @@ void Unpacked::add (Pack pack, const juce::String& nameIfUnnamed)
         error = "\"" + pack.name + "\" was made for a newer version of Gallium. Update Gallium to add it.";
         return;
     }
-    if (pack.patches.empty())
+    if (pack.isEmpty())
     {
         error = "\"" + pack.name + "\" has no patches in it.";
         return;
@@ -586,14 +622,66 @@ juce::Result Unpacked::install (size_t index)
 }
 
 //==============================================================================
+bool holdsWavetables (const juce::File& zipFile)
+{
+    if (zipFile.isDirectory())
+        return false;
+    juce::ZipFile zip (zipFile);
+    const auto found = wavetablesIn (zip);
+    return 2 * (int) found.tables.size() > found.numWavFiles;
+}
+
+juce::Result addWavetables (const juce::File& zipFile, juce::String& folderName, int& numAdded)
+{
+    juce::ZipFile zip (zipFile);
+    const auto found = wavetablesIn (zip);
+
+    // Zipping a folder often puts that one folder in the zip: then that's what it's called.
+    folderName = zipFile.getFileNameWithoutExtension();
+    auto all = found.tables;
+    all.insert (all.end(), found.documents.begin(), found.documents.end());
+    for (;;)
+    {
+        const auto first = all.empty() ? juce::String() : all.front().second.upToFirstOccurrenceOf ("/", true, false);
+        if (! first.endsWithChar ('/') || ! std::all_of (all.begin(), all.end(), [&first] (const auto& entry) { return entry.second.startsWith (first); }))
+            break;
+        if (const auto name = first.dropLastCharacters (1); ! name.equalsIgnoreCase ("Wavetables"))
+            folderName = name;
+        for (auto& entry : all)
+            entry.second = entry.second.substring (first.length());
+    }
+    folderName = folderNameFor (folderName).isNotEmpty() ? folderNameFor (folderName) : juce::String ("Added wavetables");
+
+    const auto folder = sounds::folder (sounds::Kind::wavetable).getChildFile (folderName);
+    numAdded = 0;
+    for (const auto& [index, path] : all)
+    {
+        const std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (index));
+        const auto size = zip.getEntry (index)->uncompressedSize;
+        juce::MemoryBlock contents;
+        if (in == nullptr || size > sounds::maxKept || (juce::int64) in->readIntoMemoryBlock (contents, (std::ptrdiff_t) size + 1) != size)
+            return juce::Result::fail ("\"" + zipFile.getFileName() + "\" is damaged: \"" + path + "\" in it couldn't be read. If you downloaded it, download it again.");
+
+        auto to = folder.getChildFile (path);
+        const auto isSame = [&to, &contents] { juce::MemoryBlock there; return to.loadFileAsData (there) && there == contents; };
+        if (to.existsAsFile() && ! isSame())
+            to = to.getNonexistentSibling (false);
+        if (! to.isAChildOf (folder) || ! to.getParentDirectory().createDirectory() || ! (to.existsAsFile() || to.replaceWithData (contents.getData(), contents.getSize())))
+            return juce::Result::fail ("Couldn't write \"" + to.getFileName() + "\" to your Wavetables folder. Is the disk full?");
+        numAdded += path.endsWithIgnoreCase (".wav") ? 1 : 0;
+    }
+    return juce::Result::ok();
+}
+
+//==============================================================================
 juce::Result exportTo (const Pack& pack, const juce::File& file, juce::StringArray& missing)
 {
     // The folder as it is now, whatever the list showed.
     const auto now = readPack (pack.folder);
-    if (now.patches.empty())
+    if (now.isEmpty())
         return juce::Result::fail ("\"" + pack.name + "\" has no patches in it.");
 
-    // What pack.json already says stays; the patches are listed afresh.
+    // What pack.json already says stays; the patches and wavetables are listed afresh.
     auto manifest = readManifest (pack.folder);
     if (! manifest.isObject())
         manifest = juce::var (new juce::DynamicObject());
@@ -620,6 +708,22 @@ juce::Result exportTo (const Pack& pack, const juce::File& file, juce::StringArr
         patchFiles.insert (p.file.getFullPathName());
     }
     root->setProperty ("patches", entries);
+
+    juce::Array<juce::var> tables;
+    for (const auto& t : wavetables::inPack (pack.folder))
+    {
+        auto* e = new juce::DynamicObject();
+        tables.add (juce::var (e));
+        e->setProperty ("file", relativePath (t.file, pack.folder));
+        if (t.name != t.file.getFileNameWithoutExtension())
+            e->setProperty ("name", t.name);
+        if (t.category.isNotEmpty())
+            e->setProperty ("category", t.category);
+        if (t.description.isNotEmpty())
+            e->setProperty ("description", t.description);
+    }
+    if (! tables.isEmpty())
+        root->setProperty ("wavetables", tables);
 
     juce::ZipFile::Builder zip;
     sounds::Files elsewhere;
@@ -715,7 +819,7 @@ void useOwnSamples (juce::var& patch, const juce::File& patchFolder)
             for (int i = 0; i < properties.size(); ++i)
             {
                 auto& value = *properties.getVarPointerAt (i);
-                if (properties.getName (i).toString() != "packsample")
+                if (const auto key = properties.getName (i).toString(); key != "packsample" && key != "packtable")
                 {
                     lookIn (value);
                     continue;

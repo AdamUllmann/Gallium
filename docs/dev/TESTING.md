@@ -221,6 +221,20 @@ be written to, or is changed for another; undo, copies, backups, packs, patches
 to share, and recordings. After each it checks that every file the user had is
 still there, byte for byte.
 
+## Wavetables
+
+`gallium-render --wavetable-check` (the CTest case `wavetable`, and no patch
+needed) checks that an Oscillator playing one has every harmonic at its level, at
+pitches from 27 Hz to 11 kHz, and nothing in between; that no gliding note and no way
+of moving WT Position clicks, whatever WT Blend is; which waves are read from all
+sorts of files; that patches find, keep and miss their tables as they do their
+sounds; that sounds are made into tables that hold their cycles; and that what the
+waveform editor's Harmonics view is asked for is what's in the wave, in what the
+Oscillator plays, and in the patch when it's saved and opened again. With `TIMING=1`
+it prints how long tables take to build and play.
+
+`--packs-check` covers tables in packs, sets of WAV files and their tags.
+
 ## Arpeggiator
 
 `gallium-render --arp-check` (the CTest case `arpeggiator`, and no patch
