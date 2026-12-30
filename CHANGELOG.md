@@ -38,6 +38,8 @@ release workflow puts that version's section on the release page.
 - A waveform built from harmonics stays as you made it. With several of them
   turned up high, it was cut off flat when the patch was next opened, which
   changed how it sounded.
+- A voice box inside a subgraph is saved with the patch. It used to be gone when
+  the patch was next opened.
 
 ## 0.1.4
 

@@ -799,6 +799,9 @@ juce::var Project::makeGraphFileVar (const GraphDefinition& def) const
         obj->setProperty (key, v.isVoid() ? juce::var (juce::Array<juce::var>()) : v);
     }
 
+    if (def.content.hasProperty ("voiceboxes"))
+        obj->setProperty ("voiceboxes", def.content.getProperty ("voiceboxes", juce::var()));
+
     return juce::var (obj.get());
 }
 
