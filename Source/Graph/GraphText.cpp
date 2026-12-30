@@ -277,7 +277,6 @@ namespace
                 }
                 CustomWave::Shape shape {};
                 const int count = points->size();
-                float peak = 0.0f;
                 for (int i = 0; i < CustomWave::numPoints; ++i)
                 {
                     const double pos = (double) i * count / CustomWave::numPoints;
@@ -285,13 +284,9 @@ namespace
                     const double frac = pos - a;
                     const double va = (double) (*points)[a % count];
                     const double vb = (double) (*points)[(a + 1) % count];
-                    shape[(size_t) i] = (float) juce::jlimit (-1000.0, 1000.0, va + (vb - va) * frac);
-                    peak = juce::jmax (peak, std::abs (shape[(size_t) i]));
+                    shape[(size_t) i] = (float) juce::jlimit (-1.0, 1.0, va + (vb - va) * frac);
                 }
-                // Up to 0.1.4, harmonics that were turned up could make one go
-                // past full scale, and it was cut off flat here: not what was
-                // heard when it was made. It keeps its shape.
-                osc->setCustomWave (peak > 1.0f ? CustomWave::normalised (shape) : shape);
+                osc->setCustomWave (shape);
                 return true;
             }
 
@@ -1348,7 +1343,7 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         {
             juce::Array<juce::var> points;
             for (float v : osc->getCustomWave())
-                points.add (std::round ((double) v * 100000.0) / 100000.0);
+                points.add (std::round ((double) v * 1000.0) / 1000.0);
             propsObj->setProperty ("wave", points);
         }
         if (osc->getTableName().isNotEmpty())
@@ -1642,12 +1637,16 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
     juce::String ignored;
     applyNodeProperties (*clone, serializeNodeProperties (master), ignored, sharedProperties());
 
+    // One decoded sample or wavetable, not one per voice.
     if (auto* s = dynamic_cast<SamplerNode*> (clone.get()))
-        s->shareSampleFrom (dynamic_cast<const SamplerNode&> (master)); // one decoded copy, not one per voice
+        if (const auto* from = dynamic_cast<const SamplerNode*> (&master))
+            s->shareSampleFrom (*from);
     if (auto* o = dynamic_cast<OscillatorNode*> (clone.get()))
-        o->shareTableFrom (dynamic_cast<const OscillatorNode&> (master));
+        if (const auto* from = dynamic_cast<const OscillatorNode*> (&master))
+            o->shareTableFrom (*from);
     if (auto* r = dynamic_cast<RandomNode*> (clone.get()))
-        r->useSeedFrom (dynamic_cast<const RandomNode&> (master));
+        if (const auto* from = dynamic_cast<const RandomNode*> (&master))
+            r->useSeedFrom (*from);
 
     return clone;
 }

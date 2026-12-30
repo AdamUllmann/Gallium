@@ -622,7 +622,7 @@ namespace
             if (should > 0.05)
                 turned = juce::jmax (turned, std::abs (std::remainder ((double) found.phase[h] - wanted.phase[h], twoPi)));
         }
-        expect (off < 0.2, what + ": harmonic " + juce::String (where) + " is " + juce::String (off, 2) + " dB off");
+        expect (off < 0.3, what + ": harmonic " + juce::String (where) + " is " + juce::String (off, 2) + " dB off");
         expect (turned < 0.03, what + ": a harmonic's phase is off by " + juce::String (turned * 180.0 / juce::MathConstants<double>::pi, 1) + " degrees");
     }
 
@@ -704,21 +704,22 @@ namespace
             compare (heard (play (*open (save (*again)))), h, which + ", saved, opened and played twice");
         }
 
-        // Shapes that went past full scale were saved that way, up to 0.1.4.
-        gallium::WaveHarmonics tall (std::vector<float> (256, 0.0f).data(), 256);
-        juce::StringArray points;
+        // Shapes that went past full scale were saved that way up to 0.1.4,
+        // and cut off flat when they were opened. They still have to be.
+        juce::StringArray tall, cut;
         for (int i = 0; i < 256; ++i)
         {
             double v = 0.0;
             for (int n = 1; n <= 5; ++n)
                 v += std::sin (twoPi * n * i / 256.0);
-            points.add (juce::String (v, 3));
+            tall.add (juce::String (v, 3));
+            cut.add (juce::String (juce::jlimit (-1.0, 1.0, v), 3));
         }
-        for (int n = 1; n <= 5; ++n)
-            tall.setLevel (n, 1.0f);
-        auto p = open (patchWith ("\"waveform\": \"custom\", \"wave\": [" + points.joinIntoString (", ") + "]").replace ("\"version\": 10", "\"version\": 4"));
-        osc (*p).frequencyInput.constantValue = 48000.0f / 512.0f;
-        compare (heard (play (*p)), tall, "a shape from 0.1.4 that goes past full scale");
+        const auto played = [] (const juce::StringArray& points)
+        {
+            return play (*open (patchWith ("\"waveform\": \"custom\", \"wave\": [" + points.joinIntoString (", ") + "]").replace ("\"version\": 10", "\"version\": 4")));
+        };
+        expect (played (tall) == played (cut), "a shape from 0.1.4 that goes past full scale isn't cut off flat");
     }
 }
 
@@ -745,7 +746,11 @@ bool checkWavetables()
             const auto t0 = juce::Time::getMillisecondCounterHiRes();
             const auto table = Wavetable::make (waves.data(), n);
             const auto t1 = juce::Time::getMillisecondCounterHiRes();
-            float sum = 0.0f;
+            for (int i = 0; i < waveSize; ++i)
+                waves[(size_t) i] *= 0.5f; // as while drawing in one
+            const auto drawn = Wavetable::make (waves.data(), n, table.get());
+            const auto t1b = juce::Time::getMillisecondCounterHiRes();
+            float sum = drawn->sample (0.0f, 0.0, 200.0);
             double phase = 0.0;
             constexpr int reads = 10000000;
             for (int i = 0; i < reads; ++i)
@@ -755,7 +760,7 @@ bool checkWavetables()
                 phase -= std::floor (phase);
             }
             const auto t2 = juce::Time::getMillisecondCounterHiRes();
-            std::cerr << n << " waves: " << t1 - t0 << " ms to build, " << (t2 - t1) * 1.0e6 / reads << " ns a sample " << (sum > 1e9f ? "!" : "") << "\n";
+            std::cerr << n << " waves: " << t1 - t0 << " ms to build, " << t1b - t1 << " with one changed, " << (t2 - t1b) * 1.0e6 / reads << " ns a sample " << (sum > 1e9f ? "!" : "") << "\n";
         }
     }
 

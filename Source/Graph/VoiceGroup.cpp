@@ -526,9 +526,11 @@ void VoiceGroup::syncSettings()
             applyNodeProperties (*c, props, ignored, sharedProperties());
             forceSingleVoice (*c);
             if (auto* s = dynamic_cast<SamplerNode*> (c.get()))
-                s->shareSampleFrom (dynamic_cast<const SamplerNode&> (*m.master));
+                if (const auto* from = dynamic_cast<const SamplerNode*> (m.master.get()))
+                    s->shareSampleFrom (*from);
             if (auto* o = dynamic_cast<OscillatorNode*> (c.get()))
-                o->shareTableFrom (dynamic_cast<const OscillatorNode&> (*m.master));
+                if (const auto* from = dynamic_cast<const OscillatorNode*> (m.master.get()))
+                    o->shareTableFrom (*from);
         }
     }
 }
