@@ -5,11 +5,14 @@
 namespace gallium::editor
 {
 
-/** How many notes Poly plays at once ("8 voices"), in a small box beside it: click it to type, or drag up and down. */
+/** How many of something there are, in a small box beside what turns it on: the
+    notes Poly plays at once ("8 voices"), or Unison's copies of each. Click it to
+    type, or drag up and down. */
 class VoicesBox : public NumberBox
 {
 public:
-    VoicesBox (std::function<int()> getVoices, std::function<void (int)> setVoices);
+    VoicesBox (std::function<int()> getVoices, std::function<void (int)> setVoices,
+               const juce::String& oneOfThem = "voice", const juce::String& severalOfThem = "voices", int fewest = 1);
 
     void showNumber() override;
 
@@ -24,6 +27,8 @@ private:
 
     std::function<int()> get;
     std::function<void (int)> set;
+    const juce::String one, several;
+    const int least;
 };
 
 } // namespace gallium::editor

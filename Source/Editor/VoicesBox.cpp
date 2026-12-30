@@ -4,8 +4,9 @@
 namespace gallium::editor
 {
 
-VoicesBox::VoicesBox (std::function<int()> getVoices, std::function<void (int)> setVoices)
-    : get (std::move (getVoices)), set (std::move (setVoices))
+VoicesBox::VoicesBox (std::function<int()> getVoices, std::function<void (int)> setVoices,
+                      const juce::String& oneOfThem, const juce::String& severalOfThem, int fewest)
+    : get (std::move (getVoices)), set (std::move (setVoices)), one (oneOfThem), several (severalOfThem), least (fewest)
 {
     setFont (juce::Font (juce::FontOptions (12.5f)));
     setJustificationType (juce::Justification::centred);
@@ -16,14 +17,14 @@ VoicesBox::VoicesBox (std::function<int()> getVoices, std::function<void (int)> 
 void VoicesBox::setNumber (double newValue)
 {
     if (newValue >= 1.0)
-        set (juce::roundToInt (juce::jmin (newValue, 999.0))); // which keeps it to what there can be
+        set (juce::roundToInt (juce::jlimit ((double) least, 999.0, newValue))); // which keeps it to what there can be
     showNumber();
 }
 
 juce::String VoicesBox::textFor (double number) const
 {
     const int voices = juce::roundToInt (number);
-    return juce::String (voices) + (voices == 1 ? " voice" : " voices");
+    return juce::String (voices) + " " + (voices == 1 ? one : several);
 }
 
 void VoicesBox::showNumber()

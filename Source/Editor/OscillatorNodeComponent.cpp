@@ -16,7 +16,12 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
       tableView (osc),
       positionSlider (osc.tablePositionInput, linkController),
       blendSlider (osc.tableBlendInput, linkController),
-      startPhaseSlider (osc.startPhaseInput, linkController)
+      startPhaseSlider (osc.startPhaseInput, linkController),
+      spreadSlider (osc.spreadInput, linkController),
+      widthSlider (osc.widthInput, linkController),
+      blendCopiesSlider (osc.blendInput, linkController),
+      phaseSpreadSlider (osc.phaseSpreadInput, linkController),
+      tableSpreadSlider (osc.tableSpreadInput, linkController)
 {
     freqModeToggle.setSelectedIndex ((int) osc.getFrequencyMode());
     freqModeToggle.onChange = [this] (int newIndex)
@@ -27,6 +32,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
         // here and not inside applyFrequencyModeToSlider() itself.
         freqSlider.forceDetach();
         osc.setFrequencyMode (static_cast<gallium::OscillatorNode::FrequencyMode> (newIndex));
+        checkWiring(); // Unison is only for sound
         applyFrequencyModeToSlider();
         if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm)
             osc.chooseNoteLength (osc.getAnchoredLength()); // the user's choice from here on, so it's saved
@@ -151,6 +157,58 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     startPhaseSlider.setValue (osc.startPhaseInput.constantValue.load(), juce::dontSendNotification);
     startPhaseSlider.onValueChange = [this] { osc.startPhaseInput.constantValue = (float) startPhaseSlider.getValue(); };
     addChildComponent (startPhaseSlider); // added, but hidden until Poly is actually on -- see layoutExtraContent()
+
+    unisonToggle.setButtonText ("Unison");
+    unisonToggle.setTooltip ("Play each note as several copies of itself, a little out of tune with each other and spread from left to right");
+    unisonToggle.setToggleState (osc.getUnison() > 1, juce::dontSendNotification);
+    if (osc.getUnison() > 1)
+        unisonCopies = osc.getUnison();
+    unisonToggle.onClick = [this]
+    {
+        osc.setUnison (unisonToggle.getToggleState() ? unisonCopies : 1);
+        checkWiring();
+    };
+    addChildComponent (unisonToggle);
+    copiesBox.setTooltip ("How many copies of each note there are, up to 16. Click to type, or drag up and down");
+    addChildComponent (copiesBox);
+
+    const auto setUp = [this] (MacroLinkableSlider& slider, gallium::InputPort& port, const char* caption, const char* tooltip)
+    {
+        slider.setSliderStyle (juce::Slider::LinearHorizontal);
+        slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 20);
+        setSliderCaption (slider, caption);
+        slider.setTooltip (tooltip);
+        slider.setValue (port.constantValue.load(), juce::dontSendNotification);
+        slider.updateText();
+        slider.onValueChange = [&slider, &port] { port.constantValue = (float) slider.getValue(); };
+        addChildComponent (slider);
+    };
+    spreadSlider.setRange (0.0, 200.0, 0.1);
+    spreadSlider.setSkewFactorFromMidPoint (25.0);
+    spreadSlider.setTextValueSuffix (" ct");
+    for (auto* slider : { &widthSlider, &blendCopiesSlider, &phaseSpreadSlider, &tableSpreadSlider })
+    {
+        slider->setRange (0.0, 1.0, 0.001);
+        slider->textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
+        slider->valueFromTextFunction = textToPercent;
+    }
+    setUp (spreadSlider, osc.spreadInput, "Spread", "How far out of tune the furthest copies are, in cents: hundredths of a semitone");
+    setUp (widthSlider, osc.widthInput, "Width", "How far apart the copies are from left to right. At 0% they're all in the middle");
+    setUp (blendCopiesSlider, osc.blendInput, "Blend", "How loud the copies are next to the one in the middle");
+    setUp (phaseSpreadSlider, osc.phaseSpreadInput, "Phase Spread", "Where the copies start. At 100% each starts somewhere of its own, new for every note. At 0% they start together, with a punch");
+    setUp (tableSpreadSlider, osc.tableSpreadInput, "WT Spread", "How far apart the copies are in the wavetable, so that each has a tone of its own");
+
+    spacingBox.addItemList ({ "Smooth", "Even", "Close", "Random" }, 1);
+    spacingBox.setTooltip ("How far apart in pitch the copies are. Smooth: unevenly, so they shimmer without pulsing. Even: in equal steps, which pulses. "
+                           "Close: most of them near the note. Random: new for every note");
+    spacingBox.setSelectedId ((int) osc.getSpacing() + 1, juce::dontSendNotification);
+    spacingBox.onChange = [this] { osc.setSpacing ((gallium::Unison::Spacing) (spacingBox.getSelectedId() - 1)); };
+    addChildComponent (spacingBox);
+    stackBox.addItemList ({ "All at one pitch", "Octave up", "Octave up and a fifth", "Two octaves up", "Octave below" }, 1);
+    stackBox.setTooltip ("Puts some of the copies in other octaves, or a fifth up");
+    stackBox.setSelectedId ((int) osc.getStack() + 1, juce::dontSendNotification);
+    stackBox.onChange = [this] { osc.setStack ((gallium::Unison::Stack) (stackBox.getSelectedId() - 1)); };
+    addChildComponent (stackBox);
 
     followLiveTempoToggle.setButtonText ("Live tempo");
     followLiveTempoToggle.setToggleState (osc.getFollowLiveTempo(), juce::dontSendNotification);
@@ -369,7 +427,25 @@ bool OscillatorNodeComponent::isInputShown (int index) const
     if (! juce::isPositiveAndBelow (index, (int) osc.inputs.size()))
         return false;
     const auto* in = osc.inputs[(size_t) index].get();
+    const auto unison = unisonInputs();
+    for (size_t i = 0; i < unison.size(); ++i)
+        if (in == unison[i])
+            return ((unisonSocketsShown >> i) & 1) != 0;
     return in == &osc.startPhaseInput ? startPhaseShown : in == &osc.tablePositionInput ? positionShown : in == &osc.tableBlendInput ? blendShown : true;
+}
+
+bool OscillatorNodeComponent::canHaveUnison() const
+{
+    return osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz; // an LFO has no use for it
+}
+
+int OscillatorNodeComponent::wiredUnisonSockets() const
+{
+    int wired = 0;
+    const auto unison = unisonInputs();
+    for (size_t i = 0; i < unison.size(); ++i)
+        wired |= unison[i]->mode.load() == gallium::InputSourceMode::connection ? 1 << i : 0;
+    return wired;
 }
 
 int OscillatorNodeComponent::getVisibleInputCount() const
@@ -397,17 +473,25 @@ void OscillatorNodeComponent::checkWiring()
     const bool now = isPlayingMidi(), startPhase = needsStartPhase();
     const bool table = osc.getWaveform() == gallium::OscillatorNode::Waveform::wavetable;
     const bool position = table || isWired (osc.tablePositionInput), blend = isWired (osc.tableBlendInput);
+    const bool unison = osc.getUnison() > 1 && canHaveUnison();
+    const int unisonSockets = wiredUnisonSockets();
     if (table)
         refreshTable();
+    unisonToggle.setToggleState (osc.getUnison() > 1, juce::dontSendNotification);
+    if (unison)
+        copiesBox.showNumber();
     if (waveBox.getSelectedId() != (int) osc.getWaveform() + 1)
         waveBox.setSelectedId ((int) osc.getWaveform() + 1, juce::dontSendNotification);
-    if (now == playsMidi && startPhase == startPhaseShown && table == tableShown && position == positionShown && blend == blendShown)
+    if (now == playsMidi && startPhase == startPhaseShown && table == tableShown && position == positionShown && blend == blendShown
+        && unison == unisonShown && unisonSockets == unisonSocketsShown)
         return;
     startPhaseShown = startPhase;
     tableShown = table;
     positionShown = position;
     blendShown = blend;
-    nodeWidth = table ? 220 : 190; // more to see
+    unisonShown = unison;
+    unisonSocketsShown = unisonSockets;
+    nodeWidth = table || unison ? 220 : 190; // more to see
     if (std::exchange (playsMidi, now) != now)
     {
         freqSlider.setOverridden (now);
@@ -430,6 +514,10 @@ int OscillatorNodeComponent::getExtraContentHeight() const
         height += 22 + 6                    // which wavetable
                 + tableViewHeight + 6       // its picture
                 + (sliderRowHeight + 6) * 2; // where it is in it, and how it moves
+
+    if (unisonShown) // its tick is beside the waveform
+        height += (22 + 6) * 2                     // how many copies, how they're spaced, and how stacked
+                + (sliderRowHeight + 6) * (tableShown ? 3 : 2);
 
     if (isPlayingMidi())
     {
@@ -609,8 +697,17 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
         area.removeFromTop (6);
     }
 
-    waveBox.setBounds (area.removeFromTop (22));
-    area.removeFromTop (6);
+    {
+        auto row = area.removeFromTop (22);
+        unisonToggle.setVisible (canHaveUnison());
+        if (canHaveUnison())
+        {
+            unisonToggle.setBounds (row.removeFromRight (70));
+            row.removeFromRight (4);
+        }
+        waveBox.setBounds (row);
+        area.removeFromTop (6);
+    }
 
     for (auto* c : std::initializer_list<juce::Component*> { &tableBox, &previousTable, &nextTable, &tableView, &positionSlider, &blendSlider })
         c->setVisible (tableShown);
@@ -628,6 +725,30 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
         positionSlider.setBounds (area.removeFromTop (sliderRowHeight));
         area.removeFromTop (6);
         blendSlider.setBounds (area.removeFromTop (sliderRowHeight));
+        area.removeFromTop (6);
+    }
+
+    for (auto* c : std::initializer_list<juce::Component*> { &copiesBox, &spacingBox, &stackBox, &spreadSlider, &widthSlider, &blendCopiesSlider, &phaseSpreadSlider })
+        c->setVisible (unisonShown);
+    tableSpreadSlider.setVisible (unisonShown && tableShown);
+    if (unisonShown)
+    {
+        const auto twoInARow = [&area] (int height, juce::Component& first, juce::Component& second)
+        {
+            auto row = area.removeFromTop (height);
+            first.setBounds (row.removeFromLeft ((row.getWidth() - 8) / 2));
+            second.setBounds (row.withTrimmedLeft (8));
+            area.removeFromTop (6);
+        };
+        twoInARow (22, copiesBox, spacingBox);
+        twoInARow (sliderRowHeight, spreadSlider, widthSlider);
+        twoInARow (sliderRowHeight, blendCopiesSlider, phaseSpreadSlider);
+        if (tableShown)
+        {
+            tableSpreadSlider.setBounds (area.removeFromTop (sliderRowHeight));
+            area.removeFromTop (6);
+        }
+        stackBox.setBounds (area.removeFromTop (22));
         area.removeFromTop (6);
     }
 

@@ -12,6 +12,7 @@
 #include "../Nodes/OscillatorNode.h"
 #include "../Graph/TempoSync.h"
 
+#include <array>
 #include <vector>
 
 namespace gallium::editor
@@ -152,6 +153,20 @@ private:
     // polyToggle's own visibility condition is about itself -- see
     // OscillatorNode.h's own comment on startPhaseInput.
     MacroLinkableSlider startPhaseSlider;
+
+    // Every note as several copies of itself: see Unison in OscillatorNode.h. All
+    // but the tick only show while it's on, two to a row. Their sockets show only
+    // with something plugged in, like WT Blend's.
+    juce::ToggleButton unisonToggle;
+    VoicesBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); }, "copy", "copies", 2 };
+    MacroLinkableSlider spreadSlider, widthSlider, blendCopiesSlider, phaseSpreadSlider, tableSpreadSlider;
+    juce::ComboBox spacingBox, stackBox;
+    int unisonCopies = 7; // how many the tick turns on
+    bool unisonShown = false;
+    bool canHaveUnison() const;
+    int unisonSocketsShown = 0; // a bit for each
+    int wiredUnisonSockets() const;
+    std::array<const gallium::InputPort*, 5> unisonInputs() const { return { &osc.spreadInput, &osc.widthInput, &osc.blendInput, &osc.tableSpreadInput, &osc.phaseSpreadInput }; }
 
     // Only shown/laid out when freqModeToggle selects BPM.
     juce::ToggleButton followLiveTempoToggle;
