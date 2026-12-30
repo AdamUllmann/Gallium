@@ -46,8 +46,9 @@ AudioOutputNode* resetGraphToDefaultPatch (NodeGraph& graph)
     }
     graph.connect (midiIn->id, 0, osc->id, 0);  // MIDI -> MIDI socket (each node's first input)
     graph.connect (midiIn->id, 0, env->id, 0);
-    if (auto* oscNode = dynamic_cast<OscillatorNode*> (osc))
-        graph.connect (env->id, 0, osc->id, (int) oscNode->inputs.size() - 1); // Out -> Volume (its last input)
+    for (int i = 0; i < (int) osc->inputs.size(); ++i)
+        if (osc->inputs[(size_t) i]->name == "Volume") // by name: where it comes in the list has changed before
+            graph.connect (env->id, 0, osc->id, i);
     graph.connect (osc->id, 0, outPtr->id, 0);  // Out -> Left
     graph.connect (osc->id, 0, outPtr->id, 1);  // Out -> Right
     return outPtr;
