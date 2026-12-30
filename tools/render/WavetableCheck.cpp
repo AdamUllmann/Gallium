@@ -391,6 +391,24 @@ namespace
             names.add (e.name);
             categories.add (e.category);
         }
+
+        // Every one that's been released, and what's in it: patches name them,
+        // so none can be changed or left out (docs/dev/COMPATIBILITY.md). One
+        // that's new goes on the list as it's released.
+        struct Released { const char* name; const char* id; };
+        for (const auto& r : std::initializer_list<Released> {
+                 { "Basic Shapes", "77ac38153c2450b3" }, { "Pulse Width", "e77dea6088c790d7" }, { "Harmonic Ladder", "3e5757e550f8a7fe" }, { "Drawbars", "0d6eb3b2a6d03616" },
+                 { "Hard Sync", "ffd59bb9f0f80eee" }, { "Acid Sweep", "d4fc0e0e05b8a478" }, { "Wavefolder", "5c452dace730f926" }, { "Reese", "b499ed53d7b25201" },
+                 { "FM Sweep", "b3ef7d5691af5518" }, { "Phase Bend", "8afd2c5c2a8cb2cb" }, { "Bit Steps", "67bf5ccab2b16dc4" }, { "Glass", "ee611669a740ae48" },
+                 { "Ooh Aah", "0f82cc1b7d4ce8db" }, { "Overtone Singer", "b39f7766b51d4ee6" }, { "Bloom", "2bb95d3fc6d73e12" }, { "Overdrive", "611af612af09d6a1" },
+                 { "Growl", "ba6375f90400b039" }, { "Metal", "0f69abe332210e81" }, { "Drift", "e238e5c868c3ddd6" }, { "Comb", "d6d5e6cf700cc668" } })
+        {
+            std::vector<juce::int16> samples;
+            for (const float v : wavetables::wavesOf ({ r.name, {}, {}, {} }))
+                samples.push_back ((juce::int16) juce::jlimit (-32768, 32767, juce::roundToInt (v * 32768.0f)));
+            const auto id = gallium::recordings::idFor (samples.data(), samples.size() * sizeof (juce::int16));
+            expect (id == r.id, juce::String (r.name) + " isn't what was released: " + id);
+        }
     }
 
     //==========================================================================

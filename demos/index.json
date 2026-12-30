@@ -208,6 +208,11 @@
       "description": "Why record a sound you can already play? To turn it around: a short note and its reverb, backwards, for the swell before a drop."
     },
     {
+      "file": "12 Wavetables.json",
+      "category": "Tutorials",
+      "description": "A choir that opens from ooh to aah: a row of waves, and an Envelope that moves through them."
+    },
+    {
       "file": "Guitar Rig.json",
       "category": "Effects",
       "description": "Plug in a guitar: a whole amp with a drive pedal, chorus, echo and reverb. Press Board."
