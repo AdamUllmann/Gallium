@@ -45,7 +45,8 @@ namespace
     // 10: a Sampler's "file" (or "recording") is the name of a file in the
     //    Sounds folder or beside the patch (Sounds.h), not a full path;
     //    "sounds" in a host's project; an Oscillator's wavetable; how many
-    //    "voices" Poly has; a graph's "latency"
+    //    "voices" Poly has; a graph's "latency"; an Oscillator's Unison; the
+    //    Stereo output of a Sampler and of an Audio In
     constexpr int projectFormatVersion = Project::formatVersion;
     static_assert (projectFormatVersion >= newSocketNamesVersion);
 
@@ -57,6 +58,10 @@ namespace
         for (const auto* key : { "table", "packtable", "wtposition", "wtblend" })
             if (p.hasProperty (key))
                 return true;
+        if (type.equalsIgnoreCase ("Oscillator"))
+            for (const auto* key : { "unison", "spacing", "stack", "spread", "width", "blend", "wtspread", "phasespread" })
+                if (p.hasProperty (key))
+                    return true;
         if (p.hasProperty ("voices") && ! type.equalsIgnoreCase ("Subgraph")) // a per-note one has always had them
             return true;
         const auto recording = p.getProperty ("recording", juce::var()).toString();
@@ -98,6 +103,21 @@ namespace
             });
         });
         return used;
+    }
+
+    /** Whether a cable comes out of a Sampler's or an Audio In's Stereo. */
+    bool usesStereoOutput (const juce::var& graph)
+    {
+        juce::StringArray outputs;
+        if (const auto* nodes = graph.getProperty ("nodes", juce::var()).getArray())
+            for (const auto& node : *nodes)
+                if (const auto type = node.getProperty ("type", juce::var()).toString(); type.equalsIgnoreCase ("Sampler") || type.equalsIgnoreCase ("AudioInput"))
+                    outputs.add (node.getProperty ("id", juce::var()).toString() + ".Stereo");
+        const auto* cables = graph.getProperty ("connections", juce::var()).getArray();
+        return cables != nullptr && std::any_of (cables->begin(), cables->end(), [&outputs] (const juce::var& cable)
+        {
+            return outputs.contains (cable.getProperty ("from", juce::var()).toString(), true);
+        });
     }
 
     /** Whether a graph uses either of an Oscillator's sockets that got their names in version 9. */
@@ -158,7 +178,8 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Blend" }) || g.hasProperty ("latency") ? 10
+            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Blend", "Spread", "Width", "Blend", "WT Spread", "Phase Spread" })
+                       || usesStereoOutput (g) || g.hasProperty ("latency") ? 10
                  : needsVersion9 (g) ? 9
                  : needsVersion8 (g) ? 8
                  : any ("nodes", needsVersion7) ? 7

@@ -6,6 +6,7 @@
 #include "EnvelopeNode.h"
 #include "CustomWave.h"
 #include "HalfBand.h"
+#include "Unison.h"
 #include "Wavetable.h"
 
 #include <array>
@@ -321,17 +322,8 @@ public:
     // of a std::pow() per sample, so the pitch moves smoothly and the same
     // way whatever block size the host uses.
     //
-    // This is deliberately node-level, not per-Poly-voice: two or three
-    // separate Oscillator nodes, each independently Poly'd and each with
-    // its own Detune, is how you build a unison/ensemble texture here --
-    // e.g. three saws at -7/0/+7 cents, each still getting its own full
-    // polyphony -- rather than one node spawning several
-    // sub-voices per note internally. The latter (a true built-in
-    // "Voices"/"Spread" unison mode) is a real, larger feature of its
-    // own: it would mean rethinking what maxPolyVoices' fixed pool
-    // actually budgets once each held note wants several voices at once,
-    // not just adding a parameter -- left for later, see the Roadmap in
-    // docs/dev/NOTES_BY_CLAUDE.md.
+    // The whole note moves by it. For copies of a note that are out of tune
+    // with each other, see Unison below.
     //
     // Wide range (+-2 octaves) rather than a narrow "unison" span
     // specifically, so the same mechanism also covers deliberate
@@ -431,6 +423,37 @@ public:
     InputPort& tablePositionInput;
     InputPort& tableBlendInput;
 
+    // **Unison**: every note as several copies of itself, a little apart in
+    // pitch and spread across the stereo cable it then puts out (see Unison.h
+    // for how, and why it sounds as it does). 1 is none, and none of it runs.
+    // Not an LFO's: it does nothing in BPM mode.
+    //
+    // All of these are for that, and the editor shows them only with it.
+    // Spread: how far the outermost copies are from the note, in cents.
+    // Width: how far apart they are from left to right, 0 to 1.
+    // Blend: how loud the copies are next to the middle one, 0 to 1.
+    // WT Spread: how far apart they are in the wavetable, 0 to 1.
+    // Phase Spread: how far apart they start in their cycles, 0 to 1: read as a
+    // note starts, like Start Phase, which they're all pushed on by.
+    InputPort& spreadInput;
+    InputPort& widthInput;
+    InputPort& blendInput;
+    InputPort& tableSpreadInput;
+    InputPort& phaseSpreadInput;
+    static constexpr float defaultSpread = 18.0f, defaultWidth = 1.0f, defaultBlend = 0.8f, defaultPhaseSpread = 1.0f;
+
+    /** Message thread, since the first time there's more than one it makes room for them. */
+    void setUnison (int copies);
+    int getUnison() const noexcept { return unisonCopies.load (std::memory_order_relaxed); }
+
+    void setSpacing (Unison::Spacing s) noexcept { spacing.store ((int) s, std::memory_order_relaxed); }
+    Unison::Spacing getSpacing() const noexcept { return (Unison::Spacing) spacing.load (std::memory_order_relaxed); }
+    void setStack (Unison::Stack s) noexcept { stack.store ((int) s, std::memory_order_relaxed); }
+    Unison::Stack getStack() const noexcept { return (Unison::Stack) stack.load (std::memory_order_relaxed); }
+
+    /** For a voice's copy of this: Unison starts its notes in other places than the next voice's. */
+    void varyFrom (const OscillatorNode& master) noexcept { variation = ++master.variationsMade; }
+
     /** Its own copy of a Volume envelope is still releasing. */
     bool isStillSounding() const noexcept override { return monoEnv.stage != EnvelopeNode::Stage::idle; }
 
@@ -468,8 +491,9 @@ private:
     // passed through: detuneRatio for a plain value, or detunePerSample
     // (cents per sample) when a cable drives it.
     struct Playing;
+    struct Crowd;
     void processPoly (const BlockContext& ctx, const Playing& playing, float detuneRatio, const float* detunePerSample,
-                      const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm) noexcept;
+                      const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm, Crowd* crowd) noexcept;
 
     /** process(), with ctx.midi being the wired MIDI In's notes when notesFromSocket. */
     void render (const BlockContext& ctx, bool notesFromSocket);
@@ -524,6 +548,7 @@ private:
         const CustomWave::Tables* custom = nullptr;
         const Wavetable* table = nullptr;
         const WavetableScan* scan = nullptr;
+        float further = 0.0f; // along the table than WT Position says: one of Unison's copies
     };
 
     /** Sample i of the block, at phase01, `increment` cycles per sample -- every shape but sine needs it to stay band-limited. */
@@ -531,6 +556,8 @@ private:
     {
         if (p.w == Waveform::custom)
             return p.custom != nullptr ? p.custom->sample (phase01, increment) * outputGain : 0.0f;
+        if (p.w == Waveform::wavetable && ! juce::exactlyEqual (p.further, 0.0f))
+            return p.table != nullptr ? p.scan->playFurther (*p.table, i, phase01, Wavetable::harmonicsFor (increment, sampleRate), p.further) * outputGain : 0.0f;
         if (p.w == Waveform::wavetable)
             return p.table != nullptr ? p.scan->play (*p.table, i, phase01, Wavetable::harmonicsFor (increment, sampleRate)) * outputGain : 0.0f;
         return renderSample (p.w, phase01, increment, p.w == Waveform::sine ? 0.0f : bandlimited::amountFor (increment * sampleRate));
@@ -588,6 +615,41 @@ private:
 
     std::atomic<bool> polyMode { false };
     std::atomic<int> polyVoices { defaultPolyVoices };
+
+    std::atomic<int> unisonCopies { 1 }, spacing { 0 }, stack { 0 };
+
+    /** Everything Unison needs, for as many notes as there can be. Made the
+        first time it's turned up, and kept: the audio thread may be using it. */
+    struct Crowd
+    {
+        explicit Crowd (juce::int64 seed) : unison (seed) {}
+        Unison unison;
+        Unison::Note mono;
+        std::array<Unison::Note, 32> voices, stolen; // one for each of `voices` and `stolen` below
+        bool playing = false;                         // in the last piece as well
+        bool startsAfresh = true, wasWide = false;
+        float phaseSpread = 1.0f;
+
+        // One piece, being added up: each side, or at twice the sample rate with something in FM.
+        static constexpr int longest = BlockContext::longestPiece;
+        std::array<float, (size_t) longest> left, right, hz, level;
+        std::array<double[2], (size_t) longest> leftHalves, rightHalves;
+        std::array<Push::Step[2], (size_t) longest> steps;
+    };
+    std::unique_ptr<Crowd> ownedCrowd;     // message thread
+    std::atomic<Crowd*> crowdMade { nullptr };
+    int variation = 0;                      // see varyFrom()
+    mutable int variationsMade = 0;
+
+    /** What plays this piece's copies, set up for it, or nullptr when there's only one of everything. */
+    Crowd* crowdFor (const BlockContext& ctx, bool sounding) noexcept;
+    void leave (const Crowd& crowd) noexcept; // back to one of each note, from where the copies were
+
+    /** One note, added up: `hz` and `level` in the crowd are its own, sample by sample. */
+    void addNote (Crowd& crowd, Unison::Note& note, const Playing& playing, double sampleRate, bool pushed, bool silent) const noexcept;
+
+    /** All of them, onto the cable. */
+    void finishCrowd (Crowd& crowd, int numSamples, const float* volume, bool pushed) noexcept;
 
     double phase = 0.0; // 0..1, audio-thread-only state -- the single, non-Poly voice only
 

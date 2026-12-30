@@ -225,6 +225,8 @@ set(GALLIUM_SOURCES
         Nodes/CustomWave.h
         Nodes/WaveHarmonics.cpp
         Nodes/WaveHarmonics.h
+        Nodes/Unison.cpp
+        Nodes/Unison.h
         Nodes/Wavetable.cpp
         Nodes/Wavetable.h
         Nodes/OscillatorNode.cpp

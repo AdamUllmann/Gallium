@@ -44,6 +44,23 @@ namespace
     // A Shaper's "curve", in ShaperNode::Curve's order.
     constexpr const char* shaperCurveNames[] = { "soft", "tube", "hard", "fold" };
 
+    // An Oscillator's Unison: in the order of Unison::Spacing and Unison::Stack.
+    constexpr const char* spacingNames[] = { "smooth", "even", "close", "random" };
+    constexpr const char* stackNames[] = { "none", "octaveup", "fifthandoctave", "twooctaves", "octavebelow" };
+
+    /** A setting for Unison that needn't be saved: there isn't any, and it's as it comes. */
+    bool isUnusedUnisonInput (const OscillatorNode& osc, const InputPort& in)
+    {
+        const std::pair<const InputPort*, float> defaults[] {
+            { &osc.spreadInput, OscillatorNode::defaultSpread }, { &osc.widthInput, OscillatorNode::defaultWidth },
+            { &osc.blendInput, OscillatorNode::defaultBlend }, { &osc.tableSpreadInput, 0.0f },
+            { &osc.phaseSpreadInput, OscillatorNode::defaultPhaseSpread } };
+        for (const auto& [port, usual] : defaults)
+            if (port == &in)
+                return juce::exactlyEqual (in.constantValue.load(), usual) && (osc.getUnison() == 1 || (port == &osc.tableSpreadInput && ! osc.hasTable()));
+        return false;
+    }
+
     juce::String normaliseKey (const juce::String& key)
     {
         return key.toLowerCase().removeCharacters (" _-");
@@ -312,6 +329,21 @@ namespace
             if (key == "followlivetempo") { osc->setFollowLiveTempo ((bool) value); return true; }
             if (key == "poly") { osc->setPolyMode ((bool) value); return true; }
             if (key == "voices") { osc->setPolyVoices ((int) value); return true; }
+            if (key == "unison") { osc->setUnison ((int) value); return true; }
+            if (key == "spacing" || key == "stack")
+            {
+                const auto name = value.toString().toLowerCase().removeCharacters (" -_");
+                const juce::StringArray names (key == "spacing" ? juce::StringArray (spacingNames, (int) std::size (spacingNames)) : juce::StringArray (stackNames, (int) std::size (stackNames)));
+                const int chosen = names.indexOf (name);
+                if (chosen < 0)
+                {
+                    error = context + ": unknown " + key + " \"" + value.toString() + "\" (try " + names.joinIntoString (", ") + ").";
+                    return false;
+                }
+                if (key == "spacing") osc->setSpacing ((Unison::Spacing) chosen);
+                else                  osc->setStack ((Unison::Stack) chosen);
+                return true;
+            }
         }
         else if (auto* delayNode = dynamic_cast<DelayNode*> (&node))
         {
@@ -1311,7 +1343,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
                 if (auto* osc = dynamic_cast<OscillatorNode*> (n); osc != nullptr
                         && (in.get() == &osc->phaseInput
                             || (in.get() == &osc->startPhaseInput && juce::exactlyEqual (in->constantValue.load(), 0.0f))
-                            || ((in.get() == &osc->tablePositionInput || in.get() == &osc->tableBlendInput) && ! osc->hasTable())))
+                            || ((in.get() == &osc->tablePositionInput || in.get() == &osc->tableBlendInput) && ! osc->hasTable())
+                            || isUnusedUnisonInput (*osc, *in)))
                     break;
                 propsObj->setProperty (key, (double) in->constantValue.load());
                 hasProps = true;
@@ -1365,6 +1398,12 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("poly", osc->getPolyMode());
         if (osc->getPolyVoices() != OscillatorNode::defaultPolyVoices)
             propsObj->setProperty ("voices", osc->getPolyVoices());
+        if (osc->getUnison() > 1)
+            propsObj->setProperty ("unison", osc->getUnison());
+        if (osc->getSpacing() != Unison::Spacing::smooth)
+            propsObj->setProperty ("spacing", spacingNames[(size_t) osc->getSpacing()]);
+        if (osc->getStack() != Unison::Stack::none)
+            propsObj->setProperty ("stack", stackNames[(size_t) osc->getStack()]);
         hasProps = true;
     }
     else if (auto* delayNode = dynamic_cast<DelayNode*> (n))
@@ -1642,6 +1681,9 @@ std::shared_ptr<Node> cloneNodeForVoice (const Node& master)
     auto clone = createNode (type, master.id);
     if (clone == nullptr)
         return nullptr;
+    if (auto* o = dynamic_cast<OscillatorNode*> (clone.get()))
+        if (const auto* from = dynamic_cast<const OscillatorNode*> (&master))
+            o->varyFrom (*from);
 
     juce::String ignored;
     applyNodeProperties (*clone, serializeNodeProperties (master), ignored, sharedProperties());
