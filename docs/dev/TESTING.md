@@ -179,7 +179,8 @@ macro must keep the value its patch saved.
 (`Resources/Effects`) and the effect chain before Audio Out, with PATCH as
 the source. Every effect must load, have Left and Right in and out, and go
 last in the chain when added; adding one twice must link to one saved
-graph. With all of them chained, the patch must play sound, not NaN.
+graph. The host must be told how late the chain is, which only Pitch Correction is,
+and not while it's bypassed. With all of them chained, the patch must play sound, not NaN.
 Each on its own, with its knobs as they come and all the way up, mustn't run
 away when the sound going in is 24 dB too loud (`LoudCheck.cpp`).
 Moving a pedal and removing one must keep the chain joined up. Then every

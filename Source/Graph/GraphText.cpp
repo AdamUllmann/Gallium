@@ -1,4 +1,5 @@
 #include "GraphText.h"
+#include "Latency.h"
 #include "Arrange.h"
 #include "GraphState.h"
 #include "NodeTypes.h"
@@ -1251,6 +1252,8 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
         }
     }
 
+    graph->latency = juce::jlimit (0.0, maxLatency, (double) parsed.getProperty ("latency", 0.0));
+
     // Voice boxes.
     if (auto* boxes = parsed.getProperty ("voiceboxes", juce::var()).getArray())
     {
@@ -1730,6 +1733,8 @@ namespace
 juce::var serializeGraphToVar (const NodeGraph& graph)
 {
     auto root = serializeNodes (graph, {});
+    if (graph.latency > 0.0)
+        root.getDynamicObject()->setProperty ("latency", graph.latency);
     if (! graph.voiceBoxes.empty())
     {
         juce::Array<juce::var> boxes;

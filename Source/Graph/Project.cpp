@@ -44,7 +44,8 @@ namespace
     //    called Phase before this
     // 10: a Sampler's "file" (or "recording") is the name of a file in the
     //    Sounds folder or beside the patch (Sounds.h), not a full path;
-    //    "sounds" in a host's project; an Oscillator's wavetable
+    //    "sounds" in a host's project; an Oscillator's wavetable; a graph's
+    //    "latency"
     constexpr int projectFormatVersion = Project::formatVersion;
     static_assert (projectFormatVersion >= newSocketNamesVersion);
 
@@ -154,7 +155,7 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Blend" }) ? 10
+            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Blend" }) || g.hasProperty ("latency") ? 10
                  : needsVersion9 (g) ? 9
                  : needsVersion8 (g) ? 8
                  : any ("nodes", needsVersion7) ? 7
@@ -799,8 +800,9 @@ juce::var Project::makeGraphFileVar (const GraphDefinition& def) const
         obj->setProperty (key, v.isVoid() ? juce::var (juce::Array<juce::var>()) : v);
     }
 
-    if (def.content.hasProperty ("voiceboxes"))
-        obj->setProperty ("voiceboxes", def.content.getProperty ("voiceboxes", juce::var()));
+    for (auto* key : { "voiceboxes", "latency" })
+        if (def.content.hasProperty (key))
+            obj->setProperty (key, def.content.getProperty (key, juce::var()));
 
     return juce::var (obj.get());
 }

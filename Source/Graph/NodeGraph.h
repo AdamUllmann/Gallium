@@ -118,6 +118,9 @@ public:
     };
     std::vector<VoiceBox> voiceBoxes;
 
+    /** How late what comes out of this graph is, in ms, for the host to make up for: see Latency.h. Message thread. */
+    double latency = 0.0;
+
     /** Puts an Arpeggiator between a MIDI In and everything that plays from
         it: the notes, and the note values (Pitch, Gate, Velocity, Note), now
         come from the Arpeggiator, and it's fed by the MIDI In. */

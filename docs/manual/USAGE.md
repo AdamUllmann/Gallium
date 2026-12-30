@@ -654,8 +654,11 @@ each note to the nearest semitone.
 - **Amount** is how far it goes: at 50%, a note 40 cents flat ends up 20 flat.
 
 Put it first in the chain, on a dry recording of a single voice; it can't tune a
-choir or a chord. What comes out is about 30 ms behind what goes in. On a
-recorded track, move the recording that much earlier if it drags.
+choir or a chord. It has to hear a note before it can tune it, so what comes out
+is about 30 ms behind what goes in. Your DAW is told, and makes up for that when it
+plays a recorded track. You'll still hear it if you sing through it live. (One
+that was put in a song before Gallium 0.1.5 doesn't tell the DAW, so that nothing in
+that song moves. Take it out and add it again to change that.)
 
 The **Pitch Correction** patch (Patches ▸ Effects) is the same thing laid out on
 the canvas, with the key in view.

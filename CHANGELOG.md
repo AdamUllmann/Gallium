@@ -40,6 +40,9 @@ release workflow puts that version's section on the release page.
   changed how it sounded.
 - A voice box inside a subgraph is saved with the patch. It used to be gone when
   the patch was next opened.
+- Pitch Correction tells your DAW that it's 30 ms late, so a tuned voice stays on
+  the beat. One that's already in a song stays as it is, so nothing in it moves:
+  take it out and add it again if you want this.
 
 ## 0.1.4
 

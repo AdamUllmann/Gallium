@@ -1203,6 +1203,7 @@ void GraphEditorPanel::replaceGraphContents (gallium::NodeGraph& target, const g
     }
 
     target.voiceBoxes = parsedGraph.voiceBoxes;
+    target.latency = parsedGraph.latency;
 
     // Assigns a fresh hostSlot to any macro that came in without one
     // (parseGraphFromText()'s own schema doesn't carry it at all -- see

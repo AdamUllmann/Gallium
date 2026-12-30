@@ -807,6 +807,18 @@ int main (int argc, char* argv[])
         }
         p->notifyGraphChanged();
 
+        // How late it says it is: Pitch Correction, and nothing else.
+        const auto lateBy = [&fail] (GalliumAudioProcessor& late, double ms, const juce::String& when)
+        {
+            if (const int samples = juce::roundToInt (ms * 0.001 * late.getSampleRate()); late.getLatencySamples() != samples)
+                fail (when + " the host is told it's " + juce::String (late.getLatencySamples()) + " samples late, not " + juce::String (samples));
+        };
+        lateBy (*dryProcessor, 0.0, "with no effects");
+        lateBy (*p, 30.0, "with every effect");
+        juce::MemoryBlock withAll;
+        p->getStateInformation (withAll);
+        lateBy (*openSession (withAll), 30.0, "reopened with every effect");
+
         const auto chainAfterAdding = gallium::chain::find (root);
         if (chainAfterAdding.pedals.size() != pedalsBefore + effects.size())
             fail ("expected " + juce::String ((int) (pedalsBefore + effects.size())) + " pedals, found "
@@ -855,6 +867,7 @@ int main (int argc, char* argv[])
             if (auto* sub = dynamic_cast<gallium::SubgraphNode*> (root.findNode (id)))
                 sub->bypassed = true;
         p->notifyGraphChanged();
+        lateBy (*p, 0.0, "with every effect bypassed");
 
         // The same patch again, so Random nodes and envelopes start where the dry one did.
         juce::MemoryBlock withChain;

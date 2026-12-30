@@ -61,6 +61,7 @@ void NodeGraph::clear()
     nodes.clear();
     macros.clear();
     voiceBoxes.clear();
+    latency = 0.0;
 }
 
 juce::String NodeGraph::generateUniqueId (const juce::String& prefix) const
