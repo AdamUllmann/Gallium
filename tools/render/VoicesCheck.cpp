@@ -112,7 +112,8 @@ bool checkVoices()
         return found;
     };
     struct Case { const char* properties; int version, voices; };
-    for (const auto& c : { Case { R"("poly": true)", 9, 8 }, { R"("poly": true)", 10, 8 }, { R"("poly": true, "voices": 8)", 10, 8 }, { R"("poly": true, "voices": 16)", 10, 16 },
+    using Cases = std::initializer_list<Case>;
+    for (const auto& c : Cases { { R"("poly": true)", 9, 8 }, { R"("poly": true)", 10, 8 }, { R"("poly": true, "voices": 8)", 10, 8 }, { R"("poly": true, "voices": 16)", 10, 16 },
                            { R"("poly": true, "voices": 3)", 10, 3 }, { R"("poly": true, "voices": 32)", 10, 32 }, { R"("poly": true, "voices": 500)", 10, 32 },
                            { R"("poly": true, "voices": 0)", 10, 1 }, { R"("poly": false, "voices": 16)", 10, 1 } })
         for (const int pressed : { c.voices, juce::jmin (40, c.voices + 5) })
@@ -126,7 +127,7 @@ bool checkVoices()
         }
 
     // The Sampler counts its voices the same way: by its playheads.
-    for (const auto& c : { Case { R"("poly": true)", 9, 8 }, { R"("poly": true, "voices": 20)", 10, 20 }, { R"("poly": true, "voices": 2)", 10, 2 } })
+    for (const auto& c : Cases { { R"("poly": true)", 9, 8 }, { R"("poly": true, "voices": 20)", 10, 20 }, { R"("poly": true, "voices": 2)", 10, 2 } })
     {
         Player p (patchWith ("Sampler", c.properties, c.version));
         p.play (first (30));
