@@ -66,6 +66,8 @@ release workflow puts that version's section on the release page.
   take it out and add it again if you want this.
 - Adding an Arpeggiator, or anything else that's wired in as it's added, could crash
   Gallium if something was playing.
+- Deleting a subgraph that was being recorded could crash Gallium too.
+- A damaged sound file can't freeze Gallium any more.
 - Editing a patch no longer interrupts an Audio to MIDI that's listening.
 
 ## 0.1.4

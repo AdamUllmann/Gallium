@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <optional>
 
@@ -184,14 +186,51 @@ namespace
        #endif
     }
 
-    void decode (Sound& sound, std::unique_ptr<juce::InputStream> in)
+    /** What's in a file, for whoever works out what it holds. JUCE goes round
+        and round a damaged one whose parts say they're longer than it is, so
+        after reading many times what there is, that's the end of it. */
+    class PatientStream : public juce::InputStream
     {
+    public:
+        explicit PatientStream (std::unique_ptr<juce::InputStream> streamToRead) : in (std::move (streamToRead)), left (in->getTotalLength() * 16 + (1 << 24)) {}
+
+        void sayItsReadable() { left = std::numeric_limits<juce::int64>::max(); }
+
+        juce::int64 getTotalLength() override { return in->getTotalLength(); }
+        juce::int64 getPosition() override    { return left > 0 ? in->getPosition() : in->getTotalLength(); }
+        bool isExhausted() override           { return left <= 0 || in->isExhausted(); }
+
+        bool setPosition (juce::int64 to) override
+        {
+            --left;
+            return left > 0 && in->setPosition (to);
+        }
+
+        int read (void* to, int most) override
+        {
+            if (left <= 0)
+                return 0;
+            const int n = in->read (to, most);
+            left -= juce::jmax (1, n);
+            return n;
+        }
+
+    private:
+        std::unique_ptr<juce::InputStream> in;
+        std::atomic<juce::int64> left; // Windows reads from threads of its own
+    };
+
+    void decode (Sound& sound, std::unique_ptr<juce::InputStream> file)
+    {
+        auto in = std::make_unique<PatientStream> (std::move (file));
+        auto* stream = in.get();
         juce::AudioFormatManager formats;
         registerFormats (formats, *in);
 
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (std::move (in)));
         if (reader == nullptr)
             return;
+        stream->sayItsReadable();
         if (reader->metadataValues.getValue ("NumSampleLoops", "0").getIntValue() > 0)
             sound.data->loopEnd = reader->metadataValues.getValue ("Loop0End", "-1").getLargeIntValue() + 1;
         sound.audio = samples::decode (std::move (reader));

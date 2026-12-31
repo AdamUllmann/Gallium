@@ -93,13 +93,14 @@ namespace
                 if (! wantsTags)
                     return facts;
             }
+            const auto end = juce::jmin (start + size, total); // a damaged file can say there's more than there is
             if (id == "LIST" && wantsTags && size >= 4 && size < 100000 && idOf() == "INFO")
-                while (in.getPosition() + 8 <= start + size)
+                while (in.getPosition() + 8 <= end)
                 {
                     const auto tag = idOf();
                     const auto length = (juce::int64) (juce::uint32) in.readInt();
                     const auto from = in.getPosition();
-                    if (from + length > start + size)
+                    if (from + length > end)
                         break;
                     juce::MemoryBlock text;
                     in.readIntoMemoryBlock (text, (int) length);

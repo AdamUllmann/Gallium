@@ -67,7 +67,8 @@ namespace
 std::shared_ptr<const SamplerNode::LoadedSample> decode (std::unique_ptr<juce::AudioFormatReader> reader)
 {
     constexpr juce::int64 most = 1 << 29; // samples in all: 2 GB of them
-    if (reader == nullptr || reader->numChannels < 1 || reader->lengthInSamples < 1 || reader->lengthInSamples > most / (int) reader->numChannels)
+    constexpr unsigned int mostChannels = 64, mostBits = 64; // JUCE never finishes reading a WAV that says it has thousands, as a damaged one can
+    if (reader == nullptr || reader->numChannels < 1 || reader->numChannels > mostChannels || reader->bitsPerSample > mostBits || ! (reader->sampleRate > 0.0) || reader->lengthInSamples < 1 || reader->lengthInSamples > most / (int) reader->numChannels)
         return nullptr;
 
     auto loaded = std::make_shared<SamplerNode::LoadedSample>();
