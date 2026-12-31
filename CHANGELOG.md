@@ -73,6 +73,8 @@ with a right-click. Your songs also keep their own copies of the samples they pl
   take it out and add it again if you want this.
 - Adding an Arpeggiator, or anything else that's wired in as it's added, could crash
   Gallium if something was playing.
+- A cable let go near two sockets goes into the nearer one, and never into one that's
+  behind another node.
 - Deleting a subgraph that was being recorded could crash Gallium too.
 - A damaged sound file can't freeze Gallium any more.
 - Editing a patch no longer interrupts an Audio to MIDI that's listening.

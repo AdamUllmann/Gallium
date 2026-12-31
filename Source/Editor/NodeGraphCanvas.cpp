@@ -1292,37 +1292,35 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
     // cycle (including a single-node self-loop) is already caught by
     // NodeGraph::compile()'s topological sort, which just marks the graph
     // invalid rather than producing an invalid RenderSequence.
+    //
+    // The nearest socket that can take it: they're close enough together to
+    // be within reach of two. Not one that's under another node.
+    NodeComponent* nearest = nullptr;
+    int nearestPort = -1;
+    float distance = hitRadius;
     for (auto& compPtr : nodeComponents)
     {
-        if (connected)
-            break;
-
         auto& comp = *compPtr;
-        auto& targetNode = comp.getNode();
-
-        if (pending.anchorIsOutput)
+        const auto& target = comp.getNode();
+        const int numPorts = (int) (pending.anchorIsOutput ? target.inputs.size() : target.outputs.size());
+        for (int i = 0; i < numPorts; ++i)
         {
-            for (int i = 0; i < (int) targetNode.inputs.size() && ! connected; ++i)
+            const bool canTakeIt = pending.anchorIsOutput ? comp.isInputConnectable (i) && target.inputs[(size_t) i]->acceptsMidi == wantMidi
+                                                          : (target.outputs[(size_t) i]->kind.load() == gallium::SignalKind::midi) == wantMidi;
+            if (! canTakeIt)
+                continue;
+            const auto portPos = comp.getPosition().toFloat() + (pending.anchorIsOutput ? comp.getInputPortCenter (i) : comp.getOutputPortCenter (i));
+            if (const float d = portPos.getDistanceFrom (canvasPos); d <= distance && nodeOnTopAt (portPos, &comp) == &comp)
             {
-                if (! comp.isInputConnectable (i) || targetNode.inputs[(size_t) i]->acceptsMidi != wantMidi)
-                    continue; // can't take this cable: look past it
-                const auto portPos = comp.getPosition().toFloat() + comp.getInputPortCenter (i);
-                if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
-                    connected = connect (*pending.anchorNode, pending.anchorPortIndex, targetNode, i);
-            }
-        }
-        else
-        {
-            for (int i = 0; i < (int) targetNode.outputs.size() && ! connected; ++i)
-            {
-                if ((targetNode.outputs[(size_t) i]->kind.load() == gallium::SignalKind::midi) != wantMidi)
-                    continue;
-                const auto portPos = comp.getPosition().toFloat() + comp.getOutputPortCenter (i);
-                if (portPos.getDistanceFrom (canvasPos) <= hitRadius)
-                    connected = connect (targetNode, i, *pending.anchorNode, pending.anchorPortIndex);
+                nearest = &comp;
+                nearestPort = i;
+                distance = d;
             }
         }
     }
+    if (nearest != nullptr)
+        connected = pending.anchorIsOutput ? connect (*pending.anchorNode, pending.anchorPortIndex, nearest->getNode(), nearestPort)
+                                           : connect (nearest->getNode(), nearestPort, *pending.anchorNode, pending.anchorPortIndex);
 
     // Dropped on a knob: it moves that, round where it is (see Modulation.h).
     // Afterwards, since it can add a node, and this is called by one of them.
@@ -1400,13 +1398,18 @@ NodeGraphCanvas::Knob NodeGraphCanvas::knobAt (juce::Point<float> canvasPos) con
 {
     if (pendingKind() != NodeComponent::DragKind::signal || ! pending.anchorIsOutput || isOverview())
         return {};
-    for (auto comp = nodeComponents.rbegin(); comp != nodeComponents.rend(); ++comp)
-        if ((*comp)->getBounds().toFloat().contains (canvasPos))
-        {
-            const int input = (*comp)->getKnobAt (canvasPos - (*comp)->getPosition().toFloat());
-            return { input >= 0 ? comp->get() : nullptr, input };
-        }
-    return {};
+    auto* comp = nodeOnTopAt (canvasPos);
+    const int input = comp != nullptr ? comp->getKnobAt (canvasPos - comp->getPosition().toFloat()) : -1;
+    return { input >= 0 ? comp : nullptr, input };
+}
+
+NodeComponent* NodeGraphCanvas::nodeOnTopAt (juce::Point<float> canvasPos, NodeComponent* unlessOver) const
+{
+    auto* top = unlessOver;
+    for (auto& comp : nodeComponents)
+        if (comp->getBounds().toFloat().contains (canvasPos) && (top == nullptr || getIndexOfChildComponent (comp.get()) > getIndexOfChildComponent (top)))
+            top = comp.get();
+    return top;
 }
 
 bool NodeGraphCanvas::connect (const gallium::Node& from, int output, gallium::Node& to, int input)
