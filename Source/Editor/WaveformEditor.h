@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "UnisonPicture.h"
 #include "CloseButton.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/WaveHarmonics.h"
@@ -17,7 +18,8 @@ namespace gallium::editor
     The small picture of an Oscillator's waveform, shown on the node in
     the empty space beside its sockets (so it doesn't make the node any
     bigger). Of a wavetable, that's the wave that's playing, moving as WT
-    Position does. Click it to change that one in the waveform editor
+    Position does. Unison's other copies are behind it, faintly (UnisonPicture).
+    Click it to change that one in the waveform editor
     (WaveEditorPanel).
 */
 class WavePreview : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
@@ -49,6 +51,8 @@ private:
     int shownVersion = -1;
     std::shared_ptr<const gallium::Wavetable> table; // while it plays one
     float at = 0.0f;                                 // and where in it
+    UnisonPicture unison;                            // drawn behind it
+    bool tellsOfGhosts = false;                      // in the tooltip
     bool lit = false; // under the mouse
     bool pressed = false; // here: a press that only closed the editor lets go here too
 };

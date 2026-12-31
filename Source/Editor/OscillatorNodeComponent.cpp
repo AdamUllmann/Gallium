@@ -186,7 +186,11 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
         slider.setTooltip (tooltip);
         slider.setValue (port.constantValue.load(), juce::dontSendNotification);
         slider.updateText();
-        slider.onValueChange = [&slider, &port] { port.constantValue = (float) slider.getValue(); };
+        slider.onValueChange = [this, &slider, &port]
+        {
+            port.constantValue = (float) slider.getValue();
+            showCopies();
+        };
         addChildComponent (slider);
     };
     spreadSlider.setRange (0.0, 200.0, 0.1);
@@ -208,12 +212,12 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     spacingBox.setTooltip ("How far apart in pitch the copies are. Smooth: unevenly, so they shimmer without pulsing. Even: in equal steps, which pulses. "
                            "Close: most of them near the note. Random: new for every note");
     spacingBox.setSelectedId ((int) osc.getSpacing() + 1, juce::dontSendNotification);
-    spacingBox.onChange = [this] { osc.setSpacing ((gallium::Unison::Spacing) (spacingBox.getSelectedId() - 1)); };
+    spacingBox.onChange = [this] { osc.setSpacing ((gallium::Unison::Spacing) (spacingBox.getSelectedId() - 1)); showCopies(); };
     addChildComponent (spacingBox);
     stackBox.addItemList ({ "All at one pitch", "Octave up", "Octave up and a fifth", "Two octaves up", "Octave below" }, 1);
     stackBox.setTooltip ("Puts some of the copies in other octaves, or a fifth up");
     stackBox.setSelectedId ((int) osc.getStack() + 1, juce::dontSendNotification);
-    stackBox.onChange = [this] { osc.setStack ((gallium::Unison::Stack) (stackBox.getSelectedId() - 1)); };
+    stackBox.onChange = [this] { osc.setStack ((gallium::Unison::Stack) (stackBox.getSelectedId() - 1)); showCopies(); };
     addChildComponent (stackBox);
 
     moreButton.onClick = [this]
@@ -480,6 +484,13 @@ int OscillatorNodeComponent::getInputRow (int index) const
     return row;
 }
 
+void OscillatorNodeComponent::showCopies()
+{
+    wavePreview.refresh();
+    if (tableShown)
+        tableView.refresh();
+}
+
 void OscillatorNodeComponent::checkWiring()
 {
     const auto isWired = [] (const gallium::InputPort& in) { return in.mode.load() == gallium::InputSourceMode::connection; };
@@ -512,7 +523,7 @@ void OscillatorNodeComponent::checkWiring()
     moreButton.setTooltip (more ? "Shows only how many copies, their Spread and their Width"
                                 : "Shows the rest: Blend, Phase Spread, how the copies are spaced, and stacking them in octaves");
     unisonSocketsShown = unisonSockets;
-    nodeWidth = unison ? 260 : table ? 240 : 190; // more to see
+    nodeWidth = table ? 240 : 190; // more to see
     if (std::exchange (playsMidi, now) != now)
     {
         freqSlider.setOverridden (now);
@@ -538,9 +549,9 @@ int OscillatorNodeComponent::getExtraContentHeight() const
 
     if (unisonShown) // its tick is beside the waveform
     {
-        height += 22 + 6 + sliderRowHeight + 6; // how many copies, and how far apart
+        height += 22 + 6 + (sliderRowHeight + 6) * 2; // how many copies, and how far apart
         if (moreShown)
-            height += (sliderRowHeight + 6) * (tableShown ? 2 : 1) + 22 + 6;
+            height += (sliderRowHeight + 6) * 2 + (22 + 6) * 2;
     }
 
     if (isPlayingMidi())
@@ -764,20 +775,34 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     if (unisonShown)
     {
         twoInARow (22, copiesBox, moreButton);
-        twoInARow (sliderRowHeight, spreadSlider, widthSlider);
+        for (auto* slider : { &spreadSlider, &widthSlider })
+        {
+            slider->setBounds (area.removeFromTop (sliderRowHeight));
+            area.removeFromTop (6);
+        }
     }
     if (moreShown)
     {
-        twoInARow (sliderRowHeight, blendCopiesSlider, phaseSpreadSlider);
-        if (tableShown)
+        const auto aRow = [&area] (juce::Component& slider)
         {
-            tableSpreadSlider.setBounds (area.removeFromTop (sliderRowHeight));
+            slider.setBounds (area.removeFromTop (sliderRowHeight));
+            area.removeFromTop (6);
+        };
+        if (tableShown) // one more of them, and room for two in a row
+        {
+            twoInARow (sliderRowHeight, blendCopiesSlider, phaseSpreadSlider);
+            aRow (tableSpreadSlider);
+        }
+        else
+        {
+            aRow (blendCopiesSlider);
+            aRow (phaseSpreadSlider);
+        }
+        for (auto* box : { &spacingBox, &stackBox })
+        {
+            box->setBounds (area.removeFromTop (22));
             area.removeFromTop (6);
         }
-        auto row = area.removeFromTop (22);
-        spacingBox.setBounds (row.removeFromLeft (84));
-        stackBox.setBounds (row.withTrimmedLeft (6)); // its names are longer
-        area.removeFromTop (6);
     }
 
     const bool midiMode = isPlayingMidi();

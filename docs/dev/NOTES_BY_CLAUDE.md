@@ -1431,7 +1431,11 @@ It's an audio-rate thing only: in BPM mode none of it runs.
 
 The node shows how many copies, Spread and Width, and puts the rest under **More**.
 `OscillatorNode::usesMoreUnison()` opens it in a patch that has changed any of that, and
-`showsMore` keeps it as you left it while the patch is open. It isn't saved.
+`showsMore` keeps it as you left it while the patch is open. It isn't saved. The node is
+as wide as without Unison.
+
+`Editor/UnisonPicture.*` draws the other copies behind the wave, from `Unison::copiesOf()`,
+so they're where they're really played, but fanned out much further.
 
 ## Stereo cables
 

@@ -20,7 +20,8 @@ with a right-click. Your songs also keep their own copies of the samples they pl
   shows how they work.
 - Unison: tick it on an Oscillator and each note plays as up to 16 copies of itself,
   detuned and spread across the stereo field. Set how many, how far apart in pitch,
-  how wide, and stack some of them an octave away. It works with wavetables, FM and
+  how wide, and stack some of them an octave away. The waveform's picture shows the
+  copies behind it, moving as you change them. It works with wavetables, FM and
   chords.
 - Right-click any knob and choose Add LFO or Add envelope, and it's added, wired up
   and set to move the knob around where you had it. Do it again to add another. Or
