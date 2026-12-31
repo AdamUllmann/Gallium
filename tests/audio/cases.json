@@ -453,6 +453,20 @@
         [1.8, 72, 100, 1.4],
         [1.8, 88, 80, 1.4]
       ]
+    },
+    {
+      "name": "unison",
+      "comment": "Unison: seven saws spread wide through one Filter, which an LFO moves all the way across a Range, and five copies of a wavetable with some an octave down",
+      "patch": "tests/audio/patches/unison.json",
+      "bpm": 124,
+      "notes": [
+        [0.0, 41, 100, 1.4],
+        [0.0, 53, 90, 1.4],
+        [0.3, 60, 90, 1.1],
+        [1.8, 48, 100, 0.8],
+        [1.8, 63, 80, 1.6],
+        [2.2, 67, 80, 1.2]
+      ]
     }
   ]
 }

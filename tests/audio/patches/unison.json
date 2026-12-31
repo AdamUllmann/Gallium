@@ -1,0 +1,191 @@
+{
+  "format": "gallium-project",
+  "version": 10,
+  "name": "Unison",
+  "root": {
+    "id": "main",
+    "name": "Unison",
+    "nodes": [
+      {
+        "id": "midi",
+        "type": "MidiIn",
+        "x": 25000.0,
+        "y": 25000.0,
+        "properties": {}
+      },
+      {
+        "id": "env",
+        "type": "Envelope",
+        "x": 25280.0,
+        "y": 25120.0,
+        "properties": {
+          "attack": 5,
+          "decay": 400,
+          "sustain": 0.8,
+          "release": 250
+        }
+      },
+      {
+        "id": "saws",
+        "type": "Oscillator",
+        "x": 25620.0,
+        "y": 25000.0,
+        "properties": {
+          "waveform": "saw",
+          "poly": true,
+          "unison": 7,
+          "spread": 22
+        }
+      },
+      {
+        "id": "lfo",
+        "type": "Oscillator",
+        "x": 25280.0,
+        "y": 25640.0,
+        "properties": {
+          "waveform": "sine",
+          "freqmode": "bpm",
+          "notelength": 1,
+          "fullrange": true
+        }
+      },
+      {
+        "id": "sweep",
+        "type": "Range",
+        "x": 25620.0,
+        "y": 25640.0,
+        "properties": {
+          "log": true,
+          "min": 300,
+          "max": 5000,
+          "mid": 1200
+        }
+      },
+      {
+        "id": "filter",
+        "type": "Filter",
+        "x": 25940.0,
+        "y": 25000.0,
+        "properties": {
+          "filtertype": "lowpass",
+          "slope": 24,
+          "resonance": 1.2
+        }
+      },
+      {
+        "id": "rise",
+        "type": "Range",
+        "x": 25280.0,
+        "y": 26040.0,
+        "properties": {
+          "zerotoone": true,
+          "min": 0.1,
+          "max": 0.7
+        }
+      },
+      {
+        "id": "table",
+        "type": "Oscillator",
+        "x": 25620.0,
+        "y": 26040.0,
+        "properties": {
+          "waveform": "wavetable",
+          "table": "Growl",
+          "unison": 5,
+          "spacing": "close",
+          "stack": "octavebelow",
+          "spread": 9,
+          "width": 0.7,
+          "blend": 0.6,
+          "wtspread": 0.3,
+          "phasespread": 0.5
+        }
+      },
+      {
+        "id": "quieter",
+        "type": "Math",
+        "x": 25940.0,
+        "y": 26040.0,
+        "properties": {
+          "operation": "multiply",
+          "b": 0.5
+        }
+      },
+      {
+        "id": "mix",
+        "type": "Math",
+        "x": 26200.0,
+        "y": 25000.0,
+        "properties": {
+          "operation": "add"
+        }
+      },
+      {
+        "id": "out",
+        "type": "AudioOutput",
+        "x": 26460.0,
+        "y": 25000.0,
+        "properties": {}
+      }
+    ],
+    "connections": [
+      {
+        "from": "midi.MIDI",
+        "to": "env.MIDI"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "saws.MIDI"
+      },
+      {
+        "from": "env.Out",
+        "to": "saws.Volume"
+      },
+      {
+        "from": "lfo.Out",
+        "to": "sweep.Input"
+      },
+      {
+        "from": "saws.Out",
+        "to": "filter.Audio In"
+      },
+      {
+        "from": "sweep.Out",
+        "to": "filter.Cutoff"
+      },
+      {
+        "from": "env.Out",
+        "to": "rise.Input"
+      },
+      {
+        "from": "midi.MIDI",
+        "to": "table.MIDI"
+      },
+      {
+        "from": "rise.Out",
+        "to": "table.WT Position"
+      },
+      {
+        "from": "table.Out",
+        "to": "quieter.A"
+      },
+      {
+        "from": "filter.Out",
+        "to": "mix.A"
+      },
+      {
+        "from": "quieter.Result",
+        "to": "mix.B"
+      },
+      {
+        "from": "mix.Result",
+        "to": "out.Left"
+      },
+      {
+        "from": "mix.Result",
+        "to": "out.Right"
+      }
+    ]
+  },
+  "graphs": {}
+}
