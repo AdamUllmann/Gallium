@@ -157,7 +157,7 @@ private:
     // Every note as several copies of itself: see Unison in OscillatorNode.h. All
     // but the tick only show while it's on, two to a row. Their sockets show only
     // with something plugged in, like WT Blend's.
-    juce::ToggleButton unisonToggle;
+    juce::ToggleButton unisonToggle, fullToggle; // either, beside the waveform: one for a sound, one for an LFO
     VoicesBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); }, "copy", "copies", 2 };
     MacroLinkableSlider spreadSlider, widthSlider, blendCopiesSlider, phaseSpreadSlider, tableSpreadSlider;
     juce::ComboBox spacingBox, stackBox;

@@ -327,6 +327,7 @@ namespace
             if (key == "synctriplet")  { osc->setSyncTriplet ((bool) value);  return true; }
             if (key == "syncdotted")   { osc->setSyncDotted ((bool) value);   return true; }
             if (key == "followlivetempo") { osc->setFollowLiveTempo ((bool) value); return true; }
+            if (key == "fullrange") { osc->setFullRange ((bool) value); return true; }
             if (key == "poly") { osc->setPolyMode ((bool) value); return true; }
             if (key == "voices") { osc->setPolyVoices ((int) value); return true; }
             if (key == "unison") { osc->setUnison ((int) value); return true; }
@@ -535,6 +536,7 @@ namespace
         }
         else if (auto* range = dynamic_cast<RangeNode*> (&node))
         {
+            if (key == "zerotoone") { range->setFromZero ((bool) value); return true; }
             if (key == "log")
             {
                 range->setLogMode ((bool) value);
@@ -1395,6 +1397,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
         propsObj->setProperty ("synctriplet", osc->getSyncTriplet());
         propsObj->setProperty ("syncdotted", osc->getSyncDotted());
         propsObj->setProperty ("followlivetempo", osc->getFollowLiveTempo());
+        if (osc->isFullRange())
+            propsObj->setProperty ("fullrange", true);
         propsObj->setProperty ("poly", osc->getPolyMode());
         if (osc->getPolyVoices() != OscillatorNode::defaultPolyVoices)
             propsObj->setProperty ("voices", osc->getPolyVoices());
@@ -1558,6 +1562,8 @@ juce::var serializeNodeProperties (const Node& nodeRef)
     else if (auto* range = dynamic_cast<RangeNode*> (n))
     {
         propsObj->setProperty ("log", range->getLogMode());
+        if (range->isFromZero())
+            propsObj->setProperty ("zerotoone", true);
         hasProps = true;
     }
     else if (auto* note = dynamic_cast<CommentNode*> (n))

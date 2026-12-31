@@ -711,6 +711,9 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
             lastEffectiveFrequencyHz.store (effectiveFreq, std::memory_order_relaxed);
     }
 
+    if (mode == FrequencyMode::bpm && isFullRange())
+        juce::FloatVectorOperations::multiply (out, 1.0f / outputGain, ctx.numSamples);
+
     if (crowd != nullptr)
     {
         addNote (*crowd, crowd->mono, playing, ctx.sampleRate, fm != nullptr, silent);

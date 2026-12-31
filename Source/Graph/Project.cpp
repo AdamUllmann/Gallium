@@ -45,8 +45,9 @@ namespace
     // 10: a Sampler's "file" (or "recording") is the name of a file in the
     //    Sounds folder or beside the patch (Sounds.h), not a full path;
     //    "sounds" in a host's project; an Oscillator's wavetable; how many
-    //    "voices" Poly has; a graph's "latency"; an Oscillator's Unison; the
-    //    Stereo output of a Sampler and of an Audio In
+    //    "voices" Poly has; a graph's "latency"; an Oscillator's Unison
+    //    and "fullrange"; the Stereo output of a Sampler and of an Audio In; a
+    //    Range's "zerotoone"
     constexpr int projectFormatVersion = Project::formatVersion;
     static_assert (projectFormatVersion >= newSocketNamesVersion);
 
@@ -58,8 +59,10 @@ namespace
         for (const auto* key : { "table", "packtable", "wtposition", "wtblend" })
             if (p.hasProperty (key))
                 return true;
+        if (type.equalsIgnoreCase ("Range") && p.hasProperty ("zerotoone"))
+            return true;
         if (type.equalsIgnoreCase ("Oscillator"))
-            for (const auto* key : { "unison", "spacing", "stack", "spread", "width", "blend", "wtspread", "phasespread" })
+            for (const auto* key : { "unison", "spacing", "stack", "spread", "width", "blend", "wtspread", "phasespread", "fullrange" })
                 if (p.hasProperty (key))
                     return true;
         if (p.hasProperty ("voices") && ! type.equalsIgnoreCase ("Subgraph")) // a per-note one has always had them

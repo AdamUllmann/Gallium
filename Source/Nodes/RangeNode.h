@@ -44,6 +44,10 @@ namespace gallium
     before use) -- verified numerically against all of these before being
     ported to C++.
 
+    What's coming in can go from 0 to 1 instead, as an Envelope, a velocity or
+    a mod wheel does (setFromZero()): then 0 gives Min, 1 gives Max, and Mid is
+    what 0.5 gives.
+
     Fully implemented.
 */
 class RangeNode : public Node
@@ -56,7 +60,7 @@ public:
 
     /** Where `input` (-1..+1) lands: the whole mapping process() does, per
         sample, so the editor's graph draws exactly what the node outputs. */
-    static float map (float input, float lo, float hi, float mid, bool useLog) noexcept;
+    static float map (float input, float lo, float hi, float mid, bool useLog, bool fromZero = false) noexcept;
 
     // The values process() last used (its block's last sample), for the
     // editor's graph: the live dot, and handles whose input is wired.
@@ -69,6 +73,9 @@ public:
     void setLogMode (bool shouldUseLog) noexcept { logMode.store (shouldUseLog, std::memory_order_relaxed); }
     bool getLogMode() const noexcept { return logMode.load (std::memory_order_relaxed); }
 
+    void setFromZero (bool shouldGoFromZero) noexcept { fromZero.store (shouldGoFromZero, std::memory_order_relaxed); }
+    bool isFromZero() const noexcept { return fromZero.load (std::memory_order_relaxed); }
+
     InputPort& valueInput;
     InputPort& minInput;
     InputPort& maxInput;
@@ -76,7 +83,7 @@ public:
     OutputPort& output;
 
 private:
-    std::atomic<bool> logMode { false };
+    std::atomic<bool> logMode { false }, fromZero { false };
     std::atomic<float> lastInput { 0.0f }, lastMin { 0.0f }, lastMax { 1.0f }, lastMid { 0.5f };
     std::atomic<bool> hasRun { false };
 };

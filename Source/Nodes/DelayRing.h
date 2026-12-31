@@ -2,6 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -62,11 +63,23 @@ public:
         everything in the ring is the same on both sides. */
     void makeMono() noexcept { stereo = false; }
 
-    /** Puts one sample at `writePos`, and moves on. */
-    void advance() noexcept
+    /** Moves on by one sample. After however many: wrote(). */
+    void advance() noexcept { writePos = (writePos + 1) % size; }
+    void wrote (int samples) noexcept { written = juce::jmin (written + samples, size); }
+
+    /** Writes a run of them, the same on both sides unless there's a `newRight`, and moves on. */
+    void write (const float* newLeft, const float* newRight, int samples) noexcept
     {
-        writePos = (writePos + 1) % size;
-        written = juce::jmin (written + 1, size);
+        for (int done = 0; done < samples;)
+        {
+            const int now = juce::jmin (samples - done, size - writePos);
+            std::copy_n (newLeft + done, now, left + writePos);
+            if (newRight != nullptr)
+                std::copy_n (newRight + done, now, right + writePos);
+            writePos = (writePos + now) % size;
+            done += now;
+        }
+        wrote (samples);
     }
 
     /** `delay` samples before `writePos`, between two samples if it falls there. */

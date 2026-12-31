@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Graph/Macro.h"
+#include "../Graph/Modulation.h"
 #include <functional>
 #include <vector>
 
@@ -46,6 +47,20 @@ public:
     std::function<std::vector<gallium::Macro*>()> getMacros;
     std::function<gallium::Macro*()> addMacro;
     std::function<bool()> isFull; // no room for another
+
+    /** For the same menu: what's in the graph that could move an input, a way
+        to have one of them do it, and a way to add a new one (see Modulation.h). */
+    std::function<std::vector<modulation::Source> (const InputPort&)> getMovers;
+    std::function<void (const InputPort&, const modulation::Source&, const modulation::Travel&)> connectMover;
+    std::function<void (const InputPort&, modulation::Kind, const modulation::Travel&)> addMover;
+
+    /** And for one that's wired up: what moves it, and a way to pull the cable out. */
+    std::function<juce::String (const InputPort&)> whatMoves;
+    std::function<void (const InputPort&)> disconnect;
+    std::function<bool (const InputPort&)> canMove;
+
+    /** Before the menu opens, so that Ctrl+Z works straight after it. */
+    std::function<void()> takeKeys;
 
 private:
     gallium::Macro* armedMacro = nullptr;

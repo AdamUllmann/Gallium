@@ -13,6 +13,18 @@ release workflow puts that version's section on the release page.
   WAV wavetables made for Serum and other synths work as they are. See one in 3D,
   change any wave in it, draw your own, or make one from any sound. Tutorial 12
   shows how they work.
+- Unison: tick it on an Oscillator and each note plays as up to 16 copies of itself,
+  detuned and spread across the stereo field. Set how many, how far apart in pitch,
+  how wide, and stack some of them an octave away. It works with wavetables, FM and
+  chords.
+- Right-click any knob and choose Add LFO or Add envelope, and it's added, wired up
+  and set to move the knob around where you had it. Do it again to add another. Or
+  drop a cable straight on a knob.
+- Let go of a new cable in empty space to add a node there, already plugged in.
+- Cables can carry stereo, so one takes both sides of a sound through a filter or an
+  effect. A Sampler and an Audio In have a Stereo output for this.
+- A Range can take 0 to 1 as well as −1 to 1, and an LFO can go the whole way from −1
+  to 1.
 - Your samples are safe. A song keeps a copy of every sample it plays inside your
   DAW's project, so moving or deleting a file can't silence it. Saving a patch
   copies its samples to your Sounds folder, `Documents/Gallium/Sounds`, and the
@@ -34,8 +46,8 @@ release workflow puts that version's section on the release page.
 
 - Saving a patch turns any recordings in it into WAV files in your Sounds folder,
   instead of storing them inside the patch.
-- Patches saved with samples, recordings or wavetables need Gallium 0.1.5. Older
-  ones say so.
+- Patches saved with samples, recordings, wavetables or anything else that's new here
+  need Gallium 0.1.5. Older ones say so.
 - Gallium's maker is now called Ullmann Audio. If your DAW sorts plugins by
   maker, look for it there instead of under Adam Ullmann. Your projects open
   as before.

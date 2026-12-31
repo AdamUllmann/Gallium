@@ -18,17 +18,17 @@ RangeNode::RangeNode (juce::String nodeId)
     midInput.constantValue = 0.5f;
 }
 
-float RangeNode::map (float input, float lo, float hi, float mid, bool useLog) noexcept
+float RangeNode::map (float input, float lo, float hi, float mid, bool useLog, bool fromZero) noexcept
 {
     const float span = hi - lo;
     if (std::abs (span) < 1.0e-9f)
         return lo; // no range at all: just that one value
 
-    const float t = juce::jlimit (0.0f, 1.0f, (input + 1.0f) * 0.5f);
+    const float t = juce::jlimit (0.0f, 1.0f, fromZero ? input : (input + 1.0f) * 0.5f);
     if (! useLog)
         return lo + span * t;
 
-    // Log: a power curve bent so that input 0 (t = 0.5) lands on Mid. Mid
+    // Log: a power curve bent so that the middle (t = 0.5, input 0) lands on Mid. Mid
     // is kept just inside the range, so the curve never takes log(0).
     constexpr float lnHalf = -0.69314718f; // std::log (0.5f), without a function-local static's first-use guard
     const float midFraction = juce::jlimit (0.001f, 0.999f, (mid - lo) / span);
@@ -44,14 +44,14 @@ void RangeNode::process (const BlockContext& ctx)
     const float* midVal = midInput.resolve (ctx);
     float* out = output.buffer.getWritePointer (0);
 
-    const bool useLog = getLogMode();
+    const bool useLog = getLogMode(), from0 = isFromZero();
 
     for (int i = 0; i < ctx.numSamples; ++i)
     {
         // The log curve is costly, and often nothing has moved since the last sample.
         const auto still = [i] (const float* x) { return juce::exactlyEqual (x[i], x[i - 1]); };
         const bool same = i > 0 && still (in) && still (minVal) && still (maxVal) && still (midVal);
-        out[i] = same ? out[i - 1] : map (in[i], minVal[i], maxVal[i], midVal[i], useLog);
+        out[i] = same ? out[i - 1] : map (in[i], minVal[i], maxVal[i], midVal[i], useLog, from0);
     }
 
     if (ctx.numSamples > 0)

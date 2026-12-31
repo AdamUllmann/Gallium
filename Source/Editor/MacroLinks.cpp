@@ -174,10 +174,12 @@ void showRangeBox (const Target& target)
 
 void showMenu (const Target& target, MacroLinkController& controller)
 {
-    if (! canLink (target.port))
+    const bool isWired = target.port.mode.load() == gallium::InputSourceMode::connection && ! target.port.acceptsMidi;
+    if (! canLink (target.port) && ! isWired)
         return;
+    controller.takeKeys();
 
-    enum { setRange = 1, unassign, newMacro, firstMacro };
+    enum { setRange = 1, unassign, addLfo, addEnvelope, disconnect, newMacro, firstMacro, firstMover = 1000 };
     const auto macros = controller.getMacros ? controller.getMacros() : std::vector<gallium::Macro*>();
     const auto* current = target.port.mode.load() == gallium::InputSourceMode::macro ? target.port.macroSource.load() : nullptr;
 
@@ -199,6 +201,23 @@ void showMenu (const Target& target, MacroLinkController& controller)
     }
 
     juce::PopupMenu menu;
+    std::vector<gallium::modulation::Source> movers;
+    if (isWired)
+    {
+        const auto what = controller.whatMoves (target.port);
+        menu.addSectionHeader (target.port.name + (target.port.signalOnly ? " is wired to " : " is moved by ") + what);
+    }
+    if (controller.canMove (target.port))
+    {
+        menu.addItem (addLfo, "Add LFO");
+        menu.addItem (addEnvelope, "Add envelope");
+        movers = controller.getMovers (target.port);
+        juce::PopupMenu there;
+        for (size_t i = 0; i < movers.size(); ++i)
+            there.addItem (firstMover + (int) i, movers[i].name);
+        menu.addSubMenu ("Connect to", there, ! movers.empty());
+        menu.addSeparator();
+    }
     if (current != nullptr)
     {
         menu.addSectionHeader (target.port.name + " is turned by " + current->name);
@@ -206,17 +225,28 @@ void showMenu (const Target& target, MacroLinkController& controller)
         menu.addItem (unassign, "Unassign from macro");
         menu.addSeparator();
     }
-    menu.addSubMenu (current != nullptr ? "Link to another macro" : "Link to macro", choices, choices.getNumItems() > 0);
+    if (isWired)
+        menu.addItem (disconnect, "Disconnect");
+    else
+        menu.addSubMenu (current != nullptr ? "Link to another macro" : "Link to macro", choices, choices.getNumItems() > 0);
 
     // The macro is looked up again by its id: it could be gone by the time it's chosen.
     menu.showMenuAsync (menuAtMouse (target.owner),
-        [target, &controller, macroIds, owner = juce::Component::SafePointer<juce::Component> (&target.owner)] (int result)
+        [target, &controller, macroIds, movers, owner = juce::Component::SafePointer<juce::Component> (&target.owner)] (int result)
         {
-            if (owner == nullptr || result == 0 || ! canLink (target.port))
+            if (owner == nullptr || result == 0)
                 return;
+            if (result == disconnect)
+                return controller.disconnect (target.port);
 
             if (result == setRange)
                 return showRangeBox (target);
+            if (result == addLfo || result == addEnvelope)
+                return controller.addMover (target.port, result == addLfo ? gallium::modulation::Kind::lfo : gallium::modulation::Kind::envelope, target.travel);
+            if (result >= firstMover)
+                return controller.connectMover (target.port, movers[(size_t) (result - firstMover)], target.travel);
+            if (! canLink (target.port))
+                return;
 
             if (result == unassign)
             {

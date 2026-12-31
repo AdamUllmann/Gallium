@@ -88,6 +88,20 @@ public:
     /** Shown when adding a subgraph fails (e.g. a broken definition) -- GraphEditorPanel puts it in its message overlay. */
     std::function<void (const juce::String& title, const juce::String& message)> onError;
 
+    /** A new cable was let go in empty space, at `canvasPos`: a chance to add
+        something there. The next node that's added is plugged into it, unless
+        forgetDroppedCable() is called first. */
+    std::function<void (juce::Point<float> canvasPos)> onCableDropped;
+    void forgetDroppedCable()
+    {
+        dropped.reset();
+        repaint();
+    }
+
+    /** For nodes added from a knob's menu: NodeGraphEditor, which does the scrolling, brings them into view. */
+    std::function<bool()> isAllInView;
+    std::function<void (juce::Rectangle<float> area, bool wasShowingEverything)> bringIntoView;
+
     /** Re-reads the graph's current node list and rebuilds child components. Message-thread only. */
     void refreshFromGraph();
 
@@ -244,6 +258,21 @@ private:
     /** graph.connect(), for a cable drawn by hand. */
     bool connect (const gallium::Node& from, int output, gallium::Node& to, int input);
 
+    // -- Moving a knob (Graph/Modulation.h): from its menu, or a cable dropped on it --
+    std::pair<gallium::Node*, int> findInput (const gallium::InputPort& port) const;
+    void move (gallium::Node& target, int input, const juce::String& sourceId, int output, const gallium::modulation::Travel& travel);
+    void showAdded (const std::vector<gallium::Node*>& nodes, gallium::Node& target, bool sawAll);
+
+    /** The knob a dragged cable would be dropped on: `node` is nullptr if none. */
+    struct Knob { NodeComponent* node = nullptr; int input = -1; };
+    Knob knobAt (juce::Point<float> canvasPos) const;
+
+    struct KnobHighlight : public juce::Component
+    {
+        KnobHighlight() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override;
+    } knobHighlight;
+
     /** Fades the nodes the engine leaves out (Node::idle), as only a recording needs them. */
     void showIdleNodes();
     static constexpr float idleAlpha = 0.6f;
@@ -326,8 +355,14 @@ private:
         gallium::Node* anchorNode = nullptr;
         bool anchorIsOutput = false;
         int anchorPortIndex = -1;
-        juce::Point<float> currentPos;
+        juce::Point<float> currentPos, startPos;
+        bool isNew = false; // not one that was plugged in somewhere
     };
+
+    /** The cable that was let go in empty space, for the next node that's added (see onCableDropped). */
+    struct Dropped { juce::String nodeId; int port = 0; bool isOutput = true; };
+    std::optional<Dropped> dropped;
+    void plugIn (gallium::Node& fresh); // that cable, if there is one
     // MIDI (see midiSocketClicked() and addNodeAt())
     void midiSocketClicked (NodeComponent& source, int inputPortIndex) override;
     gallium::Node* soleMidiIn() const;                    // the graph's only MIDI In, or nullptr (none, or several)

@@ -169,6 +169,12 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
         checkWiring();
     };
     addChildComponent (unisonToggle);
+
+    fullToggle.setButtonText ("Full");
+    fullToggle.setTooltip ("Go all the way from -1 to 1, to move other things with: through a Range, from its Min to its Max. Without this it's only as loud as a sound, about a fifth of that");
+    fullToggle.setToggleState (osc.isFullRange(), juce::dontSendNotification);
+    fullToggle.onClick = [this] { osc.setFullRange (fullToggle.getToggleState()); };
+    addChildComponent (fullToggle);
     copiesBox.setTooltip ("How many copies of each note there are, up to 16. Click to type, or drag up and down");
     addChildComponent (copiesBox);
 
@@ -491,7 +497,7 @@ void OscillatorNodeComponent::checkWiring()
     blendShown = blend;
     unisonShown = unison;
     unisonSocketsShown = unisonSockets;
-    nodeWidth = table || unison ? 220 : 190; // more to see
+    nodeWidth = unison ? 260 : table ? 220 : 190; // more to see
     if (std::exchange (playsMidi, now) != now)
     {
         freqSlider.setOverridden (now);
@@ -699,12 +705,11 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 
     {
         auto row = area.removeFromTop (22);
-        unisonToggle.setVisible (canHaveUnison());
-        if (canHaveUnison())
-        {
-            unisonToggle.setBounds (row.removeFromRight (70));
-            row.removeFromRight (4);
-        }
+        auto& beside = canHaveUnison() ? unisonToggle : fullToggle;
+        unisonToggle.setVisible (&beside == &unisonToggle);
+        fullToggle.setVisible (&beside == &fullToggle);
+        beside.setBounds (row.removeFromRight (canHaveUnison() ? 70 : 52));
+        row.removeFromRight (4);
         waveBox.setBounds (row);
         area.removeFromTop (6);
     }

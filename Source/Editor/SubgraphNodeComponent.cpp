@@ -42,7 +42,7 @@ MacroPortKnob::~MacroPortKnob()
 macrolinks::Target MacroPortKnob::getMacroTarget (gallium::InputPort& port, juce::Component& owner, juce::Rectangle<int> area)
 {
     // The parent macro sweeps this inner macro from 0 to 1, exactly as if you'd turned this knob.
-    return { owner, area, port, { 0.0f, 1.0f }, {}, false };
+    return { owner, area, port, { 0.0f, 1.0f }, {}, false, juce::NormalisableRange<double> (0.0, 1.0) };
 }
 
 juce::Colour MacroPortKnob::getMacroColour() const
@@ -320,6 +320,12 @@ macrolinks::Target SubgraphNodeComponent::getMacroTarget (int inputIndex)
 {
     const auto target = NodeComponent::getMacroTarget (inputIndex);
     return inputIndex < subgraph.getNumSignalInputs() ? target : MacroPortKnob::getMacroTarget (target.port, *this, target.area);
+}
+
+juce::Component* SubgraphNodeComponent::getKnob (int inputIndex) const
+{
+    const int knob = inputIndex - subgraph.getNumSignalInputs();
+    return juce::isPositiveAndBelow (knob, (int) knobs.size()) ? knobs[(size_t) knob].get() : nullptr;
 }
 
 juce::Point<float> SubgraphNodeComponent::getInputPortCenter (int index) const

@@ -23,6 +23,8 @@
        gallium-render --text-check
        gallium-render --update-check
        gallium-render --voices-check
+       gallium-render --unison-check
+       gallium-render --move-check
 
     This is a developer tool: its options and the fingerprint format may
     change as Gallium does (the fingerprint carries a version number).
@@ -53,6 +55,8 @@
 #include "ResampleCheck.h"
 #include "SoundsCheck.h"
 #include "UpdateCheck.h"
+#include "MoveCheck.h"
+#include "UnisonCheck.h"
 #include "VoicesCheck.h"
 #include "WavetableCheck.h"
 
@@ -182,6 +186,11 @@ Options:
                            Nothing goes online. Needs no patch.
   --voices-check           Check how many notes Poly plays at once, and which
                            one gives way when there are more. Needs no patch.
+  --unison-check           Check that Unison is as loud as one copy, even on
+                           both sides and the same at any block size, and that
+                           a stereo cable is two in one. Needs no patch.
+  --move-check             Check what's added to move a knob, on every knob of
+                           every built-in patch. Needs no patch.
   --build-info             Print the compiler and platform this was built with
                            (what tests/audio/run.py --cpu checks before
                            comparing instruction counts) and exit.
@@ -197,7 +206,8 @@ failed, 10 --packs-check failed, 11 --arp-check failed, 12 --macros-check
 failed, 13 --filter-check failed, 14 --text-check failed, 15 --listen-check
 failed, 16 --resample-check failed, 17 --keep-check failed, 18 --tune-check
 failed, 19 --sounds-check failed, 20 --wavetable-check failed,
-21 --update-check failed, 22 --voices-check failed.
+21 --update-check failed, 22 --voices-check failed,
+23 --unison-check failed, 24 --move-check failed.
 )";
 }
 
@@ -208,7 +218,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false;
 };
 
 // The compiler, architecture and OS -- instruction counts (run.py --cpu) are
@@ -265,6 +275,8 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--wavetable-check")         args.wavetableCheck = true;
         else if (k == "--update-check")            args.updateCheck = true;
         else if (k == "--voices-check")            args.voicesCheck = true;
+        else if (k == "--unison-check")            args.unisonCheck = true;
+        else if (k == "--move-check")              args.moveCheck = true;
         else if (k == "-o" || k == "--out")        args.out = file (value());
         else if (k == "--midi")                    args.midi = file (value());
         else if (k == "--input")                   args.input = file (value());
@@ -290,7 +302,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck) return true;
+    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && ! args.tuneCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -452,6 +464,22 @@ int main (int argc, char* argv[])
         if (! checkResampling())
             return 16;
         say ("OK: a recording is what it was made from, and stays up to date with it");
+        return 0;
+    }
+
+    if (args.unisonCheck)
+    {
+        if (! checkUnison())
+            return 23;
+        say ("OK: Unison is as loud as one copy and even on both sides, and a stereo cable is two in one");
+        return 0;
+    }
+
+    if (args.moveCheck)
+    {
+        if (! checkMoving())
+            return 24;
+        say ("OK: what's added to move a knob is wired, clear of everything else, and moves it from where it was");
         return 0;
     }
 
