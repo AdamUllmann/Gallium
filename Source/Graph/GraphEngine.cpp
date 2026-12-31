@@ -115,7 +115,8 @@ namespace
 void GraphEngine::process (juce::AudioBuffer<float>& output,
                             juce::AudioBuffer<float>* input,
                             const juce::MidiBuffer& midiMessages,
-                            const TransportState& transport)
+                            const TransportState& transport,
+                            juce::MidiBuffer* playedByHand)
 {
     const int total = output.getNumSamples();
 
@@ -163,7 +164,7 @@ void GraphEngine::process (juce::AudioBuffer<float>& output,
         if (inputCovers)
             inPiece.setDataToReferTo (input->getArrayOfWritePointers(), input->getNumChannels(), start, length);
 
-        processPiece (seq, outPiece, inputCovers ? &inPiece : input, pieceMidi, pieceTransport, meterTimeMs, start == 0, stop == total,
+        processPiece (seq, outPiece, inputCovers ? &inPiece : input, pieceMidi, pieceTransport, playedByHand, meterTimeMs, start == 0, stop == total,
                       (samplesProcessed + (juce::uint64) start) % (juce::uint64) controlInterval == 0);
         start = stop;
     }
@@ -177,6 +178,7 @@ void GraphEngine::processPiece (RenderSequence* seq,
                                  juce::AudioBuffer<float>* input,
                                  const juce::MidiBuffer& midiMessages,
                                  const TransportState& transport,
+                                 juce::MidiBuffer* playedByHand,
                                  juce::uint32 meterTimeMs,
                                  bool firstPieceOfBlock,
                                  bool lastPieceOfBlock,
@@ -227,6 +229,7 @@ void GraphEngine::processPiece (RenderSequence* seq,
     ctx.midi = &midiState;
     ctx.midiEvents = &midiMessages;
     ctx.transport = &transport;
+    ctx.playedByHand = playedByHand;
     ctx.hostInput = input;
     ctx.hostOutput = &output;
 

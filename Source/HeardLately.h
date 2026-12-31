@@ -63,8 +63,8 @@ public:
     /** How big its temporary file is, in bytes. 0 without one. */
     juce::int64 getFileSize();
 
-    /** What's gone out in this block, and the notes that came in. Audio thread. */
-    void write (const juce::AudioBuffer<float>& output, const juce::MidiBuffer& midi) noexcept;
+    /** What's gone out in this block, and the notes that came in, or were played by hand. Audio thread. */
+    void write (const juce::AudioBuffer<float>& output, const juce::MidiBuffer& midi, const juce::MidiBuffer& byHand) noexcept;
 
     /** Everything remembered up to now. */
     class Take;

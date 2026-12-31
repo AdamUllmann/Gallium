@@ -67,7 +67,7 @@ namespace
                 for (const auto& k : keys)
                     if (const auto when = start + seconds (k.after); when >= at && when < at + n)
                         midi.addEvent (k.down ? juce::MidiMessage::noteOn (1, k.key, 0.8f) : juce::MidiMessage::noteOff (1, k.key), (int) (when - at));
-                heard.write (block, midi);
+                heard.write (block, midi, {});
                 at += n;
                 sinceDrained += n;
                 if (sinceDrained > seconds (3.0)) // it's never this far behind in real time
@@ -362,7 +362,7 @@ namespace
                 juce::MidiBuffer midi;
                 if (at % (512 * 40) == 0)
                     midi.addEvent (juce::MidiMessage::noteOn (1, 40 + (int) (at / (512 * 40)) % 20, 0.8f), 100);
-                heard.write (block, midi);
+                heard.write (block, midi, {});
                 player.addTo (block);
                 at += 512;
                 juce::Thread::sleep (1);

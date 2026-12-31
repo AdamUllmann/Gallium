@@ -1165,6 +1165,7 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
         colour = s.colours.text;
     if (role == "delete") // quiet until the mouse is on it: there's one on every node
         colour = isMouseOverButton ? s.colours.accentText : s.colours.textSecondary.withMultipliedAlpha (0.6f);
+    colour = s.colourNamed (button.getProperties()["textColour"].toString()).value_or (colour);
 
     if (role == "toolbar" || role == "crumb" || role == "crumbCurrent" || role == "addTile")
     {

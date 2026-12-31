@@ -1,51 +1,66 @@
 #pragma once
 
-#include <bitset>
-
 #include "NodeComponent.h"
 #include "CountBox.h"
+#include "NoteBox.h"
 #include "../Nodes/MidiInNode.h"
 
+#include <array>
+#include <bitset>
+#include <functional>
 #include <set>
 
 namespace gallium::editor
 {
 
 /**
-    A strip of piano keys showing which notes a MIDI In listens to: keys
-    outside its range are shaded, and the two handles at its ends drag to
-    change it (double-click for the whole keyboard). Notes as a DAW names
-    them, middle C being C3.
+    Two octaves of a MIDI In's keys, to play it with the mouse: the lower down
+    on a key, the louder. Sliding across them plays each one, or, while keys stay
+    down once they're clicked, another click lets go of one.
+
+    They light up however they're played, and the ones it doesn't listen to are
+    dark. Notes as a DAW names them, middle C being C3.
 */
-class MidiRangeStrip : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+class MidiKeys : public juce::Component, private juce::Timer
 {
 public:
-    explicit MidiRangeStrip (gallium::MidiInNode& node);
-    ~MidiRangeStrip() override;
+    explicit MidiKeys (gallium::MidiInNode& node);
+    ~MidiKeys() override;
+
+    static constexpr int numWhiteKeys = 15, numKeys = 25; // two octaves, and the C above them
+
+    /** Shows the keys an octave further down (-1) or up (1), if there are any. */
+    void moveOctave (int by);
+
+    /** Shows some of the keys it listens to, if it's showing none of them. */
+    void showRange();
+
+    /** Whether a key is down below (-1) or above (1) the ones shown. */
+    bool isPlayedBeyond (int side) const;
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
-    void mouseMove (const juce::MouseEvent&) override;
 
-    std::function<void()> onChange;
+    std::function<void()> onChange; // other keys are shown, or are down
 
 private:
-    float xForNote (float note) const;  // the left edge of a note's slot; note 128 is the right edge
-    int noteAt (float x) const;
-    int handleNear (float x) const;     // 0 = low, 1 = high, -1 = neither
-    void timerCallback() override;      // repaints when the keys held change
+    int firstKey() const { return midiIn.firstKeyShown; }
+    juce::Rectangle<float> boundsOf (int key) const;
+    int keyAt (juce::Point<float> at) const; // or -1
+    void press (int finger, int key, juce::Point<float> at);
+    void timerCallback() override; // repaints when what's down has changed
+    bool isDown (int key) const { return midiIn.isKeyPressed (key) || midiIn.isPressedByHand (key); }
 
     gallium::MidiInNode& midiIn;
-    int dragging = -1;
-    std::bitset<128> shownKeys;         // the keys lit up as pressed, last drawn
+    std::bitset<128> shownDown;  // as last drawn
+    std::array<int, 10> under;   // the key each finger (or the mouse, the first of them) is on, or -1
 };
 
 /**
-    A MIDI In node: which channel it listens to, which notes (the key strip,
-    or Learn), Transpose, and whether its value outputs (Pitch, Gate,
+    A MIDI In node: which channel it listens to, which notes (two boxes, or
+    Learn), Transpose, its keys, and whether its value outputs (Pitch, Gate,
     Velocity...) are shown. They're hidden to keep it small until asked
     for, and stay shown while any of them is wired, so a cable is never
     left hanging from a hidden output.
@@ -61,19 +76,22 @@ protected:
     int getVisibleOutputCount() const override;
 
 private:
-    void updateRangeLabel();
+    void rangeChanged();
+    void updateKeys();
     void updateValuesToggle();
     void learnTick();
 
     gallium::MidiInNode& midiIn;
 
     juce::ComboBox channelBox;
-    juce::Label rangeLabel;
-    MidiRangeStrip rangeStrip;
+    NoteBox lowBox { midiIn.lowNote }, highBox { midiIn.highNote };
     juce::TextButton learnButton { "Learn" };
+    MidiKeys keys { midiIn };
+    juce::TextButton octaveDown, octaveUp;
+    juce::ToggleButton holdToggle { "Hold" };
+    static constexpr int keysHeight = 44;
     juce::Slider transposeSlider;
     juce::ToggleButton valuesToggle { "Show values" };
-    juce::Label ccCaption;
     CountBox ccBox { [this] { return midiIn.ccNumber.load(); }, [this] (int number) { midiIn.ccNumber = number; }, 0, 127 };
 
     // Learn: 0 = off, 1 = waiting for the lowest key, 2 = for the highest.

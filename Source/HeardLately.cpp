@@ -206,7 +206,7 @@ void HeardLately::useLength()
     dropOld();
 }
 
-void HeardLately::write (const juce::AudioBuffer<float>& output, const juce::MidiBuffer& midi) noexcept
+void HeardLately::write (const juce::AudioBuffer<float>& output, const juce::MidiBuffer& midi, const juce::MidiBuffer& byHand) noexcept
 {
     auto* f = live.load (std::memory_order_acquire);
     const int n = output.getNumSamples();
@@ -214,22 +214,23 @@ void HeardLately::write (const juce::AudioBuffer<float>& output, const juce::Mid
         return;
 
     // The keys first: whoever sees the sound they made can see them too.
-    for (const auto event : midi)
-    {
-        if (event.numBytes != 3)
-            continue;
-        const int kind = event.data[0] & 0xf0, key = event.data[1];
-        const bool on = kind == 0x90 && event.data[2] > 0, off = kind == 0x80 || (kind == 0x90 && ! on);
-        const bool allOff = kind == 0xb0 && (key == 120 || key == 123);
-        if (! on && ! off && ! allOff)
-            continue;
+    for (const auto* played : { &byHand, &midi })
+        for (const auto event : *played)
+        {
+            if (event.numBytes != 3)
+                continue;
+            const int kind = event.data[0] & 0xf0, key = event.data[1];
+            const bool on = kind == 0x90 && event.data[2] > 0, off = kind == 0x80 || (kind == 0x90 && ! on);
+            const bool allOff = kind == 0xb0 && (key == 120 || key == 123);
+            if (! on && ! off && ! allOff)
+                continue;
 
-        int start1, size1, start2, size2;
-        f->eventIndex.prepareToWrite (1, start1, size1, start2, size2);
-        if (size1 > 0)
-            f->events[(size_t) start1] = { f->written + juce::jlimit (0, juce::jmax (0, n - 1), event.samplePosition), allOff ? -1 : key, on };
-        f->eventIndex.finishedWrite (size1);
-    }
+            int start1, size1, start2, size2;
+            f->eventIndex.prepareToWrite (1, start1, size1, start2, size2);
+            if (size1 > 0)
+                f->events[(size_t) start1] = { f->written + juce::jlimit (0, juce::jmax (0, n - 1), event.samplePosition), allOff ? -1 : key, on };
+            f->eventIndex.finishedWrite (size1);
+        }
 
     int start1, size1, start2, size2;
     f->index.prepareToWrite (n, start1, size1, start2, size2);

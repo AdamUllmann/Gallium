@@ -9,8 +9,12 @@
 #include "Editor/StartingPatch.h"
 #include "Graph/CanvasGeometry.h"
 #include "Nodes/AudioOutputNode.h"
+#include "Nodes/MidiInNode.h"
+#include "Nodes/SubgraphNode.h"
 
 #include <algorithm>
+#include <functional>
+#include <utility>
 
 namespace
 {
@@ -110,6 +114,7 @@ void GalliumAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     // needs to reallocate on the audio thread in the steady state -- hosts
     // may call processBlock with anywhere up to this many samples.
     inputCopy.setSize (2, samplesPerBlock, false, false, true);
+    playedByHand.ensureSize (4096);
     loadMeasurer.reset (sampleRate, samplesPerBlock);
 }
 
@@ -220,11 +225,13 @@ void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         }
     }
 
-    for (const auto event : midiMessages)
-        if (event.numBytes == 3 && (event.data[0] & 0xf0) == 0x90 && event.data[2] > 0)
-            lastNotePlayed.store (event.data[1], std::memory_order_relaxed);
+    playedByHand.clear();
+    engine.process (buffer, inputPtr, midiMessages, transport, isNonRealtime() ? nullptr : &playedByHand);
 
-    engine.process (buffer, inputPtr, midiMessages, transport);
+    for (const juce::MidiBuffer* notes : { &midiMessages, &playedByHand })
+        for (const auto event : *notes)
+            if (event.numBytes == 3 && (event.data[0] & 0xf0) == 0x90 && event.data[2] > 0)
+                lastNotePlayed.store (event.data[1], std::memory_order_relaxed);
 
     // The meter's peaks: kept at the loudest since the editor last took them.
     for (int ch = 0; ch < juce::jmin (2, buffer.getNumChannels()); ++ch)
@@ -248,9 +255,22 @@ void GalliumAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     // What you hear, that is: not a render faster than that.
     if (! isNonRealtime())
     {
-        heard.write (buffer, midiMessages);
+        heard.write (buffer, midiMessages, playedByHand);
         takePlayer.addTo (buffer);
     }
+}
+
+void GalliumAudioProcessor::releaseKeysPressedByHand()
+{
+    const std::function<void (gallium::NodeGraph&)> releaseIn = [&releaseIn] (gallium::NodeGraph& g)
+    {
+        for (auto& n : g.getNodes())
+            if (auto* midiIn = dynamic_cast<gallium::MidiInNode*> (n.get()))
+                midiIn->releaseAll();
+            else if (auto* sub = dynamic_cast<gallium::SubgraphNode*> (n.get()))
+                releaseIn (sub->getInnerGraph());
+    };
+    releaseIn (graph);
 }
 
 void GalliumAudioProcessor::lookForUpdates()

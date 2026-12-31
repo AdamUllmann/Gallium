@@ -3,6 +3,7 @@
 #include "PortNumberBox.h"
 
 #include <atomic>
+#include <functional>
 
 namespace gallium::editor
 {
@@ -20,6 +21,8 @@ public:
     explicit NoteBox (std::atomic<int>& noteToEdit);
 
     void showNumber() override;
+
+    std::function<void()> onChange; // by hand
 
 private:
     double getNumber() const override { return (double) note.load(); }

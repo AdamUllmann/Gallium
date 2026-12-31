@@ -11,7 +11,8 @@ namespace gallium::editor
 
 namespace
 {
-    // Middle C as C3, as most DAWs name it.
+    // Within an octave: the white key each is, or for a black one, the white key to its left.
+    constexpr int whiteKeyOf[] = { 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6 };
 
     bool isBlackKey (int note)
     {
@@ -20,177 +21,185 @@ namespace
     }
 }
 
-// -- MidiRangeStrip --------------------------------------------------------------------
+// -- MidiKeys ------------------------------------------------------------------------
 
-MidiRangeStrip::MidiRangeStrip (gallium::MidiInNode& node) : midiIn (node)
+MidiKeys::MidiKeys (gallium::MidiInNode& node) : midiIn (node)
 {
-    setTooltip ("Drag the handles to choose which keys this MIDI In listens to; double-click for every key");
+    under.fill (-1);
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    showRange();
     startTimerHz (30);
 }
 
-MidiRangeStrip::~MidiRangeStrip()
+MidiKeys::~MidiKeys()
 {
     stopTimer();
+    if (! midiIn.keysStayDown)
+        for (const int key : under)
+            midiIn.release (key);
 }
 
-void MidiRangeStrip::timerCallback()
+void MidiKeys::moveOctave (int by)
+{
+    midiIn.firstKeyShown = juce::jlimit (0, 108, firstKey() + 12 * by);
+    repaint();
+    if (onChange)
+        onChange();
+}
+
+void MidiKeys::showRange()
+{
+    const int low = juce::jmin (midiIn.lowNote.load(), midiIn.highNote.load()), high = juce::jmax (midiIn.lowNote.load(), midiIn.highNote.load());
+    const auto shownFrom = [low, high] (int first) { return juce::jmax (0, juce::jmin (high, first + numKeys - 1) - juce::jmax (low, first) + 1); };
+    if (firstKey() >= 0 && shownFrom (firstKey()) > 0)
+        return;
+
+    // As many of them as there's room for, as near middle C as they come.
+    constexpr int middle = 48;
+    int best = middle;
+    for (int first = 0; first <= 108; first += 12)
+        if (shownFrom (first) > shownFrom (best) || (shownFrom (first) == shownFrom (best) && std::abs (first - middle) < std::abs (best - middle)))
+            best = first;
+    midiIn.firstKeyShown = best;
+    repaint();
+    if (onChange)
+        onChange();
+}
+
+bool MidiKeys::isPlayedBeyond (int side) const
+{
+    for (int key = side < 0 ? 0 : firstKey() + numKeys; key < (side < 0 ? firstKey() : 128); ++key)
+        if (isDown (key))
+            return true;
+    return false;
+}
+
+juce::Rectangle<float> MidiKeys::boundsOf (int key) const
+{
+    const auto area = getLocalBounds().toFloat().reduced (1.0f);
+    const float width = area.getWidth() / (float) numWhiteKeys;
+    const int at = key - firstKey();
+    const float x = area.getX() + width * (float) (at / 12 * 7 + whiteKeyOf[at % 12]);
+    if (isBlackKey (key))
+        return { x + width * 0.69f, area.getY(), width * 0.62f, area.getHeight() * 0.6f };
+    return { x, area.getY(), width, area.getHeight() };
+}
+
+int MidiKeys::keyAt (juce::Point<float> at) const
+{
+    for (const bool black : { true, false }) // the black ones are on top
+        for (int key = firstKey(); key < juce::jmin (128, firstKey() + numKeys); ++key)
+            if (isBlackKey (key) == black && boundsOf (key).contains (at))
+                return key;
+    return -1;
+}
+
+void MidiKeys::press (int finger, int key, juce::Point<float> at)
+{
+    auto& was = under[(size_t) finger];
+    if (key == was)
+        return;
+    midiIn.release (was);
+    was = key;
+    if (key >= 0)
+    {
+        const auto area = boundsOf (key);
+        midiIn.press (key, juce::jmap (juce::jlimit (0.0f, 1.0f, (at.y - area.getY()) / area.getHeight()), 0.35f, 1.0f));
+    }
+    timerCallback(); // straight away
+}
+
+void MidiKeys::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+        return;
+    const int finger = juce::jlimit (0, (int) under.size() - 1, e.source.getIndex()), key = keyAt (e.position);
+    if (midiIn.keysStayDown && midiIn.isPressedByHand (key))
+    {
+        midiIn.release (key);
+        timerCallback();
+        return;
+    }
+    press (finger, key, e.position);
+    if (midiIn.keysStayDown)
+        under[(size_t) finger] = -1; // it's no finger that holds it
+}
+
+void MidiKeys::mouseDrag (const juce::MouseEvent& e)
+{
+    const int finger = juce::jlimit (0, (int) under.size() - 1, e.source.getIndex());
+    if (under[(size_t) finger] < 0)
+        return;
+    // Off the end of the keys, or below them, it's still the nearest one.
+    const auto area = getLocalBounds().toFloat().reduced (2.0f);
+    if (const int key = keyAt (area.getConstrainedPoint (e.position)); key >= 0)
+        press (finger, key, e.position);
+}
+
+void MidiKeys::mouseUp (const juce::MouseEvent& e)
+{
+    press (juce::jlimit (0, (int) under.size() - 1, e.source.getIndex()), -1, {});
+}
+
+void MidiKeys::timerCallback()
 {
     if (NodeComponent::isHiddenInOverview (*this))
         return; // not drawn: see NodeComponent::isHiddenInOverview()
 
     std::bitset<128> now;
-    for (int n = 0; n < 128; ++n)
-        if (midiIn.isKeyPressed (n))
-            now.set ((size_t) n);
-
-    if (now != shownKeys)
-    {
-        shownKeys = now;
-        repaint();
-    }
+    for (int key = 0; key < 128; ++key)
+        now.set ((size_t) key, isDown (key));
+    if (now == shownDown)
+        return;
+    shownDown = now;
+    repaint();
+    if (onChange)
+        onChange();
 }
 
-float MidiRangeStrip::xForNote (float note) const
-{
-    return 3.0f + note / 128.0f * ((float) getWidth() - 6.0f);
-}
-
-int MidiRangeStrip::noteAt (float x) const
-{
-    return juce::jlimit (0, 127, (int) std::floor ((x - 3.0f) / ((float) getWidth() - 6.0f) * 128.0f));
-}
-
-int MidiRangeStrip::handleNear (float x) const
-{
-    const float lo = xForNote ((float) midiIn.lowNote.load());
-    const float hi = xForNote ((float) midiIn.highNote.load() + 1.0f);
-    const float dLo = std::abs (x - lo), dHi = std::abs (x - hi);
-    if (juce::jmin (dLo, dHi) > 8.0f)
-        return -1;
-    return dLo <= dHi ? 0 : 1;
-}
-
-void MidiRangeStrip::paint (juce::Graphics& g)
+void MidiKeys::paint (juce::Graphics& g)
 {
     const auto& skin = gallium::skin::get();
     const auto& c = skin.colours;
-    const auto keys = getLocalBounds().toFloat().reduced (3.0f, 4.0f);
-    const float corner = juce::jmin (3.0f, skin.shape.fieldCorner);
+    const float corner = juce::jmin (2.5f, skin.shape.fieldCorner);
+    const int low = juce::jmin (midiIn.lowNote.load(), midiIn.highNote.load()), high = juce::jmax (midiIn.lowNote.load(), midiIn.highNote.load());
 
-    // The keys: a light slot per white key, a dark one per black key.
-    g.saveState();
-    juce::Path clip;
-    clip.addRoundedRectangle (keys, corner);
-    g.reduceClipRegion (clip);
+    g.setColour (juce::Colour (0xff0e0e12));
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), corner + 1.0f);
 
-    g.setColour (juce::Colour (0xffe9eaee));
-    g.fillRect (keys);
-    for (int n = 0; n < 128; ++n)
-    {
-        const float x0 = xForNote ((float) n), x1 = xForNote ((float) n + 1.0f);
-        if (isBlackKey (n))
+    g.setFont (juce::Font (juce::FontOptions (9.0f)));
+    for (const bool black : { false, true })
+        for (int key = firstKey(); key < firstKey() + numKeys; ++key)
         {
-            g.setColour (juce::Colour (0xff2a2b30));
-            g.fillRect (juce::Rectangle<float> (x0, keys.getY(), x1 - x0, keys.getHeight() * 0.62f));
+            if (isBlackKey (key) != black)
+                continue;
+            const auto area = boundsOf (key).reduced (black ? 0.0f : 0.5f, 0.0f);
+            const bool isThere = key < 128, isListenedTo = isThere && key >= low && key <= high;
+            const bool isLit = isThere && shownDown[(size_t) key];
+
+            auto colour = juce::Colour (black ? 0xff1d1e23 : 0xffe9eaee);
+            if (isLit)
+                colour = isListenedTo ? (black ? c.portMidi.darker (0.25f) : c.portMidi) : c.textSecondary;
+            else if (! isListenedTo)
+                colour = colour.interpolatedWith (c.nodeBody, black ? 0.45f : isThere ? 0.72f : 0.92f);
+
+            juce::Path shape; // square at the top, round at the bottom
+            shape.addRoundedRectangle (area.getX(), area.getY(), area.getWidth(), area.getHeight(), corner, corner, false, false, true, true);
+            g.setColour (colour);
+            g.fillPath (shape);
+
+            if (key % 12 == 0 && isThere)
+            {
+                g.setColour (isLit ? c.portMidi.darker (1.6f) : colour.contrasting (0.55f));
+                g.drawFittedText (noteName (key), area.withTop (area.getBottom() - 13.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+            }
         }
-        if (n % 12 == 0)
-        {
-            g.setColour (juce::Colour (0xff8d9098));
-            g.fillRect (juce::Rectangle<float> (x0, keys.getY(), 0.8f, keys.getHeight()));
-        }
-    }
-
-    // Shade the keys it doesn't listen to.
-    const int lo = midiIn.lowNote.load(), hi = midiIn.highNote.load();
-    const float loX = xForNote ((float) juce::jmin (lo, hi)), hiX = xForNote ((float) juce::jmax (lo, hi) + 1.0f);
-    g.setColour (c.nodeBody.withAlpha (0.78f));
-    g.fillRect (keys.withRight (loX));
-    g.fillRect (keys.withLeft (hiX));
-
-    // Keys being played: a lit bar on each, wider than the key itself (the
-    // whole keyboard fits in the node, so one key is barely a pixel) --
-    // MIDI colour inside the range it listens to, grey outside it.
-    for (int n = 0; n < 128; ++n)
-    {
-        if (! shownKeys[(size_t) n])
-            continue;
-
-        const float x0 = xForNote ((float) n), x1 = xForNote ((float) n + 1.0f);
-        const float w = juce::jmax (x1 - x0, 3.0f);
-        const auto bar = juce::Rectangle<float> ((x0 + x1) * 0.5f - w * 0.5f, keys.getY(), w, keys.getHeight());
-        const bool listened = n >= juce::jmin (lo, hi) && n <= juce::jmax (lo, hi);
-        const auto colour = listened ? c.portMidi : c.textSecondary;
-
-        g.setColour (colour.withAlpha (0.35f));
-        g.fillRect (bar.expanded (2.0f, 0.0f));
-        g.setColour (colour);
-        g.fillRect (bar);
-    }
-    g.restoreState();
-
-    // The two handles, with a tab above each to grab.
-    for (const float x : { loX, hiX })
-    {
-        g.setColour (c.portMidi);
-        g.fillRoundedRectangle (juce::Rectangle<float> (x - 1.5f, keys.getY() - 2.0f, 3.0f, keys.getHeight() + 4.0f), 1.5f);
-        g.fillRoundedRectangle (juce::Rectangle<float> (x - 4.0f, 0.0f, 8.0f, 5.0f), 2.0f);
-    }
-
-    g.setColour (c.fieldBorder);
-    g.drawRoundedRectangle (keys, corner, 1.0f);
-}
-
-void MidiRangeStrip::mouseMove (const juce::MouseEvent& e)
-{
-    setMouseCursor (handleNear (e.position.x) >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
-}
-
-void MidiRangeStrip::mouseDown (const juce::MouseEvent& e)
-{
-    dragging = handleNear (e.position.x);
-    if (dragging < 0)
-    {
-        // Pressing elsewhere moves whichever end is nearer to there.
-        const int note = noteAt (e.position.x);
-        dragging = std::abs (note - midiIn.lowNote.load()) <= std::abs (note - midiIn.highNote.load()) ? 0 : 1;
-    }
-    mouseDrag (e);
-}
-
-void MidiRangeStrip::mouseDrag (const juce::MouseEvent& e)
-{
-    if (dragging < 0)
-        return;
-
-    const int note = noteAt (e.position.x);
-    if (dragging == 0)
-        midiIn.lowNote = juce::jmin (note, midiIn.highNote.load());
-    else
-        midiIn.highNote = juce::jmax (note, midiIn.lowNote.load());
-
-    repaint();
-    if (onChange)
-        onChange();
-}
-
-void MidiRangeStrip::mouseUp (const juce::MouseEvent&)
-{
-    dragging = -1;
-}
-
-void MidiRangeStrip::mouseDoubleClick (const juce::MouseEvent&)
-{
-    midiIn.lowNote = 0;
-    midiIn.highNote = 127;
-    repaint();
-    if (onChange)
-        onChange();
 }
 
 // -- MidiInNodeComponent ---------------------------------------------------------------
 
 MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
-    : NodeComponent (midiInNode), midiIn (midiInNode), rangeStrip (midiInNode)
+    : NodeComponent (midiInNode), midiIn (midiInNode)
 {
     nodeWidth = 220;
 
@@ -202,31 +211,44 @@ MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
     channelBox.setTooltip ("Which MIDI channel it listens to");
     addAndMakeVisible (channelBox);
 
-    ccCaption.getProperties().set ("skinColour", "textSecondary");
-    ccCaption.setFont (juce::Font (juce::FontOptions (12.5f)));
-    ccCaption.setBorderSize ({});
-    ccCaption.setText ("CC", juce::dontSendNotification);
-    ccCaption.setJustificationType (juce::Justification::centredRight);
+    lowBox.setTooltip ("The lowest key it listens to. Click to type, or drag up and down");
+    highBox.setTooltip ("The highest key it listens to. Click to type, or drag up and down");
+    lowBox.onChange = [this] { midiIn.highNote = juce::jmax (midiIn.lowNote.load(), midiIn.highNote.load()); rangeChanged(); };
+    highBox.onChange = [this] { midiIn.lowNote = juce::jmin (midiIn.lowNote.load(), midiIn.highNote.load()); rangeChanged(); };
+    addAndMakeVisible (lowBox);
+    addAndMakeVisible (highBox);
 
-    rangeLabel.setFont (juce::Font (juce::FontOptions (12.5f)));
-    rangeLabel.setJustificationType (juce::Justification::centredRight);
-    rangeLabel.setBorderSize ({});
-    rangeLabel.setColour (juce::Label::textColourId, gallium::skin::get().colours.portMidi.interpolatedWith (juce::Colours::white, 0.35f));
-    addAndMakeVisible (rangeLabel);
-    updateRangeLabel();
-
-    rangeStrip.onChange = [this] { updateRangeLabel(); };
-    addAndMakeVisible (rangeStrip);
-
-    learnButton.setTooltip ("Play the lowest key, then the highest, to set the range");
+    learnButton.setTooltip ("Play the lowest key, then the highest, to set which ones it listens to");
     learnButton.onClick = [this]
     {
         learnStage = learnStage == 0 ? 1 : 0;
         learnSeenCount = midiIn.incomingNoteCount.load();
-        learnButton.setButtonText (learnStage == 0 ? "Learn" : "Lowest...");
+        learnButton.setButtonText (learnStage == 0 ? "Learn" : "Low...");
         learnButton.setToggleState (learnStage != 0, juce::dontSendNotification);
     };
     addAndMakeVisible (learnButton);
+
+    keys.onChange = [this] { updateKeys(); };
+    addAndMakeVisible (keys);
+    octaveDown.getProperties().set ("icon", "previous");
+    octaveUp.getProperties().set ("icon", "next");
+    octaveDown.setTooltip ("An octave lower");
+    octaveUp.setTooltip ("An octave higher");
+    octaveDown.onClick = [this] { keys.moveOctave (-1); };
+    octaveUp.onClick = [this] { keys.moveOctave (1); };
+    addAndMakeVisible (octaveDown);
+    addAndMakeVisible (octaveUp);
+    updateKeys();
+
+    holdToggle.setTooltip ("Keys you click stay down until you click them again, so you can turn knobs while they sound");
+    holdToggle.setToggleState (midiIn.keysStayDown, juce::dontSendNotification);
+    holdToggle.onClick = [this]
+    {
+        midiIn.keysStayDown = holdToggle.getToggleState();
+        if (! midiIn.keysStayDown)
+            midiIn.releaseAll();
+    };
+    addAndMakeVisible (holdToggle);
 
     transposeSlider.setRange ((double) gallium::MidiInNode::minTranspose, (double) gallium::MidiInNode::maxTranspose, 1.0);
     transposeSlider.textFromValueFunction = [] (double v)
@@ -253,7 +275,6 @@ MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
 
     ccBox.setTooltip ("Which controller the CC output follows (74 is often a synth's brightness or cutoff). Click to type, or drag up and down");
     addChildComponent (ccBox);
-    addChildComponent (ccCaption);
 
     lastValuesShown = getVisibleOutputCount() > 1;
     updateValuesToggle();
@@ -299,10 +320,24 @@ void MidiInNodeComponent::updateValuesToggle()
     }
 }
 
-void MidiInNodeComponent::updateRangeLabel()
+void MidiInNodeComponent::rangeChanged()
 {
-    const int lo = midiIn.lowNote.load(), hi = midiIn.highNote.load();
-    rangeLabel.setText (lo == 0 && hi == 127 ? "All keys" : noteName (lo) + " - " + noteName (hi), juce::dontSendNotification);
+    lowBox.showNumber();
+    highBox.showNumber();
+    keys.showRange();
+    keys.repaint();
+}
+
+void MidiInNodeComponent::updateKeys()
+{
+    // An arrow lights up for keys that are down where they can't be seen.
+    for (const int side : { -1, 1 })
+    {
+        auto& arrow = side < 0 ? octaveDown : octaveUp;
+        arrow.setEnabled (side < 0 ? midiIn.firstKeyShown > 0 : midiIn.firstKeyShown < 108);
+        arrow.getProperties().set ("textColour", keys.isPlayedBeyond (side) ? "portMidi" : "");
+        arrow.repaint();
+    }
 }
 
 void MidiInNodeComponent::learnTick()
@@ -325,7 +360,7 @@ void MidiInNodeComponent::learnTick()
         midiIn.lowNote = note;
         midiIn.highNote = note;
         learnStage = 2;
-        learnButton.setButtonText ("Highest...");
+        learnButton.setButtonText ("High...");
     }
     else
     {
@@ -335,15 +370,14 @@ void MidiInNodeComponent::learnTick()
         learnButton.setButtonText ("Learn");
         learnButton.setToggleState (false, juce::dontSendNotification);
     }
-    updateRangeLabel();
-    rangeStrip.repaint();
+    rangeChanged();
 }
 
 int MidiInNodeComponent::getExtraContentHeight() const
 {
-    return 2 + settingHeight    // transpose
-         + 20 + 26 + 6          // notes and strip
-         + 20 + 6;              // show values (+ CC)
+    return 2 + 2 * settingHeight // transpose, and which notes
+         + 2 + keysHeight + 5
+         + 20 + 6;               // Show values and Hold
 }
 
 void MidiInNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
@@ -351,31 +385,34 @@ void MidiInNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     // Beside the MIDI output.
     channelBox.setBounds (getOutputLine (0).withX (8).withWidth (140).withSizeKeepingCentre (140, 22));
 
+    // And the last output's number beside that one's name.
+    const int numOutputs = getVisibleOutputCount();
+    ccBox.setVisible (numOutputs > 1);
+    if (numOutputs > 1)
+        ccBox.setBounds (getOutputLine (numOutputs - 1).withX (getWidth() - 40 - CountBox::width).withWidth (CountBox::width).withSizeKeepingCentre (CountBox::width, CountBox::height));
+
     area.removeFromTop (2);
     auto line = area.removeFromTop (settingHeight);
     nameLine (line, "Transpose");
     layoutSetting (transposeSlider, line);
 
-    line = area.removeFromTop (20);
+    line = area.removeFromTop (settingHeight);
     nameLine (line, "Notes");
-    rangeLabel.setBounds (line.withTrimmedLeft (60).withTrimmedRight (10));
-    auto stripRow = area.removeFromTop (26).reduced (8, 0);
-    learnButton.setBounds (stripRow.removeFromRight (62).reduced (0, 2));
-    stripRow.removeFromRight (6);
-    rangeStrip.setBounds (stripRow);
-    area.removeFromTop (6);
+    lowBox.setBounds (line.withX (62).withWidth (36).withSizeKeepingCentre (36, CountBox::height));
+    nameLine (line.withX (101).withWidth (14), "to");
+    highBox.setBounds (line.withX (116).withWidth (36).withSizeKeepingCentre (36, CountBox::height));
+    learnButton.setBounds (line.withX (getWidth() - 8 - 52).withWidth (52).withSizeKeepingCentre (52, 20));
 
-    auto valuesRow = area.removeFromTop (20).withTrimmedLeft (5).withTrimmedRight (8);
-    const bool shown = getVisibleOutputCount() > 1;
-    ccBox.setVisible (shown);
-    ccCaption.setVisible (shown);
-    if (shown)
-    {
-        ccBox.setBounds (valuesRow.removeFromRight (34).withSizeKeepingCentre (34, CountBox::height));
-        valuesRow.removeFromRight (6);
-        ccCaption.setBounds (valuesRow.removeFromRight (24));
-    }
-    valuesToggle.setBounds (valuesRow);
+    area.removeFromTop (2);
+    auto row = area.removeFromTop (keysHeight).reduced (8, 0);
+    octaveDown.setBounds (row.removeFromLeft (18));
+    octaveUp.setBounds (row.removeFromRight (18));
+    keys.setBounds (row.reduced (3, 0));
+    area.removeFromTop (5);
+
+    row = area.removeFromTop (20);
+    valuesToggle.setBounds (row.withX (5).withWidth (110));
+    holdToggle.setBounds (row.withX (126).withWidth (70));
 }
 
 } // namespace gallium::editor

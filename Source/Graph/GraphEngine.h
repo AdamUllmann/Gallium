@@ -55,11 +55,15 @@ public:
         at the same moments whatever block size the host uses. Together they
         make the output identical for any host block size that's a multiple
         of controlInterval. The transport is moved on to where each piece
-        starts. */
+        starts.
+
+        `playedByHand` gets what's played on the MIDI Ins themselves. Without
+        it, nothing is. */
     void process (juce::AudioBuffer<float>& output,
                    juce::AudioBuffer<float>* input,
                    const juce::MidiBuffer& midiMessages,
-                   const TransportState& transport);
+                   const TransportState& transport,
+                   juce::MidiBuffer* playedByHand = nullptr);
 
     /** Resets per-node playback state (e.g. oscillator phase) -- call from AudioProcessor::reset(). */
     void reset();
@@ -107,6 +111,7 @@ private:
                        juce::AudioBuffer<float>* input,
                        const juce::MidiBuffer& midiMessages,
                        const TransportState& transport,
+                       juce::MidiBuffer* playedByHand,
                        juce::uint32 meterTimeMs,
                        bool firstPieceOfBlock,
                        bool lastPieceOfBlock,

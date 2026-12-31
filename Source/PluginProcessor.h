@@ -137,6 +137,9 @@ public:
     /** The last key played, or -1 before there is one: what a new recording is made at. Any thread. */
     int getLastNotePlayed() const noexcept { return lastNotePlayed.load (std::memory_order_relaxed); }
 
+    /** Lets go of every key that's pressed on a MIDI In itself: there's no window to do it from any more. Message thread. */
+    void releaseKeysPressedByHand();
+
     /** Undo and redo for the patch -- see Graph/UndoHistory.h. Kept here, not
         in the editor, so closing and reopening the window keeps it. */
     gallium::UndoHistory undoHistory;
@@ -197,6 +200,7 @@ private:
     gallium::TransportState transport;
     gallium::LiveRecordings liveRecordings { graph, project, engine };
     std::atomic<int> lastNotePlayed { -1 };
+    juce::MidiBuffer playedByHand; // on the MIDI Ins themselves, in this block
     gallium::HeardLately heard;
     gallium::TakePlayer takePlayer;
 

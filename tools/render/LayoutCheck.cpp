@@ -159,6 +159,7 @@ bool checkLayout()
 
     juce::SharedResourcePointer<gallium::skin::SkinManager> skins;
     const auto before = skins->getActiveId();
+    bool isFirst = true; // the sizes are the same in every skin
     for (const auto& skin : skins->getSkins())
     {
         if (! skin.builtIn || ! skins->select (skin.id, false))
@@ -179,8 +180,11 @@ bool checkLayout()
                 fail (describe (form) + " is " + size (real) + ", not " + size (assumed));
             for (const auto& problem : problemsWith (*node, *component))
                 fail (skin.name + ": " + describe (form) + ": " + problem);
+            if (isFirst)
+                std::cout << size (real).paddedRight (' ', 11) << describe (form) << "\n";
             ++count;
         }
+        isFirst = false;
     }
     skins->select (before, false);
 

@@ -39,6 +39,8 @@ void NoteBox::setNumber (double newValue)
     if (newValue >= 0.0) // -1: what was typed isn't a note
         note = juce::jlimit (0, 127, juce::roundToInt (newValue));
     showNumber();
+    if (onChange)
+        onChange();
 }
 
 void NoteBox::showNumber()

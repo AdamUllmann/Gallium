@@ -78,7 +78,7 @@ namespace
             case NodeType::range:       return { 190.0f, sockets (1, dynamic_cast<const RangeNode&> (node).getLogMode() ? 3 : 2, 1) + 88.0f };
             case NodeType::envelope:    return { 220.0f, sockets (2, 4, 1) + 150.0f };
             case NodeType::visualizer:  return { 260.0f, sockets (2, 0, 0) + 250.0f };
-            case NodeType::midiIn:      return { 220.0f, sockets (0, 0, shownOutputs (dynamic_cast<const MidiInNode&> (node).showValues)) + 106.0f };
+            case NodeType::midiIn:      return { 220.0f, sockets (0, 0, shownOutputs (dynamic_cast<const MidiInNode&> (node).showValues)) + 131.0f };
             case NodeType::shaper:      return { 190.0f, sockets (1, 2, 1) + 100.0f };
             case NodeType::filter:      return { 190.0f, sockets (1, 2, 1) + 90.0f };
             case NodeType::feedback:    return { 190.0f, sockets (1, 2, 1) + 4.0f };

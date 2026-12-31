@@ -40,6 +40,11 @@ namespace gallium
     release isn't cut short by a value dropping to 0; Gate is the one
     that says whether a note is held.
 
+    **By hand**: its keys can also be pressed on the node itself. That's as
+    if they came from outside, on its own channel, so the range and transpose
+    apply; but only this node hears them. A key that's down both ways sounds
+    until both have let go.
+
     The editor's Learn button reads lastIncomingNote/incomingNoteCount to
     set the range from the keyboard.
 */
@@ -87,10 +92,30 @@ public:
             && (pressedWords[(size_t) key / 32].load (std::memory_order_relaxed) >> (key % 32)) & 1u;
     }
 
+    // -- Pressed on the node itself: message thread --
+
+    /** Presses a key, which stays down until release(). `velocity`: 0 - 1. Only
+        heard where there's someone to hear it (BlockContext::playedByHand). */
+    void press (int key, float velocity) noexcept;
+    void release (int key) noexcept;
+    void releaseAll() noexcept;
+    bool isPressedByHand (int key) const noexcept;
+
+    // How the editor shows its keys, which is kept here since a node's component is
+    // made again whenever the graph changes. Message thread, and not saved.
+    int firstKeyShown = -1;       // -1: where its range is
+    bool keysStayDown = false;    // a click presses a key, and another lets go of it
+
     /** The CC output's name for a controller number, e.g. "CC 74". */
     static juce::String ccOutputName (int cc) { return "CC " + juce::String (cc); }
 
 private:
+    /** What it listens to, as this block has it. */
+    struct Filter { int channel, low, high, shift; };
+    void noteOn (int channel, int key, juce::uint8 velocity, int position, const Filter& filter);
+    void noteOff (int channel, int key, int position, juce::uint8 velocity = 0);
+    void playByHand (const BlockContext& ctx, const Filter& filter);
+
     MidiState state;
     juce::MidiBuffer filtered;
 
@@ -102,6 +127,18 @@ private:
     // as four 32-bit words for the editor (isKeyPressed()).
     std::array<std::bitset<128>, 16> pressed {};
     std::array<std::atomic<juce::uint32>, 4> pressedWords {};
+
+    // The keys by hand. Each says whether it's down now, so none can get stuck, and
+    // counts how often it's been pressed, so that a click that's over before the
+    // audio thread looks is still heard.
+    static constexpr juce::uint32 isDown = 1, onePress = 1 << 16; // how hard is between them
+    std::array<std::atomic<juce::uint32>, 128> byHand {};
+    std::atomic<juce::uint32> byHandChanges { 0 };
+    // The audio thread's: what it has seen of them, and the channel each sounds on (0: it doesn't).
+    juce::uint32 changesSeen = 0;
+    bool lookAgain = false, isHeard = true;
+    std::array<juce::uint32, 128> pressesSeen {};
+    std::array<int, 128> channelByHand {};
 
     int lastNote = 60;
     float lastVelocity = 0.0f;

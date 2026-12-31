@@ -34,6 +34,11 @@ struct BlockContext
     const juce::MidiBuffer* midiEvents = nullptr;
     const TransportState* transport = nullptr;
 
+    // Where a MIDI In says which keys were pressed on it by hand (MidiInNode::press()),
+    // in the first piece of each block. nullptr where that isn't heard: while the host
+    // renders to a file, and in a graph that's played on its own (Resample.h).
+    juce::MidiBuffer* playedByHand = nullptr;
+
     // Raw host buffers, for nodes that need to talk to the DAW directly
     // (AudioInputNode reads hostInput, AudioOutputNode writes hostOutput).
     // Either may be null (e.g. hostInput when the host has no input bus

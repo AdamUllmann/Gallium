@@ -116,6 +116,7 @@ void GalliumAudioProcessorEditor::showUnopenedNotice()
 GalliumAudioProcessorEditor::~GalliumAudioProcessorEditor()
 {
     stopTimer();
+    processor.releaseKeysPressedByHand();
     backUpIfDue (true); // what's changed since the last backup, as the window closes
     juce::Desktop::getInstance().removeGlobalMouseListener (&clickWatcher);
     settings->removeChangeListener (this);

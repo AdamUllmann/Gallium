@@ -101,6 +101,14 @@ add_test(NAME filter
 add_test(NAME text-view
          COMMAND $<TARGET_FILE:GalliumRender> --text-check)
 
+# Nothing on a node lies over anything else, in every form it has and every skin, and no nodes of a built-in patch lie over each other (Editor/NodeComponent.h).
+add_test(NAME layout
+         COMMAND $<TARGET_FILE:GalliumRender> --layout-check)
+
+# Keys pressed on a MIDI In itself play there, and none can get stuck (Nodes/MidiInNode.h).
+add_test(NAME keys
+         COMMAND $<TARGET_FILE:GalliumRender> --keys-check)
+
 # Editing at random, and opening damaged patches, while playing: no crash, and what's saved opens as it was.
 add_test(NAME random-edits
          COMMAND $<TARGET_FILE:GalliumRender> --stress 1:3000 --one-thread)

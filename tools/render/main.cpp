@@ -22,6 +22,7 @@
        gallium-render --filter-check
        gallium-render --text-check
        gallium-render --layout-check
+       gallium-render --keys-check
        gallium-render --update-check
        gallium-render --voices-check
        gallium-render --unison-check
@@ -46,6 +47,7 @@
 #include "Nodes/SamplerNode.h"
 #include "ArpCheck.h"
 #include "KeepCheck.h"
+#include "KeysCheck.h"
 #include "LayoutCheck.h"
 #include "ListenCheck.h"
 #include "FilterCheck.h"
@@ -185,6 +187,14 @@ Options:
   --text-check             Check that applying each demo patch's own text (the
                            Text view) changes nothing, and that voice boxes
                            keep their nodes. Needs no patch.
+  --layout-check           Check that nothing on a node lies over anything
+                           else or sticks out, in every form it has and in
+                           every built-in skin, and that no nodes of a
+                           built-in patch lie over each other. Prints how big
+                           each is. Needs no patch.
+  --keys-check             Check that keys pressed on a MIDI In itself play
+                           like ones from outside, only there, and that none
+                           can get stuck. Needs no patch.
   --update-check           Check what's made of the page that says which
                            version is the latest, and when that's mentioned.
                            Nothing goes online. Needs no patch.
@@ -214,7 +224,7 @@ failed, 16 --resample-check failed, 17 --keep-check failed, 18 --tune-check
 failed, 19 --sounds-check failed, 20 --wavetable-check failed,
 21 --update-check failed, 22 --voices-check failed,
 23 --unison-check failed, 24 --move-check failed, 25 --stress failed,
-26 --layout-check failed.
+26 --layout-check failed, 27 --keys-check failed.
 )";
 }
 
@@ -225,7 +235,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false, layoutCheck = false, oneThread = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false, layoutCheck = false, keysCheck = false, oneThread = false;
     juce::String stress;
 };
 
@@ -280,6 +290,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--filter-check")            args.filterCheck = true;
         else if (k == "--text-check")              args.textCheck = true;
         else if (k == "--layout-check")            args.layoutCheck = true;
+        else if (k == "--keys-check")              args.keysCheck = true;
         else if (k == "--sounds-check")            args.soundsCheck = true;
         else if (k == "--wavetable-check")         args.wavetableCheck = true;
         else if (k == "--update-check")            args.updateCheck = true;
@@ -313,7 +324,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck || args.layoutCheck || args.stress.isNotEmpty()) return true;
+    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck || args.layoutCheck || args.keysCheck || args.stress.isNotEmpty()) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && ! args.tuneCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -561,6 +572,14 @@ int main (int argc, char* argv[])
         if (! checkLayout())
             return 26;
         say ("OK: nothing on a node is over anything else, in any skin, and no node of a built-in patch is over another");
+        return 0;
+    }
+
+    if (args.keysCheck)
+    {
+        if (! checkKeys())
+            return 27;
+        say ("OK: keys pressed on a MIDI In play there, and none gets stuck");
         return 0;
     }
 

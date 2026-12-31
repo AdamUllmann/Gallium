@@ -41,6 +41,7 @@ void setSliderCaption (juce::Slider& slider, const juce::String& caption);
         "crumb" / "crumbCurrent" (breadcrumb parts: plain text, the current one bright),
         "addTile" (a dashed outline, for "add another" placeholders)
       - "icon" on a toolbar button: "sidebar", "new", "open", "save" or "gear"
+      - "textColour" on a button: the key of a skin colour for its text or icon, when it isn't the usual one
       - "skinColour" on a label: the key of a skin colour for its text ("textDim", ...)
       - "caption" on a slider: see setSliderCaption()
       - "fontSize" on a drop-down: its text size, when the default (which grows with its height) is too big
