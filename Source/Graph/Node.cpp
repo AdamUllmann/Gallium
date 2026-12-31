@@ -129,43 +129,12 @@ InputPort::Side InputPort::sideCalled (const juce::String& portName)
     return Side::both;
 }
 
-const OutputPort* InputPort::source() const noexcept
-{
-    if (mode.load (std::memory_order_relaxed) != InputSourceMode::connection)
-        return nullptr;
-    // Acquire: it may have been plugged in this moment, and then what
-    // it was prepared with has to be seen too.
-    if (const auto* src = sourceNode.load (std::memory_order_acquire))
-    {
-        const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
-        if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
-            return src->outputs[(size_t) outIdx].get();
-    }
-    return nullptr;
-}
-
-bool InputPort::isStereo() const noexcept
-{
-    const auto* from = side == Side::both ? source() : nullptr;
-    return from != nullptr && from->isStereo();
-}
-
-const float* InputPort::resolveSide (const BlockContext& ctx, int whichSide)
-{
-    if (const auto* from = source(); from != nullptr && from->isStereo())
-        return from->sides.getReadPointer (side == Side::both ? whichSide : side == Side::left ? 0 : 1);
-    return resolve (ctx);
-}
-
-const float* InputPort::resolve (const BlockContext& ctx)
+const float* InputPort::resolveUnwired (const BlockContext& ctx)
 {
     switch (mode.load (std::memory_order_relaxed))
     {
         case InputSourceMode::connection:
         {
-            if (const auto* from = source())
-                return side == Side::both || ! from->isStereo() ? from->buffer.getReadPointer (0)
-                                                                : from->sides.getReadPointer (side == Side::left ? 0 : 1);
             // Dangling/mid-rewire connection -- fall back to silence rather
             // than risk reading from an invalid index.
             return steady (0.0f, ctx.numSamples);

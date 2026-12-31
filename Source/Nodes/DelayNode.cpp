@@ -69,14 +69,7 @@ void DelayNode::finishDeferredInput (const BlockContext& ctx)
     // This piece's input, now that the loop feeding it has run, written
     // where render (ctx, true) left off.
     followSides();
-    const float *left = audioInput.resolveSide (ctx, 0), *right = stereoLeft > 0 ? audioInput.resolveSide (ctx, 1) : nullptr;
-    for (int i = 0; i < ctx.numSamples; ++i)
-    {
-        ring.left[ring.writePos] = left[i];
-        if (right != nullptr)
-            ring.right[ring.writePos] = right[i];
-        ring.advance();
-    }
+    ring.write (audioInput.resolveSide (ctx, 0), stereoLeft > 0 ? audioInput.resolveSide (ctx, 1) : nullptr, ctx.numSamples);
     countDownStereo (ctx.numSamples);
 }
 
@@ -230,7 +223,10 @@ void DelayNode::render (const BlockContext& ctx, bool deferred)
     else
         audioOutput.setMono();
     if (! deferred)
+    {
+        ring.wrote (ctx.numSamples);
         countDownStereo (ctx.numSamples);
+    }
 }
 
 } // namespace gallium

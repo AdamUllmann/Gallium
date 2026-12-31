@@ -170,6 +170,9 @@ private:
     /** The output it's wired to, or nullptr. */
     const struct OutputPort* source() const noexcept;
 
+    /** resolve(), once there's no cable. */
+    const float* resolveUnwired (const BlockContext& ctx);
+
     static constexpr juce::uint32 watchMs = 15; // how much of the signal each Shown covers
     std::atomic<bool> seen { false };
     std::atomic<float> seenNow { 0.0f }, seenLow { 0.0f }, seenHigh { 0.0f };
@@ -409,5 +412,44 @@ protected:
     double sampleRate = 44100.0;
     int maxBlockSize = 512;
 };
+
+// -- Here, not in Node.cpp, because every node asks for its inputs in every
+// piece, and in a short loop a piece is only a few samples. --
+
+inline const OutputPort* InputPort::source() const noexcept
+{
+    if (mode.load (std::memory_order_relaxed) != InputSourceMode::connection)
+        return nullptr;
+    // Acquire: it may have been plugged in this moment, and then what
+    // it was prepared with has to be seen too.
+    if (const auto* src = sourceNode.load (std::memory_order_acquire))
+    {
+        const int outIdx = sourceOutputIndex.load (std::memory_order_relaxed);
+        if (juce::isPositiveAndBelow (outIdx, (int) src->outputs.size()))
+            return src->outputs[(size_t) outIdx].get();
+    }
+    return nullptr;
+}
+
+inline bool InputPort::isStereo() const noexcept
+{
+    const auto* from = side == Side::both ? source() : nullptr;
+    return from != nullptr && from->isStereo();
+}
+
+inline const float* InputPort::resolve (const BlockContext& ctx)
+{
+    if (const auto* from = source())
+        return side == Side::both || ! from->isStereo() ? from->buffer.getReadPointer (0)
+                                                        : from->sides.getReadPointer (side == Side::left ? 0 : 1);
+    return resolveUnwired (ctx);
+}
+
+inline const float* InputPort::resolveSide (const BlockContext& ctx, int whichSide)
+{
+    if (const auto* from = source(); from != nullptr && from->isStereo())
+        return from->sides.getReadPointer (side == Side::both ? whichSide : side == Side::left ? 0 : 1);
+    return resolve (ctx);
+}
 
 } // namespace gallium

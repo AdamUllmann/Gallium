@@ -107,6 +107,7 @@ void FeedbackNode::finishDeferredInput (const BlockContext& ctx)
             ring.right[ring.writePos] = toStore (inRight[i] + fb[i] * delayedRight[i]);
         ring.advance();
     }
+    ring.wrote (ctx.numSamples);
 }
 
 void FeedbackNode::process (const BlockContext& ctx)
@@ -154,6 +155,7 @@ void FeedbackNode::process (const BlockContext& ctx)
         }
         ring.advance();
     }
+    ring.wrote (ctx.numSamples);
 
     if (stereo)
         audioOutput.mixSides (ctx.numSamples);
