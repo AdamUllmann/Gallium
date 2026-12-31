@@ -336,6 +336,10 @@ a lead huge and a pad wide.
   out of tune.
 - **Width**: how far apart they are from left to right. At 0% they're all in the
   middle.
+
+That's all most sounds need. Click **More** for the rest, which stays in view in a
+patch that uses any of it:
+
 - **Blend**: how loud the outer copies are next to the middle one.
 - **Phase Spread**: at 100% each copy starts somewhere else in its cycle, a little
   differently on every note, so notes begin smoothly. At 0% they start together, which

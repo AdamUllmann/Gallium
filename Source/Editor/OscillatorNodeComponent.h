@@ -155,12 +155,15 @@ private:
     MacroLinkableSlider startPhaseSlider;
 
     // Every note as several copies of itself: see Unison in OscillatorNode.h. All
-    // but the tick only show while it's on, two to a row. Their sockets show only
-    // with something plugged in, like WT Blend's.
+    // but the tick only show while it's on, two to a row: how many, Spread and
+    // Width, and the rest once you ask for more (OscillatorNode::showsMore). Their
+    // sockets show only with something plugged in, like WT Blend's.
     juce::ToggleButton unisonToggle, fullToggle; // either, beside the waveform: one for a sound, one for an LFO
     VoicesBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); }, "copy", "copies", 2 };
     MacroLinkableSlider spreadSlider, widthSlider, blendCopiesSlider, phaseSpreadSlider, tableSpreadSlider;
     juce::ComboBox spacingBox, stackBox;
+    juce::TextButton moreButton;
+    bool moreShown = false;
     int unisonCopies = 7; // how many the tick turns on
     bool unisonShown = false;
     bool canHaveUnison() const;
