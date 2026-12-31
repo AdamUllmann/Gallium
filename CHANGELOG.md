@@ -63,6 +63,10 @@ with a right-click. Your songs also keep their own copies of the samples they pl
 
 **Fixed**
 
+- Adding an Arpeggiator, or anything else that's wired in as it's added, could crash
+  Gallium if something was playing.
+- Deleting a subgraph that was being recorded could crash Gallium too.
+- A damaged sound file can't freeze Gallium any more.
 - A new patch's Envelope sets the Oscillator's volume again, so notes fade out. In
   0.1.4 it was plugged into Start Phase, and they stopped dead.
 - A waveform built from harmonics stays as you made it. With several of them
@@ -73,12 +77,8 @@ with a right-click. Your songs also keep their own copies of the samples they pl
 - Pitch Correction tells your DAW that it's 30 ms late, so a tuned voice stays on
   the beat. One that's already in a song stays as it is, so nothing in it moves:
   take it out and add it again if you want this.
-- Adding an Arpeggiator, or anything else that's wired in as it's added, could crash
-  Gallium if something was playing.
 - A cable let go near two sockets goes into the nearer one, and never into one that's
   behind another node.
-- Deleting a subgraph that was being recorded could crash Gallium too.
-- A damaged sound file can't freeze Gallium any more.
 - Editing a patch no longer interrupts an Audio to MIDI that's listening.
 
 ## 0.1.4

@@ -51,8 +51,11 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
         if (const auto why = processor.getWhySilent(); why.isNotEmpty())
             return why;
         const auto now = juce::Time::getMillisecondCounter();
-        if (std::exchange (seen, processor.getRunaways()) != seen)
+        if (const int times = processor.getRunaways(); times != seen)
+        {
+            seen = times;
             lastOne = now;
+        }
         return lastOne != 0 && now - lastOne < 6000 ? "That got far too loud, so it was silenced. Turn down what's feeding back." : "";
     };
     graphEditorPanel.makeRecordings = [this] { processor.getRecordings().makeNow(); };
