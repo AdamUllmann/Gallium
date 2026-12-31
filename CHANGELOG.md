@@ -6,6 +6,11 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+## 0.1.5
+
+Play wavetables, make one note sound like many with Unison, and set any knob moving
+with a right-click. Your songs also keep their own copies of the samples they play.
+
 **New**
 
 - Wavetables: an Oscillator can play a whole row of waveforms and move through
