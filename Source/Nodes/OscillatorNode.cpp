@@ -4,10 +4,25 @@
 #include "../Graph/TransportState.h"
 #include "../Graph/WavetableLibrary.h"
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace gallium
 {
+
+namespace
+{
+    /** sin (2 pi x), for x from 0 to 1, to one part in 100 million: for when there are many of them. */
+    float quickSine (double x) noexcept
+    {
+        double y = x < 0.5 ? 0.25 - x : x - 0.75; // folded: sin (2 pi x) is cos (2 pi y), or -cos
+        const double z = y * y;
+        const double c = 1.0 + z * (-19.739208802178716 + z * (64.93939402266829 + z * (-85.45681720669373
+                             + z * (60.24464137187666 + z * (-26.42625678337438 + z * 7.903536371318467)))));
+        return (float) (x < 0.5 ? c : -c);
+    }
+}
 
 OscillatorNode::OscillatorNode (juce::String nodeId)
     : Node (std::move (nodeId), "Oscillator"),
@@ -19,11 +34,20 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
       startPhaseInput (addInput ("Start Phase")),
       tablePositionInput (addInput ("WT Position")),
       tableBlendInput (addInput ("WT Blend")),
+      spreadInput (addInput ("Spread")),
+      widthInput (addInput ("Width")),
+      blendInput (addInput ("Blend")),
+      tableSpreadInput (addInput ("WT Spread")),
+      phaseSpreadInput (addInput ("Phase Spread")),
       audioOutput (addOutput ("Out", SignalKind::audio))
 {
     frequencyInput.constantValue = 440.0f;
     volumeInput.constantValue = 1.0f;
     tableBlendInput.constantValue = 1.0f;
+    spreadInput.constantValue = defaultSpread;
+    widthInput.constantValue = defaultWidth;
+    blendInput.constantValue = defaultBlend;
+    phaseSpreadInput.constantValue = defaultPhaseSpread;
     phaseInput.otherName = "FM";
     // detuneInput and startPhaseInput both deliberately left at InputPort's
     // own base default (0.0f) -- 0 cents / phase 0 are already each
@@ -58,6 +82,226 @@ void OscillatorNode::reset()
         s.fade = 0.0f;
     push = {};
     scan.reset();
+    if (auto* crowd = crowdMade.load (std::memory_order_acquire))
+    {
+        crowd->playing = false;
+        crowd->startsAfresh = true;
+    }
+}
+
+void OscillatorNode::setUnison (int copies)
+{
+    copies = juce::jlimit (1, Unison::maxCopies, copies);
+    if (copies > 1 && ownedCrowd == nullptr)
+    {
+        // The same every time a patch is opened, and different for every Oscillator and voice.
+        ownedCrowd = std::make_unique<Crowd> (id.hashCode64() + variation * (juce::int64) 0x9E3779B97F4A7C15ull);
+        crowdMade.store (ownedCrowd.get(), std::memory_order_release);
+    }
+    unisonCopies.store (copies, std::memory_order_relaxed);
+}
+
+OscillatorNode::Crowd* OscillatorNode::crowdFor (const BlockContext& ctx, bool sounding) noexcept
+{
+    auto* crowd = crowdMade.load (std::memory_order_acquire);
+    if (crowd == nullptr)
+        return nullptr;
+
+    const int copies = getUnison();
+    const bool possible = getFrequencyMode() == FrequencyMode::hz && ctx.numSamples <= Crowd::longest;
+    if (! possible || (copies == 1 && ! crowd->playing))
+    {
+        if (std::exchange (crowd->playing, false))
+            leave (*crowd);
+        return nullptr;
+    }
+
+    crowd->phaseSpread = phaseSpreadInput.resolve (ctx)[0];
+    if (std::exchange (crowd->startsAfresh, false))
+    {
+        crowd->unison.start (crowd->mono, phase, crowd->phaseSpread, copies);
+        crowd->unison.jump();
+        crowd->playing = true;
+    }
+    else if (! std::exchange (crowd->playing, true))
+    {
+        // Turned up just now: what's sounding goes on as the middle copy.
+        crowd->unison.takeOver (crowd->mono, phase, copies);
+        for (size_t v = 0; v < voices.size(); ++v)
+            if (voices[v].noteNumber >= 0)
+                crowd->unison.takeOver (crowd->voices[v], voices[v].phase, copies);
+        for (size_t v = 0; v < stolen.size(); ++v)
+            if (stolen[v].fade > 0.0f)
+                crowd->unison.takeOver (crowd->stolen[v], stolen[v].voice.phase, copies);
+        if (sounding)
+            crowd->unison.startFromOne (copies);
+        else
+            crowd->unison.jump();
+    }
+
+    Unison::Settings s;
+    s.copies = copies;
+    s.spacing = getSpacing();
+    s.stack = getStack();
+    s.spread = spreadInput.resolve (ctx);
+    s.width = widthInput.resolve (ctx);
+    s.blend = blendInput.resolve (ctx);
+    s.tables = tableSpreadInput.resolve (ctx);
+    const auto& plan = crowd->unison.plan (s, ctx.numSamples, ctx.sampleRate);
+
+    for (auto* sum : { &crowd->left, &crowd->right })
+        juce::FloatVectorOperations::clear (sum->data(), ctx.numSamples);
+    for (auto* sum : { &crowd->leftHalves, &crowd->rightHalves })
+        for (int i = 0; i < ctx.numSamples; ++i)
+            (*sum)[(size_t) i][0] = (*sum)[(size_t) i][1] = 0.0;
+    if (plan.wide && ! std::exchange (crowd->wasWide, true))
+        crowd->unison.rightDown = push.halfBand; // both sides go on from where the one was
+    crowd->wasWide = plan.wide;
+    return crowd;
+}
+
+void OscillatorNode::leave (const Crowd& crowd) noexcept
+{
+    phase = crowd.mono.phase[0];
+    for (size_t v = 0; v < voices.size(); ++v)
+        voices[v].phase = crowd.voices[v].phase[0];
+    for (size_t v = 0; v < stolen.size(); ++v)
+        stolen[v].voice.phase = crowd.stolen[v].phase[0];
+}
+
+void OscillatorNode::addNote (Crowd& crowd, Unison::Note& note, const Playing& playing, double sampleRate, bool pushed, bool silent) const noexcept
+{
+    const auto& unison = crowd.unison;
+    const auto& plan = unison.getPlan();
+    const auto* place = unison.places (note);
+    const auto further = [&] (size_t k, float spread) { return k < (size_t) unison.getCopies() ? 0.5f * place[k] * spread : 0.0f; };
+    std::array<double, Unison::maxCopies> ratio {}, after {};
+    unison.ratios (note, plan.stretches[0].spread, ratio);
+
+    for (int n = 0; n < plan.count; ++n)
+    {
+        const auto& s = plan.stretches[(size_t) n];
+        const bool moves = ! juce::exactlyEqual (s.spread, s.spreadAfter);
+        if (moves)
+            unison.ratios (note, s.spreadAfter, after);
+        const double perSample = 1.0 / (s.to - s.from);
+
+        for (size_t k = 0; k < (size_t) plan.copies; ++k)
+        {
+            const float leftStep = s.leftStep[k], rightStep = s.rightStep[k];
+            float left = s.left[k], right = s.right[k];
+            const bool heard = ! silent && (left > 0.0f || right > 0.0f || leftStep > 0.0f || rightStep > 0.0f);
+            double r = ratio[k], at = note.phase[k];
+            const double ratioStep = moves ? (after[k] - ratio[k]) * perSample : 0.0;
+
+            // Runs along the stretch with `wave` playing each sample.
+            const auto run = [&] (auto&& wave)
+            {
+                for (int i = s.from; i < s.to; ++i)
+                {
+                    const double increment = juce::jlimit ((double) minHz, (double) maxHz, crowd.hz[(size_t) i] * r) / sampleRate;
+                    wave (i, at, increment);
+                    left += leftStep;
+                    right += rightStep;
+                    r += ratioStep;
+                    at += increment;
+                    if (at >= 1.0)
+                        at -= std::floor (at);
+                }
+            };
+            const auto put = [&] (int i, float v)
+            {
+                v *= crowd.level[(size_t) i];
+                crowd.left[(size_t) i] += v * left;
+                if (plan.wide)
+                    crowd.right[(size_t) i] += v * right;
+            };
+
+            if (! heard)
+            {
+                run ([] (int, double, double) {});
+            }
+            else if (! pushed && playing.w == Waveform::wavetable && playing.table != nullptr && playing.scan->isStill()
+                     && juce::exactlyEqual (s.tables, s.tablesAfter))
+            {
+                // The usual case, and the one that has to be quick: only the phase moves.
+                const float where = playing.scan->getFurther (*playing.table, s.from, further (k, s.tables));
+                Wavetable::Place found;
+                double foundFor = -1.0;
+                run ([&] (int i, double phase01, double increment)
+                {
+                    if (! juce::exactlyEqual (increment, foundFor))
+                        playing.table->find (found, where, Wavetable::harmonicsFor (foundFor = increment, sampleRate));
+                    put (i, outputGain * found.play (phase01));
+                });
+            }
+            else if (pushed || playing.w == Waveform::custom || playing.w == Waveform::wavetable)
+            {
+                Playing p = playing;
+                const float tablesStep = (float) ((s.tablesAfter - s.tables) * perSample);
+                run ([&] (int i, double phase01, double increment)
+                {
+                    p.further = further (k, s.tables + tablesStep * (float) (i - s.from));
+                    if (! pushed)
+                        return put (i, sampleWave (p, i, phase01, increment, sampleRate));
+                    for (int half = 0; half < 2; ++half)
+                    {
+                        const double v = (double) pushedHalf (p, i, phase01, increment, half, crowd.steps[(size_t) i][half], sampleRate) * crowd.level[(size_t) i];
+                        crowd.leftHalves[(size_t) i][half] += v * left;
+                        if (plan.wide)
+                            crowd.rightHalves[(size_t) i][half] += v * right;
+                    }
+                });
+            }
+            else if (playing.w == Waveform::saw)
+            {
+                run ([&] (int i, double phase01, double increment) { put (i, outputGain * bandlimited::saw (phase01, increment, bandlimited::amountFor (increment * sampleRate))); });
+            }
+            else if (playing.w == Waveform::sine)
+            {
+                run ([&] (int i, double phase01, double) { put (i, outputGain * quickSine (phase01)); });
+            }
+            else
+            {
+                run ([&] (int i, double phase01, double increment) { put (i, sampleWave (playing, i, phase01, increment, sampleRate)); });
+            }
+            note.phase[k] = at;
+        }
+        if (moves)
+            ratio = after;
+    }
+}
+
+void OscillatorNode::finishCrowd (Crowd& crowd, int numSamples, const float* volume, bool pushed) noexcept
+{
+    const bool wide = crowd.unison.getPlan().wide;
+    if (pushed)
+        for (int i = 0; i < numSamples; ++i)
+        {
+            crowd.left[(size_t) i] = (float) push.halfBand.down (crowd.leftHalves[(size_t) i]);
+            if (wide)
+                crowd.right[(size_t) i] = (float) crowd.unison.rightDown.down (crowd.rightHalves[(size_t) i]);
+        }
+
+    for (int side = 0; side < (wide ? 2 : 1); ++side)
+    {
+        const float* from = side == 0 ? crowd.left.data() : crowd.right.data();
+        float* to = wide ? audioOutput.sides.getWritePointer (side) : audioOutput.buffer.getWritePointer (0);
+        if (volume != nullptr)
+            juce::FloatVectorOperations::multiply (to, from, volume, numSamples);
+        else
+            juce::FloatVectorOperations::copy (to, from, numSamples);
+    }
+    if (wide)
+        audioOutput.mixSides (numSamples);
+    else
+        audioOutput.setMono();
+
+    if (crowd.unison.isOver())
+    {
+        crowd.playing = false;
+        leave (crowd);
+    }
 }
 
 float OscillatorNode::renderSample (Waveform w, double phase01, double increment, float amount) noexcept
@@ -285,11 +529,15 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
                         || ! juce::exactlyEqual (phaseInput.constantValue.load (std::memory_order_relaxed), 0.0f);
     const float* fm = pushed ? phaseInput.resolve (ctx) : nullptr;
 
+    audioOutput.setMono(); // unless Unison makes it otherwise
+
     if (trackingMidiNote && mode == FrequencyMode::hz && getPolyMode() && ctx.midi != nullptr)
     {
-        processPoly (ctx, playing, detuneRatio, detunePerSample, perNoteEnvelope ? &envShape : nullptr, volume, fm);
+        const bool sounding = std::any_of (voices.begin(), voices.end(), [] (const Voice& v) { return v.noteNumber >= 0; });
+        processPoly (ctx, playing, detuneRatio, detunePerSample, perNoteEnvelope ? &envShape : nullptr, volume, fm, crowdFor (ctx, sounding));
         return;
     }
+    auto* crowd = crowdFor (ctx, gateEnvelope > 0.0);
 
     // The single voice with its own envelope: keeps sounding (at the
     // note's pitch) until that envelope has released.
@@ -430,6 +678,17 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
             ? EnvelopeNode::advance (monoEnv, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
             : volume[i];
         const double increment = (double) effectiveFreq / ctx.sampleRate;
+        if (crowd != nullptr)
+        {
+            // Every copy of it at once, below.
+            crowd->hz[(size_t) i] = effectiveFreq;
+            crowd->level[(size_t) i] = (float) gateEnvelope * level;
+            if (fm != nullptr)
+                push.next (fm[i], crowd->steps[(size_t) i]);
+            if (i == ctx.numSamples - 1)
+                lastEffectiveFrequencyHz.store (effectiveFreq, std::memory_order_relaxed);
+            continue;
+        }
         const auto waveNow = [&]
         {
             if (fm == nullptr)
@@ -451,6 +710,13 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         if (i == ctx.numSamples - 1)
             lastEffectiveFrequencyHz.store (effectiveFreq, std::memory_order_relaxed);
     }
+
+    if (crowd != nullptr)
+    {
+        addNote (*crowd, crowd->mono, playing, ctx.sampleRate, fm != nullptr, silent);
+        phase = crowd->mono.phase[(size_t) Unison::middleOf (crowd->unison.getCopies())];
+        finishCrowd (*crowd, ctx.numSamples, nullptr, fm != nullptr);
+    }
 }
 
 void OscillatorNode::fadeOutStolen (const Voice& voice, int limit) noexcept
@@ -464,6 +730,8 @@ void OscillatorNode::fadeOutStolen (const Voice& voice, int limit) noexcept
             slot = &stolen[(size_t) i];
     slot->voice = voice;
     slot->fade = 1.0f;
+    if (auto* crowd = crowdMade.load (std::memory_order_acquire); crowd != nullptr && crowd->playing)
+        crowd->stolen[(size_t) (slot - stolen.data())] = crowd->voices[(size_t) (&voice - voices.data())];
 }
 
 void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase, int limit, int inUse) noexcept
@@ -554,6 +822,8 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
         // functionally identical to the original, always-0 behavior
         // unless something's actually been patched into Start Phase.
         target->phase = (double) initialPhase;
+        if (auto* crowd = crowdMade.load (std::memory_order_acquire); crowd != nullptr && crowd->playing)
+            crowd->unison.start (crowd->voices[(size_t) (target - voices.data())], (double) initialPhase, crowd->phaseSpread, getUnison());
         target->gateEnvelope = 0.0; // fresh fade-in -- see this class's own header comment
         target->envRetrigger = true; // its Volume envelope (if any) starts again, from where it is
         target->assignedAtCounter = ++voiceAssignCounter;
@@ -561,7 +831,7 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
 }
 
 void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playing, float detuneRatio, const float* detunePerSample,
-                                  const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm) noexcept
+                                  const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm, Crowd* crowd) noexcept
 {
     jassert (ctx.midi != nullptr); // only ever called with a non-null ctx.midi -- see process()'s own guard
 
@@ -615,9 +885,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
     // block -- pitch bend (like every other MIDI-derived value in this
     // engine) is only ever resolved once per block, not sample-
     // accurately, so there's nothing to gain recomputing this per sample.
-    // detuneRatio applies identically to every voice here -- see
-    // detuneInput's own header comment on why a *spread* across voices
-    // (true unison) is a different, larger feature this doesn't attempt.
+    // detuneRatio applies identically to every voice here.
     float voiceFreqHz[maxPolyVoices];
     for (int v = 0; v < inUse; ++v)
     {
@@ -649,7 +917,67 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
         voice.phase -= std::floor (voice.phase); // wrap back into [0, 1)
     };
 
-    for (int i = 0; i < ctx.numSamples; ++i)
+    // A voice's click guard and its copy of the Volume envelope, one sample on.
+    const auto advance = [&] (Voice& voice)
+    {
+        // With a Volume envelope, the voice stays open until its envelope has released.
+        const bool sounding = voice.held || (voiceEnvelope != nullptr && (voice.envRetrigger || voice.env.stage != EnvelopeNode::Stage::idle));
+        const double gateTarget = sounding ? 1.0 : 0.0;
+        if (voice.gateEnvelope < gateTarget)
+            voice.gateEnvelope = juce::jmin (gateTarget, voice.gateEnvelope + gateIncrement);
+        else if (voice.gateEnvelope > gateTarget)
+            voice.gateEnvelope = juce::jmax (gateTarget, voice.gateEnvelope - gateIncrement);
+
+        float env = 1.0f;
+        if (voiceEnvelope != nullptr)
+        {
+            env = EnvelopeNode::advance (voice.env, voice.held, voice.envRetrigger, *voiceEnvelope, ctx.sampleRate);
+            voice.envRetrigger = false;
+        }
+        return env;
+    };
+
+    // With Unison, a note at a time instead of a sample at a time: the same
+    // notes at the same levels, each as all of its copies.
+    if (crowd != nullptr)
+    {
+        if (fm != nullptr)
+            for (int i = 0; i < ctx.numSamples; ++i)
+                push.next (fm[i], crowd->steps[(size_t) i]);
+        const auto setPitch = [&] (float hz)
+        {
+            for (int i = 0; i < ctx.numSamples; ++i)
+                crowd->hz[(size_t) i] = hz * (detunePerSample != nullptr ? centsToRatio (juce::jlimit (minDetuneCents, maxDetuneCents, detunePerSample[i])) : detuneRatio);
+        };
+        for (int v = 0; v < inUse; ++v)
+        {
+            auto& voice = voices[(size_t) v];
+            if (voice.noteNumber < 0)
+                continue;
+            setPitch (voiceFreqHz[(size_t) v]);
+            for (int i = 0; i < ctx.numSamples; ++i)
+            {
+                const float env = advance (voice);
+                crowd->level[(size_t) i] = (float) voice.gateEnvelope * env;
+            }
+            addNote (*crowd, crowd->voices[(size_t) v], playing, ctx.sampleRate, fm != nullptr, false);
+        }
+        for (size_t v = 0; v < stolen.size(); ++v)
+        {
+            auto& [voice, fade] = stolen[v];
+            if (fade <= 0.0f)
+                continue;
+            setPitch (stolenFreqHz[v]);
+            for (int i = 0; i < ctx.numSamples; ++i)
+            {
+                fade -= fadeStep;
+                crowd->level[(size_t) i] = (float) voice.gateEnvelope * juce::jmax (0.0f, fade) * (voiceEnvelope != nullptr ? voice.env.level : 1.0f);
+            }
+            addNote (*crowd, crowd->stolen[v], playing, ctx.sampleRate, fm != nullptr, false);
+        }
+        finishCrowd (*crowd, ctx.numSamples, volume, fm != nullptr);
+    }
+    else for (int i = 0; i < ctx.numSamples; ++i)
     {
         const float ratio = detunePerSample != nullptr
                               ? centsToRatio (juce::jlimit (minDetuneCents, maxDetuneCents, detunePerSample[i]))
@@ -665,21 +993,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
             if (voice.noteNumber < 0)
                 continue; // genuinely free -- contributes nothing, and its own phase deliberately isn't advanced while silent
 
-            // With a Volume envelope, the voice stays open until its envelope has released.
-            const bool sounding = voice.held || (voiceEnvelope != nullptr && (voice.envRetrigger || voice.env.stage != EnvelopeNode::Stage::idle));
-            const double gateTarget = sounding ? 1.0 : 0.0;
-            if (voice.gateEnvelope < gateTarget)
-                voice.gateEnvelope = juce::jmin (gateTarget, voice.gateEnvelope + gateIncrement);
-            else if (voice.gateEnvelope > gateTarget)
-                voice.gateEnvelope = juce::jmax (gateTarget, voice.gateEnvelope - gateIncrement);
-
-            float env = 1.0f;
-            if (voiceEnvelope != nullptr)
-            {
-                env = EnvelopeNode::advance (voice.env, voice.held, voice.envRetrigger, *voiceEnvelope, ctx.sampleRate);
-                voice.envRetrigger = false;
-            }
-
+            const float env = advance (voice);
             addVoice (voice, i, voiceFreqHz[(size_t) v] * ratio, (float) voice.gateEnvelope, env);
         }
 

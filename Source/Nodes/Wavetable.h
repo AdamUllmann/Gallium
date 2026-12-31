@@ -53,16 +53,65 @@ public:
         `phase01` through its cycle, with no harmonic past the `allowed`th. */
     float sample (float at, double phase01, double allowed) const noexcept
     {
+        Place place;
+        find (place, at, allowed);
+        return place.play (phase01);
+    }
+
+    /** Where in the levels a wave is, for a note: worked out once, for as long
+        as neither moves. */
+    class Place
+    {
+    public:
+        /** The same as sample(). */
+        float play (double phase01) const noexcept
+        {
+            const float v = read (fuller, phase01);
+            return share >= 1.0f ? v : v * share + read (sparser, phase01) * (1.0f - share);
+        }
+
+    private:
+        friend class Wavetable;
+        struct From { const float* wave = nullptr; int size = 0; };
+        From fuller, sparser;
+        float blend = 0.0f, share = 1.0f;
+
+        float read (const From& from, double phase01) const noexcept
+        {
+            const double pos = phase01 * from.size;
+            const int i = juce::jlimit (0, from.size - 1, (int) pos);
+            const float z = (float) (pos - i) - 0.5f;
+
+            const float* const a = from.wave + (size_t) i;
+            float y[4] { a[0], a[1], a[2], a[3] };
+            if (blend > 0.0f)
+            {
+                const float* const b = a + (size_t) from.size + 3; // the next wave
+                for (int k = 0; k < 4; ++k)
+                    y[k] += (b[k] - y[k]) * blend;
+            }
+
+            const float even1 = y[2] + y[1], odd1 = y[2] - y[1], even2 = y[3] + y[0], odd2 = y[3] - y[0];
+            const float c0 = even1 * 0.46567255120778489f + even2 * 0.03432729708429672f;
+            const float c1 = odd1 * 0.53743830753560162f + odd2 * 0.15429462557307461f;
+            const float c2 = even1 * -0.251942101340217f + even2 * 0.25194744935939062f;
+            const float c3 = odd1 * -0.46896069955075126f + odd2 * 0.15578800670302476f;
+            const float c4 = even1 * 0.00986988334359864f + even2 * -0.00989340017126506f;
+            return (((c4 * z + c3) * z + c2) * z + c1) * z + c0;
+        }
+    };
+
+    void find (Place& place, float at, double allowed) const noexcept
+    {
         const int first = juce::jlimit (0, numWaves - 1, (int) at);
-        const float blend = first + 1 < numWaves ? juce::jlimit (0.0f, 1.0f, at - (float) first) : 0.0f;
+        place.blend = first + 1 < numWaves ? juce::jlimit (0.0f, 1.0f, at - (float) first) : 0.0f;
 
         const int l = levelFor (allowed);
-        const float v = read (levels[(size_t) l], first, blend, phase01);
+        place.fuller = waveIn (levels[(size_t) l], first);
         const double room = (allowed / levels[(size_t) l].limit - 1.0) * (1.0 / 0.08);
-        if (room >= 1.0 || l + 1 >= numLevels)
-            return v;
-        const float full = (float) juce::jmax (0.0, room);
-        return v * full + read (levels[(size_t) l + 1], first, blend, phase01) * (1.0f - full);
+        place.share = room >= 1.0 || l + 1 >= numLevels ? 1.0f : (float) juce::jmax (0.0, room);
+        if (place.share < 1.0f)
+            place.sparser = waveIn (levels[(size_t) l + 1], first);
     }
 
     /** The most harmonics a note can have that moves `increment` cycles per
@@ -103,29 +152,9 @@ private:
         return 3 * (10 - e) - (m >= 1.5874010519681996 ? 2 : m >= 1.2599210498948732 ? 1 : 0);
     }
 
-    float read (const Level& level, int wave, float blend, double phase01) const noexcept
+    static Place::From waveIn (const Level& level, int wave) noexcept
     {
-        const double pos = phase01 * level.size;
-        const int i = juce::jlimit (0, level.size - 1, (int) pos);
-        const float z = (float) (pos - i) - 0.5f;
-
-        const size_t stride = (size_t) level.size + 3;
-        const float* const a = level.data.data() + (size_t) wave * stride + (size_t) i;
-        float y[4] { a[0], a[1], a[2], a[3] };
-        if (blend > 0.0f)
-        {
-            const float* const b = a + stride;
-            for (int k = 0; k < 4; ++k)
-                y[k] += (b[k] - y[k]) * blend;
-        }
-
-        const float even1 = y[2] + y[1], odd1 = y[2] - y[1], even2 = y[3] + y[0], odd2 = y[3] - y[0];
-        const float c0 = even1 * 0.46567255120778489f + even2 * 0.03432729708429672f;
-        const float c1 = odd1 * 0.53743830753560162f + odd2 * 0.15429462557307461f;
-        const float c2 = even1 * -0.251942101340217f + even2 * 0.25194744935939062f;
-        const float c3 = odd1 * -0.46896069955075126f + odd2 * 0.15578800670302476f;
-        const float c4 = even1 * 0.00986988334359864f + even2 * -0.00989340017126506f;
-        return (((c4 * z + c3) * z + c2) * z + c1) * z + c0;
+        return { level.data.data() + (size_t) wave * ((size_t) level.size + 3), level.size };
     }
 };
 
@@ -162,6 +191,25 @@ public:
             return v;
         const float left = leaving[(size_t) i];
         return left > 0.0f ? v + (table.sample (from, phase01, allowed) - v) * left : v;
+    }
+
+    /** The same for a copy that's `further` along the table (from -1 to 1, all of it). */
+    float playFurther (const Wavetable& table, int i, double phase01, double allowed, float further) const noexcept
+    {
+        const float top = (float) (table.getNumWaves() - 1), off = further * top, width = widths[(size_t) i];
+        const float v = table.sample (hold (juce::jlimit (0.0f, top, unheld[(size_t) i] + off), width), phase01, allowed);
+        if (! fading)
+            return v;
+        const float left = leaving[(size_t) i];
+        return left > 0.0f ? v + (table.sample (hold (juce::jlimit (0.0f, top, fromUnheld + off), width), phase01, allowed) - v) * left : v;
+    }
+
+    /** Whether it's on the same wave all through the last run(), so a Place found for sample 0 will do for all of it. */
+    bool isStill() const noexcept { return still && ! fading; }
+    float getFurther (const Wavetable& table, int i, float further) const noexcept
+    {
+        const float top = (float) (table.getNumWaves() - 1);
+        return hold (juce::jlimit (0.0f, top, unheld[(size_t) i] + further * top), widths[(size_t) i]);
     }
 
     /** Where it was at the end of the last run(): 3.25 is a quarter of the way from the fourth wave to the fifth. */
@@ -212,8 +260,10 @@ private:
     };
 
     std::vector<float> at, leaving;
-    float from = 0.0f;   // while fading: where it jumped from
+    std::vector<float> unheld, widths; // `at` before it's held on each wave, and how: for playFurther()
+    float from = 0.0f, fromUnheld = 0.0f; // while fading: where it jumped from
     bool fading = false; // in any of this run
+    bool still = false;  // on one wave, all through it
     float fade = 0.0f;   // how much of that is left
     Glide position, blending;
     float last = 0.0f, lastPosition = 0.0f;

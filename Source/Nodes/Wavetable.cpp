@@ -153,6 +153,8 @@ void WavetableScan::prepare (int maxBlockSize)
 {
     at.assign ((size_t) juce::jmax (1, maxBlockSize), 0.0f);
     leaving.assign (at.size(), 0.0f);
+    unheld.assign (at.size(), 0.0f);
+    widths.assign (at.size(), 1.0f);
     fading = false;
     started = false;
 }
@@ -180,11 +182,15 @@ void WavetableScan::run (const float* positions, bool positionSteady, const floa
 
     // Nothing moving, as mostly: the same wave all along.
     fading = fade > 0.0f;
+    still = false;
     if (positionSteady && blendSteady && position.left == 0 && blending.left == 0 && ! fading && speed < 1.0e-7f)
     {
         lastPosition = position.now * top;
         last = hold (lastPosition, blending.now);
         std::fill (at.begin(), at.begin() + numSamples, last);
+        std::fill (unheld.begin(), unheld.begin() + numSamples, lastPosition);
+        std::fill (widths.begin(), widths.begin() + numSamples, blending.now);
+        still = true;
         sinceJump = juce::jmin (1 << 28, sinceJump + numSamples);
         return;
     }
@@ -205,6 +211,7 @@ void WavetableScan::run (const float* positions, bool positionSteady, const floa
         if (! positionSteady && moved > 0.05f && moved > 8.0f * speed && sinceJump > apart && fade <= 0.0f)
         {
             from = last;
+            fromUnheld = lastPosition;
             fade = 1.0f;
             fading = true;
             sinceJump = 0;
@@ -215,7 +222,10 @@ void WavetableScan::run (const float* positions, bool positionSteady, const floa
         sinceJump = juce::jmin (1 << 28, sinceJump + 1);
         lastPosition = p;
 
-        at[(size_t) i] = last = hold (p, juce::jmax (blending.next(), speed * stepSamples));
+        const float width = juce::jmax (blending.next(), speed * stepSamples);
+        at[(size_t) i] = last = hold (p, width);
+        unheld[(size_t) i] = p;
+        widths[(size_t) i] = width;
         leaving[(size_t) i] = eased (fade);
         fade = juce::jmax (0.0f, fade - fadeStep);
     }
