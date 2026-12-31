@@ -1825,9 +1825,50 @@ juce::var serializeGraphToRead (const NodeGraph& graph)
     return text;
 }
 
+juce::String toReadableText (const juce::var& graph)
+{
+    const auto full = juce::JSON::toString (graph);
+    juce::MemoryOutputStream text ((size_t) full.length() + 256);
+
+    // Nearly every number is a float, and written out in full, 0.7 is
+    // 0.699999988079071. This writes the shortest that's read back the same.
+    const auto shortest = [] (const juce::String& number) -> juce::String
+    {
+        const double exact = number.getDoubleValue();
+        const auto asFloat = (float) exact;
+        if (std::abs ((double) asFloat - exact) > 1.0e-12 * std::abs (exact))
+            return number;
+        for (int places = 1; places <= 9; ++places)
+            if (const juce::String shorter (exact, places); juce::exactlyEqual ((float) shorter.getDoubleValue(), asFloat))
+                return shorter;
+        return number;
+    };
+
+    bool inQuotes = false;
+    for (auto p = full.getCharPointer(); ! p.isEmpty();)
+    {
+        const auto c = *p;
+        if (! inQuotes && juce::CharacterFunctions::isDigit (c))
+        {
+            const auto start = p;
+            while (juce::CharacterFunctions::isDigit (*p) || *p == '.' || *p == 'e' || *p == 'E' || *p == '-' || *p == '+')
+                ++p;
+            const juce::String number (start, p);
+            text << (number.length() > 8 && number.containsChar ('.') && ! number.containsAnyOf ("eE") ? shortest (number) : number);
+            continue;
+        }
+        if (inQuotes && c == '\\')
+            text << juce::String::charToString (p.getAndAdvance()); // and whatever's after it
+        else if (c == '"')
+            inQuotes = ! inQuotes;
+        text << juce::String::charToString (p.getAndAdvance());
+    }
+    return text.toUTF8();
+}
+
 juce::String serializeGraphToText (const NodeGraph& graph)
 {
-    return juce::JSON::toString (serializeGraphToRead (graph));
+    return toReadableText (serializeGraphToRead (graph));
 }
 
 } // namespace gallium

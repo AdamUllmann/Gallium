@@ -1119,7 +1119,7 @@ void GraphEditorPanel::regenerateTextFromGraph()
 {
     auto graph = gallium::serializeGraphToRead (currentGraph());
     soundsInText = gallium::sounds::makeReadable (graph);
-    textAsShown = juce::JSON::toString (graph);
+    textAsShown = gallium::toReadableText (graph);
     textEditor.setText (textAsShown, juce::dontSendNotification);
     textAsShown = textEditor.getText(); // as the editor gives it back
 }

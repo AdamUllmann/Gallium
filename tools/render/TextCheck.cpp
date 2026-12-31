@@ -202,6 +202,7 @@ bool checkText()
         ++graphs;
         boxes += (int) root.voiceBoxes.size();
         const auto text = gallium::serializeGraphToText (root);
+        expect (! text.contains ("99999999"), "its text says a number like 0.7 the long way: " + text.substring (text.indexOf ("99999999") - 60).substring (0, 80));
 
         // On its own, as pasted into another project: laid out afresh.
         auto alone = gallium::parseGraphFromText (text, project.makeParseContext());

@@ -111,6 +111,9 @@ juce::var serializeGraphToRead (const NodeGraph& graph);
 /** The same, but a voice box says where it is and not what's in it. */
 juce::var serializeGraphToVar (const NodeGraph& graph);
 
+/** What serializeGraphToRead() gives, as text, with its numbers as short as they can be. */
+juce::String toReadableText (const juce::var& graph);
+
 /** Just the nodes `only` says yes to, with the cables between them (but not
     those into a recording: InputPort::recorded) and what each macro turns among
     them. Without positions, so a voice box says which of them it holds. */
