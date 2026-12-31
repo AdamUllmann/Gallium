@@ -395,6 +395,10 @@ std::shared_ptr<RenderSequence> NodeGraph::compile() const
     std::vector<FlatEntry> flat;
     flattenInto (*this, {}, nullptr, flat);
 
+    seq->nodesInUse.reserve (flat.size());
+    for (auto& e : flat)
+        seq->nodesInUse.push_back (e.node);
+
     for (auto& m : macros)
         seq->macrosInUse.push_back (m);
     for (auto& e : flat)

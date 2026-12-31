@@ -38,6 +38,11 @@ struct RenderSequence
     // cut where those start and end (Node::samplesToNextNote()). Usually none.
     std::vector<const Node*> noteSchedulers;
 
+    // Every node of the graph it was made from, in `order` or not. A few in it
+    // look at ones that aren't: a subgraph's input stage at the Subgraph node,
+    // which is left out when all it feeds is a recording.
+    std::vector<std::shared_ptr<const Node>> nodesInUse;
+
     // Nodes that aren't in `order`, because all they feed is a recording
     // (InputPort::recorded). Message thread.
     std::vector<const Node*> leftOut;
