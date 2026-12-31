@@ -9,10 +9,9 @@
 namespace gallium
 {
 
-void GraphEngine::prepare (double newSampleRate, int newMaxBlockSize)
+void GraphEngine::prepare (double newSampleRate, int)
 {
     sampleRate = newSampleRate;
-    maxBlockSize = newMaxBlockSize;
     midiState.reset();
     pieceMidi.ensureSize (2048);   // so splitting a block never allocates on the audio thread
     samplesProcessed = 0;
@@ -23,16 +22,15 @@ void GraphEngine::prepare (double newSampleRate, int newMaxBlockSize)
 
 void GraphEngine::rebuild (const NodeGraph& graph)
 {
-    // Rebuilds are infrequent (structural edits only), so re-preparing every
-    // node here rather than tracking a per-node "already prepared" flag is a
-    // deliberate simplicity-over-micro-optimisation choice.
+    // Only the new ones: the others may be playing as this runs.
     //
     // collectRunnableNodes(), not getNodes(): every subgraph's own inner
     // nodes (and its input stage) are scheduled by compile() too, and need
     // their buffers sized just the same.
     for (auto& n : graph.collectRunnableNodes())
     {
-        n->prepare (sampleRate, maxBlockSize);
+        if (! n->isPreparedFor (sampleRate, BlockContext::longestPiece)) // no piece is longer, whatever the host's blocks are
+            n->prepare (sampleRate, BlockContext::longestPiece);
         for (auto& out : n->outputs)
             out->level.store (0.0f, std::memory_order_relaxed); // a graph that can't run (a cycle) shows no signal
     }
@@ -51,7 +49,7 @@ void GraphEngine::rebuild (const NodeGraph& graph)
 
     const std::lock_guard<std::mutex> guard (handover);
     if (owned != nullptr)
-        retired.push_back (owned);
+        retired.push_back ({ owned, juce::Time::getMillisecondCounter() });
     owned = seq;
     live.store (seq.get());
     freeRetired();
@@ -77,9 +75,12 @@ void GraphEngine::freeRetired()
 {
     // With `handover` held. Anything replaced that the audio thread isn't running
     // can go -- it can't pick it up again, since `live` no longer holds it.
+    // Not at once, though: it keeps its macros alive too, and the audio thread
+    // may have been about to write to one (MacroParameterPool::syncFromHost()).
     RenderSequence* busy = inUse.load();
+    const auto now = juce::Time::getMillisecondCounter();
     retired.erase (std::remove_if (retired.begin(), retired.end(),
-                                   [busy] (const std::shared_ptr<RenderSequence>& r) { return r.get() != busy; }),
+                                   [busy, now] (const Retired& r) { return r.sequence.get() != busy && now - r.since > 250u; }),
                    retired.end());
 }
 

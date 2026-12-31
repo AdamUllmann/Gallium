@@ -157,7 +157,7 @@ void VoiceGroup::copyPortState (const InputPort& from, InputPort& to) noexcept
     to.constantValue.store (from.constantValue.load (std::memory_order_relaxed), std::memory_order_relaxed);
     to.midiType.store (from.midiType.load (std::memory_order_relaxed), std::memory_order_relaxed);
     to.midiControllerNumber.store (from.midiControllerNumber.load (std::memory_order_relaxed), std::memory_order_relaxed);
-    to.macroSource.store (from.macroSource.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    to.macroSource.store (from.macroSource.load (std::memory_order_acquire), std::memory_order_relaxed);
     to.macroRangeMin.store (from.macroRangeMin.load (std::memory_order_relaxed), std::memory_order_relaxed);
     to.macroRangeMax.store (from.macroRangeMax.load (std::memory_order_relaxed), std::memory_order_relaxed);
 

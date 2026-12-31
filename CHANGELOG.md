@@ -64,6 +64,9 @@ release workflow puts that version's section on the release page.
 - Pitch Correction tells your DAW that it's 30 ms late, so a tuned voice stays on
   the beat. One that's already in a song stays as it is, so nothing in it moves:
   take it out and add it again if you want this.
+- Adding an Arpeggiator, or anything else that's wired in as it's added, could crash
+  Gallium if something was playing.
+- Editing a patch no longer interrupts an Audio to MIDI that's listening.
 
 ## 0.1.4
 

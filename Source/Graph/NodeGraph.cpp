@@ -22,8 +22,10 @@ Node& NodeGraph::addNode (std::shared_ptr<Node> node)
     return *nodes.back();
 }
 
-void NodeGraph::removeNode (const juce::String& nodeId)
+void NodeGraph::removeNode (const juce::String& idOfNode)
 {
+    const auto nodeId = idOfNode; // it may be the node's own, which goes with it
+
     // Clear any connections that pointed at the node being removed, so no
     // other node is left holding a dangling sourceNode pointer.
     for (auto& n : nodes)
@@ -34,9 +36,9 @@ void NodeGraph::removeNode (const juce::String& nodeId)
             {
                 if (src->id == nodeId)
                 {
+                    in->mode = InputSourceMode::constant; // first: it's back at its number at once, not at nothing for a moment
                     in->sourceNode = nullptr;
                     in->sourceOutputIndex = -1;
-                    in->mode = InputSourceMode::constant;
                 }
             }
         }
@@ -95,8 +97,14 @@ bool NodeGraph::connect (const juce::String& srcId, int outIdx, const juce::Stri
     if (! canConnect (*src->outputs[(size_t) outIdx], in))
         return false;
 
-    in.sourceNode = src;
+    // The node it goes to may be playing, and reads this from now on. One
+    // that's only just been added isn't, until the graph is next compiled: what
+    // the input was at is there meanwhile, so that it doesn't jump to 0.
+    if (! src->hasBeenPrepared())
+        src->outputs[(size_t) outIdx]->fill (in.signalOnly || in.acceptsMidi ? 0.0f : in.getShown().now);
+
     in.sourceOutputIndex = outIdx;
+    in.sourceNode = src;
     in.mode = InputSourceMode::connection;
     return true;
 }
@@ -108,9 +116,9 @@ void NodeGraph::disconnect (const juce::String& dstId, int inIdx)
         return;
 
     auto& in = *dst->inputs[(size_t) inIdx];
+    in.mode = InputSourceMode::constant; // first, as above
     in.sourceNode = nullptr;
     in.sourceOutputIndex = -1;
-    in.mode = InputSourceMode::constant;
 }
 
 void NodeGraph::insertArpeggiator (const juce::String& arpId, const juce::String& midiInId)
@@ -126,7 +134,11 @@ void NodeGraph::insertArpeggiator (const juce::String& arpId, const juce::String
             for (auto& in : n->inputs)
                 if (in->mode.load() == InputSourceMode::connection && in->sourceNode.load() == midiIn
                     && juce::isPositiveAndBelow (in->sourceOutputIndex.load(), (int) arp->outputs.size()))
+                {
+                    if (! arp->hasBeenPrepared())
+                        arp->outputs[(size_t) in->sourceOutputIndex.load()]->fill (in->acceptsMidi ? 0.0f : in->getShown().now); // as in connect()
                     in->sourceNode = arp;
+                }
 
     connect (midiInId, 0, arpId, 0);
 }
@@ -787,8 +799,9 @@ Macro& NodeGraph::addMacro (std::shared_ptr<Macro> macro)
     return *macros.back();
 }
 
-void NodeGraph::removeMacro (const juce::String& macroId)
+void NodeGraph::removeMacro (const juce::String& idOfMacro)
 {
+    const auto macroId = idOfMacro; // it may be the macro's own
     auto* target = findMacro (macroId);
     if (target == nullptr)
         return;

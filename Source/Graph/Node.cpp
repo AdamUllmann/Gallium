@@ -44,7 +44,7 @@ InputPort::Shown InputPort::getShown() const noexcept
         case InputSourceMode::macro:
         {
             const float lo = macroRangeMin.load (std::memory_order_relaxed), hi = macroRangeMax.load (std::memory_order_relaxed);
-            const auto* macro = macroSource.load (std::memory_order_relaxed);
+            const auto* macro = macroSource.load (std::memory_order_acquire);
             return steadyAt (macro != nullptr ? lo + macro->value.load (std::memory_order_relaxed) * (hi - lo) : lo);
         }
 
@@ -165,7 +165,7 @@ const float* InputPort::resolveUnwired (const BlockContext& ctx)
         {
             float value = macroRangeMin.load (std::memory_order_relaxed);
 
-            if (auto* macro = macroSource.load (std::memory_order_relaxed))
+            if (auto* macro = macroSource.load (std::memory_order_acquire))
             {
                 const float lo = macroRangeMin.load (std::memory_order_relaxed);
                 const float hi = macroRangeMax.load (std::memory_order_relaxed);
@@ -224,6 +224,11 @@ void OutputPort::prepare (int newMaxBlockSize)
     }
 }
 
+void OutputPort::fill (float value) noexcept
+{
+    juce::FloatVectorOperations::fill (buffer.getWritePointer (0), value, buffer.getNumSamples());
+}
+
 void OutputPort::mixSides (int numSamples) noexcept
 {
     jassert (numSamples <= sides.getNumSamples());
@@ -249,6 +254,7 @@ void Node::prepare (double newSampleRate, int newMaxBlockSize)
 {
     sampleRate = newSampleRate;
     maxBlockSize = newMaxBlockSize;
+    prepared = true;
 
     for (auto& in : inputs)
         in->prepare (newMaxBlockSize);
@@ -311,6 +317,7 @@ OutputPort& Node::addOutput (const juce::String& portName, SignalKind kind)
     port->name = portName;
     port->kind = kind;
     port->carriesValue.store (kind == SignalKind::value);
+    port->prepare (BlockContext::longestPiece); // now: it can be wired to something that's playing before anything prepares this
     outputs.push_back (std::move (port));
     return *outputs.back();
 }

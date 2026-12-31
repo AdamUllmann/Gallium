@@ -262,6 +262,9 @@ struct OutputPort
 
     void prepare (int maxBlockSize);
 
+    /** Puts one value in all of it. */
+    void fill (float value) noexcept;
+
 private:
     std::atomic<bool> stereo { false }; // atomic for the editor, which draws the cable
 };
@@ -308,6 +311,11 @@ public:
 
     double getSampleRate() const noexcept { return sampleRate; }
     int getMaxBlockSize() const noexcept { return maxBlockSize; }
+
+    /** Whether prepare() has been called with these, and so needn't be again:
+        the node may be playing. */
+    bool isPreparedFor (double rate, int blockSize) const noexcept { return prepared && juce::exactlyEqual (rate, sampleRate) && blockSize == maxBlockSize; }
+    bool hasBeenPrepared() const noexcept { return prepared; }
 
     /** Called on the audio thread once per piece of a block (see
         GraphEngine::process(): a block is split at MIDI events and every
@@ -414,7 +422,10 @@ protected:
     OutputPort& addOutput (const juce::String& portName, SignalKind kind = SignalKind::either);
 
     double sampleRate = 44100.0;
-    int maxBlockSize = 512;
+    int maxBlockSize = BlockContext::longestPiece;
+
+private:
+    bool prepared = false;
 };
 
 // -- Here, not in Node.cpp, because every node asks for its inputs in every
