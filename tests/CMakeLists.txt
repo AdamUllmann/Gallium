@@ -73,6 +73,14 @@ add_test(NAME wavetable
 add_test(NAME poly-voices
          COMMAND $<TARGET_FILE:GalliumRender> --voices-check)
 
+# Unison, and the stereo cables it needs: as loud as one copy, even on both sides, and the same through any node (Nodes/Unison.h).
+add_test(NAME unison
+         COMMAND $<TARGET_FILE:GalliumRender> --unison-check)
+
+# What's added to move a knob, on every knob of every built-in patch (Graph/Modulation.h).
+add_test(NAME moving-knobs
+         COMMAND $<TARGET_FILE:GalliumRender> --move-check)
+
 # What's made of the page that says which version is the latest (Editor/UpdateChecker.h). Nothing goes online.
 add_test(NAME update-notice
          COMMAND $<TARGET_FILE:GalliumRender> --update-check)
