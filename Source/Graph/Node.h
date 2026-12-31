@@ -135,7 +135,7 @@ struct InputPort
     // apart. Any other takes both. Worked out from its name (sideCalled())
     // when the port is made. A mono cable is the same everywhere.
     enum class Side { both, left, right };
-    Side side = Side::both;
+    std::atomic<Side> side { Side::both }; // changes with the name, while it may be playing
     static Side sideCalled (const juce::String& portName);
 
     /** Whether what's coming in is different on the left and the right, and this
@@ -444,22 +444,28 @@ inline const OutputPort* InputPort::source() const noexcept
 
 inline bool InputPort::isStereo() const noexcept
 {
-    const auto* from = side == Side::both ? source() : nullptr;
+    const auto* from = side.load (std::memory_order_relaxed) == Side::both ? source() : nullptr;
     return from != nullptr && from->isStereo();
 }
 
 inline const float* InputPort::resolve (const BlockContext& ctx)
 {
     if (const auto* from = source())
-        return side == Side::both || ! from->isStereo() ? from->buffer.getReadPointer (0)
-                                                        : from->sides.getReadPointer (side == Side::left ? 0 : 1);
+    {
+        const auto takes = side.load (std::memory_order_relaxed);
+        return takes == Side::both || ! from->isStereo() ? from->buffer.getReadPointer (0)
+                                                         : from->sides.getReadPointer (takes == Side::left ? 0 : 1);
+    }
     return resolveUnwired (ctx);
 }
 
 inline const float* InputPort::resolveSide (const BlockContext& ctx, int whichSide)
 {
     if (const auto* from = source(); from != nullptr && from->isStereo())
-        return from->sides.getReadPointer (side == Side::both ? whichSide : side == Side::left ? 0 : 1);
+    {
+        const auto takes = side.load (std::memory_order_relaxed);
+        return from->sides.getReadPointer (takes == Side::both ? whichSide : takes == Side::left ? 0 : 1);
+    }
     return resolve (ctx);
 }
 
