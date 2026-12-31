@@ -105,6 +105,23 @@ const float* Unison::places (const Note& note) const noexcept
     return smoothPlaces[n].data();
 }
 
+std::array<Unison::Copy, Unison::maxCopies> Unison::copiesOf (int copies, Spacing spacing, Stack stack) noexcept
+{
+    std::array<Copy, maxCopies> all {};
+    const auto n = (size_t) juce::jlimit (1, maxCopies, copies);
+    for (size_t k = 0; k < n && n > 1; ++k)
+    {
+        const float throwOf = 0.618034f * (float) k + 0.21f;
+        all[k].place = spacing == Spacing::even  ? otherPlaces.even[n][k]
+                     : spacing == Spacing::close ? otherPlaces.close[n][k]
+                     : spacing == Spacing::random ? 2.0f * ((float) k + throwOf - std::floor (throwOf)) / (float) n - 1.0f
+                                                  : smoothPlaces[n][k];
+        all[k].side = sides[n][k];
+        all[k].semitones = stacked (stack, (int) k, (int) n);
+    }
+    return all;
+}
+
 void Unison::ratios (const Note& note, float cents, std::array<double, maxCopies>& ratio) const noexcept
 {
     const auto* place = places (note);

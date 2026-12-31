@@ -177,6 +177,28 @@ bool checkUnison()
         }
     }
 
+    // The copies the editor draws are the ones that are played.
+    for (const auto spacing : { gallium::Unison::Spacing::smooth, gallium::Unison::Spacing::even, gallium::Unison::Spacing::close })
+        for (const auto stack : { gallium::Unison::Stack::none, gallium::Unison::Stack::fifthAndOctave, gallium::Unison::Stack::octaveBelow })
+            for (int copies = 2; copies <= gallium::Unison::maxCopies; ++copies)
+            {
+                gallium::Unison unison (1);
+                const std::vector<float> spread (64, 30.0f), one (64, 1.0f), none (64, 0.0f);
+                gallium::Unison::Settings s;
+                s.copies = copies;
+                s.spacing = spacing;
+                s.stack = stack;
+                s.spread = spread.data();
+                s.width = s.blend = one.data();
+                s.tables = none.data();
+                unison.plan (s, 64, 48000.0);
+                std::array<double, gallium::Unison::maxCopies> ratio {};
+                unison.ratios ({}, 30.0f, ratio);
+                const auto drawn = gallium::Unison::copiesOf (copies, spacing, stack);
+                for (size_t k = 0; k < (size_t) copies; ++k)
+                    expect (std::abs (std::exp2 (drawn[k].place * 30.0 / 1200.0 + drawn[k].semitones / 12.0) - ratio[k]) < 1.0e-6, "a copy isn't drawn where it's played");
+            }
+
     // Saved, and only when it's there: an older version still opens a patch without it.
     {
         const auto versionOf = [] (const juce::String& text) { return (int) juce::JSON::parse (text)["version"]; };

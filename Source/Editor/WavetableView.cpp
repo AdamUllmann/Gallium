@@ -129,6 +129,20 @@ void drawInStack (juce::Graphics& g, const float* waves, int count, juce::Rectan
     g.strokePath (path, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
+void drawGhostInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour)
+{
+    if (waves == nullptr || count < 1)
+        return;
+    const float depth = count > 1 ? juce::jlimit (0.0f, 1.0f, at / (float) (count - 1)) : 0.0f;
+    g.setColour (colour);
+    g.strokePath (standing (Stand { area }, outline (waves, count, at, pointsFor (area.getWidth())), depth), juce::PathStrokeType (1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+std::vector<float> lineOf (const float* waves, int count, float at, int points)
+{
+    return waves != nullptr && count > 0 ? outline (waves, count, at, points) : std::vector<float>();
+}
+
 void drawAlone (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour, float thickness)
 {
     if (waves == nullptr || count < 1)
@@ -196,9 +210,11 @@ void WavetableView::timerCallback()
     setMouseCursor (! missing && canDrag() ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::PointingHandCursor);
 
     const float position = osc.getShownTablePosition();
-    if (std::abs (position - at) > 0.004f)
+    const auto copies = UnisonPicture::of (osc);
+    if (std::abs (position - at) > 0.004f || ! copies.looksLike (unison))
     {
         at = position;
+        unison = copies;
         moving.repaint();
     }
 }
@@ -246,6 +262,12 @@ void WavetableView::Moving::paint (juce::Graphics& g)
     if (view.table == nullptr)
         return;
     const int count = view.table->getNumWaves();
+    if (view.unison.tables > 0.0f && count > 1) // or they're all on the one that's lit
+        view.unison.forEachGhost (skin::get().colours.traceAlt, [&] (int, const gallium::Unison::Copy&, float along, juce::Colour colour)
+        {
+            const float where = gallium::WavetableScan::settled (view.osc.tablePositionInput.getShown().now + along, view.blend, count);
+            wavepicture::drawGhostInStack (g, view.table->getWave (0), count, view.pictureArea(), where, colour);
+        });
     wavepicture::drawInStack (g, view.table->getWave (0), count, view.pictureArea(), view.at);
     g.setFont (juce::Font (juce::FontOptions (10.0f)));
     g.setColour (skin::get().colours.displayText);

@@ -330,6 +330,11 @@ Tick **Unison** and an Oscillator plays each note as several copies of itself, a
 little out of tune with each other and spread from left to right. It's what makes
 a lead huge and a pad wide.
 
+The picture of the waveform shows what each setting does as you change it, with the
+other copies drawn faintly behind the wave. They fan out with Spread, take on two
+colours with Width (one for each side), shrink with less Blend, and start apart with
+Phase Spread. Their distances are exaggerated, or you couldn't see them.
+
 - **How many**: the box under it, up to 16. Drag it up and down, or click it to type.
 - **Spread**: how far apart they are in pitch. The outermost are this many cents from
   the note. Around 10 is gentle, 20 to 30 is a big lead, and more than that drifts
@@ -344,7 +349,8 @@ patch that uses any of it:
 - **Phase Spread**: at 100% each copy starts somewhere else in its cycle, a little
   differently on every note, so notes begin smoothly. At 0% they start together, which
   hits harder and sweeps like a flanger afterwards.
-- **WT Spread**, with a [wavetable](#wavetables): how far apart they are along it.
+- **WT Spread**, with a [wavetable](#wavetables): how far apart they are along it. The
+  big picture lights up where each one is.
 - **Smooth**, **Even**, **Close** or **Random** is where they are within the Spread.
   Even ones beat together in a steady pulse. Smooth ones don't. Close ones gather
   round the note, for a tighter sound.

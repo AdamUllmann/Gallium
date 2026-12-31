@@ -105,6 +105,12 @@ public:
     /** How far each copy is from the middle: -1 is the flattest, 1 the sharpest. */
     const float* places (const Note& note) const noexcept;
 
+    /** What's settled about a copy before any note is played: how far it is from the
+        middle (as places() has it), its side at full Width (-1 is left), and what a
+        Stack adds. For the editor to draw. Random's places are made up. */
+    struct Copy { float place = 0.0f, side = 0.0f; int semitones = 0; };
+    static std::array<Copy, maxCopies> copiesOf (int copies, Spacing spacing, Stack stack) noexcept;
+
     /** The copy in the middle. */
     static int middleOf (int copies) noexcept { return copies / 2; }
 

@@ -159,7 +159,7 @@ private:
     // Width, and the rest once you ask for more (OscillatorNode::showsMore). Their
     // sockets show only with something plugged in, like WT Blend's.
     juce::ToggleButton unisonToggle, fullToggle; // either, beside the waveform: one for a sound, one for an LFO
-    VoicesBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); }, "copy", "copies", 2 };
+    VoicesBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); showCopies(); }, "copy", "copies", 2 };
     MacroLinkableSlider spreadSlider, widthSlider, blendCopiesSlider, phaseSpreadSlider, tableSpreadSlider;
     juce::ComboBox spacingBox, stackBox;
     juce::TextButton moreButton;
@@ -167,6 +167,7 @@ private:
     int unisonCopies = 7; // how many the tick turns on
     bool unisonShown = false;
     bool canHaveUnison() const;
+    void showCopies(); // in the pictures, as they're changed
     int unisonSocketsShown = 0; // a bit for each
     int wiredUnisonSockets() const;
     std::array<const gallium::InputPort*, 5> unisonInputs() const { return { &osc.spreadInput, &osc.widthInput, &osc.blendInput, &osc.tableSpreadInput, &osc.phaseSpreadInput }; }

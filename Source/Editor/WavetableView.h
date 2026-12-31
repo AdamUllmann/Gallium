@@ -1,9 +1,11 @@
 #pragma once
 
+#include "UnisonPicture.h"
 #include "../Nodes/OscillatorNode.h"
 
 #include <JuceHeader.h>
 #include <functional>
+#include <vector>
 
 namespace gallium::editor
 {
@@ -25,6 +27,12 @@ namespace wavepicture
 
     /** The wave at `at` (3.25: a quarter of the way from the fourth to the fifth) where it stands among them, lit. */
     void drawInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at);
+
+    /** One of Unison's other copies, where it stands: only a line. */
+    void drawGhostInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour);
+
+    /** The wave at `at` as `points` numbers. */
+    std::vector<float> lineOf (const float* waves, int count, float at, int points);
 
     /** The wave at `at` by itself. */
     void drawAlone (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour, float thickness = 1.4f);
@@ -82,6 +90,7 @@ private:
     gallium::OscillatorNode& osc;
     std::shared_ptr<const gallium::Wavetable> table; // what it's showing
     float at = -1.0f, blend = -1.0f, dragFrom = 0.0f;
+    UnisonPicture unison;
     bool missing = false, pressed = false;
     Still still { *this };
     Moving moving { *this };
