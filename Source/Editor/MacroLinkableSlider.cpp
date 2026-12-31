@@ -102,7 +102,8 @@ macrolinks::Target MacroLinkableSlider::getMacroTarget (juce::Component& owner, 
              { [this] (double value) { return getTextFromValue (value); },
                [this] (const juce::String& text) { return getValueFromText (text); },
                [this] (double value) { return juce::jlimit (getMinimum(), getMaximum(), value); } },
-             false }; // the slider shows the range
+             false, // the slider shows the range
+             getNormalisableRange() };
 }
 
 bool MacroLinkableSlider::canBeEdited() const noexcept
@@ -221,7 +222,7 @@ void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
     {
-        if (isAttached() || canTakeMacro())
+        if (isAttached() || canTakeMacro() || (canBeMoved() && port.mode.load() == gallium::InputSourceMode::connection))
             macrolinks::showMenu (getMacroTarget (*this, trackArea().toNearestInt()), linkController);
         return;
     }

@@ -37,6 +37,7 @@ struct Target
     juce::Range<float> range;  // what the macro starts out with
     NumberFormat format {};
     bool opensRangeBox = true; // once it's linked. Not if the range shows on the control, or is always the same
+    gallium::modulation::Travel travel {}; // of the slider
 };
 
 /** Whether a macro could drive this input as things are: it takes a value, and no cable is in it. */
@@ -52,7 +53,7 @@ void link (gallium::InputPort& port, gallium::Macro& macro, juce::Range<float> r
 /** The two ends of the macro's range, to type or drag, in a small box pointing at the input. */
 void showRangeBox (const Target& target);
 
-/** The menu for right-clicking an input: which macro turns it, over what range. */
+/** The menu for right-clicking an input: something to move it, or which macro turns it and over what range. */
 void showMenu (const Target& target, MacroLinkController& controller);
 
 } // namespace gallium::editor::macrolinks

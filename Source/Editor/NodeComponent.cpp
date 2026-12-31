@@ -2,6 +2,7 @@
 #include "MacroLinkableSlider.h"
 #include "PortNumberBox.h"
 #include "../Nodes/AudioOutputNode.h"
+#include "../Nodes/MathNode.h"
 #include "../Graph/NodeTypes.h"
 #include "Skin.h"
 
@@ -511,12 +512,37 @@ MacroLinkableSlider* NodeComponent::sliderFor (int inputIndex) const
     return nullptr;
 }
 
+juce::Component* NodeComponent::getKnob (int inputIndex) const
+{
+    if (auto* slider = sliderFor (inputIndex))
+        return slider->canBeMoved() ? slider : nullptr;
+    if (dynamic_cast<const gallium::MathNode*> (&node) == nullptr)
+        for (auto* child : getChildren())
+            if (auto* number = dynamic_cast<PortNumberBox*> (child); number != nullptr && number->controls (*node.inputs[(size_t) inputIndex]))
+                return number;
+    return nullptr;
+}
+
+int NodeComponent::getKnobAt (juce::Point<float> localPos) const
+{
+    for (int i = 0; i < (int) node.inputs.size(); ++i)
+        if (const auto* knob = getKnob (i); knob != nullptr && knob->isVisible() && knob->getBounds().toFloat().contains (localPos))
+            return i;
+    return -1;
+}
+
 bool NodeComponent::canTakeMacro (int inputIndex) const
 {
     if (! macrolinks::canLink (*node.inputs[(size_t) inputIndex]) || dynamic_cast<const gallium::AudioOutputNode*> (&node) != nullptr) // a still value in a speaker is only a thump
         return false;
     const auto* slider = sliderFor (inputIndex);
     return slider == nullptr || slider->canTakeMacro();
+}
+
+bool NodeComponent::hasPortMenu (int inputIndex) const
+{
+    const auto& port = *node.inputs[(size_t) inputIndex];
+    return canTakeMacro (inputIndex) || (port.mode.load() == gallium::InputSourceMode::connection && ! port.acceptsMidi);
 }
 
 macrolinks::Target NodeComponent::getMacroTarget (int inputIndex)
@@ -632,7 +658,7 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
             if (listener != nullptr)
                 listener->outputMenuRequested (*this, output);
         }
-        else if (const int input = getInputAt (e.position); input >= 0 && canTakeMacro (input))
+        else if (const int input = getInputAt (e.position); input >= 0 && hasPortMenu (input))
             showPortContextMenu (input);
         else if (listener != nullptr)
             listener->nodeMenuRequested (*this);
@@ -687,7 +713,7 @@ void NodeComponent::mouseDown (const juce::MouseEvent& e)
 
 void NodeComponent::showPortContextMenu (int inputPortIndex)
 {
-    if (canvasLinks != nullptr && juce::isPositiveAndBelow (inputPortIndex, (int) node.inputs.size()) && canTakeMacro (inputPortIndex))
+    if (canvasLinks != nullptr && juce::isPositiveAndBelow (inputPortIndex, (int) node.inputs.size()) && hasPortMenu (inputPortIndex))
         macrolinks::showMenu (getMacroTarget (inputPortIndex), *canvasLinks);
 }
 

@@ -1,5 +1,6 @@
 #include "Arrange.h"
 #include "CanvasGeometry.h"
+#include "../Nodes/RangeNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "NodeTypes.h"
 
@@ -34,7 +35,7 @@ namespace
             case NodeType::random:      return { 190.0f, 304.0f };
             case NodeType::shaper:      return { 190.0f, 300.0f };
             case NodeType::filter:      return { 190.0f, 272.0f };
-            case NodeType::range:       return { 190.0f, 268.0f };
+            case NodeType::range:       return { 190.0f, dynamic_cast<const RangeNode&> (node).getLogMode() ? 332.0f : 268.0f };
             case NodeType::delay:       return { 190.0f, 230.0f };
             case NodeType::feedback:
             case NodeType::graphInput:  return { 190.0f, 190.0f };
@@ -211,6 +212,115 @@ void placeAfter (NodeGraph& graph, Node& fresh, const Node& source, bool perNote
         if (belongsIn (box) && ! box.bounds.contains (corner (fresh)))
             box.bounds = box.bounds.getUnion (roughBounds (fresh).expanded (gap * 0.5f));
 
+    keepOnCanvas (graph);
+}
+
+void placeBefore (NodeGraph& graph, const std::vector<Node*>& chain, const Node& target, const Node* source, bool inBox)
+{
+    if (chain.empty())
+        return;
+    const auto space = gap * 1.5f;
+    const auto isNew = [&chain] (const Node* n) { return std::find (chain.begin(), chain.end(), n) != chain.end(); };
+    const auto isIn = [] (const NodeGraph::VoiceBox& box, const Node& n) { return box.bounds.contains (n.editorPosition + juce::Point<float> (1.0f, 1.0f)); };
+
+    std::vector<std::vector<const Node*>> held; // what each voice box holds, which must stay as it is
+    NodeGraph::VoiceBox* home = nullptr;
+    for (auto& box : graph.voiceBoxes)
+    {
+        auto& nodes = held.emplace_back();
+        for (auto* n : graph.nodesInVoiceBox (box))
+            if (! isNew (n))
+                nodes.push_back (n);
+        if (inBox && home == nullptr && isIn (box, target))
+            home = &box;
+    }
+
+    float left = target.editorPosition.x;
+    for (auto n = chain.rbegin(); n != chain.rend(); ++n)
+    {
+        left -= space + roughSize (**n).x;
+        (*n)->editorPosition.x = left;
+    }
+
+    // Room for them, in front of what feeds them.
+    if (source != nullptr && source->editorPosition.x < target.editorPosition.x)
+    {
+        const float from = source->editorPosition.x;
+        const float by = roughBounds (*source).getRight() + space + (home != nullptr && ! isIn (*home, *source) ? gap : 0.0f) - left;
+        if (by > 0.0f)
+        {
+            for (size_t i = 0; i < graph.voiceBoxes.size(); ++i)
+            {
+                auto& box = graph.voiceBoxes[i];
+                const auto moves = [from] (const Node* n) { return n->editorPosition.x <= from; };
+                if (box.bounds.getRight() <= roughBounds (*source).getRight() || (! held[i].empty() && std::all_of (held[i].begin(), held[i].end(), moves)))
+                    box.bounds.translate (-by, 0.0f);
+                else if (std::any_of (held[i].begin(), held[i].end(), moves))
+                    box.bounds.setLeft (box.bounds.getX() - by);
+            }
+            for (auto& n : graph.getNodes())
+                if (! isNew (n.get()) && n->editorPosition.x <= from)
+                    n->editorPosition.x -= by;
+        }
+    }
+
+    // What they have to be clear of.
+    std::vector<juce::Rectangle<float>> taken;
+    for (auto& n : graph.getNodes())
+        if (! isNew (n.get()))
+            taken.push_back (roughBounds (*n));
+    for (auto& box : graph.voiceBoxes)
+        if (&box != home)
+            taken.push_back (box.bounds);
+    for (auto& n : graph.getNodes())
+        for (size_t i = 0; i < n->inputs.size(); ++i)
+        {
+            const auto* from = n->inputs[i]->mode.load() == InputSourceMode::connection ? n->inputs[i]->sourceNode.load() : nullptr;
+            if (from == nullptr || isNew (n.get()) || isNew (from))
+                continue;
+            const auto socketY = [] (const Node& node, int index) { return node.editorPosition.y + 48.0f + 20.0f * (float) index; };
+            const juce::Point<float> a (roughBounds (*from).getRight(), socketY (*from, n->inputs[i]->sourceOutputIndex.load()));
+            const juce::Point<float> b (n->editorPosition.x, socketY (*n, (int) i));
+            const float reach = juce::jmax (40.0f, 0.5f * std::abs (b.x - a.x)); // as the canvas curves them
+            for (float t = 0.0f; t <= 1.0f; t += 0.03125f)
+            {
+                const float u = 1.0f - t, p0 = u * u * u, p1 = 3.0f * u * u * t, p2 = 3.0f * u * t * t, p3 = t * t * t;
+                taken.push_back (juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ p0 * a.x + p1 * (a.x + reach) + p2 * (b.x - reach) + p3 * b.x,
+                                                                                  (p0 + p1) * a.y + (p2 + p3) * b.y }));
+            }
+        }
+
+    juce::Rectangle<float> area (left, target.editorPosition.y, target.editorPosition.x - space - left, 0.0f);
+    for (auto* n : chain)
+        area.setHeight (juce::jmax (area.getHeight(), roughSize (*n).y));
+    for (bool moved = true; moved;)
+    {
+        moved = false;
+        for (auto& other : taken)
+            if (area.expanded (gap * 0.25f).intersects (other))
+            {
+                area.setY (other.getBottom() + gap * 0.5f);
+                moved = true;
+            }
+    }
+    for (auto* n : chain)
+        n->editorPosition.y = area.getY();
+
+    if (home != nullptr)
+    {
+        home->bounds = home->bounds.getUnion (area.expanded (gap * 0.5f));
+        const auto& kept = held[(size_t) (home - graph.voiceBoxes.data())];
+        for (auto& n : graph.getNodes())
+            if (! isNew (n.get()) && NodeGraph::canPlayPerNote (*n) && isIn (*home, *n) && std::find (kept.begin(), kept.end(), n.get()) == kept.end())
+            {
+                std::vector<const Node*> others;
+                for (auto& other : graph.getNodes())
+                    if (other != n)
+                        others.push_back (other.get());
+                n->editorPosition.y = home->bounds.getBottom() + gap;
+                moveClear (*n, others);
+            }
+    }
     keepOnCanvas (graph);
 }
 

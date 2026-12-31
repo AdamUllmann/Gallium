@@ -82,6 +82,7 @@ public:
     int getVisibleInputCount() const override { return subgraph.getNumSignalInputs(); }
     int getConnectableInputCount() const override { return (int) subgraph.inputs.size(); }
     macrolinks::Target getMacroTarget (int inputIndex) override;
+    juce::Component* getKnob (int inputIndex) const override;
 
     void paint (juce::Graphics& g) override;
 

@@ -73,6 +73,10 @@ public:
     /** Whether a macro could be linked now: not while a cable or MIDI sets the parameter, or while the slider can't show a range (see setMacroLinkingAllowed()). */
     bool canTakeMacro() const noexcept { return macroLinkingAllowed && ! overridden && canBeEdited(); }
 
+    /** Whether a cable could move it, or does: not while it's showing something
+        else, or while MIDI sets the parameter. */
+    bool canBeMoved() const noexcept { return macroLinkingAllowed && ! overridden; }
+
     /** This input for the menu and the range box: they point at `area` on `owner`, the slider itself or its socket's node. */
     macrolinks::Target getMacroTarget (juce::Component& owner, juce::Rectangle<int> area);
 

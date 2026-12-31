@@ -168,9 +168,18 @@ public:
     /** Whether the cable being dragged could plug into any of this node's (visible) ports. */
     bool hasPortFor (DragKind kind, bool wantInput) const;
 
-protected:
     /** An input for the macro menu, and the range it gets when it's linked. */
     virtual macrolinks::Target getMacroTarget (int inputIndex);
+
+    /** The slider, knob or number that sets an input and that a cable could be
+        dropped on to move it, or nullptr. Not a Math's numbers: what goes in
+        there is worked out as it is, so it goes in the socket. */
+    virtual juce::Component* getKnob (int inputIndex) const;
+
+    /** Which input that is for the one at `localPos`, or -1. */
+    int getKnobAt (juce::Point<float> localPos) const;
+
+protected:
 
     /** An input's socket, wherever getInputPortCenter() says it is: for a node
         that draws some of its own. Fades and lights up with the cable being
@@ -246,11 +255,12 @@ private:
     int portAreaHeight() const;
     juce::Point<float> localToCanvas (juce::Point<float> localPos) const;
 
-    /** Right-click on an input: which macro turns it, and over what range. */
+    /** Right-click on an input: what moves it, or which macro turns it. */
     void showPortContextMenu (int inputPortIndex);
 
     MacroLinkableSlider* sliderFor (int inputIndex) const;
     bool canTakeMacro (int inputIndex) const;
+    bool hasPortMenu (int inputIndex) const;
 
     static constexpr int titleHeight = 28;
     static constexpr int rowHeight = 20;

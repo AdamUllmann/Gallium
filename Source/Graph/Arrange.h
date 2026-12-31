@@ -24,6 +24,13 @@ void arrangeAsBefore (NodeGraph& edited, const NodeGraph& before);
     `perNote` (it's played by notes, as `source` is), the one `source` is in. */
 void placeAfter (NodeGraph& graph, Node& fresh, const Node& source, bool perNote);
 
+/** Puts `chain`, new nodes that each feed the next and the last of them
+    `target`, to the left of it, at the nearest height where they're clear of
+    nodes and cables. What feeds the first of them, `source` (or nullptr), goes
+    further left if it's in the way. With `inBox` they're in the voice box that
+    `target` is in; otherwise they're in none. Everything else stays where it is. */
+void placeBefore (NodeGraph& graph, const std::vector<Node*>& chain, const Node& target, const Node* source, bool inBox);
+
 /** Puts `fresh` under everything else, at `x`: out of the way of nodes and cables. */
 void placeUnder (NodeGraph& graph, Node& fresh, float x);
 

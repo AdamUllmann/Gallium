@@ -23,6 +23,13 @@ NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::funct
         if (onError)
             onError (title, message);
     };
+    canvas.onCableDropped = [this] (juce::Point<float> canvasPos) { showAddNodeMenu (getLocalPoint (&canvas, canvasPos), true); };
+    canvas.isAllInView = [this] { return isShowingEverything(); };
+    canvas.bringIntoView = [this] (juce::Rectangle<float> area, bool wasShowingEverything)
+    {
+        if (wasShowingEverything || hasRoomFor (area)) // or else it stays with the knob
+            bringIntoView (area, wasShowingEverything);
+    };
 
     addAndMakeVisible (canvas);
 
@@ -168,6 +175,19 @@ void NodeGraphEditor::showNewNode (const juce::String& nodeId, bool wasShowingEv
     auto area = canvas.selectNode (nodeId);
     if (area.isEmpty())
         return;
+    if (const auto more = area.getUnion (canvas.getBoundsOfFed (nodeId)); hasRoomFor (more))
+        area = more;
+    bringIntoView (area, wasShowingEverything);
+}
+
+bool NodeGraphEditor::hasRoomFor (juce::Rectangle<float> area) const
+{
+    const float space = 48.0f;
+    return area.getWidth() * targetZoom + space <= (float) getWidth() && area.getHeight() * targetZoom + space <= (float) getHeight();
+}
+
+void NodeGraphEditor::bringIntoView (juce::Rectangle<float> area, bool wasShowingEverything)
+{
     if (wasShowingEverything)
     {
         if (! isShowingEverything())
@@ -176,10 +196,7 @@ void NodeGraphEditor::showNewNode (const juce::String& nodeId, bool wasShowingEv
     }
 
     const juce::Rectangle<float> view (screenToWorld ({}), screenToWorld (getLocalBounds().getBottomRight().toFloat()));
-    const float space = 24.0f / targetZoom;
-    if (const auto more = area.getUnion (canvas.getBoundsOfFed (nodeId)); more.getWidth() + 2.0f * space <= view.getWidth() && more.getHeight() + 2.0f * space <= view.getHeight())
-        area = more;
-    area = area.expanded (space);
+    area = area.expanded (24.0f / targetZoom);
 
     auto origin = targetOrigin;
     const auto moveIn = [] (float& at, float shown, float from, float to)
@@ -228,7 +245,7 @@ void NodeGraphEditor::paint (juce::Graphics& g)
     // out of a window too narrow for it beside the zoom controls.
     if (canvas.isNearlyEmpty())
     {
-        const juce::String hint ("Right-click or double-click the canvas to add a node. Drag from an output to an input to connect them.");
+        const juce::String hint ("Right-click or double-click the canvas to add a node. Drag from an output to an input or a knob to connect them.");
         const juce::Font font (juce::FontOptions (12.0f));
         const auto room = getLocalBounds().removeFromBottom (40).withTrimmedRight (190).withTrimmedLeft (10);
         if (juce::GlyphArrangement::getStringWidth (font, hint) <= (float) room.getWidth())
@@ -538,8 +555,10 @@ juce::Point<float> NodeGraphEditor::screenToWorld (juce::Point<float> screenPos)
     return targetOrigin + screenPos / targetZoom;
 }
 
-void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
+void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos, bool isForCable)
 {
+    if (! isForCable)
+        canvas.forgetDroppedCable();
     const auto worldPos = screenToWorld (screenPos);
 
     // Nodes grouped by what they're for, each with a dot in the colour its
@@ -634,7 +653,7 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     subgraphs.addSubMenu ("Built-in effects", effectsMenu (effectAtBase), ! gallium::effects::builtIn().empty());
     addGroup ("Subgraphs", std::move (subgraphs), gallium::skin::get().categories.subgraph);
 
-    if (! canvas.isShowingSubgraph())
+    if (! canvas.isShowingSubgraph() && ! isForCable)
     {
         menu.addSeparator();
         juce::PopupMenu::Item item ("Add effect before output");
@@ -644,10 +663,13 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
     }
 
     // A voice box (around the selected nodes, if any).
-    menu.addSeparator();
-    menu.addItem (juce::PopupMenu::Item (canvas.hasSelection() ? "Voice Box around the selection" : "Voice Box")
-                      .setID (voiceBoxItem)
-                      .setImage (menuDot (NodeGraphCanvas::voiceBoxColour())));
+    if (! isForCable)
+    {
+        menu.addSeparator();
+        menu.addItem (juce::PopupMenu::Item (canvas.hasSelection() ? "Voice Box around the selection" : "Voice Box")
+                          .setID (voiceBoxItem)
+                          .setImage (menuDot (NodeGraphCanvas::voiceBoxColour())));
+    }
 
     const auto globalPos = localPointToGlobal (screenPos.roundToInt());
 
@@ -658,8 +680,10 @@ void NodeGraphEditor::showAddNodeMenu (juce::Point<float> screenPos)
         gallium::editor::menuAt (*this, globalPos),
         [safeThis = juce::Component::SafePointer<NodeGraphEditor> (this), types, worldPos, savedIds] (int result)
         {
-            if (safeThis == nullptr || result <= 0)
+            if (safeThis == nullptr)
                 return;
+            if (result <= 0)
+                return safeThis->canvas.forgetDroppedCable();
 
             if (result == newGraphItem)
             {

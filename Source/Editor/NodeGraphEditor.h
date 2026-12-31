@@ -108,6 +108,9 @@ public:
         view before, or else moving no further than that takes. */
     void showNewNode (const juce::String& nodeId, bool wasShowingEverything);
 
+    /** The same for an area: its start, if it's too big to show. */
+    void bringIntoView (juce::Rectangle<float> area, bool wasShowingEverything);
+
     /** Fits now and whenever this is resized, until the view is first
         panned or zoomed: for a graph shown for the first time, which has no
         view of its own to go back to. */
@@ -152,7 +155,7 @@ private:
     /** Stops any zoom glide where it is (the view doesn't move). */
     void freezeZoom();
     void applyTransform();
-    void showAddNodeMenu (juce::Point<float> screenPos);
+    void showAddNodeMenu (juce::Point<float> screenPos, bool isForCable = false);
 
     /** Jumps to `zoom`, keeping the world point at the view's centre where it is. */
     void zoomAroundCentre (float zoom);
@@ -170,6 +173,9 @@ private:
 
     /** This component's own local ("screen") coordinates -> world coordinates, using the *target* transform -- same convention showAddNodeMenu() already used inline before this was pulled out as its own helper. */
     juce::Point<float> screenToWorld (juce::Point<float> screenPos) const;
+
+    /** Whether an area would fit in the view at this zoom, with a little space round it. */
+    bool hasRoomFor (juce::Rectangle<float> area) const;
 
     /** The zoom that shows the whole graph, up to 100%. */
     float zoomToFit() const;

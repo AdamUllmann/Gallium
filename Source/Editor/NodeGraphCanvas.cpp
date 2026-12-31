@@ -3,6 +3,7 @@
 #include "NoteBox.h"
 #include "../Nodes/ArpeggiatorNode.h"
 #include "../Nodes/AudioToMidiNode.h"
+#include "../Nodes/MathNode.h"
 #include "../Nodes/MidiInNode.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/SamplerNode.h"
@@ -12,6 +13,7 @@
 #include "NodeComponentFactory.h"
 #include "CommentNodeComponent.h"
 #include "../Nodes/AudioOutputNode.h"
+#include "../Graph/Arrange.h"
 #include "../Graph/GraphState.h"
 #include "../Graph/GraphText.h"
 #include "../Graph/Project.h"
@@ -206,6 +208,42 @@ NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::funct
             macros.push_back (m.get());
         return macros;
     };
+    linkController.getMovers = [this] (const gallium::InputPort& port)
+    {
+        const auto [node, input] = findInput (port);
+        return node != nullptr ? gallium::modulation::sourcesFor (graph, *node, input) : std::vector<gallium::modulation::Source>();
+    };
+    linkController.connectMover = [this] (const gallium::InputPort& port, const gallium::modulation::Source& source, const gallium::modulation::Travel& travel)
+    {
+        if (const auto [node, input] = findInput (port); node != nullptr)
+            move (*node, input, source.nodeId, source.output, travel);
+    };
+    linkController.addMover = [this] (const gallium::InputPort& port, gallium::modulation::Kind kind, const gallium::modulation::Travel& travel)
+    {
+        const bool sawAll = isAllInView && isAllInView();
+        if (const auto [node, input] = findInput (port); node != nullptr)
+            showAdded (gallium::modulation::add (graph, kind, *node, input, travel), *node, sawAll);
+    };
+    linkController.whatMoves = [this] (const gallium::InputPort& port)
+    {
+        const auto [node, input] = findInput (port);
+        return node != nullptr ? gallium::modulation::whatMoves (*node, input) : juce::String();
+    };
+    linkController.canMove = [this] (const gallium::InputPort& port)
+    {
+        const auto [node, input] = findInput (port);
+        return node != nullptr && gallium::modulation::canMove (*node, input);
+    };
+    linkController.disconnect = [this] (const gallium::InputPort& port)
+    {
+        const auto [node, input] = findInput (port);
+        if (node == nullptr)
+            return;
+        graph.disconnect (node->id, input);
+        if (onGraphChanged)
+            onGraphChanged();
+        repaint();
+    };
 
     refreshFromGraph();
     startTimerHz (30); // cable activity -- see timerCallback()
@@ -335,6 +373,7 @@ void NodeGraphCanvas::addNodeAt (gallium::NodeType type, juce::Point<float> worl
                     break;
                 }
     }
+    plugIn (*node);
 
     refreshFromGraph();
 
@@ -346,6 +385,45 @@ void NodeGraphCanvas::addNodeAt (gallium::NodeType type, juce::Point<float> worl
         for (auto& c : nodeComponents)
             if (auto* comment = dynamic_cast<CommentNodeComponent*> (c.get()); comment != nullptr && &c->getNode() == node.get())
                 comment->startTyping();
+}
+
+void NodeGraphCanvas::plugIn (gallium::Node& fresh)
+{
+    const auto cable = std::exchange (dropped, std::nullopt);
+    auto* other = cable.has_value() ? graph.findNode (cable->nodeId) : nullptr;
+    if (other == nullptr || cable->port >= (int) (cable->isOutput ? other->outputs.size() : other->inputs.size()))
+        return;
+
+    // Its socket goes where the cable was let go.
+    const auto size = gallium::roughBounds (fresh);
+    fresh.editorPosition -= juce::Point<float> (cable->isOutput ? 0.0f : size.getWidth(), 48.0f);
+
+    if (! cable->isOutput)
+    {
+        // The first output that fits, or both sides at once if it has them.
+        const auto& in = *other->inputs[(size_t) cable->port];
+        int best = -1;
+        for (int i = 0; i < (int) fresh.outputs.size(); ++i)
+            if (gallium::NodeGraph::canConnect (*fresh.outputs[(size_t) i], in) && (best < 0 || fresh.outputs[(size_t) i]->name == "Stereo"))
+                best = i;
+        if (best >= 0)
+            graph.connect (fresh.id, best, other->id, cable->port);
+        return;
+    }
+
+    // The first socket that's there for a signal, and the other side's if it's one of two.
+    const auto& out = *other->outputs[(size_t) cable->port];
+    const bool isMidi = out.kind.load() == gallium::SignalKind::midi, isMath = dynamic_cast<const gallium::MathNode*> (&fresh) != nullptr;
+    for (int i = 0; i < (int) fresh.inputs.size(); ++i)
+    {
+        const auto& in = *fresh.inputs[(size_t) i];
+        if (in.recorded || in.acceptsMidi != isMidi || ! (isMidi || in.signalOnly || isMath))
+            continue;
+        graph.connect (other->id, cable->port, fresh.id, i);
+        if (in.name == "Left" && i + 1 < (int) fresh.inputs.size() && fresh.inputs[(size_t) i + 1]->name == "Right")
+            graph.connect (other->id, cable->port, fresh.id, i + 1);
+        break;
+    }
 }
 
 gallium::Node* NodeGraphCanvas::soleMidiIn() const
@@ -484,12 +562,14 @@ void NodeGraphCanvas::addLinkedSubgraphAt (const juce::String& definitionId, juc
         return;
 
     juce::String error;
-    if (componentContext.project->addLinkedNode (graph, definitionId, worldPos, error) == nullptr)
+    const auto added = componentContext.project->addLinkedNode (graph, definitionId, worldPos, error);
+    if (added == nullptr)
     {
         if (onError)
             onError ("Couldn't add that graph", error);
         return;
     }
+    plugIn (*added);
 
     refreshFromGraph();
     if (onGraphChanged)
@@ -502,12 +582,14 @@ void NodeGraphCanvas::addNewSubgraphAt (const juce::String& name, juce::Point<fl
         return;
 
     juce::String error;
-    if (componentContext.project->addNewGraphNode (graph, name, worldPos, error) == nullptr)
+    const auto added = componentContext.project->addNewGraphNode (graph, name, worldPos, error);
+    if (added == nullptr)
     {
         if (onError)
             onError ("Couldn't create the graph", error);
         return;
     }
+    plugIn (*added);
 
     refreshFromGraph();
     if (onGraphChanged)
@@ -567,8 +649,8 @@ void NodeGraphCanvas::paint (juce::Graphics& g)
         drawCable (g, from, to, midi ? colours.cableMidi : colours.cable, state);
     });
 
-    // The cable currently being dragged, if any.
-    if (pending.active)
+    // The cable currently being dragged, if any, or just dropped.
+    if (pending.active || dropped.has_value())
     {
         if (auto* anchorComp = findComponentFor (pending.anchorNode))
         {
@@ -1068,7 +1150,8 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
         pending.anchorNode = &sourceNode;
         pending.anchorIsOutput = true;
         pending.anchorPortIndex = portIndex;
-        pending.currentPos = canvasPos;
+        pending.currentPos = pending.startPos = canvasPos;
+        pending.isNew = true;
         showDragTargets();
         repaint();
         return;
@@ -1096,6 +1179,7 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
         pending.anchorIsOutput = true;
         pending.anchorPortIndex = originalSourceIndex;
         pending.currentPos = canvasPos;
+        pending.isNew = false;
         showDragTargets();
         repaint();
         return;
@@ -1107,7 +1191,8 @@ void NodeGraphCanvas::portDragStarted (NodeComponent& source, bool fromOutput, i
     pending.anchorNode = &sourceNode;
     pending.anchorIsOutput = false;
     pending.anchorPortIndex = portIndex;
-    pending.currentPos = canvasPos;
+    pending.currentPos = pending.startPos = canvasPos;
+    pending.isNew = true;
     showDragTargets();
     repaint();
 }
@@ -1163,7 +1248,23 @@ void NodeGraphCanvas::portDragged (juce::Point<float> canvasPos)
         return;
 
     pending.currentPos = canvasPos;
+    if (const auto knob = knobAt (canvasPos); knob.node != nullptr)
+    {
+        const auto* control = knob.node->getKnob (knob.input);
+        knobHighlight.setBounds (getLocalArea (knob.node, control->getBounds()).expanded (3));
+        addAndMakeVisible (knobHighlight);
+    }
+    else
+    {
+        knobHighlight.setVisible (false);
+    }
     repaint();
+}
+
+void NodeGraphCanvas::KnobHighlight::paint (juce::Graphics& g)
+{
+    g.setColour (gallium::skin::get().colours.cableActive);
+    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 5.0f, 2.0f);
 }
 
 void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
@@ -1171,6 +1272,8 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
     if (! pending.active)
         return;
 
+    const auto knob = knobAt (canvasPos);
+    knobHighlight.setVisible (false);
     const auto kind = pendingKind();
     pending.active = false;
     clearDragTargets();
@@ -1216,13 +1319,89 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
         }
     }
 
-    // Dropped in empty space: nothing more to do. If this drag picked up an
+    // Dropped on a knob: it moves that, round where it is (see Modulation.h).
+    // Afterwards, since it can add a node, and this is called by one of them.
+    if (! connected && knob.node != nullptr)
+        juce::MessageManager::callAsync ([safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), source = pending.anchorNode->id, output = pending.anchorPortIndex,
+                                          target = knob.node->getNode().id, input = knob.input, travel = knob.node->getMacroTarget (knob.input).travel]
+        {
+            if (safeThis == nullptr)
+                return;
+            if (auto* node = safeThis->graph.findNode (target); node != nullptr && juce::isPositiveAndBelow (input, (int) node->inputs.size()))
+                safeThis->move (*node, input, source, output, travel);
+        });
+
+    // A new one dropped in empty space: something to plug it into. (Not a
+    // small slip of the mouse on a socket.)
+    const bool isOverNode = std::any_of (nodeComponents.begin(), nodeComponents.end(), [canvasPos] (const auto& c) { return c->getBounds().toFloat().expanded (hitRadius).contains (canvasPos); });
+    if (! connected && ! isOverNode && pending.isNew && pending.startPos.getDistanceFrom (canvasPos) > 40.0f && onCableDropped)
+    {
+        dropped = Dropped { pending.anchorNode->id, pending.anchorPortIndex, pending.anchorIsOutput };
+        onCableDropped (canvasPos);
+    }
+
+    // Otherwise there's nothing more to do. If this drag picked up an
     // existing wire, it was already disconnected in portDragStarted(), so
     // "do nothing here" correctly means "stays disconnected".
     if (connected && onGraphChanged)
         onGraphChanged();
 
     repaint();
+}
+
+std::pair<gallium::Node*, int> NodeGraphCanvas::findInput (const gallium::InputPort& port) const
+{
+    for (auto& n : graph.getNodes())
+        for (int i = 0; i < (int) n->inputs.size(); ++i)
+            if (n->inputs[(size_t) i].get() == &port)
+                return { n.get(), i };
+    return { nullptr, -1 };
+}
+
+void NodeGraphCanvas::move (gallium::Node& target, int input, const juce::String& sourceId, int output, const gallium::modulation::Travel& travel)
+{
+    auto* source = graph.findNode (sourceId);
+    if (source == nullptr)
+        return;
+    const bool sawAll = isAllInView && isAllInView();
+    const auto made = gallium::modulation::connect (graph, *source, output, target, input, travel);
+    if (! made.added.empty())
+        showAdded (made.added, target, sawAll);
+    else if (made.done)
+        graphChangedByNode();
+}
+
+void NodeGraphCanvas::showAdded (const std::vector<gallium::Node*>& nodes, gallium::Node& target, bool sawAll)
+{
+    if (nodes.empty())
+        return;
+    refreshFromGraph();
+    selectedNodes = nodes; // so it's plain what's new, and one press of Delete takes it out again
+    syncSelectionVisuals();
+    if (onGraphChanged)
+        onGraphChanged();
+
+    juce::Rectangle<float> area;
+    if (const auto* comp = findComponentFor (&target))
+        area = comp->getBounds().toFloat();
+    for (auto* n : nodes)
+        if (const auto* comp = findComponentFor (n))
+            area = area.getUnion (comp->getBounds().toFloat());
+    if (bringIntoView)
+        bringIntoView (area, sawAll);
+}
+
+NodeGraphCanvas::Knob NodeGraphCanvas::knobAt (juce::Point<float> canvasPos) const
+{
+    if (pendingKind() != NodeComponent::DragKind::signal || ! pending.anchorIsOutput || isOverview())
+        return {};
+    for (auto comp = nodeComponents.rbegin(); comp != nodeComponents.rend(); ++comp)
+        if ((*comp)->getBounds().toFloat().contains (canvasPos))
+        {
+            const int input = (*comp)->getKnobAt (canvasPos - (*comp)->getPosition().toFloat());
+            return { input >= 0 ? comp->get() : nullptr, input };
+        }
+    return {};
 }
 
 bool NodeGraphCanvas::connect (const gallium::Node& from, int output, gallium::Node& to, int input)

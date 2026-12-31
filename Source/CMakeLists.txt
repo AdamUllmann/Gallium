@@ -176,6 +176,8 @@ set(GALLIUM_SOURCES
         Graph/Recordings.cpp
         Graph/Recordings.h
         Graph/RenderSequence.h
+        Graph/Modulation.cpp
+        Graph/Modulation.h
         Graph/Resample.cpp
         Graph/Resample.h
         Graph/SampleLibrary.cpp
