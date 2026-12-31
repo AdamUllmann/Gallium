@@ -124,7 +124,7 @@ namespace
             {
                 const int i = random.nextInt (array->size());
                 if (random.nextInt (12) == 0)
-                    return random.nextBool() ? array->remove (i) : array->add (array->getReference (i));
+                    return random.nextBool() ? array->remove (i) : array->add (juce::var (array->getReference (i))); // a copy: adding may move the rest
                 next = &array->getReference (i);
             }
             else if (auto* object = at->getDynamicObject(); object != nullptr && ! object->getProperties().isEmpty())
