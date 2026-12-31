@@ -12,6 +12,7 @@
 #include <array>
 #include <iterator>
 #include <unordered_map>
+#include <utility>
 
 namespace gallium
 {
@@ -63,7 +64,7 @@ VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numV
     for (auto& m : memberNodes)
     {
         memberIndex[m.get()] = members.size();
-        members.push_back ({ m, {}, {}, dynamic_cast<SamplerNode*> (m.get()) });
+        members.push_back ({ m, {}, {}, {}, dynamic_cast<SamplerNode*> (m.get()) });
     }
 
     // The notes: the first MIDI socket among the members that's wired, or
@@ -99,7 +100,8 @@ VoiceGroup::VoiceGroup (std::vector<std::shared_ptr<Node>> memberNodes, int numV
     // The copies...
     for (auto& m : members)
     {
-        m.lastSettings = juce::JSON::toString (serializeNodeProperties (*m.master));
+        m.lastSettings = serializeNodeProperties (*m.master);
+        m.lastSettingsText = juce::JSON::toString (m.lastSettings);
 
         for (int v = 0; v < numVoices; ++v)
         {
@@ -543,11 +545,12 @@ void VoiceGroup::syncSettings()
 {
     for (auto& m : members)
     {
-        const auto props = serializeNodeProperties (*m.master);
-        auto text = juce::JSON::toString (props);
-        if (text == m.lastSettings)
+        const auto settings = serializeNodeProperties (*m.master);
+        auto text = juce::JSON::toString (settings);
+        if (text == m.lastSettingsText)
             continue;
-        m.lastSettings = std::move (text);
+        m.lastSettingsText = std::move (text);
+        const auto props = withThoseBackToNormal (settings, std::exchange (m.lastSettings, settings));
 
         for (auto& c : m.clones)
         {

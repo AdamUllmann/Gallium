@@ -7,6 +7,7 @@
 #include "TempoSync.h"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 #include <unordered_map>
 #include <utility>
@@ -1661,6 +1662,24 @@ juce::var serializeNodeProperties (const Node& nodeRef)
     }
 
     return hasProps ? juce::var (propsObj.get()) : juce::var();
+}
+
+juce::var withThoseBackToNormal (const juce::var& now, const juce::var& before)
+{
+    // Every setting that serializeNodeProperties() only writes when it matters,
+    // but for what a per-note copy is given another way (its inputs' numbers, its sound).
+    static const std::map<juce::String, juce::var> normal {
+        { "unison", 1 }, { "spacing", spacingNames[0] }, { "stack", stackNames[0] }, { "fullrange", false },
+        { "restart", true }, { "attackcurve", EnvelopeNode::defaultAttackCurve }, { "decaycurve", EnvelopeNode::defaultDecayCurve },
+        { "releasecurve", EnvelopeNode::defaultReleaseCurve }, { "zerotoone", false }, { "root", SamplerNode::midiRootNote },
+    };
+
+    juce::DynamicObject::Ptr all = now.getDynamicObject() != nullptr ? new juce::DynamicObject (*now.getDynamicObject()) : new juce::DynamicObject();
+    if (const auto* was = before.getDynamicObject())
+        for (const auto& p : was->getProperties())
+            if (const auto it = normal.find (p.name.toString()); it != normal.end() && ! now.hasProperty (p.name))
+                all->setProperty (p.name, it->second);
+    return juce::var (all.get());
 }
 
 bool applyNodeProperties (Node& node, const juce::var& props, juce::String& error, const juce::StringArray& skipKeys)

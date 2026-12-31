@@ -6,8 +6,10 @@
 #include "Graph/GraphState.h"
 #include "Graph/GraphText.h"
 #include "Graph/NodeGraph.h"
+#include "Graph/NodeTypes.h"
 #include "Graph/PatchLibrary.h"
 #include "Graph/Project.h"
+#include "Graph/VoiceGroup.h"
 #include "Nodes/OscillatorNode.h"
 #include "Nodes/SubgraphNode.h"
 
@@ -170,11 +172,49 @@ namespace
         }
         return ok;
     }
+
+    /** In a voice box a node is played by copies of itself. Whatever's changed on it
+        reaches them, and so does changing it back, though what's back to normal is
+        left out of a node's settings. */
+    bool checkVoicesFollow()
+    {
+        struct Setting { gallium::NodeType type; const char* changed; const char* back; };
+        const Setting settings[] = {
+            { gallium::NodeType::oscillator, R"({ "waveform": "saw", "unison": 7, "spacing": "even", "stack": "octaveup", "fullrange": true })",
+                                             R"({ "waveform": "sine", "unison": 1, "spacing": "smooth", "stack": "none", "fullrange": false })" },
+            { gallium::NodeType::envelope,   R"({ "restart": false, "attackcurve": 0.5, "decaycurve": 0.5, "releasecurve": 0.5 })",
+                                             R"({ "restart": true, "attackcurve": 0, "decaycurve": -0.45, "releasecurve": -0.45 })" },
+            { gallium::NodeType::range,      R"({ "log": true, "zerotoone": true })", R"({ "log": false, "zerotoone": false })" },
+            { gallium::NodeType::sampler,    R"({ "loop": true, "root": 48 })", R"({ "loop": false, "root": 60 })" },
+            { gallium::NodeType::filter,     R"({ "filtertype": "highpass", "slope": 24 })", R"({ "filtertype": "lowpass", "slope": 12 })" },
+        };
+
+        bool ok = true;
+        for (const auto& setting : settings)
+        {
+            const auto node = std::shared_ptr<gallium::Node> (gallium::createNode (setting.type, "n"));
+            node->prepare (48000.0, 64);
+            gallium::VoiceGroup voices ({ node }, 2, false);
+            for (const auto* to : { setting.changed, setting.back })
+            {
+                juce::String error;
+                bool same = gallium::applyNodeProperties (*node, juce::JSON::parse (juce::String (to)), error);
+                voices.syncSettings();
+                for (const auto& copy : voices.members.front().clones)
+                    same = same && juce::JSON::toString (gallium::serializeNodeProperties (*copy)) == juce::JSON::toString (gallium::serializeNodeProperties (*node));
+                if (! same)
+                    std::cerr << "text check: in a voice box, " << node->displayName << " doesn't follow " << to << " " << error << "\n";
+                ok = ok && same;
+            }
+        }
+        return ok;
+    }
 }
 
 bool checkText()
 {
     bool ok = checkVersions();
+    ok = checkVoicesFollow() && ok;
     int graphs = 0, boxes = 0;
 
     for (auto& demo : gallium::patches::demos())

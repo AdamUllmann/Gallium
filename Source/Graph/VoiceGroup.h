@@ -74,7 +74,8 @@ public:
     {
         std::shared_ptr<Node> master;
         std::vector<std::shared_ptr<Node>> clones; // one per voice
-        juce::String lastSettings;
+        juce::var lastSettings;
+        juce::String lastSettingsText;
         SamplerNode* sampler = nullptr; // the master, if it's a Sampler (its playheads show the voices')
         int silentSamples = 0;          // how much of the master's outputs is already silent, with no voice playing
     };

@@ -96,6 +96,11 @@ juce::String serializeGraphToText (const NodeGraph& graph);
 /** One node's settings and on-node values, as the "properties" object a saved patch gives it (void if it has none). */
 juce::var serializeNodeProperties (const Node& node);
 
+/** `now`, a node's settings, with the ones that have gone back to normal since
+    `before` written out: they're left out of what's saved, and applying that to
+    another node wouldn't change them there. */
+juce::var withThoseBackToNormal (const juce::var& now, const juce::var& before);
+
 /** Applies a "properties" object to `node`, skipping any key in `skipKeys`. False (with `error`) at the first one it rejects. */
 bool applyNodeProperties (Node& node, const juce::var& props, juce::String& error, const juce::StringArray& skipKeys = {});
 
