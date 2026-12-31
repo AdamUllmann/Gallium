@@ -137,6 +137,18 @@ synths and other synths' work here. Keep it that way.
 version 10) plays 8 notes at once, and a ninth takes the oldest one's place. Songs
 depend on that, so 8 can't become some other default. New nodes start with 8 too.
 
+**Unison** (from 0.1.5, file version 10). An Oscillator without `unison` plays one
+copy and is exactly what it was. How many copies sound for each setting, how they're
+spaced, panned and balanced (the tables in `Source/Nodes/Unison.cpp`) and what each
+`spacing` and `stack` means can't change once released, nor can the defaults of
+`spread`, `width`, `blend` and `phasespread`, as they're only written when they differ.
+A better spacing would be a new name in the list.
+
+**Stereo cables** (from 0.1.5). Whether a cable is stereo isn't in the file: it
+follows from what's at its other end. A socket called Left or Right (or L or R) takes
+that side, so those names in a subgraph matter. Nothing in patches from before is
+stereo, so they sound as they did.
+
 **A drawn waveform's points** (`wave`) can be past -1 and 1 in files from before
 0.1.5: several harmonics turned up made them so. They're cut off flat on reading, as
 they always were, or those patches would sound different. The editor no longer

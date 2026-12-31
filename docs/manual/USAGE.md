@@ -8,8 +8,10 @@ through everything you can do with one.
 - [The editor](#the-editor)
 - [Building a patch](#building-a-patch)
 - [Setting inputs](#setting-inputs)
+- [Moving a knob](#moving-a-knob)
 - [Nodes](#nodes)
 - [Wavetables](#wavetables)
+- [Unison](#unison)
 - [Playing with MIDI](#playing-with-midi)
 - [Arpeggiator](#arpeggiator)
 - [Audio to MIDI](#audio-to-midi)
@@ -86,7 +88,8 @@ the board, ready for effects.
 | To | Do this |
 |---|---|
 | Add a node | Right-click or double-click empty canvas, open a group, and pick a node type. The groups (Sound, Effects, Notes, Modulation, Math & values, In & out, Display, Subgraphs) each have a dot in the colour of their nodes' title bars. |
-| Connect two nodes | Drag from an output dot (right side, blue) to an input dot (left side). |
+| Connect two nodes | Drag from an output dot (right side, blue) to an input dot (left side). Let go in empty space instead to add a node there, already plugged in. |
+| Move a knob | Right-click it and choose **Add LFO** or **Add envelope**, or drop a cable on it. See [Moving a knob](#moving-a-knob). |
 | Rewire or disconnect | Drag a cable away from the input it's plugged into, then drop it on another input, or on empty space to remove it. |
 | Move nodes | Drag a node. Dragging any selected node moves the whole selection. |
 | Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. Ctrl+A selects everything, Escape nothing. |
@@ -162,6 +165,8 @@ Every input on every node can be driven in one of four ways:
   other: see [Playing with MIDI](#playing-with-midi).
 - **A macro** — see [Macros](#macros-and-daw-automation).
 
+To have a knob move by itself, see [Moving a knob](#moving-a-knob).
+
 A slider or knob whose range runs from negative to positive (Feedback, Detune,
 a Sampler's Speed, a negative Constant) fills outward from zero, with a small tick
 marking zero, so you can see at a glance which side of zero it's on.
@@ -170,18 +175,48 @@ Signals are just numbers, so a cable can carry audio or a slow control value
 alike. Feed an oscillator into a filter's **Cutoff** and you get audio-rate
 modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 
+**A cable carries stereo** when what comes out of a node is wider than mono: an
+Oscillator with [Unison](#unison), or the **Stereo** output of a Sampler or an
+Audio In. One cable then takes both sides through a Filter, a Shaper, a Delay, a
+Feedback or a Math, and into a subgraph. In a socket called Left or Right you get
+that side; in one that sets a number, the two mixed.
+
+## Moving a knob
+
+![Right-clicking a knob, and what Add LFO makes](images/moving-a-knob.png)
+
+Right-click any knob, slider or number (or its socket):
+
+- **Add LFO** has it go up and down in time with your song.
+- **Add envelope** has it rise and fall with each note.
+- **Connect to** uses something that's there already: an Envelope, an LFO, a Random,
+  or how hard you play, the mod wheel or the pressure on the keys.
+
+Or drag a cable from any output and drop it on the knob.
+
+Either way you get ordinary nodes, wired up and set to move the knob around where
+you had it. The **Range** in between is how far it goes: drag its two ends, or its
+**Min** and **Max**. Change the LFO's rate and shape, or the Envelope's, as you would
+any other. If you don't like it, Ctrl+Z takes it all out at once.
+
+A knob can be moved by several things. Right-click it again and add another, and a
+**Math** puts them together. **Disconnect** in the same menu leaves the knob to you.
+
+In a [voice box](#playing-once-per-note), Add envelope puts the Envelope in the box
+too, so each note has its own. An LFO stays outside, so they all move together.
+
 ## Nodes
 
 ![A selection of nodes](images/nodes.png)
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square, triangle, a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)), or a whole row of shapes to move through (see [Wavetables](#wavetables)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level, a number in the box beside the socket until you wire something in. Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
+| **Oscillator** | Sine, saw, square, triangle, a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)), or a whole row of shapes to move through (see [Wavetables](#wavetables)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level, a number in the box beside the socket until you wire something in. **Unison** thickens it into several copies (see [Unison](#unison)). Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its slider goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. An input with no cable uses the number in the box beside it: click it to type, or drag it up and down (Shift for fine steps). So a Multiply with only **A** wired and 0.5 in **B** halves its input. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph shows what it does to each frequency from 20 Hz to 20 kHz, and moves with anything that moves the filter. Drag the dot sideways for Cutoff, up or down for Resonance. |
 | **Shaper** | Bends a sound's waveform, from a little warmth to heavy distortion. **Drive** is how hard, in dB. Four curves: **Soft** rounds it off, **Tube** does that more on one side, **Hard** clips it flat, **Fold** turns the peaks back on themselves. **Bias** pushes the sound off centre first, which brings out the even harmonics. The graph is the curve (in across, out up), lit as far as the sound reaches. |
-| **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**. Its graph shows the mapping (Input across, output up) with a dot where the Input is now: drag the Min, Max and Mid handles up or down to set them (Shift for fine steps, double-click to reset). |
+| **Range** | Maps a −1…+1 signal onto **Min**…**Max**. Tick **Log** for a frequency-style curve centred on **Mid**, and **0-1** if what's coming in goes from 0 to 1, as an Envelope or a mod wheel does. Its graph shows the mapping (Input across, output up) with a dot where the Input is now: drag the Min, Max and Mid handles up or down to set them (Shift for fine steps, double-click to reset). |
 | **Delay** | A clean delay line up to 2 seconds, in ms, samples or tempo-synced. |
 | **Feedback** | A delay with its own feedback built in — an echo in one node. **Feedback** is limited to ±0.98 so it can never run away. |
 | **Random** | Random values from −1 to 1: white noise by default, or stepped or smoothly drifting modulation. See [Random](#random). |
@@ -190,7 +225,7 @@ modulation; feed a slow one through a **Range** node and you get an LFO sweep.
 | **Arpeggiator** | Plays the notes of a chord one after another, in a pattern you draw or a ready-made one. See [Arpeggiator](#arpeggiator). |
 | **Audio to MIDI** | Turns sound into notes: a drum that sets off a synth, or a voice that plays one. See [Audio to MIDI](#audio-to-midi). |
 | **Sampler** | Plays an audio file. See [Sampler](#sampler). |
-| **Audio In** | The audio your DAW sends into Gallium, as **Left** and **Right**. See [Getting audio in](#getting-audio-in). |
+| **Audio In** | The audio your DAW sends into Gallium, as **Left** and **Right**, or both in one cable as **Stereo**. See [Getting audio in](#getting-audio-in). |
 | **Visualizer** | Oscilloscope, spectrum or vectorscope. See [Visualizer](#visualizer). |
 | **Comment** | A note on the canvas: type what a part of the patch does, or why you chose a value. Drag its corner to resize it. Makes no sound. |
 | **Audio Out** | Where the patch reaches your speakers. One per patch. |
@@ -287,6 +322,36 @@ tag editors can fill in:
   there, to your shop, say.
 - **Comment**: a line about the wavetable, shown below its name.
 
+## Unison
+
+![An Oscillator with Unison on](images/unison.png)
+
+Tick **Unison** and an Oscillator plays each note as several copies of itself, a
+little out of tune with each other and spread from left to right. It's what makes
+a lead huge and a pad wide.
+
+- **How many**: the box under it, up to 16. Drag it up and down, or click it to type.
+- **Spread**: how far apart they are in pitch. The outermost are this many cents from
+  the note. Around 10 is gentle, 20 to 30 is a big lead, and more than that drifts
+  out of tune.
+- **Width**: how far apart they are from left to right. At 0% they're all in the
+  middle.
+- **Blend**: how loud the outer copies are next to the middle one.
+- **Phase Spread**: at 100% each copy starts somewhere else in its cycle, a little
+  differently on every note, so notes begin smoothly. At 0% they start together, which
+  hits harder and sweeps like a flanger afterwards.
+- **WT Spread**, with a [wavetable](#wavetables): how far apart they are along it.
+- **Smooth**, **Even**, **Close** or **Random** is where they are within the Spread.
+  Even ones beat together in a steady pulse. Smooth ones don't. Close ones gather
+  round the note, for a tighter sound.
+- **All at one pitch**, or some of them an octave up, an octave and a fifth up, two
+  octaves up or an octave below.
+
+It stays about as loud however many there are. Each one takes a little CPU, for every
+note you hold, so try 5 or 7 before 16. The sound is stereo from here on, in one
+cable: wire it straight into a Filter or an effect, and into both sides of the
+Audio Out.
+
 ## FM
 
 ![One Oscillator pushing another through Phase (FM)](images/fm.png)
@@ -300,8 +365,8 @@ growling basses, bells and electric pianos are made.
   as it is; around 0.1 it has a little bite; at 1 it's a full growl.
 - **Movement**: wire an LFO, an Envelope or a macro into that Volume and the
   tone moves with it. A BPM-mode Oscillator gives a wobble in time with the
-  song, and its own Volume is how deep the wobble goes: mild at 1, all the way
-  at about 4.5. It pushes as hard below 0 as above, so you hear it growl twice
+  song, and its own Volume is how deep the wobble goes. Tick its **Full** for
+  all the way at 1; without it, it's mild. It pushes as hard below 0 as above, so you hear it growl twice
   in each cycle.
 - **Character**: the first Oscillator's pitch. Wire both to the same MIDI In,
   then use the first one's **Detune**: the same note or an octave up (1200) is
@@ -746,8 +811,12 @@ lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
   a 1/4 cycle restarts on every beat and a 1 bar cycle on every bar, wherever
   you start playback or loop from. (With **Live tempo** ticked it free-runs.)
 
-A slow BPM-synced oscillator makes a tempo-locked LFO: wire it through a
-**Range** node into a filter's Cutoff for a rhythmic wobble.
+A slow BPM-synced oscillator makes a tempo-locked LFO. The quickest way to get one is
+to right-click what it should move, a filter's Cutoff say, and choose **Add LFO** (see
+[Moving a knob](#moving-a-knob)). To make one yourself, wire the Oscillator through a
+**Range**, and tick **Full** beside its waveform. It then goes all the way from −1 to
+1, so the Range gets from its Min to its Max. Without Full it's only as loud as a
+sound, about a fifth of that.
 
 **Any length:** type one into the slider's box as a fraction of a whole note.
 5/16 or 7/8 makes a cycle that doesn't fit a 4/4 bar, so it falls in a
@@ -963,9 +1032,9 @@ should follow the note.
   the same Multiply's **B**: one envelope shared by everything through it.
 - **Sweep something:** Envelope → a **Range**'s Input sweeps between the
   Range's Min and Max, so with Min 200 and Max 5000 into a Filter's Cutoff,
-  the filter opens with every note. (A Range treats 0 as the middle of its
-  range, so to sweep the whole range, scale the envelope to −1…+1 first with
-  two Math nodes: × 2, then − 1.)
+  the filter opens with every note. Tick the Range's **0-1**, or it takes the
+  Envelope's 0 for the middle. To have all this made for you, right-click the knob
+  and choose **Add envelope** (see [Moving a knob](#moving-a-knob)).
 
 **Shaping it on the graph.** The graph on the node is drawn to scale, with
 the time marked along the bottom, and you shape it by dragging, the way

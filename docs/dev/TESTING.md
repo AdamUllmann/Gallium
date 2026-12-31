@@ -243,6 +243,23 @@ holds more and more keys down and checks which of them a Poly Oscillator and Sam
 play: 8 when the patch doesn't say, or as many as it does, and always the newest.
 Given fewer while they play, notes that are held go on without a click.
 
+## Unison and stereo cables
+
+`gallium-render --unison-check` (the CTest case `unison`, and no patch needed)
+checks that one stereo cable through a node gives exactly, bit for bit, what two mono
+ones through two of it give; that Unison is about as loud as one copy with any number
+of them, as loud on one side as the other, the same on both at no Width, and the same
+at any block size; that turning it up and down while a note plays doesn't click; and
+that it's saved, but only in patches that use it.
+
+## Moving knobs
+
+`gallium-render --move-check` (the CTest case `moving-knobs`, and no patch needed)
+adds an LFO and an Envelope to every kind of knob in every built-in patch. What's
+added has to be wired up, overlap nothing, be in the right voice box or in none, and
+leave every cable and box as it was. It also plays one of each to see how far they
+take a Filter's Cutoff.
+
 ## New versions
 
 `gallium-render --update-check` (the CTest case `update-notice`, and no patch

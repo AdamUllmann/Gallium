@@ -1407,6 +1407,71 @@ which plays exactly as it did (a kick that restarts its own voice every beat is
 part of how that song sounds). A box with one voice never does either: moving on
 from wherever the voice is, is what makes it a one-voice synth.
 
+## Unison
+
+`Nodes/Unison.h` works out where the copies are; `OscillatorNode` plays them
+(`Crowd`, `addNote()`, `finishCrowd()`).
+
+- **Where they are.** `smooth` spacing is a table for each number of copies, found
+  by search so that no two pairs of copies beat at the same rate. Evenly spaced
+  ones all beat at multiples of one rate, so the loudness of the whole thing
+  pulses with it (its autocorrelation at that period is 1.00 for 7 even copies,
+  0.75 for the JP-8000's spacing, 0.24 for these). `sides` puts neighbours in
+  pitch on opposite sides, 0.8 to 1 of the way out, chosen so that both sides are
+  equally loud and neither is sharper than the other.
+- **How loud.** Divided by the square root of the summed squares, as copies that
+  drift apart add up in power. It's within about 1.5 dB of one copy.
+- **How they start.** `phasespread` pushes each one off by a random part of a cycle.
+  Up to eight throws are made and the one whose lowest harmonic starts nearest to
+  its usual level is kept, or now and then a bass note would begin hollow.
+- **When it looks at its settings.** Every 16 samples, on a grid of its own, so that
+  a patch sounds the same at any buffer size. In
+  between, gains and pitches go in straight lines.
+- **What it costs.** 7 saws are about a third of a percent of a core for each note.
+
+It's an audio-rate thing only: in BPM mode none of it runs.
+
+## Stereo cables
+
+An `OutputPort` has its one `buffer`, as ever, and `sides`, two channels that are
+used only while `isStereo()`. A node that has two different sides fills those and
+calls `mixSides()`, which makes the buffer half of each; `setMono()` goes back. One
+that never is needs neither. It's decided every piece, so a Filter is stereo while
+what's in it is.
+
+An `InputPort` called Left, Right, L or R (or with one of those as a word in its
+name) resolves to that side, and every other to the mix. So a node that knows
+nothing about this gets mono, which is right for anything that sets a number.
+Math, Filter, Shaper, Delay, Feedback, a voice box and a subgraph's sockets ask
+`isStereo()` and work on both sides, each with a second set of whatever they
+remember. That second set starts as a copy of the first, so nothing jumps when a
+cable turns stereo.
+
+Pan and width come from this: one side is `Left`, the other `Right`, and a Math
+on each does the rest (Stereo Width in the built-in effects).
+
+## Moving a knob
+
+`Graph/Modulation.h` is what the menu on a knob does, and what dropping a cable on
+one does (`NodeGraphCanvas::portDragEnded()`). It only makes nodes and cables that
+anyone could: there's no hidden modulation, and nothing about it is in the file.
+
+- `sweepFor()` decides how far. Along a slider it's by proportion of its travel,
+  so a Cutoff goes as far for the ear at 200 Hz as at 5 kHz, with the Range's Log
+  on if the slider is skewed. Pitches, levels and delay times have their own.
+- An LFO goes both ways round where the knob is. An Envelope goes up from there,
+  or up to there if the knob is near the top.
+- An Envelope goes straight into the Volume of an Oscillator that plays notes, with
+  no Range, since only that is played note by note (`volumeInput`).
+- With something wired in already, a Math goes in front of the knob: a multiply for
+  levels and for skewed sliders, an add for the rest.
+- `placeBefore()` (`Graph/Arrange.h`) finds room to the left, under whatever's
+  there, clear of the cables too. What feeds it moves further left if it has to.
+  An Envelope goes in the voice box its knob is in, and an LFO stays out of it.
+
+This isn't the depth-on-a-cable idea that was tried and dropped, where a cable moves
+a knob instead of setting it.
+
 ## Arpeggiator
 
 `Nodes/ArpeggiatorNode.h`: MIDI in, MIDI out. Its MIDI output carries a
@@ -2168,14 +2233,14 @@ by an LLM from a plain description, not just built by clicking.
 
 | `"type"` | Properties |
 |---|---|
-| `"Oscillator"` | `waveform`: `sine` \| `saw` \| `square` \| `triangle` \| `custom` \| `wavetable`. `wave`: for `custom`, one cycle as a list of numbers from -1 to 1. `table`: for `wavetable`, a built-in one's name (`"Growl"`), a file's (`"My growl.wav"`), or a list of waves, each a list like `wave`'s with straight lines between its points: `[[0, 1, 0, -1], [1, 1, -1, -1]]`. `packtable`: one in a pack. `wtposition`, `wtblend`: `0`–`1` — see [Wavetables](#wavetables). `frequency`: a number, or `midi` (see below). `freqmode`: `hz` \| `bpm`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `freqmode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). `poly`: `true`/`false` (default `false`) — see [Chords / polyphony](#chords--polyphony). `voices`: how many notes `poly` plays at once, 1 to 32 (default 8). |
+| `"Oscillator"` | `waveform`: `sine` \| `saw` \| `square` \| `triangle` \| `custom` \| `wavetable`. `wave`: for `custom`, one cycle as a list of numbers from -1 to 1. `table`: for `wavetable`, a built-in one's name (`"Growl"`), a file's (`"My growl.wav"`), or a list of waves, each a list like `wave`'s with straight lines between its points: `[[0, 1, 0, -1], [1, 1, -1, -1]]`. `packtable`: one in a pack. `wtposition`, `wtblend`: `0`–`1` — see [Wavetables](#wavetables). `frequency`: a number, or `midi` (see below). `freqmode`: `hz` \| `bpm`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `freqmode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). `poly`: `true`/`false` (default `false`) — see [Chords / polyphony](#chords--polyphony). `voices`: how many notes `poly` plays at once, 1 to 32 (default 8). `unison`: `1`–`16` copies of each note (default 1); `spread` (cents), `width`, `blend`, `wtspread`, `phasespread` (`0`–`1`); `spacing`: `smooth` \| `even` \| `close` \| `random`; `stack`: `none` \| `octaveup` \| `fifthandoctave` \| `twooctaves` \| `octavebelow` — see [Unison](#unison). `fullrange`: `true`/`false` (default `false`) — in BPM mode, it goes from -1 to 1 instead of being as loud as a sound. |
 | `"Constant"` | `value`: a number or `midi`, same format as every other InputPort-backed property in this table — though the editor's own UI only ever offers a plain number or a macro attachment for it (see [Macros](#macros)'s own note on why this node's `InputPort` exists in the first place); `midi` here is reachable only by hand-editing text. |
 | `"AudioOutput"` | None (`left`/`right` accept a property too, per the generic rule below, but there's rarely a reason to). |
 | `"AudioInput"` | None. Reads whatever your DAW has routed into Gallium's own input bus directly out to its `Left`/`Right` ports — see [Status](#status) for what that does and doesn't mean. |
 | `"Math"` | `operation`: `add` \| `subtract` \| `multiply` \| `divide` \| `modulo` \| `power`. `a`, `b`: numbers or `midi`. |
 | `"Filter"` | `filtertype`: `lowpass` \| `highpass` \| `bandpass`. `cutoff`, `resonance`: numbers or `midi`. `slope`: `6` \| `12` \| `18` \| `24` (dB/octave; default `12`) — a plain integer, not a string, and not settable via `midi` since it isn't an InputPort at all (see [Status](#status)). |
 | `"Shaper"` | `curve`: `soft` \| `tube` \| `hard` \| `fold`. `drive` (dB, -24 to 60, default 12), `bias` (-1 to 1): numbers or `midi`. |
-| `"Range"` | `log`: `true`/`false` (default `false`). `input`, `min`, `max`, `mid`: numbers or `midi` — `mid` is only consulted while `log` is `true`, but is always a real port on the node (settable and round-tripped either way, same as any other input). |
+| `"Range"` | `log`: `true`/`false` (default `false`). `zerotoone`: `true`/`false` (default `false`) — the input goes from 0 to 1, not from -1. `input`, `min`, `max`, `mid`: numbers or `midi` — `mid` is only consulted while `log` is `true`, but is always a real port on the node (settable and round-tripped either way, same as any other input). |
 | `"Delay"` | `time`: number (interpretation depends on `timemode`) or `midi`. `timemode`: `ms` \| `bpm` \| `samples`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `timemode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). |
 | `"Feedback"` | `time`: a number of milliseconds (no `bpm`/`samples` modes, unlike `Delay`) or `midi`. `feedback`: a number in `[-0.98, 0.98]` or `midi` — clamped to that range regardless of what's given, even a hand-written value outside it. |
 | `"Sampler"` | `speed`: number or `midi` (default `1.0` — the file's own natural speed; negative plays backwards). `start`, `end`: numbers 0..1 or `midi` (default `0.0`/`1.0` — the whole file; crop the file itself, not a filter on top of playback, identically regardless of every other property here — see [Status](#status)). `loop`: `true`/`false`. `midi`: `true`/`false` (Follow MIDI — both triggers playback and transposes `speed` around middle C). `poly`: `true`/`false` (only meaningful while `midi` is `true`). `voices`: how many notes `poly` plays at once, 1 to 32 (default 8). `gate`: `true`/`false` ("Only while held" — only meaningful while `midi` is `true`). `retrigger`: `true`/`false` ("Retrigger" — only meaningful while `midi` is `true` and `poly` is `false`). `file`: the name of an audio file (see the note below); omitted entirely if no file has been loaded. `sample`: the name of a built-in sample, `packsample`: one in a pack. `root`: the key that plays it as it is, `0`–`127` (default `60`). Wire something into its `Left` (and `Right`) to record it: `beats`: for how long, `0.25`–`64` (default `4`), and `take`: a number that makes a different one if anything in it is random. `recording`: the name of a recording's file, or the id of a sound under the file's `recordings`. See [Resampling](#resampling). |
@@ -2749,22 +2814,6 @@ Roughly in the order they'd unblock the most:
 - **File import/export for the text format** — done; see the toolbar's
   **New**/**Load**/**Save** buttons (`Editor/GraphEditorPanel.cpp`),
   backed by `Graph/GraphState.h`'s `serializeGraphState`/`parseGraphState`.
-- **A built-in Unison mode** — `OscillatorNode::detuneInput` (see its own
-  header comment) covers *static* detune between separately-patched
-  oscillator layers today — e.g. three saws, each independently `Poly`'d,
-  each with its own fixed cents offset. A genuine single-node "Voices" +
-  "Spread" unison, spawning several sub-voices per held note internally,
-  is a bigger feature: it means rethinking what `maxPolyVoices`' fixed
-  pool of 8 actually budgets once each note wants several voices at
-  once (hold a 4-note chord at 3-voice unison and that's 12 physical
-  voices against a pool of 8), not just adding a parameter.
-- **Stereo panning** — there's no Pan node or per-voice stereo
-  positioning anywhere in Gallium today; everything stereo is either
-  genuinely dual-channel (explicit `Left`/`Right` ports throughout) or
-  mono duplicated equally to both sides. Worth pairing with the Unison
-  item above eventually — spreading detuned voices across the stereo
-  field is a large part of what makes unison sound wide in most synths,
-  and `Detune` alone doesn't get you there.
 - **JSON error locations in the text editor** — `parseGraphFromText`'s
   errors are currently shown as plain text below the editor; `juce::JSON::parse`'s
   `Result` includes line/column info that isn't surfaced yet (e.g. by
