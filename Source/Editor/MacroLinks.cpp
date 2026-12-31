@@ -177,6 +177,7 @@ void showMenu (const Target& target, MacroLinkController& controller)
     const bool isWired = target.port.mode.load() == gallium::InputSourceMode::connection && ! target.port.acceptsMidi;
     if (! canLink (target.port) && ! isWired)
         return;
+    controller.takeKeys();
 
     enum { setRange = 1, unassign, addLfo, addEnvelope, disconnect, newMacro, firstMacro, firstMover = 1000 };
     const auto macros = controller.getMacros ? controller.getMacros() : std::vector<gallium::Macro*>();

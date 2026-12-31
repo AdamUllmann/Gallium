@@ -244,6 +244,11 @@ NodeGraphCanvas::NodeGraphCanvas (gallium::NodeGraph& graphToDisplay, std::funct
             onGraphChanged();
         repaint();
     };
+    linkController.takeKeys = [this]
+    {
+        if (auto* editor = getParentComponent()) // it's what handles them
+            editor->grabKeyboardFocus();
+    };
 
     refreshFromGraph();
     startTimerHz (30); // cable activity -- see timerCallback()
@@ -1376,7 +1381,7 @@ void NodeGraphCanvas::showAdded (const std::vector<gallium::Node*>& nodes, galli
     if (nodes.empty())
         return;
     refreshFromGraph();
-    selectedNodes = nodes; // so it's plain what's new, and one press of Delete takes it out again
+    selectedNodes = nodes; // so it's plain what's new
     syncSelectionVisuals();
     if (onGraphChanged)
         onGraphChanged();

@@ -59,6 +59,9 @@ public:
     std::function<void (const InputPort&)> disconnect;
     std::function<bool (const InputPort&)> canMove;
 
+    /** Before the menu opens, so that Ctrl+Z works straight after it. */
+    std::function<void()> takeKeys;
+
 private:
     gallium::Macro* armedMacro = nullptr;
 };

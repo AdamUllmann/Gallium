@@ -30,7 +30,7 @@ namespace
             processor.setStateInformation (state.getData(), (int) state.getSize());
         }
 
-        /** Holds `keys` for `samples`. */
+        /** Plays `keys`, held from then on, for `samples`. */
         juce::AudioBuffer<float> play (const std::vector<int>& keys, int samples)
         {
             juce::AudioBuffer<float> all (2, samples);
@@ -150,6 +150,32 @@ bool checkUnison()
                 expect (std::abs (levelOf (*sound, 0) - levelOf (plain, 0)) < 2.5, what + ": it's " + juce::String (levelOf (*sound, 0) - levelOf (plain, 0), 2) + " dB louder than none");
             expect (juce::exactlyEqual (apart (wide, Player (with (""), 37).play ({ 45 }, length)), 0.0f), what + ": it depends on the block size");
         }
+
+    // Turned up and down while a note plays, on its own and with others: no click. A sine moves the least from
+    // one sample to the next, so a click shows; as many copies as there can be move by as much as they're louder.
+    for (const bool poly : { false, true })
+    {
+        Player p (patch (juce::String (R"({ "id": "n", "type": "Oscillator", "properties": { "waveform": "sine", "poly": )") + (poly ? "true" : "false") + " } }",
+                         cable ("midi.MIDI", "n.MIDI") + ", " + cable ("n.Out", "out.Left") + ", " + cable ("n.Out", "out.Right")));
+        auto& osc = dynamic_cast<gallium::OscillatorNode&> (*p.processor.graph.findNode ("n"));
+        const auto jumpIn = [] (const juce::AudioBuffer<float>& sound)
+        {
+            float most = 0.0f;
+            for (int side = 0; side < 2; ++side)
+                for (int i = 1; i < sound.getNumSamples(); ++i)
+                    most = juce::jmax (most, std::abs (sound.getSample (side, i) - sound.getSample (side, i - 1)));
+            return most;
+        };
+        const auto keys = poly ? std::vector<int> { 48, 55 } : std::vector<int> { 48 };
+        p.play (keys, 9600);
+        const float still = jumpIn (p.play ({}, 9600));
+        for (const int copies : { 7, 1, 2, 16, 3, 1 })
+        {
+            osc.setUnison (copies);
+            const float most = jumpIn (p.play ({}, 9600));
+            expect (most < 3.0f * still, juce::String (poly ? "Poly" : "one note") + ": it clicks as it goes to " + juce::String (copies) + " copies: " + juce::String (most / still, 2) + " times as much as a sine moves");
+        }
+    }
 
     // Saved, and only when it's there: an older version still opens a patch without it.
     {
