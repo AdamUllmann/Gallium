@@ -105,7 +105,7 @@ protected:
 private:
     gallium::RangeNode& range;
 
-    juce::ToggleButton logToggle;
+    juce::ToggleButton logToggle, zeroToggle;
     MacroLinkableSlider minSlider;
     MacroLinkableSlider maxSlider;
     MacroLinkableSlider midSlider; // only shown/laid out, and only counted as a visible port, while logToggle is checked

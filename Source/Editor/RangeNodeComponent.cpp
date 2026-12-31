@@ -81,7 +81,7 @@ RangeDisplay::Values RangeDisplay::current() const
     v.min = value (range.minInput, range.getLastMin());
     v.max = value (range.maxInput, range.getLastMax());
     v.mid = value (range.midInput, range.getLastMid());
-    v.input = juce::jlimit (-1.0f, 1.0f, range.getLastInput());
+    v.input = juce::jlimit (range.isFromZero() ? 0.0f : -1.0f, 1.0f, range.getLastInput());
     v.live = range.hasRunOnce() && range.valueInput.mode.load (std::memory_order_relaxed) != gallium::InputSourceMode::constant;
     return v;
 }
@@ -159,7 +159,7 @@ void RangeDisplay::timerCallback()
         fitView (v);
 
     const auto state = juce::String (v.min) + "|" + juce::String (v.max) + "|" + juce::String (v.mid) + "|"
-                     + juce::String (v.live ? v.input : 9.0f) + "|" + juce::String ((int) range.getLogMode())
+                     + juce::String (v.live ? v.input : 9.0f) + "|" + juce::String ((int) range.getLogMode()) + juce::String ((int) range.isFromZero())
                      + juce::String (viewLo) + juce::String (viewHi);
     if (state != lastShownState)
     {
@@ -177,9 +177,11 @@ void RangeDisplay::paint (juce::Graphics& g)
 
     const auto a = plotArea();
     const auto v = current();
-    const bool useLog = range.getLogMode();
+    const bool useLog = range.getLogMode(), fromZero = range.isFromZero();
+    const float least = fromZero ? 0.0f : -1.0f; // what comes in at the left edge
 
     // Input 0, down the middle.
+    if (! fromZero)
     {
         juce::Path centre;
         centre.startNewSubPath (a.getCentreX(), bounds.getY() + 2.0f);
@@ -196,9 +198,9 @@ void RangeDisplay::paint (juce::Graphics& g)
     constexpr int points = 64;
     for (int i = 0; i <= points; ++i)
     {
-        const float input = -1.0f + 2.0f * (float) i / (float) points;
+        const float input = least + (1.0f - least) * (float) i / (float) points;
         const juce::Point<float> p (a.getX() + a.getWidth() * (float) i / (float) points,
-                                    yFor (gallium::RangeNode::map (input, v.min, v.max, v.mid, useLog)));
+                                    yFor (gallium::RangeNode::map (input, v.min, v.max, v.mid, useLog, fromZero)));
         if (i == 0) curve.startNewSubPath (p); else curve.lineTo (p);
     }
     g.setColour (skin.colours.trace);
@@ -207,8 +209,8 @@ void RangeDisplay::paint (juce::Graphics& g)
     // Where the Input is now.
     if (v.live)
     {
-        const juce::Point<float> dot (a.getX() + a.getWidth() * (v.input + 1.0f) * 0.5f,
-                                      yFor (gallium::RangeNode::map (v.input, v.min, v.max, v.mid, useLog)));
+        const juce::Point<float> dot (a.getX() + a.getWidth() * (v.input - least) / (1.0f - least),
+                                      yFor (gallium::RangeNode::map (v.input, v.min, v.max, v.mid, useLog, fromZero)));
         g.setColour (skin.colours.playhead.withMultipliedAlpha (0.25f));
         g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre (dot));
         g.setColour (skin.colours.playhead);
@@ -388,6 +390,12 @@ RangeNodeComponent::RangeNodeComponent (gallium::RangeNode& rangeNode, MacroLink
     };
     addAndMakeVisible (logToggle);
 
+    zeroToggle.setButtonText ("0-1");
+    zeroToggle.setTooltip ("Tick this if what comes in goes from 0 to 1, as an Envelope, Velocity or Mod Wheel does, and not from -1 to 1. At 0 it gives Min");
+    zeroToggle.setToggleState (range.isFromZero(), juce::dontSendNotification);
+    zeroToggle.onClick = [this] { range.setFromZero (zeroToggle.getToggleState()); };
+    addAndMakeVisible (zeroToggle);
+
     setUpValueSlider (minSlider, range.minInput, [this] { range.minInput.constantValue = (float) minSlider.getValue(); });
     setSliderCaption (minSlider, "Min");
     addAndMakeVisible (minSlider);
@@ -429,15 +437,19 @@ void RangeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
     area.reduce (8, 6);
 
-    logToggle.setBounds (area.removeFromTop (20).withWidth (64));
+    {
+        auto row = area.removeFromTop (20);
+        logToggle.setBounds (row.removeFromLeft (47));
+        zeroToggle.setBounds (row.removeFromLeft (46));
+    }
     area.removeFromTop (6);
 
     // The graph: in the empty space right of the Min/Max/Mid socket names
-    // and the Log box, from the second socket row down to the Log row --
+    // and the ticks, from the second socket row down to the Log row --
     // where the Oscillator keeps its waveform picture too.
     {
         const auto rows = getPortRowArea (1);
-        const int left = juce::jmax (92, getWidth() / 2);
+        const int left = juce::jmax (104, getWidth() / 2);
         display.setBounds (juce::Rectangle<int>::leftTopRightBottom (left, rows.getY() + 2, getWidth() - 10, logToggle.getBottom()));
     }
 

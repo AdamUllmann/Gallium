@@ -237,6 +237,12 @@ public:
     void setFollowLiveTempo (bool enabled) noexcept { followLiveTempo.store (enabled, std::memory_order_relaxed); }
     bool getFollowLiveTempo() const noexcept { return followLiveTempo.load (std::memory_order_relaxed); }
 
+    /** An LFO that goes all the way from -1 to 1 instead of being as loud as a
+        sound (see outputGain), so that a Range it goes through gets from its
+        Min to its Max. Only in BPM mode: at a pitch it would be a very loud one. */
+    void setFullRange (bool enabled) noexcept { fullRange.store (enabled, std::memory_order_relaxed); }
+    bool isFullRange() const noexcept { return fullRange.load (std::memory_order_relaxed); }
+
     // See this class's own header comment for what this actually does and
     // the one specific combination of other settings it requires to do
     // anything at all. Not an InputPort -- a plain on/off setting, the
@@ -612,6 +618,7 @@ private:
     std::atomic<double> anchoredLengthInQuarterNotes { 1.0 };
     std::atomic<bool> hasAnchoredLength { false };
     std::atomic<bool> noteLengthChosen { false }; // see chooseNoteLength()
+    std::atomic<bool> fullRange { false };
 
     std::atomic<bool> polyMode { false };
     std::atomic<int> polyVoices { defaultPolyVoices };
