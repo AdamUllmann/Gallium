@@ -53,6 +53,8 @@ with a right-click. Your songs also keep their own copies of the samples they pl
   instead of storing them inside the patch.
 - Patches saved with samples, recordings, wavetables or anything else that's new here
   need Gallium 0.1.5. Older ones say so.
+- Gallium says why there's no sound when cables go round in a loop, and when one got
+  so loud that it was silenced.
 - The Text view writes 0.7 as 0.7, not 0.699999988079071, and if something in it is
   typed wrong, takes you to the line.
 - Gallium's maker is now called Ullmann Audio. If your DAW sorts plugins by

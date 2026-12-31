@@ -71,11 +71,11 @@ public:
     /** Gives the voices' copies of every Sampler the recording it now plays. Message thread. */
     void shareRecordings();
 
-    /** Empty string if the graph compiled cleanly. */
+    /** Why the graph can't be played, or an empty string if it can. */
     juce::String getLastError() const;
 
 private:
-    std::mutex handover;                                   // for the next two: a host may restore a project off the message thread, where the timer runs. Never the audio thread
+    mutable std::mutex handover;                                // for the next two: a host may restore a project off the message thread, where the timer runs. Never the audio thread
     std::shared_ptr<RenderSequence> owned;                 // message thread: the published sequence
     struct Retired { std::shared_ptr<RenderSequence> sequence; juce::uint32 since; };
     std::vector<Retired> retired;                          // message thread: replaced, freed once not in use

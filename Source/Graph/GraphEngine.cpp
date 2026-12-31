@@ -344,6 +344,7 @@ void GraphEngine::shareRecordings()
 
 juce::String GraphEngine::getLastError() const
 {
+    const std::lock_guard<std::mutex> guard (handover);
     return owned != nullptr ? owned->error : juce::String();
 }
 

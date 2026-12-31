@@ -89,6 +89,9 @@ public:
     std::function<void (const juce::String& title, const juce::String& message)> onError;
 
     /** The view's current pan/zoom, so GraphEditorPanel can restore it when you come back to a graph. */
+    /** Says that something's wrong with the sound, over the canvas; an empty string, that nothing is. */
+    void setTrouble (const juce::String& what);
+
     struct ViewState { float zoom = 1.0f; juce::Point<float> origin { gallium::canvasWorldCenter, gallium::canvasWorldCenter }; };
     ViewState getViewState() const noexcept { return { targetZoom, targetOrigin }; }
     void setViewState (const ViewState& state);
@@ -169,6 +172,15 @@ private:
         juce::TextButton zoomOut { juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) }, percent, zoomIn { "+" }, fit { "Fit" };
     };
     ZoomControls zoomControls;
+
+    // Top middle: what's wrong with the sound, if anything is.
+    struct Trouble : juce::Component
+    {
+        Trouble() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics&) override;
+        juce::String text;
+    };
+    Trouble trouble;
     bool fitPending = false;
 
     /** This component's own local ("screen") coordinates -> world coordinates, using the *target* transform -- same convention showAddNodeMenu() already used inline before this was pulled out as its own helper. */

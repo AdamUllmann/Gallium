@@ -517,6 +517,9 @@ void GraphEditorPanel::afterEditCheck (const gallium::Project::EditCheck& check)
 
 void GraphEditorPanel::timerCallback()
 {
+    if (nodeEditor != nullptr && getTrouble)
+        nodeEditor->setTrouble (getTrouble());
+
     if (! isInSubgraph())
         return;
 

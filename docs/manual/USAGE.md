@@ -1095,14 +1095,14 @@ zoom. Drag the grip in the bottom-right corner to resize the node.
 ## Feedback loops
 
 Wiring a node's output back into an earlier node is fine as long as the loop
-goes through a **Delay** node. Any other loop mutes the audio until you break it.
-A loop through a Delay can add up to one audio buffer of extra delay on top of
-the Delay's own time. That's inaudible on echoes, but for a tight comb filter or
-flanger use the **Feedback** node, which has its feedback built in.
+goes through a **Delay** or a **Feedback** node. Any other loop mutes the audio until
+you break it, and Gallium says so at the top of the canvas. The loop is exactly as
+long as the Delay's time, down to about 1.3 ms. For an echo, or a comb filter shorter
+than that, there's no need for one: the Feedback node has its feedback built in.
 
 A loop that makes the sound louder each time round runs away: it soon gets
 louder than anything should be. If Audio Out goes 40 dB over full scale, Gallium
-silences it and empties the loop, so it starts again from nothing. Turn the
+silences it, says so, and empties the loop, so it starts again from nothing. Turn the
 loop's level down to stop it happening again.
 
 ## Text view
