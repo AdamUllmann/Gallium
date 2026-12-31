@@ -69,6 +69,7 @@ protected:
     int getInputRow (int index) const override;
     int getExtraContentHeight() const override;
     void layoutExtraContent (juce::Rectangle<int> area) override;
+    void paint (juce::Graphics& g) override;
 
 private:
     void timerCallback() override;
@@ -155,15 +156,16 @@ private:
     MacroLinkableSlider startPhaseSlider;
 
     // Every note as several copies of itself: see Unison in OscillatorNode.h. All
-    // but the tick only show while it's on, two to a row: how many, Spread and
-    // Width, and the rest once you ask for more (OscillatorNode::showsMore). Their
-    // sockets show only with something plugged in, like WT Blend's.
+    // but the tick only show while it's on: how many and in which octaves, a row of
+    // knobs, and how they're spaced. Their sockets show only with something plugged
+    // in, like WT Blend's.
     juce::ToggleButton unisonToggle, fullToggle; // either, beside the waveform: one for a sound, one for an LFO
     VoicesBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); showCopies(); }, "copy", "copies", 2 };
     MacroLinkableSlider spreadSlider, widthSlider, blendCopiesSlider, phaseSpreadSlider, tableSpreadSlider;
-    juce::ComboBox spacingBox, stackBox;
-    juce::TextButton moreButton;
-    bool moreShown = false;
+    juce::ComboBox stackBox;
+    SegmentedModeToggle spacingToggle { "Smooth", "Even", "Close", "Random" };
+    juce::Rectangle<int> unisonArea, spacingCaption;
+    static constexpr int unisonKnobHeight = 58;
     int unisonCopies = 7; // how many the tick turns on
     bool unisonShown = false;
     bool canHaveUnison() const;

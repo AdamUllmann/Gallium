@@ -55,18 +55,6 @@ OscillatorNode::OscillatorNode (juce::String nodeId)
     // here the way frequencyInput needs.
 }
 
-bool OscillatorNode::usesMoreUnison() const noexcept
-{
-    const auto isChanged = [] (const InputPort& in, float usual)
-    {
-        return in.mode.load (std::memory_order_relaxed) != InputSourceMode::constant
-            || ! juce::approximatelyEqual (in.constantValue.load (std::memory_order_relaxed), usual);
-    };
-    return isChanged (blendInput, defaultBlend) || isChanged (phaseSpreadInput, defaultPhaseSpread)
-        || (getWaveform() == Waveform::wavetable && isChanged (tableSpreadInput, 0.0f))
-        || getSpacing() != Unison::Spacing::smooth || getStack() != Unison::Stack::none;
-}
-
 void OscillatorNode::prepare (double newSampleRate, int newMaxBlockSize)
 {
     Node::prepare (newSampleRate, newMaxBlockSize);

@@ -36,6 +36,9 @@ namespace gallium::editor
     polling Timer on each owning node component into this one, since both
     needs read the same `mode` atomic at the same cadence anyway.
 
+    As a knob it's the same, but for the range: that's an arc around it, set in the
+    menu's box rather than by dragging its ends.
+
     port is a reference into whichever node this slider belongs to; it
     already outlives every one of that node's own child components,
     including this one, so no lifetime management is needed here beyond
@@ -121,6 +124,7 @@ private:
     void timerCallback() override;
     bool isAttached() const noexcept;
     juce::Rectangle<float> trackArea() const;
+    void drawArc (juce::Graphics& g, float from, float to, juce::Colour colour); // outside a knob's own ring
     // Not const, even though they don't (conceptually) mutate this slider's
     // own displayed state -- juce::Slider::valueToProportionOfLength() /
     // proportionOfLengthToValue() aren't const-qualified in JUCE itself

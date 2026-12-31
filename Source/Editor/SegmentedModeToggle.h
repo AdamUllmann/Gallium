@@ -19,7 +19,8 @@ namespace gallium::editor
     there is in switching the whole editor to text view, so there's no
     confirm-then-revert dance here, just a direct call to onChange.
 */
-class SegmentedModeToggle : public juce::Component
+class SegmentedModeToggle : public juce::Component,
+                            public juce::SettableTooltipClient
 {
 public:
     /** e.g. SegmentedModeToggle { "Hz", "BPM" } -- a plain std::initializer_list rather than
