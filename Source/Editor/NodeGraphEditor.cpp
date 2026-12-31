@@ -27,8 +27,14 @@ NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::funct
     canvas.isAllInView = [this] { return isShowingEverything(); };
     canvas.bringIntoView = [this] (juce::Rectangle<float> area, bool wasShowingEverything)
     {
-        if (wasShowingEverything || hasRoomFor (area)) // or else it stays with the knob
-            bringIntoView (area, wasShowingEverything);
+        if (wasShowingEverything || hasRoomFor (area))
+            return bringIntoView (area, wasShowingEverything);
+
+        // Out as far as it takes, but not so far that you can't see what's what: then it stays with the knob.
+        constexpr float space = 48.0f;
+        const float zoom = juce::jmin (((float) getWidth() - space) / area.getWidth(), ((float) getHeight() - space) / area.getHeight());
+        if (zoom >= 0.5f)
+            setViewState ({ zoom, area.getCentre() - juce::Point<float> ((float) getWidth(), (float) getHeight()) * (0.5f / zoom) });
     };
 
     addAndMakeVisible (canvas);
