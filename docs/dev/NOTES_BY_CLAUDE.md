@@ -1429,6 +1429,10 @@ from wherever the voice is, is what makes it a one-voice synth.
 
 It's an audio-rate thing only: in BPM mode none of it runs.
 
+The node shows how many copies, Spread and Width, and puts the rest under **More**.
+`OscillatorNode::usesMoreUnison()` opens it in a patch that has changed any of that, and
+`showsMore` keeps it as you left it while the patch is open. It isn't saved.
+
 ## Stereo cables
 
 An `OutputPort` has its one `buffer`, as ever, and `sides`, two channels that are
