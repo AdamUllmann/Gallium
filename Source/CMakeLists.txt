@@ -70,7 +70,6 @@ set(GALLIUM_SOURCES
         Editor/OutputMeter.h
         Editor/NodeComponent.cpp
         Editor/NodeComponent.h
-        Editor/HoverReveal.h
         Editor/InfoHeader.cpp
         Editor/InfoHeader.h
         Editor/NodeComponentFactory.cpp
@@ -87,10 +86,15 @@ set(GALLIUM_SOURCES
         Editor/PortNumberBox.h
         Editor/WaveformEditor.cpp
         Editor/WaveformEditor.h
-        Editor/VoicesBox.cpp
-        Editor/VoicesBox.h
+        Editor/ChooserBox.h
+        Editor/CountBox.cpp
+        Editor/CountBox.h
         Editor/UnisonPicture.cpp
         Editor/UnisonPicture.h
+        Editor/UnitBox.cpp
+        Editor/UnitBox.h
+        Editor/WaveIcons.cpp
+        Editor/WaveIcons.h
         Editor/WavetableView.cpp
         Editor/WavetableView.h
         Editor/WavetableBrowser.cpp

@@ -3,6 +3,7 @@
 #include <bitset>
 
 #include "NodeComponent.h"
+#include "CountBox.h"
 #include "../Nodes/MidiInNode.h"
 
 #include <set>
@@ -67,13 +68,13 @@ private:
     gallium::MidiInNode& midiIn;
 
     juce::ComboBox channelBox;
-    juce::Label rangeCaption, rangeLabel;
+    juce::Label rangeLabel;
     MidiRangeStrip rangeStrip;
     juce::TextButton learnButton { "Learn" };
     juce::Slider transposeSlider;
     juce::ToggleButton valuesToggle { "Show values" };
     juce::Label ccCaption;
-    juce::Slider ccBox;
+    CountBox ccBox { [this] { return midiIn.ccNumber.load(); }, [this] (int number) { midiIn.ccNumber = number; }, 0, 127 };
 
     // Learn: 0 = off, 1 = waiting for the lowest key, 2 = for the highest.
     int learnStage = 0;

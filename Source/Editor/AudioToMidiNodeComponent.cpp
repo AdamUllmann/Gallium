@@ -224,14 +224,10 @@ AudioToMidiNodeComponent::AudioToMidiNodeComponent (AudioToMidiNode& listenerNod
     nodeWidth = 220;
     otherThreshold = listener.measure.load() == Measure::level ? 0.0f : AudioToMidiNode::defaultThresholdDb;
 
-    const auto setUpSlider = [this] (juce::Slider& slider, const juce::String& caption, const juce::String& tooltip)
+    const auto setUpSlider = [this] (MacroLinkableSlider& slider, const juce::String& tooltip, UnitBox* unit = nullptr)
     {
-        slider.setSliderStyle (juce::Slider::LinearHorizontal);
-        slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 52, 20);
-        if (caption.isNotEmpty())
-            setSliderCaption (slider, caption);
         slider.setTooltip (tooltip);
-        addAndMakeVisible (slider);
+        addSetting (slider, unit);
     };
 
     picture.onThresholdDragged = [this] (float v) { thresholdSlider.setValue ((double) v); };
@@ -239,7 +235,7 @@ AudioToMidiNodeComponent::AudioToMidiNodeComponent (AudioToMidiNode& listenerNod
     addAndMakeVisible (picture);
 
     // -- When --
-    setUpSlider (thresholdSlider, "Threshold", "A note starts when the signal passes this, and lasts while it stays above");
+    setUpSlider (thresholdSlider, "A note starts when the signal passes this, and lasts while it stays above", &measureUnit);
     thresholdSlider.onValueChange = [this] { listener.thresholdInput.constantValue = (float) thresholdSlider.getValue(); };
     thresholdSlider.valueFromTextFunction = [this] (const juce::String& text)
     {
@@ -249,8 +245,8 @@ AudioToMidiNodeComponent::AudioToMidiNodeComponent (AudioToMidiNode& listenerNod
         return v;
     };
 
-    measureToggle.setSelectedIndex ((int) listener.measure.load());
-    measureToggle.onChange = [this] (int index)
+    measureUnit.setSelectedIndex ((int) listener.measure.load());
+    measureUnit.onChange = [this] (int index)
     {
         thresholdSlider.forceDetach(); // its numbers mean something else now
         const float before = listener.thresholdInput.constantValue.load();
@@ -258,8 +254,8 @@ AudioToMidiNodeComponent::AudioToMidiNodeComponent (AudioToMidiNode& listenerNod
         otherThreshold = before;
         listener.measure = (Measure) index;
         showMeasure();
+        resized(); // the unit's box is as wide as it needs
     };
-    addAndMakeVisible (measureToggle);
 
     // -- Which note --
     noteToggle.setSelectedIndex (listener.followPitch.load() ? 1 : 0);
@@ -267,12 +263,12 @@ AudioToMidiNodeComponent::AudioToMidiNodeComponent (AudioToMidiNode& listenerNod
     {
         listener.followPitch = index == 1;
         if (index == 1 && listener.measure.load() == Measure::value)
-            measureToggle.setSelectedIndex ((int) Measure::level, juce::sendNotification); // a voice is heard by its level
+            measureUnit.onChange ((int) Measure::level); // a voice is heard by its level
         showNoteChoice();
     };
     addAndMakeVisible (noteToggle);
 
-    setUpSlider (noteSlider, {}, "The note it plays. Wire something into Note to change it from one to the next.");
+    setUpSlider (noteSlider, "The note it plays. Wire something into Note to change it from one to the next.");
     noteSlider.setRange (0.0, 127.0, 1.0);
     noteSlider.textFromValueFunction = [] (double v) { return noteName (juce::jlimit (0, 127, juce::roundToInt (v))); };
     noteSlider.valueFromTextFunction = [this] (const juce::String& text)
@@ -287,10 +283,11 @@ AudioToMidiNodeComponent::AudioToMidiNodeComponent (AudioToMidiNode& listenerNod
 
     heardLabel.setFont (juce::FontOptions (13.0f));
     heardLabel.setMinimumHorizontalScale (0.8f);
+    heardLabel.setJustificationType (juce::Justification::centredRight);
     heardLabel.setInterceptsMouseClicks (false, false);
     addChildComponent (heardLabel);
 
-    setUpSlider (velocitySlider, "Velocity", "How hard it plays each note. At 0% it plays none.");
+    setUpSlider (velocitySlider, "How hard it plays each note. At 0% it plays none.");
     velocitySlider.setRange (0.0, 1.0, 0.01);
     velocitySlider.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
     velocitySlider.valueFromTextFunction = [] (const juce::String& text) { return text.retainCharacters ("0123456789.").getDoubleValue() / 100.0; };
@@ -311,6 +308,8 @@ AudioToMidiNodeComponent::AudioToMidiNodeComponent (AudioToMidiNode& listenerNod
         if (i == 0)
             scaleBox.addSeparator();
     }
+    for (auto* box : { &keyBox, &scaleBox })
+        box->getProperties().set ("fontSize", 12.5f);
     scaleBox.setTooltip ("Moves each note to the nearest one in this scale");
     scaleBox.onChange = [this]
     {
@@ -351,7 +350,7 @@ void AudioToMidiNodeComponent::showMeasure()
     thresholdSlider.setDoubleClickReturnValue (true, inDb ? (double) AudioToMidiNode::defaultThresholdDb : 0.0);
     thresholdSlider.setValue (value, juce::dontSendNotification);
     thresholdSlider.updateText();
-    measureToggle.setSelectedIndex (inDb ? 0 : 1);
+    measureUnit.setSelectedIndex (inDb ? 0 : 1);
     picture.repaint();
 }
 
@@ -359,10 +358,8 @@ void AudioToMidiNodeComponent::showNoteChoice()
 {
     const bool following = listener.followPitch.load();
     noteToggle.setSelectedIndex (following ? 1 : 0);
-    noteSlider.setVisible (! following);
-    heardLabel.setVisible (following);
-    measureToggle.setEnabled (! following);
-    measureToggle.setAlpha (following ? 0.5f : 1.0f);
+    measureUnit.setEnabled (! following);
+    resized(); // what it hears, or the knob
     update();
 }
 
@@ -388,7 +385,7 @@ void AudioToMidiNodeComponent::update()
         {
             const int nearest = juce::roundToInt (heard);
             const int cents = juce::roundToInt ((heard - (float) nearest) * 100.0f);
-            text = "Hears " + noteName (nearest);
+            text = noteName (nearest);
             if (std::abs (cents) >= 5)
                 text << ", " << std::abs (cents) << " cents " << (cents > 0 ? "sharp" : "flat");
         }
@@ -426,60 +423,39 @@ void AudioToMidiNodeComponent::updateValuesToggle()
     }
 }
 
-void AudioToMidiNodeComponent::paint (juce::Graphics& g)
-{
-    NodeComponent::paint (g);
-    if (isOverview())
-        return;
-
-    drawCaption (g, "Note", noteCaption);
-    drawCaption (g, "Keep notes in", scaleCaption);
-}
-
 int AudioToMidiNodeComponent::getExtraContentHeight() const
 {
-    return 6 + 72 + 6                               // picture
-         + sliderRowHeight + 6                      // Threshold
-         + sliderCaptionHeight + 22 + 4 + 22 + 6    // Note
-         + sliderRowHeight + 6                      // Velocity
-         + sliderCaptionHeight + 22 + 4             // key and scale
-         + 22 + 6;                                  // Show values
+    return 22 + 6             // Fixed note, Follow pitch
+         + pictureHeight + 6
+         + 22 + 2             // key and scale
+         + 20 + 6;            // Show values
 }
 
 void AudioToMidiNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 0);
+    // Following the pitch, Note's line says what it hears instead.
+    const bool following = listener.followPitch.load();
+    noteSlider.setVisible (! following);
+    heardLabel.setVisible (following);
+    for (int i = 0; i < (int) listener.inputs.size(); ++i)
+        if (noteSlider.controls (*listener.inputs[(size_t) i]))
+            heardLabel.setBounds (getInputLine (i).withTrimmedLeft (50).withTrimmedRight (4));
+
+    noteToggle.setBounds (area.removeFromTop (22).reduced (8, 0));
     area.removeFromTop (6);
-    picture.setBounds (area.removeFromTop (72));
+    picture.setBounds (area.removeFromTop (pictureHeight).reduced (8, 0));
     area.removeFromTop (6);
 
-    auto row = area.removeFromTop (sliderRowHeight);
-    measureToggle.setBounds (row.removeFromRight (82).withTrimmedTop (sliderCaptionHeight));
-    row.removeFromRight (6);
-    thresholdSlider.setBounds (row);
-    area.removeFromTop (6);
-
-    noteCaption = area.removeFromTop (sliderCaptionHeight).withTrimmedLeft (3);
-    noteToggle.setBounds (area.removeFromTop (22));
-    area.removeFromTop (4);
-    row = area.removeFromTop (22);
-    noteSlider.setBounds (row);
-    heardLabel.setBounds (row);
-    area.removeFromTop (6);
-
-    velocitySlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-
-    scaleCaption = area.removeFromTop (sliderCaptionHeight).withTrimmedLeft (3);
-    row = area.removeFromTop (22);
+    const auto line = area.removeFromTop (22);
     if (keyBox.isVisible())
     {
-        keyBox.setBounds (row.removeFromLeft (58));
-        row.removeFromLeft (6);
+        nameLine (line, "In", scaleBox, 126); // "In C Minor pentatonic"
+        keyBox.setBounds (scaleBox.getBounds().withWidth (46).translated (-50, 0));
     }
-    scaleBox.setBounds (row);
-    area.removeFromTop (4);
-    valuesToggle.setBounds (area.removeFromTop (22));
+    else
+        nameLine (line, "Keep notes in", scaleBox, 104);
+    area.removeFromTop (2);
+    valuesToggle.setBounds (area.removeFromTop (20).withTrimmedLeft (5));
 }
 
 } // namespace gallium::editor

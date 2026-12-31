@@ -40,6 +40,18 @@ struct Target
     gallium::modulation::Travel travel {}; // of the slider
 };
 
+/** A knob a macro can take, for the number beside it, which is part of it. */
+struct Taker
+{
+    virtual ~Taker() = default;
+
+    /** Whether a click on it would put it under a macro whose Link button is lit. */
+    virtual bool isBeingLinked() const = 0;
+
+    /** Shows the range its macro has it over, if there's a box for that. True if it's under one, when there's no number to type. */
+    virtual bool showRange() = 0;
+};
+
 /** Whether a macro could drive this input as things are: it takes a value, and no cable is in it. */
 bool canLink (const gallium::InputPort& port);
 

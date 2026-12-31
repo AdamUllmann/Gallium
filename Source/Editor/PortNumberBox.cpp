@@ -111,6 +111,8 @@ PortNumberBox::PortNumberBox (gallium::InputPort& portToShow, MacroLinkControlle
     : port (portToShow), linkController (controller)
 {
     setFont (juce::Font (juce::FontOptions (13.0f)));
+    setBorderSize ({ 0, 3, 0, 3 });
+    setJustificationType (juce::Justification::centred);
     showNumber();
     startTimerHz (10);
 }

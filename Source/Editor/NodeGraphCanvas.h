@@ -73,6 +73,16 @@ public:
         if (onGraphChanged)
             onGraphChanged();
     }
+
+    /** The same for something only the engine needs to know, such as how many
+        voices there are. No node is made again, so one can call this while a
+        control of its own is being dragged. */
+    void settingChangedByNode()
+    {
+        if (onGraphChanged)
+            onGraphChanged();
+    }
+
     /** A missing file turned up in `folder`: loads the others this graph misses that are there too. */
     void findMissingIn (const juce::File& folder);
 

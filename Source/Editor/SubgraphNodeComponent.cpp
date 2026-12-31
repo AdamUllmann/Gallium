@@ -15,11 +15,10 @@ namespace gallium::editor
 MacroPortKnob::MacroPortKnob (gallium::SubgraphNode& nodeToControl, int index, MacroLinkController& controller)
     : node (nodeToControl), inputIndex (index), linkController (controller)
 {
-    setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     setRange (0.0, 1.0, 0.001);
+    textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; }; // as it is on the macro itself
+    valueFromTextFunction = [] (const juce::String& text) { return juce::jlimit (0.0, 1.0, text.retainCharacters ("0123456789.").getDoubleValue() / 100.0); };
     setValue ((double) port().constantValue.load(), juce::dontSendNotification);
-    setPopupDisplayEnabled (true, true, nullptr);
 
     onValueChange = [this]
     {
@@ -44,6 +43,9 @@ macrolinks::Target MacroPortKnob::getMacroTarget (gallium::InputPort& port, juce
     // The parent macro sweeps this inner macro from 0 to 1, exactly as if you'd turned this knob.
     return { owner, area, port, { 0.0f, 1.0f }, {}, false, juce::NormalisableRange<double> (0.0, 1.0) };
 }
+
+bool MacroPortKnob::isBeingLinked() const { return linkController.getArmedMacro() != nullptr && macrolinks::canLink (port()); }
+bool MacroPortKnob::showRange()           { return port().mode.load() != gallium::InputSourceMode::constant; }
 
 juce::Colour MacroPortKnob::getMacroColour() const
 {
@@ -145,15 +147,17 @@ void MacroPortKnob::paint (juce::Graphics& g)
 {
     juce::Slider::paint (g);
 
-    // A ring in the *parent* macro's colour while one drives this knob.
+    // A ring in the *parent* macro's colour while one drives this knob, which it does from end to end.
     if (port().mode.load() == gallium::InputSourceMode::macro)
         if (auto* parentMacro = port().macroSource.load())
         {
-            const auto ring = getLocalBounds().toFloat().reduced (2.0f);
-            g.setColour (parentMacro->colour.withMultipliedAlpha (0.2f));
-            g.drawEllipse (ring, 4.0f);
+            const auto knob = getLookAndFeel().getSliderLayout (*this).sliderBounds.toFloat();
+            const auto turn = getRotaryParameters();
+            const float radius = juce::jmin (knob.getWidth(), knob.getHeight()) * 0.5f - 1.25f;
+            juce::Path arc;
+            arc.addCentredArc (knob.getCentreX(), knob.getCentreY(), radius, radius, 0.0f, turn.startAngleRadians, turn.endAngleRadians, true);
             g.setColour (parentMacro->colour);
-            g.drawEllipse (ring, 1.5f);
+            g.strokePath (arc, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 }
 
@@ -188,30 +192,23 @@ SubgraphNodeComponent::SubgraphNodeComponent (gallium::SubgraphNode& nodeToShow,
 
     perNoteToggle.setTooltip ("Everything inside this subgraph plays once per note: each key gets its own copy.");
     perNoteToggle.setToggleState (subgraph.perNote.load(), juce::dontSendNotification);
-    for (int n : { 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64 })
-        voicesBox.addItem (juce::String (n) + (n == 1 ? " voice" : " voices"), n);
-    voicesBox.setSelectedId (subgraph.voices.load(), juce::dontSendNotification);
-    voicesBox.setEnabled (subgraph.perNote.load());
-    const auto changed = [this]
+    perNoteToggle.onClick = [this]
     {
         subgraph.perNote = perNoteToggle.getToggleState();
-        subgraph.voices = juce::jmax (1, voicesBox.getSelectedId());
-        voicesBox.setEnabled (subgraph.perNote.load());
         if (auto* canvas = dynamic_cast<NodeGraphCanvas*> (getParentComponent()))
-            canvas->graphChangedByNode();
+            canvas->graphChangedByNode(); // last: it makes this component again
     };
-    perNoteToggle.onClick = changed;
-    voicesBox.onChange = changed;
+    voicesBox.setTooltip ("How many notes can sound at once. After that, each new one takes the place of the oldest. Click to type, or drag up and down");
     addAndMakeVisible (perNoteToggle);
-    addAndMakeVisible (voicesBox);
+    addChildComponent (voicesBox); // while it's ticked
 
     for (int i = subgraph.getNumSignalInputs(); i < (int) subgraph.inputs.size(); ++i)
     {
         auto knob = std::make_unique<MacroPortKnob> (subgraph, i, linkController);
         if (context.project != nullptr)
             knob->setDoubleClickReturnValue (true, context.project->getMacroDefault (subgraph, i));
-        addAndMakeVisible (*knob);
-        knobs.push_back (std::move (knob));
+        addKnob (*knob, nullptr, i);
+        macroKnobs.push_back (std::move (knob));
     }
 
     lastTitle = getTitleText();
@@ -278,42 +275,42 @@ void SubgraphNodeComponent::timerCallback()
     }
 }
 
+void SubgraphNodeComponent::setVoices (int count)
+{
+    if (count == subgraph.voices.load())
+        return;
+    subgraph.voices = count;
+    if (auto* canvas = dynamic_cast<NodeGraphCanvas*> (getParentComponent()))
+        canvas->settingChangedByNode();
+}
+
 int SubgraphNodeComponent::getExtraContentHeight() const
 {
-    return statusRowHeight + openRowHeight + perNoteRowHeight + 8 + (int) knobs.size() * macroRowHeight + 6;
-}
-
-juce::Rectangle<int> SubgraphNodeComponent::macroRowBounds (int macroRow) const
-{
-    const int top = extraTop + statusRowHeight + openRowHeight + perNoteRowHeight + 8 + macroRow * macroRowHeight;
-    return { 0, top, getWidth(), macroRowHeight };
-}
-
-juce::Rectangle<float> SubgraphNodeComponent::macroDotBounds (int macroRow) const
-{
-    const auto row = macroRowBounds (macroRow).toFloat();
-    return { 4.0f, row.getCentreY() - 4.0f, 8.0f, 8.0f };
+    return 22 + 4 // Open and Bypass
+         + 20     // once per note
+         + 16 + 4; // what it is
 }
 
 void SubgraphNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    extraTop = area.getY();
+    auto row = area.removeFromTop (22).reduced (8, 0);
+    bypassButton.setBounds (row.removeFromRight (64));
+    row.removeFromRight (4);
+    openButton.setBounds (row);
+    area.removeFromTop (4);
 
-    area.removeFromTop (statusRowHeight);
-    auto openRow = area.removeFromTop (openRowHeight).reduced (8, 0);
-    bypassButton.setBounds (openRow.removeFromRight (64));
-    openRow.removeFromRight (4);
-    openButton.setBounds (openRow);
-    auto row = area.removeFromTop (perNoteRowHeight).reduced (6, 3);
-    voicesBox.setBounds (row.removeFromRight (96));
-    perNoteToggle.setBounds (row);
+    row = area.removeFromTop (20).withTrimmedLeft (5);
+    perNoteToggle.setBounds (row.removeFromLeft (112));
+    voicesBox.setBounds (row.removeFromLeft (CountBox::width).withSizeKeepingCentre (CountBox::width, CountBox::height));
+    voicesBox.setVisible (subgraph.perNote.load());
 
-    for (int i = 0; i < (int) knobs.size(); ++i)
-    {
-        const auto row = macroRowBounds (i);
-        const int size = macroRowHeight - 2;
-        knobs[(size_t) i]->setBounds (row.getRight() - 6 - size, row.getY() + 1, size, size);
-    }
+    statusArea = area.removeFromTop (16).withTrimmedLeft (10).withTrimmedRight (10);
+}
+
+juce::Colour SubgraphNodeComponent::getInputMark (int index) const
+{
+    const int macro = index - subgraph.getNumSignalInputs();
+    return juce::isPositiveAndBelow (macro, (int) macroKnobs.size()) ? macroKnobs[(size_t) macro]->getMacroColour() : juce::Colour();
 }
 
 macrolinks::Target SubgraphNodeComponent::getMacroTarget (int inputIndex)
@@ -325,62 +322,18 @@ macrolinks::Target SubgraphNodeComponent::getMacroTarget (int inputIndex)
 juce::Component* SubgraphNodeComponent::getKnob (int inputIndex) const
 {
     const int knob = inputIndex - subgraph.getNumSignalInputs();
-    return juce::isPositiveAndBelow (knob, (int) knobs.size()) ? knobs[(size_t) knob].get() : nullptr;
-}
-
-juce::Point<float> SubgraphNodeComponent::getInputPortCenter (int index) const
-{
-    const int macroRow = index - subgraph.getNumSignalInputs();
-    if (macroRow < 0)
-        return NodeComponent::getInputPortCenter (index);
-    return macroDotBounds (macroRow).getCentre();
+    return juce::isPositiveAndBelow (knob, (int) macroKnobs.size()) ? macroKnobs[(size_t) knob].get() : nullptr;
 }
 
 void SubgraphNodeComponent::paint (juce::Graphics& g)
 {
     NodeComponent::paint (g);
-
-    const auto& colours = gallium::skin::get().colours;
     if (isOverview())
-    {
-        for (int i = 0; i < (int) knobs.size(); ++i)
-        {
-            const auto& in = *subgraph.inputs[(size_t) (subgraph.getNumSignalInputs() + i)];
-            const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
-            drawOverviewPort (g, macroDotBounds (i), macro != nullptr ? macro->colour : colours.portIn,
-                              in.mode.load() != gallium::InputSourceMode::constant);
-        }
         return;
-    }
 
-    g.setFont (juce::Font (11.5f, juce::Font::italic));
-    g.setColour (colours.textDim);
-    g.drawText (lastStatus, juce::Rectangle<int> (10, extraTop, getWidth() - 20, statusRowHeight),
-                juce::Justification::centredLeft);
-
-    g.setFont (juce::Font (12.5f));
-
-    for (int i = 0; i < (int) knobs.size(); ++i)
-    {
-        const int inputIndex = subgraph.getNumSignalInputs() + i;
-        auto& in = *subgraph.inputs[(size_t) inputIndex];
-        const auto* parentMacro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
-
-        const auto* armedMacro = armedMacroFor (inputIndex);
-        if (armedMacro != nullptr)
-            drawMacroTarget (g, macroDotBounds (i), *armedMacro);
-        gallium::skin::drawPortDot (g, macroDotBounds (i), parentMacro != nullptr ? parentMacro->colour : colours.portIn,
-                                    in.mode.load() != gallium::InputSourceMode::constant);
-
-        auto row = macroRowBounds (i);
-        auto label = row.withTrimmedLeft (18).withTrimmedRight (macroRowHeight + 6);
-
-        // A small swatch in the inner macro's colour, then its name.
-        g.setColour (knobs[(size_t) i]->getMacroColour());
-        g.fillRoundedRectangle (juce::Rectangle<float> ((float) label.getX(), (float) row.getCentreY() - 5.0f, 4.0f, 10.0f), 2.0f);
-        g.setColour (armedMacro != nullptr ? armedMacro->colour : colours.textSecondary);
-        g.drawText (in.name, label.withTrimmedLeft (9), juce::Justification::centredLeft);
-    }
+    g.setFont (juce::Font (juce::FontOptions (11.5f)));
+    g.setColour (gallium::skin::get().colours.textDim);
+    g.drawText (lastStatus, statusArea, juce::Justification::centredLeft);
 }
 
 } // namespace gallium::editor

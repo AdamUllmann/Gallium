@@ -549,25 +549,21 @@ EnvelopeNodeComponent::EnvelopeNodeComponent (gallium::EnvelopeNode& envelopeNod
       releaseSlider (envelope.releaseInput, linkController),
       display (envelopeNode, attackSlider, decaySlider, sustainSlider, releaseSlider)
 {
-    nodeWidth = 260;
+    nodeWidth = 220;
 
     addAndMakeVisible (display);
 
+    setUpTimeSlider (attackSlider, envelope.attackInput);
+    setUpTimeSlider (decaySlider, envelope.decayInput);
+    setUpTimeSlider (releaseSlider, envelope.releaseInput);
 
-    setUpTimeSlider (attackSlider, envelope.attackInput, "Attack");
-    setUpTimeSlider (decaySlider, envelope.decayInput, "Decay");
-    setUpTimeSlider (releaseSlider, envelope.releaseInput, "Release");
-
-    sustainSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    sustainSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 62, 20);
-    setSliderCaption (sustainSlider, "Sustain");
     sustainSlider.setRange (0.0, 1.0, 0.001);
     sustainSlider.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
     sustainSlider.valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("0123456789.-").getDoubleValue() / 100.0; };
     sustainSlider.setValue (envelope.sustainInput.constantValue.load(), juce::dontSendNotification);
     sustainSlider.updateText(); // 0 was its value already, so setting it wrote nothing
     sustainSlider.onValueChange = [this] { envelope.sustainInput.constantValue = (float) sustainSlider.getValue(); };
-    addAndMakeVisible (sustainSlider);
+    addSetting (sustainSlider);
 
     restartToggle.setTooltip ("On: every new key restarts it. Off: it starts with the first key and runs until every key is up: one sweep for a whole chord.");
     restartToggle.setToggleState (envelope.restartOnEachNote.load(), juce::dontSendNotification);
@@ -577,11 +573,8 @@ EnvelopeNodeComponent::EnvelopeNodeComponent (gallium::EnvelopeNode& envelopeNod
     updateSize();
 }
 
-void EnvelopeNodeComponent::setUpTimeSlider (MacroLinkableSlider& slider, gallium::InputPort& port, const juce::String& caption)
+void EnvelopeNodeComponent::setUpTimeSlider (MacroLinkableSlider& slider, gallium::InputPort& port)
 {
-    slider.setSliderStyle (juce::Slider::LinearHorizontal);
-    slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 62, 20);
-    setSliderCaption (slider, caption);
     slider.setNormalisableRange (timeSliderRange());
     // Milliseconds up to a second, then seconds.
     slider.textFromValueFunction = [] (double ms)
@@ -597,14 +590,13 @@ void EnvelopeNodeComponent::setUpTimeSlider (MacroLinkableSlider& slider, galliu
     slider.setValue (port.constantValue.load(), juce::dontSendNotification);
     slider.updateText();
     slider.onValueChange = [&slider, &port] { port.constantValue = (float) slider.getValue(); };
-    addAndMakeVisible (slider);
+    addSetting (slider);
 }
 
 int EnvelopeNodeComponent::getExtraContentHeight() const
 {
-    return 6 + displayHeight + 6 // curve display
-         + 4 * (sliderRowHeight + 6)
-         + 26;
+    return displayHeight + 4 // curve display
+         + 20 + 6;
 }
 
 macrolinks::Target EnvelopeNodeComponent::getMacroTarget (int inputIndex)
@@ -617,17 +609,9 @@ macrolinks::Target EnvelopeNodeComponent::getMacroTarget (int inputIndex)
 
 void EnvelopeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 6);
-
-    display.setBounds (area.removeFromTop (displayHeight));
-    area.removeFromTop (6);
-
-    for (auto* slider : { &attackSlider, &decaySlider, &sustainSlider, &releaseSlider })
-    {
-        slider->setBounds (area.removeFromTop (sliderRowHeight));
-        area.removeFromTop (6);
-    }
-    restartToggle.setBounds (area.removeFromTop (24));
+    display.setBounds (area.removeFromTop (displayHeight).reduced (8, 0));
+    area.removeFromTop (4);
+    restartToggle.setBounds (area.removeFromTop (20).withTrimmedLeft (5));
 }
 
 } // namespace gallium::editor

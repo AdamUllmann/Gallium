@@ -10,9 +10,9 @@ namespace gallium::editor
 {
 
 /**
-    Inline type selector (Lowpass/Highpass/Bandpass), Cutoff/Resonance
-    sliders, a Slope drop-down, and a live frequency-response graph, all on
-    the Filter node itself.
+    Cutoff and Resonance beside their sockets, a type selector
+    (Lowpass/Highpass/Bandpass), a Slope drop-down, and a live
+    frequency-response graph, all on the Filter node itself.
 
     Cutoff and Resonance are both ordinary InputPorts, same as any other
     modulatable input in Gallium, and both sliders here are

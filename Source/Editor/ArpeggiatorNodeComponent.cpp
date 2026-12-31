@@ -491,6 +491,7 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
       densitySlider (arp.densityInput, linkController)
 {
     nodeWidth = 340;
+    settingsRight = 170; // the rest goes beside them
 
     // Item ids are the Shape values plus one.
     for (int i = 0; i < ArpeggiatorNode::numShapes; ++i)
@@ -517,20 +518,15 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
     clearButton.onClick = [this] { arp.clearPattern(); pattern.repaint(); };
     addChildComponent (clearButton);
 
-    const auto setUpSlider = [this] (juce::Slider& slider, const juce::String& caption, const juce::String& tooltip, int boxWidth)
+    const auto setUpSlider = [this] (MacroLinkableSlider& slider, const juce::String& tooltip)
     {
-        slider.setSliderStyle (juce::Slider::LinearHorizontal);
-        slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, boxWidth, 20);
-        setSliderCaption (slider, caption);
         slider.setTooltip (tooltip);
-        addAndMakeVisible (slider);
+        addSetting (slider);
+        slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, slider.getTextBoxHeight());
     };
 
-    setUpSlider (stepsSlider, "Steps", "How many steps before the pattern starts over. An odd number drifts against the bar.", 40);
-    stepsSlider.setRange (1.0, (double) ArpeggiatorNode::maxSteps, 1.0);
-    stepsSlider.setValue (arp.getSteps(), juce::dontSendNotification);
-    stepsSlider.setDoubleClickReturnValue (true, 16.0);
-    stepsSlider.onValueChange = [this] { arp.setSteps ((int) stepsSlider.getValue()); };
+    stepsBox.setTooltip ("How many steps before the pattern starts over. An odd number drifts against the bar. Click to type, or drag up and down");
+    addAndMakeVisible (stepsBox);
 
     valuesToggle.onClick = [this]
     {
@@ -545,7 +541,7 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
     addAndMakeVisible (pattern);
 
     // -- Rate --
-    setUpSlider (rateSlider, "Rate", "How long each step is. You can also type any length into the box, like 5/16.", 52);
+    setUpSlider (rateSlider, "How long each step is. You can also type any length into the box, like 5/16.");
     rateSlider.textFromValueFunction = [this] (double v)
     {
         // Driven by a macro or a cable it's only ever one of the lengths switched on.
@@ -585,7 +581,7 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
     const auto percentText = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
     const auto percentValue = [] (const juce::String& text) { return text.retainCharacters ("0123456789.-").getDoubleValue() / 100.0; };
 
-    setUpSlider (gateSlider, "Gate", "How much of its length each note is held for. At 100% it lasts until the next; past that, they overlap.", 46);
+    setUpSlider (gateSlider, "How much of its length each note is held for. At 100% it lasts until the next; past that, they overlap.");
     gateSlider.setRange ((double) ArpeggiatorNode::minGate, (double) ArpeggiatorNode::maxGate, 0.01);
     gateSlider.textFromValueFunction = percentText;
     gateSlider.valueFromTextFunction = percentValue;
@@ -593,7 +589,7 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
     gateSlider.setDoubleClickReturnValue (true, 0.8);
     gateSlider.onValueChange = [this] { arp.gateInput.constantValue = (float) gateSlider.getValue(); };
 
-    setUpSlider (swingSlider, "Swing", "Plays every second step late, by up to half a step. 67% is a triplet feel.", 46);
+    setUpSlider (swingSlider, "Plays every second step late, by up to half a step. 67% is a triplet feel.");
     swingSlider.setRange (0.0, 1.0, 0.01);
     swingSlider.textFromValueFunction = percentText;
     swingSlider.valueFromTextFunction = percentValue;
@@ -601,13 +597,13 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
     swingSlider.setDoubleClickReturnValue (true, 0.0);
     swingSlider.onValueChange = [this] { arp.swingInput.constantValue = (float) swingSlider.getValue(); };
 
-    setUpSlider (octavesSlider, "Octaves", "How many octaves it climbs. A pattern goes up one each time round, then starts over.", 46);
+    setUpSlider (octavesSlider, "How many octaves it climbs. A pattern goes up one each time round, then starts over.");
     octavesSlider.setRange (1.0, (double) ArpeggiatorNode::maxOctaves, 1.0);
     octavesSlider.setValue (arp.octavesInput.constantValue.load(), juce::dontSendNotification);
     octavesSlider.setDoubleClickReturnValue (true, 1.0);
     octavesSlider.onValueChange = [this] { arp.octavesInput.constantValue = (float) octavesSlider.getValue(); };
 
-    setUpSlider (densitySlider, "Density", "How many of the steps play. Turned down, the ones with the shortest bars drop out first, then the ones furthest off the beat.", 46);
+    setUpSlider (densitySlider, "How many of the steps play. Turned down, the ones with the shortest bars drop out first, then the ones furthest off the beat.");
     densitySlider.setRange (0.0, 1.0, 0.01);
     densitySlider.textFromValueFunction = percentText;
     densitySlider.valueFromTextFunction = percentValue;
@@ -699,55 +695,42 @@ void ArpeggiatorNodeComponent::updateValuesToggle()
 
 int ArpeggiatorNodeComponent::getExtraContentHeight() const
 {
-    return 6 + ArpPatternView::preferredHeight + 6
-         + 3 * (sliderRowHeight + 6) // Rate; Gate and Swing; Octaves and Density
-         + 4;
+    return ArpPatternView::preferredHeight + 6
+         + 22 + 8; // the lengths Rate goes through, and Restart on new chord
 }
 
 void ArpeggiatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    // Beside the sockets, clear of their names.
-    auto middle = getPortRowArea (0).withHeight (6 * getPortRowArea (0).getHeight()).withTrimmedLeft (76).withTrimmedRight (72);
-    auto shapeRow = middle.removeFromTop (22);
-    if (clearButton.isVisible())
-    {
-        clearButton.setBounds (shapeRow.removeFromRight (50));
-        shapeRow.removeFromRight (6);
-    }
-    shapeBox.setBounds (shapeRow);
-    middle.removeFromTop (6);
-    stepsSlider.setBounds (middle.removeFromTop (sliderRowHeight));
-    middle.removeFromTop (6);
-    restartToggle.setBounds (middle.removeFromTop (22));
-    valuesToggle.setBounds (middle.removeFromTop (22));
+    // Beside the knobs, clear of the outputs' names.
+    auto beside = juce::Rectangle<int>::leftTopRightBottom (settingsRight + 16, getOutputLine (0).getY() - 1, getWidth() - 64, area.getY());
+    shapeBox.setBounds (beside.removeFromTop (22));
+    beside.removeFromTop (6);
+    auto line = beside.removeFromTop (20);
+    stepsArea = line.removeFromLeft (38);
+    stepsBox.setBounds (line.removeFromLeft (CountBox::width).withSizeKeepingCentre (CountBox::width, CountBox::height));
+    beside.removeFromTop (6);
+    valuesToggle.setBounds (beside.removeFromTop (20).withTrimmedLeft (-3));
+    beside.removeFromTop (6);
+    clearButton.setBounds (beside.removeFromTop (20));
 
     area.reduce (8, 0);
-    area.removeFromTop (6);
     pattern.setBounds (area.removeFromTop (ArpPatternView::preferredHeight));
     area.removeFromTop (6);
 
-    auto rateRow = area.removeFromTop (sliderRowHeight);
-    auto families = rateRow.removeFromRight (126).withTrimmedTop (sliderCaptionHeight);
-    for (auto* button : { &syncStraightButton, &syncTripletButton, &syncDottedButton })
-        button->setBounds (families.removeFromLeft (42).reduced (2, 0));
-    rateRow.removeFromRight (6);
-    rateSlider.setBounds (rateRow);
-    area.removeFromTop (6);
+    auto row = area.removeFromTop (22);
+    shareRow (row.removeFromLeft (150).reduced (0, 1), { &syncStraightButton, &syncTripletButton, &syncDottedButton });
+    row.removeFromLeft (10);
+    restartToggle.setBounds (row);
+}
 
-    const auto halves = [&area]
-    {
-        auto left = area.removeFromTop (sliderRowHeight);
-        area.removeFromTop (6);
-        auto right = left.removeFromRight (left.getWidth() / 2 - 5);
-        left.removeFromRight (10);
-        return std::pair (left, right);
-    };
-    const auto [gateArea, swingArea] = halves();
-    gateSlider.setBounds (gateArea);
-    swingSlider.setBounds (swingArea);
-    const auto [octavesArea, densityArea] = halves();
-    octavesSlider.setBounds (octavesArea);
-    densitySlider.setBounds (densityArea);
+void ArpeggiatorNodeComponent::paint (juce::Graphics& g)
+{
+    NodeComponent::paint (g);
+    if (isOverview())
+        return;
+    g.setFont (juce::Font (juce::FontOptions (12.5f)));
+    g.setColour (gallium::skin::get().colours.textSecondary);
+    g.drawText ("Steps", stepsArea, juce::Justification::centredLeft);
 }
 
 } // namespace gallium::editor

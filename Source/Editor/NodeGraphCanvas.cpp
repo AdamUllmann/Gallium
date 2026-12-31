@@ -401,7 +401,7 @@ void NodeGraphCanvas::plugIn (gallium::Node& fresh)
 
     // Its socket goes where the cable was let go.
     const auto size = gallium::roughBounds (fresh);
-    fresh.editorPosition -= juce::Point<float> (cable->isOutput ? 0.0f : size.getWidth(), 48.0f);
+    fresh.editorPosition -= juce::Point<float> (cable->isOutput ? 0.0f : size.getWidth(), 46.0f);
 
     if (! cable->isOutput)
     {

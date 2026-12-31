@@ -3,28 +3,15 @@
 #include "Skin.h"
 
 #include <cmath>
-
 #include <functional>
+#include <utility>
 
 namespace gallium::editor
 {
 
 namespace
 {
-    constexpr float sliderRangeLimit = 20000.0f; // comfortably covers a frequency-scale use (matches FilterNode::maxCutoffHz), typed entry covers anything wider
-
-    // Takes juce::Slider& (not MacroLinkableSlider&) since every call here
-    // passes a MacroLinkableSlider, which is-a juce::Slider, and every
-    // method used below is an ordinary base-class Slider method -- no
-    // need for a more specific parameter type.
-    void setUpValueSlider (juce::Slider& slider, gallium::InputPort& port, std::function<void()> onChange)
-    {
-        slider.setSliderStyle (juce::Slider::LinearHorizontal);
-        slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-        slider.setRange (-(double) sliderRangeLimit, (double) sliderRangeLimit, 0.01);
-        slider.setValue (port.constantValue.load(), juce::dontSendNotification);
-        slider.onValueChange = std::move (onChange);
-    }
+    constexpr float sliderLimit = 100000.0f; // comfortably covers a frequency-scale use; text mode covers anything wider
 }
 
 // -- The graph ----------------------------------------------------------------------
@@ -32,7 +19,6 @@ namespace
 namespace
 {
     constexpr float handleRadius = 4.0f;
-    constexpr float sliderLimit = 20000.0f; // the sliders' own range, below
 
     /** Short enough for a small graph: 20, 0.25, 1.5k, 20k. */
     juce::String compact (float v)
@@ -358,6 +344,7 @@ RangeNodeComponent::RangeNodeComponent (gallium::RangeNode& rangeNode, MacroLink
       {
           // Through the sliders, so their text and the socket stay in step.
           auto& slider = h == RangeDisplay::Handle::min ? minSlider : h == RangeDisplay::Handle::max ? maxSlider : midSlider;
+          slider.makeRoomFor (value);
           slider.setValue (value, juce::sendNotificationSync);
       })
 {
@@ -386,7 +373,7 @@ RangeNodeComponent::RangeNodeComponent (gallium::RangeNode& rangeNode, MacroLink
             range.midInput.macroSource = nullptr;
         }
 
-        updateSize(); // re-lays-out for the new port count and shows/hides midSlider
+        updateSize(); // re-lays-out for the new port count, and Mid's knob comes or goes with it
     };
     addAndMakeVisible (logToggle);
 
@@ -396,17 +383,19 @@ RangeNodeComponent::RangeNodeComponent (gallium::RangeNode& rangeNode, MacroLink
     zeroToggle.onClick = [this] { range.setFromZero (zeroToggle.getToggleState()); };
     addAndMakeVisible (zeroToggle);
 
-    setUpValueSlider (minSlider, range.minInput, [this] { range.minInput.constantValue = (float) minSlider.getValue(); });
-    setSliderCaption (minSlider, "Min");
-    addAndMakeVisible (minSlider);
-
-    setUpValueSlider (maxSlider, range.maxInput, [this] { range.maxInput.constantValue = (float) maxSlider.getValue(); });
-    setSliderCaption (maxSlider, "Max");
-    addAndMakeVisible (maxSlider);
-
-    setUpValueSlider (midSlider, range.midInput, [this] { range.midInput.constantValue = (float) midSlider.getValue(); });
-    setSliderCaption (midSlider, "Mid");
-    addChildComponent (midSlider); // hidden until Log is checked -- see layoutExtraContent()
+    const auto setUp = [this] (MacroLinkableSlider& slider, gallium::InputPort& port)
+    {
+        slider.setGrowing ((double) sliderLimit);
+        slider.onValueChange = [&slider, &port] { port.constantValue = (float) slider.getValue(); };
+        slider.onGrown = [this] { shareScale(); };
+        slider.makeRoomFor (port.constantValue.load());
+        slider.setValue (port.constantValue.load(), juce::dontSendNotification);
+        addSetting (slider);
+    };
+    setUp (minSlider, range.minInput);
+    setUp (maxSlider, range.maxInput);
+    setUp (midSlider, range.midInput); // there while Log is ticked, as its socket is
+    shareScale();
 
     addAndMakeVisible (display);
 
@@ -421,51 +410,36 @@ int RangeNodeComponent::getVisibleInputCount() const
     return range.getLogMode() ? 4 : 3;
 }
 
+void RangeNodeComponent::shareScale()
+{
+    // The three knobs go from the same number to the same number, so that where
+    // they point says which is the bigger.
+    if (std::exchange (sharing, true))
+        return;
+    for (int again = 0; again < 2; ++again)
+        for (auto* slider : { &minSlider, &maxSlider, &midSlider })
+            for (auto* other : { &minSlider, &maxSlider, &midSlider })
+            {
+                slider->makeRoomFor (other->getMinimum());
+                slider->makeRoomFor (other->getMaximum());
+            }
+    sharing = false;
+}
+
 int RangeNodeComponent::getExtraContentHeight() const
 {
-    int height = 8 + 20 + 6   // log checkbox
-                + sliderRowHeight + 6 // min slider
-                + sliderRowHeight;    // max slider
-
-    if (range.getLogMode())
-        height += 6 + sliderRowHeight; // mid slider
-
-    return height;
+    return displayHeight + 4 // graph
+            + 20 + 6;        // Log and 0-1
 }
 
 void RangeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 6);
+    display.setBounds (area.removeFromTop (displayHeight).reduced (8, 0));
+    area.removeFromTop (4);
 
-    {
-        auto row = area.removeFromTop (20);
-        logToggle.setBounds (row.removeFromLeft (47));
-        zeroToggle.setBounds (row.removeFromLeft (46));
-    }
-    area.removeFromTop (6);
-
-    // The graph: in the empty space right of the Min/Max/Mid socket names
-    // and the ticks, from the second socket row down to the Log row --
-    // where the Oscillator keeps its waveform picture too.
-    {
-        const auto rows = getPortRowArea (1);
-        const int left = juce::jmax (104, getWidth() / 2);
-        display.setBounds (juce::Rectangle<int>::leftTopRightBottom (left, rows.getY() + 2, getWidth() - 10, logToggle.getBottom()));
-    }
-
-    minSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-
-    maxSlider.setBounds (area.removeFromTop (sliderRowHeight));
-
-    const bool logMode = range.getLogMode();
-    midSlider.setVisible (logMode);
-
-    if (logMode)
-    {
-        area.removeFromTop (6);
-        midSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    }
+    auto row = area.removeFromTop (20).withTrimmedLeft (5);
+    logToggle.setBounds (row.removeFromLeft (90));
+    zeroToggle.setBounds (row);
 }
 
 } // namespace gallium::editor

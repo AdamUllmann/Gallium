@@ -2,6 +2,7 @@
 
 #include "MacroLinkableSlider.h"
 #include "NodeComponent.h"
+#include "CountBox.h"
 #include "../Nodes/ArpeggiatorNode.h"
 
 #include <array>
@@ -104,6 +105,8 @@ class ArpeggiatorNodeComponent : public NodeComponent
 public:
     ArpeggiatorNodeComponent (gallium::ArpeggiatorNode& arpNode, MacroLinkController& linkController);
 
+    void paint (juce::Graphics& g) override;
+
 protected:
     int getExtraContentHeight() const override;
     void layoutExtraContent (juce::Rectangle<int> area) override;
@@ -120,7 +123,7 @@ private:
 
     juce::ComboBox shapeBox;
     juce::TextButton clearButton { "Clear" };
-    juce::Slider stepsSlider;
+    CountBox stepsBox { [this] { return arp.getSteps(); }, [this] (int steps) { arp.setSteps (steps); pattern.repaint(); }, 1, gallium::ArpeggiatorNode::maxSteps };
     juce::ToggleButton valuesToggle { "Show values" };
 
     ArpPatternView pattern;
@@ -129,6 +132,7 @@ private:
     juce::TextButton syncStraightButton { "4/4" }, syncTripletButton { "Trip" }, syncDottedButton { "Dot" };
     juce::ToggleButton restartToggle { "Restart on new chord" };
 
+    juce::Rectangle<int> stepsArea; // its name
     double typedRate = -100.0;      // a length just typed into the box, kept as it is
     bool valueWired = false;        // an output other than MIDI feeds something, so they're all shown
     juce::TimedCallback watch { [this] { updateValuesToggle(); } };

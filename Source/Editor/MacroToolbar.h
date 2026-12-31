@@ -1,6 +1,5 @@
 #pragma once
 
-#include "HoverReveal.h"
 #include <JuceHeader.h>
 #include "MacroLinkController.h"
 #include "../Graph/NodeGraph.h"
@@ -72,7 +71,6 @@ private:
     juce::Slider valueSlider;
     juce::TextButton linkButton { "Link" };
     juce::TextButton colourButton;
-    HoverReveal deleteReveal { *this, deleteButton }; // x only on hover
     juce::Rectangle<int> valueArea; // where the percentage is drawn
     int shownPercent = -1;          // the percentage last drawn there
 };

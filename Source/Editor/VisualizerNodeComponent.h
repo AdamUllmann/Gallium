@@ -138,6 +138,7 @@ private:
 
     DisplayPanel display;
     NodeResizeGrip resizeGrip;
+    static constexpr int defaultDisplayHeight = 150, knobRowHeight = 62;
 };
 
 } // namespace gallium::editor

@@ -7,14 +7,14 @@ DelayNodeComponent::DelayNodeComponent (gallium::DelayNode& delayNode, MacroLink
     : NodeComponent (delayNode), delay (delayNode),
       timeSlider (delay.timeInput, linkController)
 {
-    timeModeToggle.setSelectedIndex ((int) delay.getTimeMode());
-    timeModeToggle.onChange = [this] (int newIndex)
+    timeUnit.setSelectedIndex ((int) delay.getTimeMode());
+    timeUnit.onChange = [this] (int newIndex)
     {
         // A genuine user action, unlike applyTimeModeToSlider() being
         // called from this component's own constructor below -- see this
         // class's own comment for why forceDetach() belongs specifically
         // here and not inside applyTimeModeToSlider() itself (the same
-        // reasoning OscillatorNodeComponent's own freqModeToggle follows).
+        // reasoning OscillatorNodeComponent's own frequencyUnit follows).
         timeSlider.forceDetach();
         delay.setTimeMode (static_cast<gallium::DelayNode::TimeMode> (newIndex));
         applyTimeModeToSlider();
@@ -22,13 +22,9 @@ DelayNodeComponent::DelayNodeComponent (gallium::DelayNode& delayNode, MacroLink
             delay.chooseNoteLength (delay.getAnchoredLength()); // the user's choice from here on, so it's saved
         updateSize();
     };
-    addAndMakeVisible (timeModeToggle);
 
-    timeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    timeSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-    setSliderCaption (timeSlider, "Time");
     timeSlider.onValueChange = [this] { applySliderValueToNode(); };
-    addAndMakeVisible (timeSlider);
+    addSetting (timeSlider, &timeUnit);
 
     followLiveTempoToggle.setButtonText ("Live tempo");
     followLiveTempoToggle.setToggleState (delay.getFollowLiveTempo(), juce::dontSendNotification);
@@ -253,43 +249,22 @@ void DelayNodeComponent::applySliderValueToNode()
 
 int DelayNodeComponent::getExtraContentHeight() const
 {
-    int height = 8 + 22 + 6   // time mode toggle
-                + sliderRowHeight + 6; // time slider
-
-    if (delay.getTimeMode() == gallium::DelayNode::TimeMode::bpm)
-        height += 20 + 6      // "Live tempo" checkbox
-                + 22 + 6;     // sync family toggle row
-
-    return height;
+    return delay.getTimeMode() == gallium::DelayNode::TimeMode::bpm ? 20 + 4   // sync family toggle row
+                                                                          + 20 + 6 // "Live tempo" checkbox
+                                                                    : 4;
 }
 
 void DelayNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 6);
-
-    timeModeToggle.setBounds (area.removeFromTop (22));
-    area.removeFromTop (6);
-
-    timeSlider.setBounds (area.removeFromTop (sliderRowHeight));
-
     const bool bpmMode = delay.getTimeMode() == gallium::DelayNode::TimeMode::bpm;
-    followLiveTempoToggle.setVisible (bpmMode);
-    syncStraightButton.setVisible (bpmMode);
-    syncTripletButton.setVisible (bpmMode);
-    syncDottedButton.setVisible (bpmMode);
+    for (auto* c : std::initializer_list<juce::Component*> { &followLiveTempoToggle, &syncStraightButton, &syncTripletButton, &syncDottedButton })
+        c->setVisible (bpmMode);
+    if (! bpmMode)
+        return;
 
-    if (bpmMode)
-    {
-        area.removeFromTop (6);
-        followLiveTempoToggle.setBounds (area.removeFromTop (20));
-
-        area.removeFromTop (6);
-        auto row = area.removeFromTop (22);
-        const int buttonWidth = row.getWidth() / 3;
-        syncStraightButton.setBounds (row.removeFromLeft (buttonWidth).reduced (2, 0));
-        syncTripletButton.setBounds (row.removeFromLeft (buttonWidth).reduced (2, 0));
-        syncDottedButton.setBounds (row.reduced (2, 0));
-    }
+    shareRow (area.removeFromTop (20).reduced (8, 0), { &syncStraightButton, &syncTripletButton, &syncDottedButton });
+    area.removeFromTop (4);
+    followLiveTempoToggle.setBounds (area.removeFromTop (20).withTrimmedLeft (5));
 }
 
 } // namespace gallium::editor

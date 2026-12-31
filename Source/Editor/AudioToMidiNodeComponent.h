@@ -3,6 +3,7 @@
 #include "MacroLinkableSlider.h"
 #include "NodeComponent.h"
 #include "SegmentedModeToggle.h"
+#include "UnitBox.h"
 #include "../Nodes/AudioToMidiNode.h"
 
 #include <functional>
@@ -60,12 +61,11 @@ class AudioToMidiNodeComponent : public NodeComponent
 public:
     AudioToMidiNodeComponent (gallium::AudioToMidiNode& listenerNode, MacroLinkController& linkController);
 
-    void paint (juce::Graphics&) override;
-
 protected:
     int getExtraContentHeight() const override;
     void layoutExtraContent (juce::Rectangle<int> area) override;
     int getVisibleOutputCount() const override;
+    int getOutputsOnTop() const override { return 1; } // the values are only there when they're asked for
 
 private:
     void showMeasure();
@@ -78,12 +78,12 @@ private:
 
     ThresholdPicture picture;
     MacroLinkableSlider thresholdSlider, noteSlider, velocitySlider;
-    SegmentedModeToggle measureToggle { "dB", "Value" };
-    SegmentedModeToggle noteToggle { "Fixed", "Follow pitch" };
+    UnitBox measureUnit { { { "dB", "dB", "how loud it is" }, { "val", "Value", "the signal itself" } } };
+    SegmentedModeToggle noteToggle { "Fixed note", "Follow pitch" };
     juce::Label heardLabel;
     juce::ComboBox keyBox, scaleBox;
     juce::ToggleButton valuesToggle { "Show values" };
-    juce::Rectangle<int> noteCaption, scaleCaption;
+    static constexpr int pictureHeight = 72;
 
     float otherThreshold = 0.0f;    // the one last used the other way of measuring
     bool valueWired = false;        // an output other than MIDI feeds something, so they're all shown

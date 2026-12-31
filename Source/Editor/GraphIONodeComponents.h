@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NodeComponent.h"
+#include "CountBox.h"
 #include "../Nodes/GraphIONodes.h"
 
 namespace gallium::editor
@@ -25,10 +26,10 @@ protected:
 
 private:
     gallium::GraphInputNode& input;
-    juce::Label nameCaption, kindCaption, defaultCaption, orderCaption;
     juce::TextEditor nameEditor;
     juce::ComboBox kindBox;
-    juce::Slider defaultSlider, orderSlider;
+    AnyNumberBox defaultBox { [this] { return (double) input.defaultValue.load(); }, [this] (double v) { input.defaultValue = (float) v; } };
+    CountBox orderBox { [this] { return input.order; }, [this] (int order) { input.order = order; }, 0, 99 };
 };
 
 class GraphOutputNodeComponent : public NodeComponent
@@ -42,9 +43,8 @@ protected:
 
 private:
     gallium::GraphOutputNode& output;
-    juce::Label nameCaption, orderCaption;
     juce::TextEditor nameEditor;
-    juce::Slider orderSlider;
+    CountBox orderBox { [this] { return output.order; }, [this] (int order) { output.order = order; }, 0, 99 };
 };
 
 } // namespace gallium::editor

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "NodeComponent.h"
-#include "SegmentedModeToggle.h"
+#include "UnitBox.h"
 #include "MacroLinkableSlider.h"
 #include "../Nodes/DelayNode.h"
 #include "../Graph/TempoSync.h"
@@ -12,10 +12,10 @@ namespace gallium::editor
 {
 
 /**
-    Inline delay-time control, live on the Delay node itself -- plus the
-    ms/BPM/Samples time-mode toggle and, when BPM is selected, a "Live
-    tempo" checkbox and the same three independent tempo-sync family
-    toggles ("4/4" / "Trip" / "Dot") OscillatorNodeComponent uses. See
+    Inline delay-time control, live on the Delay node itself, in ms, BPM or
+    samples -- plus, when BPM is selected, a "Live tempo" checkbox and the
+    same three independent tempo-sync family toggles ("4/4" / "Trip" /
+    "Dot") OscillatorNodeComponent uses. See
     DelayNode.h for what BPM mode actually does, and specifically what
     the "Live tempo" toggle changes about it.
 
@@ -67,10 +67,10 @@ private:
 
     gallium::DelayNode& delay;
 
-    SegmentedModeToggle timeModeToggle { "ms", "BPM", "Samples" };
+    UnitBox timeUnit { { { "ms", "ms", "milliseconds" }, { "BPM", "BPM", "note lengths" }, { "smp", "Samples", "of the sound" } } };
     MacroLinkableSlider timeSlider;
 
-    // Only shown/laid out when timeModeToggle selects BPM.
+    // Only shown/laid out in BPM.
     juce::ToggleButton followLiveTempoToggle;
     juce::TextButton syncStraightButton { "4/4" };
     juce::TextButton syncTripletButton { "Trip" };

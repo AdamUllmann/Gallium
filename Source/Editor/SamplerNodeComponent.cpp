@@ -43,20 +43,12 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
       speedSlider (sampler.speedInput, linkController),
       volumeSlider (sampler.volumeInput, linkController)
 {
-    // Wider than the 190px default -- the waveform display and the
-    // side-by-side Start/End sliders both want more breathing room than
-    // this node's earlier, simpler control set did.
-    nodeWidth = 220;
+    nodeWidth = 220; // for the waveform
 
-    loadButton.onClick = [this] { showLoadMenu(); };
-    addAndMakeVisible (loadButton);
-
-    fileLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
-    fileLabel.getProperties().set ("skinColour", "textSecondary");
-    fileLabel.setJustificationType (juce::Justification::centredLeft);
-    fileLabel.setMinimumHorizontalScale (0.6f); // shrink rather than truncate-with-no-indication when a filename is long
-    addAndMakeVisible (fileLabel);
-    refreshFileLabel();
+    soundBox.setTextWhenNothingSelected ("Load a sound...");
+    soundBox.onOpen = [this] { showLoadMenu(); };
+    addAndMakeVisible (soundBox);
+    refreshSoundBox();
 
     dragOutButton.getProperties().set ("skinRole", "toolbar");
     dragOutButton.getProperties().set ("icon", "dragOut");
@@ -77,12 +69,6 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     addAndMakeVisible (waveformDisplay);
 
     addChildComponent (noteBox);
-    rootLabel.setText ("Root note", juce::dontSendNotification);
-    rootLabel.setFont (juce::Font (juce::FontOptions (12.0f)));
-    rootLabel.getProperties().set ("skinColour", "textSecondary");
-    rootLabel.setJustificationType (juce::Justification::centredRight);
-    rootLabel.setInterceptsMouseClicks (false, false);
-    addChildComponent (rootLabel);
 
     for (int i = 0; i < (int) std::size (lengths); ++i)
         lengthBox.addItem (lengths[i].name, i + 1);
@@ -110,9 +96,6 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     const auto percentToText = [] (double v) { return valueformat::number (v * 100.0, v > 0.0 && v < 1.0 ? 1 : 0) + "%"; };
     const auto textToPercent = [] (const juce::String& text) { return text.getDoubleValue() / 100.0; };
 
-    startSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    startSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 20);
-    setSliderCaption (startSlider, "Start");
     startSlider.setRange (0.0, 1.0, 0.001);
     startSlider.textFromValueFunction = percentToText;
     startSlider.valueFromTextFunction = textToPercent;
@@ -120,22 +103,16 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     startSlider.updateText(); // 0 was its value already, so setting it wrote nothing
     startSlider.onValueChange = [this] { sampler.startInput.constantValue = (float) startSlider.getValue(); };
     startSlider.setTooltip ("Where the sample starts, however it plays: looped, from MIDI, or with Play");
-    addAndMakeVisible (startSlider);
+    addSetting (startSlider);
 
-    endSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    endSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 20);
-    setSliderCaption (endSlider, "End");
     endSlider.setRange (0.0, 1.0, 0.001);
     endSlider.textFromValueFunction = percentToText;
     endSlider.valueFromTextFunction = textToPercent;
     endSlider.setValue ((double) sampler.endInput.constantValue.load(), juce::dontSendNotification);
     endSlider.onValueChange = [this] { sampler.endInput.constantValue = (float) endSlider.getValue(); };
     endSlider.setTooltip ("Where the sample ends, however it plays: looped, from MIDI, or with Play");
-    addAndMakeVisible (endSlider);
+    addSetting (endSlider);
 
-    speedSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    speedSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 52, 20);
-    setSliderCaption (speedSlider, "Speed");
     speedSlider.setRange ((double) gallium::SamplerNode::minSpeed, (double) gallium::SamplerNode::maxSpeed, 0.01);
     speedSlider.setValue ((double) sampler.speedInput.constantValue.load(), juce::dontSendNotification);
     speedSlider.onValueChange = [this] { sampler.speedInput.constantValue = (float) speedSlider.getValue(); };
@@ -144,16 +121,13 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
     // applies as a plain multiplier regardless of MIDI-follow, so this
     // slider never needs disabling; see SamplerNode.h's own header
     // comment and this class's own.
-    addAndMakeVisible (speedSlider);
+    addSetting (speedSlider);
 
-    volumeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    volumeSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 52, 20);
-    setSliderCaption (volumeSlider, "Volume");
     volumeSlider.setRange (0.0, 2.0, 0.01);
     volumeSlider.setValue ((double) sampler.volumeInput.constantValue.load(), juce::dontSendNotification);
     volumeSlider.onValueChange = [this] { sampler.volumeInput.constantValue = (float) volumeSlider.getValue(); };
     volumeSlider.setTooltip ("The sample's level: 1 plays it as recorded");
-    addAndMakeVisible (volumeSlider);
+    addSetting (volumeSlider);
 
     loopToggle.setButtonText ("Loop");
     loopToggle.setToggleState (sampler.loop.load(), juce::dontSendNotification);
@@ -264,7 +238,7 @@ void SamplerNodeComponent::showLoadMenu()
     menu.addSubMenu ("Built in", builtInMenu, ! builtIn.isEmpty());
 
     const juce::Component::SafePointer<SamplerNodeComponent> safeThis (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&loadButton), [safeThis, builtIn, yours, sounds] (int result)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&soundBox), [safeThis, builtIn, yours, sounds] (int result)
     {
         if (safeThis == nullptr || result <= 0)
             return;
@@ -337,7 +311,7 @@ void SamplerNodeComponent::load (const juce::File& file)
 
 void SamplerNodeComponent::afterFinding (const juce::File& file)
 {
-    refreshFileLabel();
+    refreshSoundBox();
     waveformDisplay.refreshSample();
     checkRecording();
 
@@ -353,10 +327,11 @@ void SamplerNodeComponent::afterLoading()
     sampler.madeFrom = {};
     const bool wasLinked = sampler.isLinked();
     if (auto* canvas = findParentComponentOfClass<NodeGraphCanvas>(); canvas != nullptr && wasLinked)
-        for (int i = getVisibleInputCount(); i < (int) sampler.inputs.size(); ++i)
-            canvas->getGraph().disconnect (sampler.id, i);
+        for (int i = 0; i < (int) sampler.inputs.size(); ++i)
+            if (sampler.inputs[(size_t) i]->recorded)
+                canvas->getGraph().disconnect (sampler.id, i);
 
-    refreshFileLabel();
+    refreshSoundBox();
     waveformDisplay.refreshSample();
     checkRecording();
 
@@ -385,7 +360,7 @@ void SamplerNodeComponent::checkRecording()
         return;
     shownState = state;
 
-    refreshFileLabel();
+    refreshSoundBox();
     noteBox.showNumber();
     noteBox.setTooltip (isRecordedAtNote() ? "The note it's recorded at. That key plays it back as it is; the others play it higher or lower. Click to type, or drag up and down"
                                            : "The key that plays it as it is; the others play it higher or lower. Set it to the note your sample is of, and every key is in tune. Click to type, or drag up and down");
@@ -403,114 +378,92 @@ void SamplerNodeComponent::checkRecording()
     repaint(); // the captions
 }
 
-juce::Point<float> SamplerNodeComponent::getInputPortCenter (int index) const
+int SamplerNodeComponent::getInputRow (int index) const
 {
-    const int row = index - getVisibleInputCount();
-    if (row < 0)
-        return NodeComponent::getInputPortCenter (index);
-    const auto wave = waveformDisplay.getBounds().toFloat();
-    return { 8.0f, wave.getY() + wave.getHeight() * (row == 0 ? 0.3f : 0.7f) };
+    const auto& in = *sampler.inputs[(size_t) index];
+    return in.acceptsMidi ? 0 : in.recorded ? 1 : 2;
+}
+
+juce::String SamplerNodeComponent::getInputName (int index) const
+{
+    const auto& in = *sampler.inputs[(size_t) index];
+    return in.recorded ? "Record " + in.name.substring (0, 1) : NodeComponent::getInputName (index);
 }
 
 juce::String SamplerNodeComponent::getTooltip()
 {
-    const auto mouse = getMouseXYRelative().toFloat();
-    const int left = getVisibleInputCount();
-    if (mouse.getDistanceFrom (getInputPortCenter (left)) < 10.0f)
-        return "Wire a sound in here to record it, in place of a file";
-    if (mouse.getDistanceFrom (getInputPortCenter (left + 1)) < 10.0f)
-        return "The right side of the sound to record, if it has one of its own";
+    const auto mouse = getMouseXYRelative();
+    for (int i = 0; i < (int) sampler.inputs.size(); ++i)
+        if (sampler.inputs[(size_t) i]->recorded && getInputLine (i).withWidth (80).contains (mouse))
+            return sampler.inputs[(size_t) i]->side.load() == gallium::InputPort::Side::right ? "The right side of the sound to record, if it has one of its own"
+                                                                                               : "Wire a sound in here to record it, in place of a file";
     return {};
 }
 
-void SamplerNodeComponent::paint (juce::Graphics& g)
-{
-    NodeComponent::paint (g);
-    for (int i = getVisibleInputCount(); i < (int) sampler.inputs.size(); ++i)
-        drawSocket (g, i);
-
-    if (! recordingRow || isOverview())
-        return;
-    const auto captionOver = [&g] (const juce::String& caption, const juce::Component& box)
-    {
-        drawCaption (g, caption, box.getBounds().withHeight (sliderCaptionHeight).translated (3, -sliderCaptionHeight));
-    };
-    if (isRecordedAtNote())
-        captionOver ("Note", noteBox);
-    captionOver ("Length", lengthBox);
-}
-
-void SamplerNodeComponent::refreshFileLabel()
+void SamplerNodeComponent::refreshSoundBox()
 {
     using State = gallium::SamplerNode::RecordingState;
     const auto state = sampler.recordingState;
     const bool linked = sampler.isLinked();
     const auto missing = getMissingName();
-    fileLabel.getProperties().set ("skinColour", missing.isNotEmpty() || (linked && (state == State::goesRound || state == State::failed)) ? "danger" : "textSecondary");
-    loadButton.setButtonText (missing.isNotEmpty() ? "Find..." : "Load...");
-    loadButton.setTooltip (missing.isNotEmpty() ? "Show Gallium where " + missing + " is, or load something else"
-                                                : juce::String ("Load an audio file from your computer, one of your sounds, or a sample built into Gallium"));
     dragOutButton.setEnabled (sampler.hasRecording());
     dragOutButton.setVisible (showsRecording());
 
+    const auto show = [this] (const juce::String& text, const juce::String& tooltip, bool isWrong = false)
+    {
+        if (isWrong)
+            soundBox.getProperties().set ("boxColour", "danger");
+        else
+            soundBox.getProperties().remove ("boxColour");
+        soundBox.setText (text, juce::dontSendNotification);
+        soundBox.setTooltip (tooltip);
+        soundBox.repaint();
+    };
+
     if (linked)
     {
-        fileLabel.setText (state == State::goesRound ? "Can't record itself"
-                               : state == State::failed ? "Couldn't be recorded"
-                               : state == State::hearsInput ? "Recording, no audio in"
-                               : state == State::making && ! sampler.hasRecording() ? "Recording..."
-                               : "Recording", juce::dontSendNotification);
-        fileLabel.setTooltip (state == State::goesRound ? "What's wired into it is made from this same Sampler. Unplug one or the other"
-                                  : state == State::hearsInput ? "Audio In is silent in a recording: only what Gallium plays itself can be played again. Keep that catches everything"
-                                  : "Made from what's wired into it. Change anything behind it, and it's recorded again");
+        if (state == State::goesRound)
+            show ("Can't record itself", "What's wired into it is made from this same Sampler. Unplug one or the other", true);
+        else if (state == State::failed)
+            show ("Couldn't be recorded", {}, true);
+        else if (state == State::hearsInput)
+            show ("Recording, no audio in", "Audio In is silent in a recording: only what Gallium plays itself can be played again. Keep that catches everything");
+        else
+            show (state == State::making && ! sampler.hasRecording() ? "Recording..." : "Recording",
+                  "Made from what's wired into it. Change anything behind it, and it's recorded again");
     }
     else if (sampler.hasRecording())
-    {
-        fileLabel.setText ("Recording", juce::dontSendNotification);
-        fileLabel.setTooltip ("Kept in your project. When you save the patch, it's a WAV file in your Sounds folder");
-    }
+        show ("Recording", "Kept in your project. When you save the patch, it's a WAV file in your Sounds folder");
     else if (missing.isNotEmpty())
-    {
-        fileLabel.setText (missing + (sampler.isUnplayable() ? " can't play here" : " is missing"), juce::dontSendNotification);
-        fileLabel.setTooltip (sampler.isUnplayable() ? juce::String ("This computer can't play that kind of file. It's kept with your project all the same. To hear it here, convert it to WAV and load that")
-                                  : sampler.isSoundInPack() ? "It came with the pack \"" + sampler.getSoundName().upToFirstOccurrenceOf ("/", false, false) + "\", which isn't here. Add the pack, or click Find..."
-                                  : "Gallium can't find it, so this Sampler is silent. Click Find... to choose the file");
-    }
+        show (missing + (sampler.isUnplayable() ? " can't play here" : " is missing"),
+              sampler.isUnplayable() ? juce::String ("This computer can't play that kind of file. It's kept with your project all the same. To hear it here, convert it to WAV and load that")
+                  : sampler.isSoundInPack() ? "It came with the pack \"" + sampler.getSoundName().upToFirstOccurrenceOf ("/", false, false) + "\", which isn't here. Add the pack, or click here to find it"
+                  : "Gallium can't find it, so this Sampler is silent. Click here to show it where it is", true);
     else if (sampler.getBuiltInName().isNotEmpty())
-    {
-        fileLabel.setText (sampler.getBuiltInName(), juce::dontSendNotification);
-        fileLabel.setTooltip ("A sample built into Gallium");
-    }
+        show (sampler.getBuiltInName(), "A sample built into Gallium. Click to load something else");
     else if (sampler.getSoundName().isEmpty())
-    {
-        fileLabel.setText ("No file loaded", juce::dontSendNotification);
-        fileLabel.setTooltip ({});
-    }
+        show ({}, "Load an audio file from your computer, one of your sounds, or a sample built into Gallium");
     else
     {
         const auto sound = gallium::sounds::Reference::fromString (sampler.getSoundName(), sampler.isSoundInPack());
         const auto file = gallium::sounds::fileOf (sound.id);
-        fileLabel.setText (sound.getFileName(), juce::dontSendNotification);
-        fileLabel.setTooltip (file != juce::File() ? file.getFullPathName() : juce::String ("Kept in your project"));
+        show (sound.getFileName(), (file != juce::File() ? file.getFullPathName() : juce::String ("Kept in your project")) + ". Click to load something else");
     }
 }
 
 int SamplerNodeComponent::getExtraContentHeight() const
 {
-    int height = 8 + 22 + 6   // load button + file label row
-                + 56 + 6      // waveform display
-                + (recordingRow ? sliderRowHeight + 6 : 0) // the note and length it's recorded at
-                + sliderRowHeight + 6 // start/end crop slider row
-                + sliderRowHeight + 6 // speed slider
-                + sliderRowHeight + 6 // volume slider
-                + 20 + 6;     // loop and play-on-load toggles
+    int height = 22 + 6              // what it plays
+                + waveformHeight + 6;
 
+    if (recordingRow)
+        height += 22 + 4 + (isRecordedAtNote() ? 22 : 0); // how long, and the note
+
+    height += 20;                    // loop and play-on-load
     if (isPlayingMidi())
-        height += (20 + 6) * 3; // poly (and the root note), only-while-held, retrigger toggles
+        height += 2 * 20;            // poly and retrigger, only while held and the root note
 
-    height += 22 + 6; // manual play/stop row
-
-    return height;
+    return height + 4 + 22 + 8;      // play and stop
 }
 
 bool SamplerNodeComponent::isPlayingMidi() const
@@ -530,81 +483,61 @@ void SamplerNodeComponent::checkWiring()
 
 void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 6);
-
-    auto loadRow = area.removeFromTop (22);
-    loadButton.setBounds (loadRow.removeFromLeft (60));
-    loadRow.removeFromLeft (4);
+    auto row = area.removeFromTop (22).reduced (8, 0);
     if (showsRecording())
-        dragOutButton.setBounds (loadRow.removeFromRight (24));
-    fileLabel.setBounds (loadRow);
+        dragOutButton.setBounds (row.removeFromRight (24));
+    soundBox.setBounds (row);
     area.removeFromTop (6);
 
-    waveformDisplay.setBounds (area.removeFromTop (56).withTrimmedLeft (10)); // beside its sockets
+    waveformDisplay.setBounds (area.removeFromTop (waveformHeight).reduced (8, 0));
     area.removeFromTop (6);
 
     const bool midiMode = isPlayingMidi(), recordedAtNote = isRecordedAtNote();
     noteBox.setVisible (midiMode || recordedAtNote);
-    rootLabel.setVisible (midiMode && ! recordedAtNote);
     if (recordingRow)
     {
-        auto row = area.removeFromTop (sliderRowHeight).withTrimmedTop (sliderCaptionHeight);
+        row = area.removeFromTop (22);
+        nameLine (row, "Length");
+        row.removeFromRight (8);
+        takeButton.setBounds (row.removeFromRight (64).reduced (0, 1));
+        row.removeFromRight (4);
+        lengthBox.setBounds (row.removeFromRight (84).reduced (0, 1));
         if (recordedAtNote)
-        {
-            noteBox.setBounds (row.removeFromLeft (44));
-            row.removeFromLeft (6);
-        }
-        takeButton.setBounds (row.removeFromRight (64));
-        row.removeFromRight (6);
-        lengthBox.setBounds (row);
-        area.removeFromTop (6);
+            nameLine (area.removeFromTop (22), "Note", noteBox, 44);
+        area.removeFromTop (4);
     }
 
-    auto cropRow = area.removeFromTop (sliderRowHeight);
-    startSlider.setBounds (cropRow.removeFromLeft (cropRow.getWidth() / 2 - 3));
-    cropRow.removeFromLeft (6);
-    endSlider.setBounds (cropRow);
-    area.removeFromTop (6);
+    // Ticks, in two columns.
+    const auto twoTicks = [&area] (juce::Component& left, juce::Component& right)
+    {
+        const auto line = area.removeFromTop (20);
+        left.setBounds (line.withX (5).withWidth (103));
+        right.setBounds (line.withTrimmedLeft (108));
+        return line;
+    };
+    twoTicks (loopToggle, playOnLoadToggle);
 
-    speedSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-
-    volumeSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-
-    auto loopRow = area.removeFromTop (20);
-    loopToggle.setBounds (loopRow.removeFromLeft (70));
-    playOnLoadToggle.setBounds (loopRow);
-
-    polyToggle.setVisible (midiMode);
-    onlyWhileHeldToggle.setVisible (midiMode);
-    retriggerToggle.setVisible (midiMode);
+    for (auto* toggle : { &polyToggle, &onlyWhileHeldToggle, &retriggerToggle })
+        toggle->setVisible (midiMode);
     voicesBox.setVisible (midiMode && sampler.polyMode.load());
-
     if (midiMode)
     {
-        area.removeFromTop (6);
-        auto polyRow = area.removeFromTop (20);
+        auto line = twoTicks (polyToggle, retriggerToggle);
+        polyToggle.setBounds (line.withX (5).withWidth (50));
+        voicesBox.setBounds (line.withX (57).withWidth (CountBox::width).withSizeKeepingCentre (CountBox::width, CountBox::height));
+
+        line = area.removeFromTop (20);
+        onlyWhileHeldToggle.setBounds (line.withX (5).withWidth (125));
         if (! recordedAtNote)
         {
-            noteBox.setBounds (polyRow.removeFromRight (44));
-            polyRow.removeFromRight (4);
-            rootLabel.setBounds (polyRow.removeFromRight (70));
+            noteBox.setBounds (line.withX (getWidth() - 8 - 34).withWidth (34).withSizeKeepingCentre (34, CountBox::height));
+            nameLine (line.withX (getWidth() - 8 - 34 - 30), "Root");
         }
-        polyToggle.setBounds (polyRow);
-        area.removeFromTop (6);
-        auto heldRow = area.removeFromTop (20);
-        voicesBox.setBounds (heldRow.removeFromRight (VoicesBox::width));
-        onlyWhileHeldToggle.setBounds (heldRow);
-        area.removeFromTop (6);
-        retriggerToggle.setBounds (area.removeFromTop (20));
     }
 
-    area.removeFromTop (6);
-    auto transportRow = area.removeFromTop (22);
-    playButton.setBounds (transportRow.removeFromLeft (transportRow.getWidth() / 2 - 3));
-    transportRow.removeFromLeft (6);
-    stopButton.setBounds (transportRow);
+    area.removeFromTop (4);
+    row = area.removeFromTop (22).reduced (8, 0);
+    shareRow (row, { &playButton, &stopButton }, 6);
 }
 
 } // namespace gallium::editor

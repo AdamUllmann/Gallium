@@ -1,7 +1,7 @@
 #pragma once
 
 #include "NodeComponent.h"
-#include "SegmentedModeToggle.h"
+#include "UnitBox.h"
 #include "MacroLinkableSlider.h"
 #include "../Nodes/RandomNode.h"
 #include "../Graph/TempoSync.h"
@@ -47,13 +47,13 @@ private:
 /**
     The Random node's controls:
       - Time, in Samples / ms / Hz / BPM, with the same 4/4 / Trip / Dot step
-        slider Delay uses in BPM mode (see DelayNodeComponent.h for how
-        that slider works). Switching unit keeps the same speed -- 1
+        knob Delay has in BPM mode (see DelayNodeComponent.h for how
+        that works). Switching unit keeps the same speed -- 1
         sample becomes 0.02 ms at 48 kHz, 250 ms becomes the nearest
         note length -- rather than reading the old number in the new
         unit.
       - Smooth, 0-100%.
-      - The glide shape, as a drop-down beside a preview of the result.
+      - The glide shape, as a drop-down over a preview of the result.
 
     Time can be macro-linked in Samples, ms or Hz, not BPM (where the slider
     shows a step index, as Delay's does); changing unit detaches it.
@@ -64,8 +64,6 @@ class RandomNodeComponent : public NodeComponent,
 public:
     RandomNodeComponent (gallium::RandomNode& randomNode, MacroLinkController& linkController);
     ~RandomNodeComponent() override;
-
-    void paint (juce::Graphics&) override;
 
 protected:
     int getExtraContentHeight() const override;
@@ -83,7 +81,7 @@ private:
 
     gallium::RandomNode& random;
 
-    SegmentedModeToggle timeModeToggle { "Samples", "ms", "Hz", "BPM" };
+    UnitBox timeUnit { { { "smp", "Samples", "of the sound" }, { "ms", "ms", "milliseconds" }, { "Hz", "Hz", "times a second" }, { "BPM", "BPM", "note lengths" } } };
     MacroLinkableSlider timeSlider;
     juce::TextButton syncStraightButton { "4/4" };
     juce::TextButton syncTripletButton { "Trip" };
@@ -91,7 +89,7 @@ private:
     MacroLinkableSlider smoothSlider;
     juce::ComboBox glideBox;
     RandomPreview preview;
-    juce::Rectangle<int> glideCaptionArea;
+    static constexpr int previewHeight = 40;
 
     std::vector<gallium::TempoSync::Step> currentSteps;
     double typedLength = 0.0; // a length just typed into the box, until the slider has taken it in

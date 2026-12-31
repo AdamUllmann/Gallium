@@ -6,7 +6,8 @@
 #include "SampleWaveformDisplay.h"
 #include "DragOutButton.h"
 #include "NoteBox.h"
-#include "VoicesBox.h"
+#include "ChooserBox.h"
+#include "CountBox.h"
 #include "../Nodes/SamplerNode.h"
 
 #include <memory>
@@ -30,15 +31,6 @@ namespace gallium::editor
     -- so it stays a plain, permanently macro-linkable continuous slider
     regardless of any other checkbox's state.
 
-    **startSlider/endSlider are ordinary linear MacroLinkableSliders, not
-    the rotary style "knob" might suggest** -- MacroLinkableSlider's own
-    range-handle-drag (how a macro attachment's own [min, max] gets set)
-    is hard-coded to horizontal x-coordinate math throughout, the same
-    as every other MacroLinkableSlider in this codebase; a rotary style
-    would silently break that gesture rather than just looking
-    different, so this deliberately matches speedSlider's own style
-    rather than the word "knob" literally.
-
     fileChooser is a member (rather than a local inside the Load button's
     onClick) because juce::FileChooser has to stay alive for the
     duration of its own async dialog; the callback itself is guarded by
@@ -47,10 +39,10 @@ namespace gallium::editor
     node it's attached to) could be deleted while the OS file dialog is
     still open.
 
-    While it records what's wired into it (see "Recordings" in SamplerNode.h),
-    at two sockets on the waveform's left edge, there's a row of its own under
-    the waveform: the note it's made at (if keys play it), its length, and
-    another take if there's anything random in it.
+    While it records what's wired into Record L and Record R (see "Recordings"
+    in SamplerNode.h), there are lines of its own under the waveform: its length,
+    another take if there's anything random in it, and the note it's made at, if
+    keys play it.
 
     The note box is also there whenever MIDI plays the Sampler, whatever it
     plays: the key that plays that as it is, among the other MIDI options.
@@ -62,16 +54,12 @@ class SamplerNodeComponent : public NodeComponent,
 public:
     SamplerNodeComponent (gallium::SamplerNode& samplerNode, MacroLinkController& linkController, const NodeComponentContext& nodeContext);
 
-    // Its last two inputs are drawn on the waveform.
-    int getVisibleInputCount() const override { return (int) sampler.inputs.size() - 2; }
-    int getConnectableInputCount() const override { return (int) sampler.inputs.size(); }
-    juce::Point<float> getInputPortCenter (int index) const override;
-    void paint (juce::Graphics& g) override;
-
-    /** The two sockets on the waveform have no names beside them: hovering says what they're for. */
+    /** Hovering over the two sockets it records from says what they're for. */
     juce::String getTooltip() override;
 
 protected:
+    int getInputRow (int index) const override; // those two are after MIDI, with the sockets that have no knob
+    juce::String getInputName (int index) const override;
     int getExtraContentHeight() const override;
     void layoutExtraContent (juce::Rectangle<int> area) override;
 
@@ -79,7 +67,7 @@ private:
     void showLoadMenu();
     void chooseFile();
     void load (const juce::File& file);
-    void refreshFileLabel();
+    void refreshSoundBox();
     void afterLoading(); // a file or a built-in sample, in place of whatever was there
 
     /** The name of the file it should play but can't find, or empty. */
@@ -96,8 +84,7 @@ private:
     gallium::SamplerNode& sampler;
     const NodeComponentContext context;
 
-    juce::TextButton loadButton { "Load..." };
-    juce::Label fileLabel;
+    ChooserBox soundBox; // what it plays: a click loads something else
     DragOutButton dragOutButton;
 
     // Declared before waveformDisplay -- it holds references to these
@@ -109,13 +96,13 @@ private:
     SampleWaveformDisplay waveformDisplay;
 
     NoteBox noteBox { sampler.rootNote };
-    juce::Label rootLabel; // beside it among the MIDI options; over it in the recording's row
 
     // Only while it records.
     juce::ComboBox lengthBox;
     juce::TextButton takeButton { "New take" };
     bool recordingRow = false;
-    juce::String shownState; // what the label and the row were last made for
+    static constexpr int waveformHeight = 56;
+    juce::String shownState; // what the box and the lines were last made for
 
     MacroLinkableSlider speedSlider;
     MacroLinkableSlider volumeSlider;
@@ -132,7 +119,7 @@ private:
     // Only shown/laid out while it plays MIDI -- see
     // SamplerNode.h's own comments on what each actually does.
     juce::ToggleButton polyToggle;
-    VoicesBox voicesBox { [this] { return sampler.getPolyVoices(); }, [this] (int count) { sampler.setPolyVoices (count); } }; // while it's on
+    CountBox voicesBox { [this] { return sampler.getPolyVoices(); }, [this] (int count) { sampler.setPolyVoices (count); }, 1, gallium::SamplerNode::maxPolyVoices }; // while it's on
     juce::ToggleButton onlyWhileHeldToggle;
     juce::ToggleButton retriggerToggle;
 

@@ -1,11 +1,13 @@
 #include "NodeComponent.h"
 #include "MacroLinkableSlider.h"
 #include "PortNumberBox.h"
+#include "UnitBox.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/MathNode.h"
 #include "../Graph/NodeTypes.h"
 #include "Skin.h"
 
+#include <algorithm>
 #include <map>
 #include <utility>
 #include <vector>
@@ -32,28 +34,147 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
         if (listener != nullptr)
             listener->deleteNodeRequested (*this);
     };
-    addChildComponent (deleteButton);
+    addAndMakeVisible (deleteButton);
     addChildComponent (overviewCover);
 
     updateSize();
 }
 
-juce::Rectangle<int> NodeComponent::getPortRowArea (int row) const
+// -- Where everything goes ----------------------------------------------------------
+
+namespace
 {
-    return { 0, titleHeight + rowsTopMargin + row * rowHeight, getWidth(), rowHeight };
+    // A knob, and room around it for the arc that shows a macro's range.
+    constexpr int knobSize = 24, knobArea = 34, knobHeight = 30, boxHeight = 18;
+}
+
+void NodeComponent::addKnob (juce::Slider& slider, UnitBox* unit, int input)
+{
+    slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, settingBoxWidth, boxHeight);
+    slider.getProperties().set ("knobPadding", (knobHeight - knobSize) / 2);
+    addAndMakeVisible (slider);
+
+    knobs.push_back ({ &slider, unit, input });
+    if (unit != nullptr)
+    {
+        if (auto* setting = dynamic_cast<MacroLinkableSlider*> (&slider))
+        {
+            setting->setUnitOnButton (true);
+            unit->setSlider (*setting);
+        }
+        addAndMakeVisible (*unit); // over the box, so after it
+    }
+}
+
+void NodeComponent::addSetting (MacroLinkableSlider& slider, UnitBox* unit)
+{
+    for (int i = 0; i < (int) node.inputs.size(); ++i)
+        if (slider.controls (*node.inputs[(size_t) i]))
+        {
+            slider.setTitle (node.inputs[(size_t) i]->name);
+            addKnob (slider, unit, i);
+            return;
+        }
+    jassertfalse; // not one of this node's inputs
+}
+
+void NodeComponent::layoutSetting (juce::Slider& slider, juce::Rectangle<int> line)
+{
+    // The knob's edge is as far from the node's as everything else is.
+    const int box = slider.getTextBoxWidth(), width = box + knobArea;
+    const int right = settingsRight > 0 ? settingsRight : getWidth();
+    slider.setBounds (right - 8 - (knobArea + knobSize) / 2 - box, line.getCentreY() - knobHeight / 2, width, knobHeight);
+
+    for (const auto& knob : knobs)
+        if (knob.slider == &slider && knob.unit != nullptr)
+        {
+            const int unitWidth = knob.unit->getBestWidth();
+            knob.unit->setBounds (slider.getX() + box - 2 - unitWidth, line.getCentreY() - boxHeight / 2 + 2, unitWidth, boxHeight - 4);
+            // The number is centred in what's left (GalliumLookAndFeel::getLabelBorderSize()).
+            slider.getProperties().set ("roomInBox", unitWidth);
+        }
+}
+
+void NodeComponent::nameLine (juce::Rectangle<int> line, const juce::String& name)
+{
+    lineNames.emplace_back (line.getX() < 16 ? line.withTrimmedLeft (16 - line.getX()) : line, name);
+}
+
+void NodeComponent::nameLine (juce::Rectangle<int> line, const juce::String& name, juce::Component& control, int width)
+{
+    nameLine (line, name);
+    control.setBounds (line.withTrimmedRight (8).removeFromRight (width).withSizeKeepingCentre (width, 20));
+}
+
+void NodeComponent::shareRow (juce::Rectangle<int> row, std::initializer_list<juce::Component*> parts, int gap)
+{
+    int left = (int) parts.size();
+    for (auto* part : parts)
+    {
+        part->setBounds (row.removeFromLeft ((row.getWidth() - gap * (left - 1)) / left));
+        row.removeFromLeft (gap);
+        --left;
+    }
+}
+
+void NodeComponent::measureLines()
+{
+    std::vector<int> shown;
+    for (int i = 0; i < (int) node.inputs.size(); ++i)
+        if (isInputShown (i))
+            shown.push_back (i);
+    std::stable_sort (shown.begin(), shown.end(), [this] (int a, int b) { return getInputRow (a) < getInputRow (b); });
+
+    inputLines.assign (node.inputs.size(), {});
+    constexpr int top = titleHeight + rowsTopMargin;
+    const int outputsBottom = settingsRight > 0 ? top : top + getOutputsOnTop() * rowHeight;
+    inputsBottom = top;
+    for (const int i : shown)
+    {
+        const bool hasKnob = knobFor (i) != nullptr;
+        if (hasKnob) // which is where the outputs' names are
+            inputsBottom = juce::jmax (inputsBottom, outputsBottom);
+        inputLines[(size_t) i] = { inputsBottom, hasKnob ? settingHeight : rowHeight };
+        inputsBottom += inputLines[(size_t) i].height;
+    }
+}
+
+const NodeComponent::Knob* NodeComponent::knobFor (int inputIndex) const
+{
+    const auto it = std::find_if (knobs.begin(), knobs.end(), [inputIndex] (const Knob& knob) { return knob.input == inputIndex; });
+    return it != knobs.end() ? &*it : nullptr;
+}
+
+juce::Rectangle<int> NodeComponent::getInputLine (int index) const
+{
+    const auto line = juce::isPositiveAndBelow (index, (int) inputLines.size()) ? inputLines[(size_t) index] : Line { titleHeight + rowsTopMargin, rowHeight };
+    return { 0, line.top, getWidth(), line.height };
+}
+
+juce::Rectangle<int> NodeComponent::getOutputLine (int index) const
+{
+    const int onTop = getOutputsOnTop();
+    const int y = index < onTop ? titleHeight + rowsTopMargin + index * rowHeight
+                                : juce::jmax (inputsBottom, titleHeight + rowsTopMargin + onTop * rowHeight) + (index - onTop) * rowHeight;
+    return { 0, y, getWidth(), rowHeight };
 }
 
 int NodeComponent::portAreaHeight() const
 {
-    if (getVisibleInputCount() == 0 && getVisibleOutputCount() == 0)
+    const int outputs = getVisibleOutputCount();
+    if (outputs == 0 && inputsBottom <= titleHeight + rowsTopMargin)
         return titleHeight + 2; // no sockets (a Comment): the content starts right under the title
 
-    const int rows = juce::jmax (getVisibleInputCount(), getVisibleOutputCount(), 1);
-    return titleHeight + rowsTopMargin + rows * rowHeight + 8;
+    int bottom = inputsBottom;
+    for (int i = 0; i < outputs; ++i)
+        bottom = juce::jmax (bottom, getOutputLine (i).getBottom());
+    return bottom + gapBelowSockets;
 }
 
 void NodeComponent::updateSize()
 {
+    measureLines();
     if (node.editorWidth > 0.0f && node.editorHeight > 0.0f)
         setSize ((int) node.editorWidth, (int) node.editorHeight);
     else
@@ -103,7 +224,6 @@ void NodeComponent::setSelected (bool shouldBeSelected)
         return;
 
     selected = shouldBeSelected;
-    deleteReveal.update();
     repaint();
 }
 
@@ -115,8 +235,22 @@ void NodeComponent::resized()
 
     overviewCover.setBounds (getLocalBounds());
 
+    // Each input's knob goes where its socket is, and comes and goes with it.
+    measureLines();
+    for (const auto& knob : knobs)
+        if (knob.input >= 0)
+        {
+            const bool shown = isInputShown (knob.input);
+            knob.slider->setVisible (shown);
+            if (knob.unit != nullptr)
+                knob.unit->setVisible (shown);
+            if (shown)
+                layoutSetting (*knob.slider, getInputLine (knob.input));
+        }
+
     auto area = getLocalBounds();
     area.removeFromTop (portAreaHeight());
+    lineNames.clear();
     layoutExtraContent (area);
 }
 
@@ -387,10 +521,22 @@ void NodeComponent::paint (juce::Graphics& g)
             const auto* macro = in.mode.load() == gallium::InputSourceMode::macro ? in.macroSource.load() : nullptr;
             gallium::skin::drawPortDot (g, dot, (macro != nullptr ? macro->colour : c.portIn).withMultipliedAlpha (alpha),
                                         in.mode.load() != gallium::InputSourceMode::constant);
-            g.setColour ((armedMacro != nullptr ? armedMacro->colour : c.textSecondary).withMultipliedAlpha (alpha));
+            g.setColour ((armedMacro != nullptr ? armedMacro->colour : isInUse (i) ? c.textSecondary : c.textDim).withMultipliedAlpha (alpha));
         }
-        g.drawText (in.getLabel(), portLabelBounds (true, i), juce::Justification::centredLeft);
+        auto name = portLabelBounds (true, i);
+        if (const auto mark = getInputMark (i); ! mark.isTransparent())
+        {
+            const juce::Graphics::ScopedSaveState state (g);
+            g.setColour (mark.withMultipliedAlpha (alpha));
+            g.fillRoundedRectangle (name.removeFromLeft (4.0f).withSizeKeepingCentre (4.0f, 10.0f), 2.0f);
+            name.removeFromLeft (5.0f);
+        }
+        g.drawText (getInputName (i), name, juce::Justification::centredLeft);
     }
+
+    g.setColour (c.textSecondary);
+    for (const auto& [line, name] : lineNames)
+        g.drawText (name, line, juce::Justification::centredLeft);
 
     for (int i = 0; i < getVisibleOutputCount(); ++i)
     {
@@ -432,20 +578,23 @@ void NodeComponent::paint (juce::Graphics& g)
     }
 }
 
+bool NodeComponent::isInUse (int inputIndex) const
+{
+    const auto* slider = sliderFor (inputIndex);
+    return slider == nullptr || ! slider->isOverridden();
+}
+
 juce::Rectangle<float> NodeComponent::portDotBounds (bool isInput, int portIndex) const
 {
-    const float y = (float) titleHeight + (float) rowsTopMargin + (float) rowFor (isInput, portIndex) * (float) rowHeight
-                     + ((float) rowHeight - 8.0f) * 0.5f;
-    const float x = isInput ? 4.0f : (float) getWidth() - 12.0f;
-    return { x, y, 8.0f, 8.0f };
+    const auto line = (isInput ? getInputLine (portIndex) : getOutputLine (portIndex)).toFloat();
+    return juce::Rectangle<float> (portDotSize, portDotSize).withCentre ({ isInput ? 8.0f : (float) getWidth() - 8.0f, line.getCentreY() });
 }
 
 juce::Rectangle<float> NodeComponent::portLabelBounds (bool isInput, int portIndex) const
 {
-    const float y = (float) titleHeight + (float) rowsTopMargin + (float) rowFor (isInput, portIndex) * (float) rowHeight;
+    const auto line = (isInput ? getInputLine (portIndex) : getOutputLine (portIndex)).toFloat();
     const float labelWidth = (float) getWidth() * 0.62f;
-    const float x = isInput ? 16.0f : (float) getWidth() - 16.0f - labelWidth;
-    return { x, y, labelWidth, (float) rowHeight };
+    return line.withX (isInput ? 16.0f : (float) getWidth() - 16.0f - labelWidth).withWidth (labelWidth);
 }
 
 juce::Point<float> NodeComponent::getInputPortCenter (int index) const
@@ -480,8 +629,9 @@ int NodeComponent::getInputAt (juce::Point<float> localPos) const
         if (! isInputConnectable (i))
             continue;
         const auto socket = getInputPortCenter (i);
-        const float nameWidth = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (12.5f)), node.inputs[(size_t) i]->getLabel());
-        if (juce::Rectangle<float> (socket.x, socket.y - rowHeight * 0.5f, nameWidth + 20.0f, rowHeight).contains (localPos))
+        const float nameWidth = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (12.5f)), getInputName (i));
+        const float height = (float) getInputLine (i).getHeight();
+        if (juce::Rectangle<float> (socket.x, socket.y - height * 0.5f, nameWidth + 20.0f, height).contains (localPos))
             return i;
     }
     return -1;

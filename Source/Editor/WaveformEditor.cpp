@@ -139,26 +139,42 @@ void WavePreview::paint (juce::Graphics& g)
     g.setColour (skin.colours.textDim.withAlpha (0.25f));
     g.drawHorizontalLine (juce::roundToInt (area.getCentreY()), area.getX(), area.getRight());
 
+    juce::Path line;
+    juce::Colour colour = skin.colours.trace;
+    std::function<std::vector<float> (float)> lineOf; // for Unison's other copies
     if (shownWaveform == (int) OscillatorNode::Waveform::wavetable)
     {
-        if (table != nullptr) // in the colour it's lit up with in the whole table's picture (WavetableView)
+        colour = skin.colours.traceAlt; // what it's lit up with in the whole table's picture (WavetableView)
+        if (table != nullptr)
         {
             const int count = table->getNumWaves();
-            unison.draw (g, area, skin.colours.traceAlt, [&] (float along)
+            line = wavepicture::pathAlone (table->getWave (0), count, area, at);
+            lineOf = [this, count, points = juce::roundToInt (area.getWidth() * 1.4f)] (float along)
             {
                 const float where = juce::exactlyEqual (along, 0.0f) ? at : gallium::WavetableScan::settled (osc.tablePositionInput.getShown().now + along, osc.tableBlendInput.getShown().now, count);
-                return wavepicture::lineOf (table->getWave (0), count, where, juce::roundToInt (area.getWidth() * 1.4f));
-            });
-            wavepicture::drawAlone (g, table->getWave (0), table->getNumWaves(), area, at, skin.colours.traceAlt, unison.isOn() ? 1.8f : 1.4f);
+                return wavepicture::lineOf (table->getWave (0), count, where, points);
+            };
         }
     }
     else
     {
         const auto shape = shapeFor (osc);
-        unison.draw (g, area, skin.colours.trace, [&shape] (float) { return std::vector<float> (shape.begin(), shape.end()); });
-        g.setColour (skin.colours.trace);
-        g.strokePath (wavePath (shape.data(), CustomWave::numPoints, area, true),
-                      juce::PathStrokeType (unison.isOn() ? 1.8f : 1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        line = wavePath (shape.data(), CustomWave::numPoints, area, true);
+        lineOf = [shape] (float) { return std::vector<float> (shape.begin(), shape.end()); };
+    }
+
+    if (! line.isEmpty())
+    {
+        juce::Path under (line); // from the wave to the middle, very faintly
+        under.lineTo (area.getRight(), area.getCentreY());
+        under.lineTo (area.getX(), area.getCentreY());
+        under.closeSubPath();
+        g.setColour (colour.withMultipliedAlpha (0.08f));
+        g.fillPath (under);
+
+        unison.draw (g, area, colour, lineOf);
+        g.setColour (colour);
+        g.strokePath (line, juce::PathStrokeType (unison.isOn() ? 1.8f : 1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
     if (lit)

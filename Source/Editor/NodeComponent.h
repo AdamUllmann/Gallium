@@ -1,25 +1,40 @@
 #pragma once
 
-#include "HoverReveal.h"
 #include "MacroLinks.h"
 #include <JuceHeader.h>
 #include "../Graph/Node.h"
 #include "GalliumLookAndFeel.h"
 
+#include <initializer_list>
+#include <utility>
+#include <vector>
+
 namespace gallium::editor
 {
 
 class MacroLinkableSlider;
-
-/** Height of a node's slider row: a 22px slider plus the caption above it (see setSliderCaption). */
-inline constexpr int sliderRowHeight = 22 + sliderCaptionHeight;
+class UnitBox;
 
 /**
     The visual representation of a single Node on the graph canvas: a
     rounded box with a title bar (a delete button at its own top-right,
-    mirroring the name at top-left), a row per input/output port, and
-    (optionally, via subclassing) inline controls for that node's own
-    parameters -- see OscillatorNodeComponent for the pattern.
+    mirroring the name at top-left), a line per input and output, and
+    (optionally, via subclassing) the rest of that node's controls.
+
+    Every node is laid out the same way, so that knowing one is knowing them
+    all. From the top:
+
+      1. The sockets, all together: inputs down the left, outputs down the right.
+         An input that can also be set by hand has its number, in a box, and its
+         knob on the same line (addSetting()), so nothing is on a node twice.
+         They're in the same places whatever else is shown: anything that comes
+         and goes is below those that stay.
+      2. What kind it is, as buttons: a waveform, LP HP BP, Soft Tube Hard Fold.
+      3. Its picture.
+      4. Ticks, and anything else that has no socket (nameLine()).
+
+    Knobs are for what has a range. A number in a box without one is a count, or
+    can be anything. A unit that can be chosen is a button in the box (UnitBox).
 
     Lives entirely in "world" coordinates -- it never knows pan/zoom exists.
     That's handled once, up at NodeGraphEditor, via a transform applied to
@@ -153,9 +168,12 @@ public:
     /** Whether it can be wired: the shown ones, and any that are drawn somewhere of their own. */
     virtual bool isInputConnectable (int index) const { return index < getConnectableInputCount(); }
 
-    /** Which row a visible input is drawn in, from the top: normally its place
-        in the list. For a node that hides some, or shows them in another order. */
+    /** For a node whose inputs aren't shown in the list's order: the lowest are at
+        the top, and those with the same number are in that order. */
     virtual int getInputRow (int index) const { return index; }
+
+    /** What an input is called on the node, when its own name isn't enough there. */
+    virtual juce::String getInputName (int index) const { return node.inputs[(size_t) index]->getLabel(); }
 
     /** How many outputs are drawn (the first ones): a MIDI In hides its values until asked. */
     virtual int getVisibleOutputCount() const { return (int) node.outputs.size(); }
@@ -212,13 +230,53 @@ protected:
     /** Standard input-port dot geometry for row `rowIndex` -- for subclasses positioning their own extra port dots consistently. */
     static constexpr float portDotSize = 8.0f;
 
-    /** Extra vertical space (below the ports) a subclass wants for its own controls. */
+    // -- Settings: an input's number and knob, on the line of its socket --
+
+    /** Puts `slider` on the line of the input it sets, as a knob with its number in
+        a box beside it. Once for each, in the constructor: from then on it's there
+        whenever its socket is, and the socket's name is its name. With `unit`, its
+        unit is a button inside the box. */
+    void addSetting (MacroLinkableSlider& slider, UnitBox* unit = nullptr);
+
+    /** The same for one without a socket: a subclass gives it a line of its own
+        with layoutSetting(), in layoutExtraContent(). Or for any other slider that
+        sets `input`. */
+    void addKnob (juce::Slider& slider, UnitBox* unit = nullptr, int input = -1);
+    void layoutSetting (juce::Slider& slider, juce::Rectangle<int> line);
+
+    static constexpr int settingHeight = 26; // of a line with a knob
+    static constexpr int rowHeight = 20;     // of one without
+    static constexpr int settingBoxWidth = 64;
+
+    /** Where those lines end, for a node with something else to the right of them. */
+    int settingsRight = 0; // 0: at its right edge
+
+    /** The line an input or an output is on, across the node's whole width. */
+    juce::Rectangle<int> getInputLine (int index) const;
+    juce::Rectangle<int> getOutputLine (int index) const;
+
+    /** How many outputs go down the right from the top, with the knobs clear of
+        them. Any others are under the inputs instead: ones that are only there when
+        they're asked for, and shouldn't move the rest. */
+    virtual int getOutputsOnTop() const { return getVisibleOutputCount(); }
+
+    /** A small mark in this colour goes before an input's name, unless it's transparent. */
+    virtual juce::Colour getInputMark (int index) const { juce::ignoreUnused (index); return {}; }
+
+    /** A name at the left of a line, as a socket's is, for something without one.
+        Call it in layoutExtraContent(), which starts with none. */
+    void nameLine (juce::Rectangle<int> line, const juce::String& name);
+
+    /** The same, with `control` at the right of it. */
+    void nameLine (juce::Rectangle<int> line, const juce::String& name, juce::Component& control, int width);
+
+    /** Shares `row` out evenly between `parts`. */
+    static void shareRow (juce::Rectangle<int> row, std::initializer_list<juce::Component*> parts, int gap = 4);
+
+    /** Extra vertical space (below the sockets) a subclass wants for its own controls. */
     virtual int getExtraContentHeight() const { return 0; }
 
-    /** Socket row `row` (0 = the first), across the node's whole width. */
-    juce::Rectangle<int> getPortRowArea (int row) const;
-
-    /** Called from resized() with the leftover area below the ports; add your child components' bounds here. */
+    /** Called from resized() with the leftover area below the sockets; add your child components' bounds here. */
     virtual void layoutExtraContent (juce::Rectangle<int> area) { juce::ignoreUnused (area); }
 
     /** Subclasses call this once at the end of their constructor, after adding any of their own child controls. */
@@ -247,12 +305,24 @@ protected:
 private:
     juce::Rectangle<float> portDotBounds (bool isInput, int portIndex) const;
     juce::Rectangle<float> portLabelBounds (bool isInput, int portIndex) const;
-    int rowFor (bool isInput, int portIndex) const { return isInput ? getInputRow (portIndex) : portIndex; }
     int getInputPortIndexAt (juce::Point<float> localPos) const;
     int getOutputPortIndexAt (juce::Point<float> localPos) const;
     int getInputAt (juce::Point<float> localPos) const; // by its socket or its name
     int getOutputAt (juce::Point<float> localPos) const; // the same
     int portAreaHeight() const;
+
+    // Where the inputs' lines are: worked out whenever the node is laid out,
+    // since what's shown, and so how tall it is, only changes with that.
+    void measureLines();
+    struct Line { int top = 0, height = rowHeight; };
+    std::vector<Line> inputLines;
+    int inputsBottom = titleHeight + rowsTopMargin;
+
+    struct Knob { juce::Slider* slider = nullptr; UnitBox* unit = nullptr; int input = -1; };
+    std::vector<Knob> knobs;
+    std::vector<std::pair<juce::Rectangle<int>, juce::String>> lineNames; // see nameLine()
+    const Knob* knobFor (int inputIndex) const; // the one on its line, if it has one
+    bool isInUse (int inputIndex) const; // or it's something else that sets it, or nothing would come of setting it
     juce::Point<float> localToCanvas (juce::Point<float> localPos) const;
 
     /** Right-click on an input: what moves it, or which macro turns it. */
@@ -263,8 +333,8 @@ private:
     bool hasPortMenu (int inputIndex) const;
 
     static constexpr int titleHeight = 28;
-    static constexpr int rowHeight = 20;
-    static constexpr int rowsTopMargin = 10;
+    static constexpr int rowsTopMargin = 8;
+    static constexpr int gapBelowSockets = 4;
     static constexpr int deleteButtonSize = 18;
     static constexpr int deleteButtonMargin = 6;
 
@@ -297,7 +367,6 @@ private:
     juce::String overviewTitleText;
     static constexpr float overviewTextSize = 100.0f;
     void drawOverviewTitle (juce::Graphics& g, juce::Rectangle<float> area);
-    HoverReveal deleteReveal { *this, deleteButton, [this] { return selected; } }; // x only on hover or selection
 
     // Canvas ("world") coordinates at the moment a body-drag gesture
     // started -- see mouseDown()/mouseDrag(). Every drag, even of a lone

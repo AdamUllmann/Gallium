@@ -3,8 +3,9 @@
 #include "NodeComponent.h"
 #include "SegmentedModeToggle.h"
 #include "MacroLinkableSlider.h"
-#include "PortNumberBox.h"
-#include "VoicesBox.h"
+#include "ChooserBox.h"
+#include "CountBox.h"
+#include "UnitBox.h"
 #include "WaveformEditor.h"
 #include "WavetableBrowser.h"
 #include "WavetableView.h"
@@ -19,13 +20,16 @@ namespace gallium::editor
 {
 
 /**
-    Inline frequency/waveform/MIDI-follow controls, live on the Oscillator
-    node itself -- plus the Hz/BPM frequency-mode toggle, a Poly checkbox
-    shown only while MIDI-follow is on (see OscillatorNode.h's own comment
-    on what that actually does), and, when BPM is selected, a "Live tempo"
-    checkbox and the three independent tempo-sync family toggles ("4/4" /
+    The Oscillator's controls: its settings beside their sockets, a button for
+    each waveform, the wave's picture, and Poly and Unison. Frequency is in Hz or
+    BPM, which is only the unit it's given in. In BPM there's also a "Live
+    tempo" checkbox and the three independent tempo-sync family toggles ("4/4" /
     "Trip" / "Dot"). See OscillatorNode.h for what BPM mode actually does,
     and specifically what the "Live tempo" toggle changes about it.
+
+    Its sockets stay where they are whatever's switched on: what comes and goes is
+    below what doesn't. While MIDI sets the pitch, Frequency is still there, greyed
+    out, and says so.
 
     In BPM mode, freqSlider stops being a continuous Hz control and
     becomes a discrete step control instead: its range is an integer index
@@ -46,7 +50,7 @@ namespace gallium::editor
     applyFrequencyModeToSlider() sets that allowed/disallowed state on
     every call, including at construction (safe -- it never touches an
     existing attachment, just whether a *new* one can start). Actually
-    detaching an existing one only ever happens from freqModeToggle's own
+    detaching an existing one only ever happens from frequencyUnit's own
     onChange, which -- unlike applyFrequencyModeToSlider() -- only ever
     fires from a genuine user click, never during setup: forcing a detach
     from inside applyFrequencyModeToSlider() itself would silently destroy
@@ -75,6 +79,7 @@ private:
     void timerCallback() override;
 
     void applyFrequencyModeToSlider();
+    void showWhatSetsIt(); // greys out what does nothing now
     void applySliderValueToNode();
 
     // deriveAnchorFromConstantValue: true when (re-)entering BPM mode --
@@ -89,40 +94,36 @@ private:
     gallium::OscillatorNode& osc;
     const NodeComponentContext context;
 
-    SegmentedModeToggle freqModeToggle { "Hz", "BPM" };
+    UnitBox frequencyUnit { { { "Hz", "Hz", "times a second" }, { "BPM", "BPM", "note lengths" } } };
     MacroLinkableSlider freqSlider;
+    MacroLinkableSlider detuneSlider; // no effect in BPM -- see OscillatorNode.h's own comment on detuneInput -- so greyed out there
+    MacroLinkableSlider volumeSlider;
 
-    // Only shown/laid out in Hz mode -- see OscillatorNode.h's own comment
-    // on detuneInput for why it has no effect at all in BPM mode.
-    MacroLinkableSlider detuneSlider;
-    juce::ComboBox waveBox;
+    SegmentedModeToggle waveButtons { "Sine", "Saw", "Square", "Triangle", "Custom: draw your own", "Wavetable" };
 
-    // The waveform's picture, in the empty space beside the input sockets;
-    // click it for the waveform editor.
+    // The waveform's picture; click it for the waveform editor. With a
+    // wavetable, the big one is the whole table's, and this is beside the
+    // sockets, so it's always there.
     WavePreview wavePreview;
-    PortNumberBox volumeBox; // beside its Volume socket
+    static constexpr int wavePreviewHeight = 54;
     void openWaveEditor();
 
     // Whether its MIDI socket is wired (so the note sets the frequency),
     // checked a few times a second since that changes on the canvas.
     bool isPlayingMidi() const;
+    bool isInHz() const { return osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz; }
     void checkWiring();
     bool playsMidi = false;
 
-    // Whether the Start Phase socket is there: only with its slider, or
-    // while something is still plugged into it. WT Position's is while it
-    // plays a wavetable, and WT Blend's only with something plugged into it.
+    // Whether Start Phase is there: only while it does something, or while
+    // something is still plugged into it. WT Position and WT Blend are while
+    // it plays a wavetable, or the same.
     bool needsStartPhase() const;
     bool startPhaseShown = false, tableShown = false, positionShown = false, blendShown = false;
 
     // Its wavetable: what it's called, which opens the browser; the ones
     // before and after it; its picture; and the way through it.
-    struct TableBox : juce::ComboBox
-    {
-        std::function<void()> onOpen;
-        void showPopup() override;
-    };
-    TableBox tableBox;
+    ChooserBox tableBox;
     juce::SharedResourcePointer<WavetableCards> tableCards; // so that they're only read once
     juce::TextButton previousTable, nextTable;
     WavetableView tableView;
@@ -140,32 +141,24 @@ private:
     juce::Component::SafePointer<WaveEditorPanel> editor;
     juce::TimedCallback wiringWatch { [this] { checkWiring(); } };
 
-    // Only shown/laid out while it plays MIDI -- see
-    // OscillatorNode.h's own comment on Poly mode for exactly what it
-    // does and the one other setting (Hz, not BPM, frequency mode) it
-    // also needs to actually take effect.
+    // Greyed out until something plays it: see OscillatorNode.h's own
+    // comment on Poly mode for exactly what it does. Not there in BPM,
+    // where it does nothing.
     juce::ToggleButton polyToggle;
-    VoicesBox voicesBox { [this] { return osc.getPolyVoices(); }, [this] (int count) { osc.setPolyVoices (count); } }; // while it's on
-
-    // Only shown/laid out while polyToggle is actually checked -- unlike
-    // detuneSlider's Hz-mode gating (which merely excludes one mode
-    // where it's inert), startPhaseInput has no effect at all unless Poly
-    // specifically is on, so it's fair to be stricter here than
-    // polyToggle's own visibility condition is about itself -- see
-    // OscillatorNode.h's own comment on startPhaseInput.
+    CountBox voicesBox { [this] { return osc.getPolyVoices(); }, [this] (int count) { osc.setPolyVoices (count); }, 1, gallium::OscillatorNode::maxPolyVoices }; // while it's on
     MacroLinkableSlider startPhaseSlider;
 
     // Every note as several copies of itself: see Unison in OscillatorNode.h. All
-    // but the tick only show while it's on: how many and in which octaves, a row of
-    // knobs, and how they're spaced. Their sockets show only with something plugged
-    // in, like WT Blend's.
-    juce::ToggleButton unisonToggle, fullToggle; // either, beside the waveform: one for a sound, one for an LFO
-    VoicesBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); showCopies(); }, "copy", "copies", 2 };
+    // but the tick and how many only show while it's on: a row of knobs, how
+    // they're spaced and in which octaves. Their sockets show only with something
+    // plugged in, below the others.
+    juce::ToggleButton unisonToggle, fullToggle; // either: one for a sound, one for an LFO
+    CountBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); showCopies(); }, 2, gallium::Unison::maxCopies };
     MacroLinkableSlider spreadSlider, widthSlider, blendCopiesSlider, phaseSpreadSlider, tableSpreadSlider;
     juce::ComboBox stackBox;
     SegmentedModeToggle spacingToggle { "Smooth", "Even", "Close", "Random" };
-    juce::Rectangle<int> unisonArea, spacingCaption;
-    static constexpr int unisonKnobHeight = 58;
+    juce::Rectangle<int> unisonArea;
+    static constexpr int unisonKnobHeight = 56, unisonHeight = 6 + unisonKnobHeight + 3 + 20 + 5 + 20 + 6;
     int unisonCopies = 7; // how many the tick turns on
     bool unisonShown = false;
     bool canHaveUnison() const;
@@ -174,7 +167,7 @@ private:
     int wiredUnisonSockets() const;
     std::array<const gallium::InputPort*, 5> unisonInputs() const { return { &osc.spreadInput, &osc.widthInput, &osc.blendInput, &osc.tableSpreadInput, &osc.phaseSpreadInput }; }
 
-    // Only shown/laid out when freqModeToggle selects BPM.
+    // Only shown/laid out in BPM.
     juce::ToggleButton followLiveTempoToggle;
     juce::TextButton syncStraightButton { "4/4" };
     juce::TextButton syncTripletButton { "Trip" };

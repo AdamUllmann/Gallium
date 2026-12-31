@@ -3,6 +3,8 @@
 #include "NodeComponent.h"
 #include "NodeComponentFactory.h"
 #include "MacroLinkController.h"
+#include "MacroLinks.h"
+#include "CountBox.h"
 #include "../Nodes/SubgraphNode.h"
 
 #include <memory>
@@ -28,6 +30,7 @@ namespace gallium::editor
     value and can't be turned.
 */
 class MacroPortKnob : public juce::Slider,
+                      public macrolinks::Taker,
                       private juce::Timer
 {
 public:
@@ -42,6 +45,9 @@ public:
 
     /** This knob's input for the macro menu, pointing at `area` on `owner`: the knob itself or its socket's node. */
     static macrolinks::Target getMacroTarget (gallium::InputPort& port, juce::Component& owner, juce::Rectangle<int> area);
+
+    bool isBeingLinked() const override;
+    bool showRange() override; // always from 0 to 1, so there's no box: it only says so
 
     /** The inner macro's colour, or a neutral one if it's gone. */
     juce::Colour getMacroColour() const;
@@ -67,9 +73,8 @@ private:
     The Subgraph node on the canvas. Title = the graph's name; a status
     line says whether it's linked to a saved graph (and how many nodes
     share it), a modified copy, or a new graph not saved yet; "Open" steps
-    into it. Graph Input sockets are ordinary port rows; the subgraph's
-    macros are stacked below as MacroPortKnobs, each with its own port dot
-    on the left edge so it can be wired like any other input.
+    into it. The subgraph's macros are inputs like its Graph Inputs, below
+    those, each with a MacroPortKnob on its socket's line.
 */
 class SubgraphNodeComponent : public NodeComponent,
                               private juce::Timer
@@ -78,9 +83,6 @@ public:
     SubgraphNodeComponent (gallium::SubgraphNode& node, MacroLinkController& linkController, const NodeComponentContext& context);
     ~SubgraphNodeComponent() override;
 
-    juce::Point<float> getInputPortCenter (int index) const override;
-    int getVisibleInputCount() const override { return subgraph.getNumSignalInputs(); }
-    int getConnectableInputCount() const override { return (int) subgraph.inputs.size(); }
     macrolinks::Target getMacroTarget (int inputIndex) override;
     juce::Component* getKnob (int inputIndex) const override;
 
@@ -90,12 +92,11 @@ protected:
     juce::String getTitleText() const override;
     int getExtraContentHeight() const override;
     void layoutExtraContent (juce::Rectangle<int> area) override;
+    juce::Colour getInputMark (int index) const override; // the inner macro's colour
 
 private:
     void timerCallback() override;
     juce::String getStatusText() const;
-    juce::Rectangle<float> macroDotBounds (int macroRow) const;
-    juce::Rectangle<int> macroRowBounds (int macroRow) const;
 
     gallium::SubgraphNode& subgraph;
     NodeComponentContext context;
@@ -105,16 +106,12 @@ private:
     // Play the whole subgraph once per note.
     juce::TextButton bypassButton { "Bypass" };
     juce::ToggleButton perNoteToggle { "Once per note" };
-    juce::ComboBox voicesBox;
-    static constexpr int perNoteRowHeight = 28;
-    std::vector<std::unique_ptr<MacroPortKnob>> knobs;
+    CountBox voicesBox { [this] { return subgraph.voices.load(); }, [this] (int count) { setVoices (count); }, 1, 64 };
+    void setVoices (int count);
+    std::vector<std::unique_ptr<MacroPortKnob>> macroKnobs;
 
-    int extraTop = 0; // y where layoutExtraContent()'s area starts -- macro rows hang off it
     juce::String lastTitle, lastStatus;
-
-    static constexpr int statusRowHeight = 18;
-    static constexpr int openRowHeight = 24;
-    static constexpr int macroRowHeight = 48;
+    juce::Rectangle<int> statusArea;
 };
 
 } // namespace gallium::editor

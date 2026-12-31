@@ -15,10 +15,10 @@ namespace gallium::editor
 {
 
 /**
-    The small picture of an Oscillator's waveform, shown on the node in
-    the empty space beside its sockets (so it doesn't make the node any
-    bigger). Of a wavetable, that's the wave that's playing, moving as WT
-    Position does. Unison's other copies are behind it, faintly (UnisonPicture).
+    The picture of an Oscillator's waveform, on the node. Of a wavetable,
+    that's the wave that's playing, moving as WT Position does: smaller then,
+    in the empty space beside the sockets, since the whole table has the big
+    one (WavetableView). Unison's other copies are behind it, faintly (UnisonPicture).
     Click it to change that one in the waveform editor
     (WaveEditorPanel).
 */

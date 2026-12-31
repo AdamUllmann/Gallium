@@ -143,12 +143,12 @@ std::vector<float> lineOf (const float* waves, int count, float at, int points)
     return waves != nullptr && count > 0 ? outline (waves, count, at, points) : std::vector<float>();
 }
 
-void drawAlone (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour, float thickness)
+juce::Path pathAlone (const float* waves, int count, juce::Rectangle<float> area, float at)
 {
-    if (waves == nullptr || count < 1)
-        return;
-    const auto line = outline (waves, count, at, pointsFor (area.getWidth() * 1.4f));
     juce::Path path;
+    if (waves == nullptr || count < 1)
+        return path;
+    const auto line = outline (waves, count, at, pointsFor (area.getWidth() * 1.4f));
     const int n = (int) line.size();
     for (int i = 0; i <= n; ++i)
     {
@@ -156,9 +156,13 @@ void drawAlone (juce::Graphics& g, const float* waves, int count, juce::Rectangl
         if (i == 0) path.startNewSubPath (p);
         else        path.lineTo (p);
     }
+    return path;
+}
 
+void drawAlone (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour, float thickness)
+{
     g.setColour (colour);
-    g.strokePath (path, juce::PathStrokeType (thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath (pathAlone (waves, count, area, at), juce::PathStrokeType (thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 } // namespace wavepicture

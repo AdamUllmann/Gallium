@@ -8,7 +8,7 @@ namespace gallium::editor
 
 namespace
 {
-    constexpr int displayHeight = 76;
+    constexpr int displayHeight = 64;
 }
 
 // -- The curve -----------------------------------------------------------------------
@@ -94,19 +94,16 @@ ShaperNodeComponent::ShaperNodeComponent (gallium::ShaperNode& shaperNode, Macro
     curveToggle.onChange = [this] (int newIndex) { shaper.setCurve ((gallium::ShaperNode::Curve) newIndex); };
     addAndMakeVisible (curveToggle);
 
-    const auto setUp = [this] (MacroLinkableSlider& slider, gallium::InputPort& port, const char* caption, double low, double high, double step)
+    const auto setUp = [this] (MacroLinkableSlider& slider, gallium::InputPort& port, double low, double high, double step)
     {
-        slider.setSliderStyle (juce::Slider::LinearHorizontal);
-        slider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-        setSliderCaption (slider, caption);
         slider.setRange (low, high, step);
         slider.setValue (port.constantValue.load(), juce::dontSendNotification);
         slider.onValueChange = [&slider, &port] { port.constantValue = (float) slider.getValue(); };
-        addAndMakeVisible (slider);
+        addSetting (slider);
     };
-    setUp (driveSlider, shaper.driveInput, "Drive", gallium::ShaperNode::minDriveDb, gallium::ShaperNode::maxDriveDb, 0.1);
+    setUp (driveSlider, shaper.driveInput, gallium::ShaperNode::minDriveDb, gallium::ShaperNode::maxDriveDb, 0.1);
     driveSlider.setTextValueSuffix (" dB");
-    setUp (biasSlider, shaper.biasInput, "Bias", -1.0, 1.0, 0.01);
+    setUp (biasSlider, shaper.biasInput, -1.0, 1.0, 0.01);
     addAndMakeVisible (display);
 
     updateSize();
@@ -114,17 +111,13 @@ ShaperNodeComponent::ShaperNodeComponent (gallium::ShaperNode& shaperNode, Macro
 
 int ShaperNodeComponent::getExtraContentHeight() const
 {
-    return 8 + 22 + 6 + 2 * (sliderRowHeight + 6) + displayHeight;
+    return 22 + 6 + displayHeight + 8;
 }
 
 void ShaperNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 6);
+    area.reduce (8, 0);
     curveToggle.setBounds (area.removeFromTop (22));
-    area.removeFromTop (6);
-    driveSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-    biasSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
     display.setBounds (area.removeFromTop (displayHeight));
 }

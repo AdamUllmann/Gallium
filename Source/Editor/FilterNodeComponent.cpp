@@ -16,25 +16,19 @@ FilterNodeComponent::FilterNodeComponent (gallium::FilterNode& filterNode, Macro
     };
     addAndMakeVisible (typeToggle);
 
-    cutoffSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    cutoffSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-    setSliderCaption (cutoffSlider, "Cutoff");
     cutoffSlider.setRange ((double) gallium::FilterNode::minCutoffHz, (double) gallium::FilterNode::maxCutoffHz, 0.01);
     cutoffSlider.setSkewFactorFromMidPoint (1000.0);
     cutoffSlider.setTextValueSuffix (" Hz");
     cutoffSlider.setValue (filter.cutoffInput.constantValue.load(), juce::dontSendNotification);
     cutoffSlider.onValueChange = [this] { filter.cutoffInput.constantValue = (float) cutoffSlider.getValue(); };
-    addAndMakeVisible (cutoffSlider);
+    addSetting (cutoffSlider);
 
-    resonanceSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    resonanceSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-    setSliderCaption (resonanceSlider, "Res");
     resonanceSlider.setRange ((double) gallium::FilterNode::minResonance, (double) gallium::FilterNode::maxResonance, 0.001);
     resonanceSlider.setSkewFactorFromMidPoint (1.0);
     resonanceSlider.setTextValueSuffix (" Q");
     resonanceSlider.setValue (filter.resonanceInput.constantValue.load(), juce::dontSendNotification);
     resonanceSlider.onValueChange = [this] { filter.resonanceInput.constantValue = (float) resonanceSlider.getValue(); };
-    addAndMakeVisible (resonanceSlider);
+    addSetting (resonanceSlider);
 
     // Not an InputPort (see FilterNode.h), so a plain drop-down of its
     // four settings. Item ids are the Slope enum's values plus one.
@@ -56,26 +50,18 @@ FilterNodeComponent::FilterNodeComponent (gallium::FilterNode& filterNode, Macro
 
 int FilterNodeComponent::getExtraContentHeight() const
 {
-    return 8 + 22 + 6             // type toggle and slope drop-down
-            + sliderRowHeight + 6 // cutoff slider
-            + sliderRowHeight + 6 // resonance slider
-            + 54;                 // response graph
+    return 22 + 6    // type toggle and slope drop-down
+            + 54 + 8; // response graph
 }
 
 void FilterNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 6);
+    area.reduce (8, 0);
 
     auto typeRow = area.removeFromTop (22);
     slopeBox.setBounds (typeRow.removeFromRight (72));
     typeRow.removeFromRight (6);
     typeToggle.setBounds (typeRow);
-    area.removeFromTop (6);
-
-    cutoffSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-
-    resonanceSlider.setBounds (area.removeFromTop (sliderRowHeight));
     area.removeFromTop (6);
 
     responseGraph.setBounds (area.removeFromTop (54));

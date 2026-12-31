@@ -1,6 +1,9 @@
 #include "GalliumLookAndFeel.h"
+#include "MacroLinkableSlider.h"
 #include "Skin.h"
 #include "GalliumBinaryData.h"
+
+#include <utility>
 
 namespace gallium::editor
 {
@@ -36,6 +39,12 @@ namespace
     bool isValueBox (const juce::Label& label)
     {
         return dynamic_cast<const juce::Slider*> (label.getParentComponent()) != nullptr;
+    }
+
+    /** What a value box leaves free at its right end, for the button its unit is on. */
+    int roomInBox (const juce::Label& label)
+    {
+        return isValueBox (label) ? (int) label.getParentComponent()->getProperties().getWithDefault ("roomInBox", 0) : 0;
     }
 
     /** A rounded rectangle whose left or right corners can stay square, for buttons joined to a neighbour. */
@@ -717,10 +726,88 @@ namespace
                 behind->mouseWheelMove (e.getEventRelativeTo (behind), wheel);
         }
 
+        // Beside a knob: a click types, and a drag turns the knob, which is a
+        // smaller thing to hit. A right-click, or a macro's Link, is the knob's too.
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            pressed = ! e.mods.isPopupMenu();
+            turning = stretching = false;
+            const auto* taker = dynamic_cast<const macrolinks::Taker*> (getParentComponent());
+            if (getKnob() == nullptr)
+                juce::Label::mouseDown (e);
+            else if (taker != nullptr && (e.mods.isPopupMenu() || taker->isBeingLinked()))
+                turn (e);
+        }
+
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            auto* knob = getKnob();
+            if (knob == nullptr)
+                juce::Label::mouseDrag (e);
+            else if (stretching)
+                dynamic_cast<MacroLinkableSlider*> (knob)->dragNumber (std::exchange (lastY, e.position.y) - e.position.y, e.mods.isShiftDown());
+            else if (turning)
+                knob->mouseDrag (e.getEventRelativeTo (knob));
+            else if (pressed && ! isBeingEdited() && knob->isEnabled()
+                     && e.source.getScreenPosition().getDistanceFrom (e.source.getLastMouseDownPosition()) >= 4.0f) // until then it's still a click, however slow
+            {
+                if (auto* setting = dynamic_cast<MacroLinkableSlider*> (knob); setting != nullptr && setting->isGrowing())
+                {
+                    setting->startNumberDrag();
+                    stretching = true;
+                    lastY = e.position.y;
+                }
+                else
+                    turn (e);
+            }
+        }
+
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            const bool wasPressed = std::exchange (pressed, false);
+            auto* knob = getKnob();
+            if (knob == nullptr)
+                juce::Label::mouseUp (e);
+            else if (std::exchange (turning, false))
+                knob->mouseUp (e.getEventRelativeTo (knob));
+            else if (std::exchange (stretching, false))
+                return;
+            else if (wasPressed && contains (e.getPosition()))
+            {
+                // Under a macro there's no number to type, but a range to set.
+                auto* taker = dynamic_cast<macrolinks::Taker*> (knob);
+                if ((taker == nullptr || ! taker->showRange()) && isEditable() && isEnabled())
+                    showEditor();
+            }
+        }
+
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
         {
             return createIgnoredAccessibilityHandler (*this); // the slider speaks for it
         }
+
+    private:
+        juce::Slider* getKnob() const
+        {
+            auto* slider = dynamic_cast<juce::Slider*> (getParentComponent());
+            return slider != nullptr && slider->isRotary() ? slider : nullptr;
+        }
+
+        void turn (const juce::MouseEvent& e)
+        {
+            turning = true;
+            getKnob()->mouseDown (e.getEventRelativeTo (getKnob()));
+        }
+
+        void editorShown (juce::TextEditor* editor) override
+        {
+            editor->setBounds (getLocalBounds().withTrimmedRight (roomInBox (*this)));
+            editor->setJustification (juce::Justification::centred);
+        }
+
+        bool pressed = false, turning = false;
+        bool stretching = false; // MacroLinkableSlider::dragNumber()
+        float lastY = 0.0f;
     };
 }
 
@@ -795,10 +882,18 @@ void GalliumLookAndFeel::drawSliderCaption (juce::Graphics& g, juce::Slider& sli
         text = words.joinIntoString (" ");
     }
 
-    g.drawText (text, area, justification, true);
+    g.drawFittedText (text, area, justification, 1, 0.75f); // squeezed a little rather than cut
 }
 
 // -- Text --------------------------------------------------------------------------------
+
+juce::BorderSize<int> GalliumLookAndFeel::getLabelBorderSize (juce::Label& label)
+{
+    auto border = LookAndFeel_V4::getLabelBorderSize (label);
+    if (const int room = roomInBox (label); room > 0)
+        border = { border.getTop(), 3, border.getBottom(), room + 3 };
+    return border;
+}
 
 juce::Font GalliumLookAndFeel::getLabelFont (juce::Label& label)
 {
@@ -846,7 +941,10 @@ void GalliumLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
                 font = font.withHeight (juce::jmax (8.5f, font.getHeight() * (float) area.getWidth() / needed));
         }
 
-        g.setColour (text.withMultipliedAlpha (label.isEnabled() ? 1.0f : 0.5f));
+        // Not a number but what sets it instead ("MIDI"), in that one's colour.
+        const auto* owner = label.getParentComponent();
+        const auto named = owner != nullptr ? s.colourNamed (owner->getProperties()["boxColour"].toString()) : std::nullopt;
+        g.setColour (named.value_or (text.withMultipliedAlpha (label.isEnabled() ? 1.0f : 0.5f)));
         g.setFont (font);
 
         g.drawFittedText (label.getText(), area, label.getJustificationType(),
@@ -1065,8 +1163,8 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
         colour = readableOn (s.colours.subgraphButton, s.colours.accentText);
     if (role == "current")
         colour = s.colours.text;
-    if (role == "delete")
-        colour = isMouseOverButton ? s.colours.accentText : s.colours.textSecondary;
+    if (role == "delete") // quiet until the mouse is on it: there's one on every node
+        colour = isMouseOverButton ? s.colours.accentText : s.colours.textSecondary.withMultipliedAlpha (0.6f);
 
     if (role == "toolbar" || role == "crumb" || role == "crumbCurrent" || role == "addTile")
     {

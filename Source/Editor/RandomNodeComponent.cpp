@@ -130,8 +130,8 @@ RandomNodeComponent::RandomNodeComponent (RandomNode& randomNode, MacroLinkContr
       smoothSlider (random.smoothInput, linkController),
       preview (randomNode, [this] { return currentStepMs(); })
 {
-    timeModeToggle.setSelectedIndex ((int) random.getTimeMode());
-    timeModeToggle.onChange = [this] (int newIndex)
+    timeUnit.setSelectedIndex ((int) random.getTimeMode());
+    timeUnit.onChange = [this] (int newIndex)
     {
         // Keep the same speed in the new unit.
         const double ms = currentStepMs();
@@ -152,14 +152,10 @@ RandomNodeComponent::RandomNodeComponent (RandomNode& randomNode, MacroLinkContr
         applyTimeModeToSlider (true);
         updateSize();
     };
-    addAndMakeVisible (timeModeToggle);
 
-    timeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    timeSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-    setSliderCaption (timeSlider, "Time");
     timeSlider.setTooltip ("How long each random value lasts before a new one is picked. In BPM you can also type any length into the box, like 5/16.");
     timeSlider.onValueChange = [this] { applySliderValueToNode(); };
-    addAndMakeVisible (timeSlider);
+    addSetting (timeSlider, &timeUnit);
 
     const auto setUpSyncButton = [this] (juce::TextButton& button, bool initial, std::function<void (bool)> apply)
     {
@@ -180,9 +176,6 @@ RandomNodeComponent::RandomNodeComponent (RandomNode& randomNode, MacroLinkContr
     setUpSyncButton (syncTripletButton,  random.getSyncTriplet(),  [this] (bool on) { random.setSyncTriplet (on); });
     setUpSyncButton (syncDottedButton,   random.getSyncDotted(),   [this] (bool on) { random.setSyncDotted (on); });
 
-    smoothSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    smoothSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-    setSliderCaption (smoothSlider, "Smooth");
     smoothSlider.setTooltip ("How much of each step glides to the new value instead of jumping");
     smoothSlider.setRange (0.0, 1.0, 0.001);
     smoothSlider.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
@@ -193,7 +186,7 @@ RandomNodeComponent::RandomNodeComponent (RandomNode& randomNode, MacroLinkContr
     smoothSlider.setValue (random.smoothInput.constantValue.load(), juce::dontSendNotification);
     smoothSlider.updateText();
     smoothSlider.onValueChange = [this] { random.smoothInput.constantValue = (float) smoothSlider.getValue(); };
-    addAndMakeVisible (smoothSlider);
+    addSetting (smoothSlider);
 
     // Item ids are the GlideShape values plus one.
     glideBox.addItemList ({ "Linear", "Ease in", "Ease out", "Ease in and out" }, 1);
@@ -381,56 +374,29 @@ void RandomNodeComponent::applySliderValueToNode()
         random.timeInput.constantValue = (float) (seconds * 1000.0);
 }
 
-void RandomNodeComponent::paint (juce::Graphics& g)
-{
-    NodeComponent::paint (g);
-    if (isOverview())
-        return;
-
-    drawCaption (g, "Glide", glideCaptionArea);
-}
-
 int RandomNodeComponent::getExtraContentHeight() const
 {
-    int height = 8 + 22 + 6                // unit toggle
-               + sliderRowHeight + 6;      // Time
-    if (random.getTimeMode() == RandomNode::TimeMode::bpm)
-        height += 22 + 6;                  // 4/4 Trip Dot
-    height += sliderRowHeight + 6          // Smooth
-            + sliderCaptionHeight + 22 + 6 // glide shape, captioned like the sliders
-            + 40;                          // preview
-    return height;
+    return (random.getTimeMode() == RandomNode::TimeMode::bpm ? 20 + 4 : 0) // 4/4 Trip Dot
+            + 20 + 6            // glide shape
+            + previewHeight + 8;
 }
 
 void RandomNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 6);
-
-    timeModeToggle.setBounds (area.removeFromTop (22));
-    area.removeFromTop (6);
-    timeSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
+    area.reduce (8, 0);
 
     const bool bpm = random.getTimeMode() == RandomNode::TimeMode::bpm;
-    syncStraightButton.setVisible (bpm);
-    syncTripletButton.setVisible (bpm);
-    syncDottedButton.setVisible (bpm);
+    for (auto* button : { &syncStraightButton, &syncTripletButton, &syncDottedButton })
+        button->setVisible (bpm);
     if (bpm)
     {
-        auto row = area.removeFromTop (22);
-        const int w = row.getWidth() / 3;
-        syncStraightButton.setBounds (row.removeFromLeft (w).reduced (2, 0));
-        syncTripletButton.setBounds (row.removeFromLeft (w).reduced (2, 0));
-        syncDottedButton.setBounds (row.reduced (2, 0));
-        area.removeFromTop (6);
+        shareRow (area.removeFromTop (20), { &syncStraightButton, &syncTripletButton, &syncDottedButton });
+        area.removeFromTop (4);
     }
 
-    smoothSlider.setBounds (area.removeFromTop (sliderRowHeight));
+    nameLine (area.removeFromTop (20).withRight (getWidth()), "Glide", glideBox, 118);
     area.removeFromTop (6);
-    glideCaptionArea = area.removeFromTop (sliderCaptionHeight).withTrimmedLeft (3);
-    glideBox.setBounds (area.removeFromTop (22));
-    area.removeFromTop (6);
-    preview.setBounds (area.removeFromTop (40));
+    preview.setBounds (area.removeFromTop (previewHeight));
 }
 
 } // namespace gallium::editor

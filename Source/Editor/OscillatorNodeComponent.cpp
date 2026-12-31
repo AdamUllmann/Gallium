@@ -2,8 +2,12 @@
 #include "NodeGraphCanvas.h"
 #include "Skin.h"
 #include "ValueFormat.h"
+#include "WaveIcons.h"
 #include "WavetableBrowser.h"
 #include "../Nodes/SamplerNode.h"
+
+#include <algorithm>
+#include <initializer_list>
 
 namespace gallium::editor
 {
@@ -12,8 +16,8 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     : NodeComponent (oscillatorNode), osc (oscillatorNode), context (nodeContext),
       freqSlider (osc.frequencyInput, linkController),
       detuneSlider (osc.detuneInput, linkController),
+      volumeSlider (osc.volumeInput, linkController),
       wavePreview (osc),
-      volumeBox (oscillatorNode.volumeInput, linkController),
       tableView (osc),
       positionSlider (osc.tablePositionInput, linkController),
       blendSlider (osc.tableBlendInput, linkController),
@@ -24,8 +28,8 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
       phaseSpreadSlider (osc.phaseSpreadInput, linkController),
       tableSpreadSlider (osc.tableSpreadInput, linkController)
 {
-    freqModeToggle.setSelectedIndex ((int) osc.getFrequencyMode());
-    freqModeToggle.onChange = [this] (int newIndex)
+    frequencyUnit.setSelectedIndex ((int) osc.getFrequencyMode());
+    frequencyUnit.onChange = [this] (int newIndex)
     {
         // A genuine user action, unlike applyFrequencyModeToSlider() being
         // called from this component's own constructor below -- see this
@@ -35,16 +39,12 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
         osc.setFrequencyMode (static_cast<gallium::OscillatorNode::FrequencyMode> (newIndex));
         checkWiring(); // Unison is only for sound
         applyFrequencyModeToSlider();
-        if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm)
+        if (! isInHz())
             osc.chooseNoteLength (osc.getAnchoredLength()); // the user's choice from here on, so it's saved
         updateSize();
     };
-    addAndMakeVisible (freqModeToggle);
-
-    freqSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    freqSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
     freqSlider.onValueChange = [this] { applySliderValueToNode(); };
-    addAndMakeVisible (freqSlider);
+    addSetting (freqSlider, &frequencyUnit);
 
     // Linear, not skewed -- unlike freqSlider's Hz range, this one is
     // bipolar around 0 (see OscillatorNode.h's own comment on why the
@@ -52,29 +52,29 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     // mechanism is built around a strictly-positive range narrowing
     // toward one end, not a symmetric zero-centred one -- fine adjustment
     // near 0 (the common case) is still available via the text box.
-    detuneSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    detuneSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-    setSliderCaption (detuneSlider, "Detune");
     detuneSlider.setRange ((double) gallium::OscillatorNode::minDetuneCents, (double) gallium::OscillatorNode::maxDetuneCents, 1.0);
     detuneSlider.setTextValueSuffix (" cents");
     detuneSlider.setValue (osc.detuneInput.constantValue.load(), juce::dontSendNotification);
     detuneSlider.onValueChange = [this] { osc.detuneInput.constantValue = (float) detuneSlider.getValue(); };
-    addAndMakeVisible (detuneSlider);
+    addSetting (detuneSlider);
 
-    waveBox.addItem ("Sine", 1);
-    waveBox.addItem ("Saw", 2);
-    waveBox.addItem ("Square", 3);
-    waveBox.addItem ("Triangle", 4);
-    waveBox.addItem ("Custom", 5);
-    waveBox.addItem ("Wavetable", 6);
-    waveBox.setSelectedId ((int) osc.getWaveform() + 1, juce::dontSendNotification);
-    waveBox.onChange = [this]
+    // How loud it is, or, when it moves something else, how far: any number.
+    volumeSlider.setGrowing (100000.0);
+    volumeSlider.makeRoomFor (osc.volumeInput.constantValue.load());
+    volumeSlider.setValue (osc.volumeInput.constantValue.load(), juce::dontSendNotification);
+    volumeSlider.onValueChange = [this] { osc.volumeInput.constantValue = (float) volumeSlider.getValue(); };
+    volumeSlider.setTooltip ("How loud it is. Type any number, or drag it: the knob's range grows to fit");
+    addSetting (volumeSlider);
+
+    waveButtons.drawPicture = [] (juce::Graphics& g, int wave, juce::Rectangle<float> area, juce::Colour colour) { drawWaveIcon (g, wave, area, colour); };
+    waveButtons.setSelectedIndex ((int) osc.getWaveform());
+    waveButtons.onChange = [this] (int chosen)
     {
-        const auto w = static_cast<gallium::OscillatorNode::Waveform> (waveBox.getSelectedId() - 1);
+        const auto w = static_cast<gallium::OscillatorNode::Waveform> (chosen);
         if (w == gallium::OscillatorNode::Waveform::custom && ! osc.hasCustomWave())
         {
             // No custom shape yet: open the editor, starting from the shape it had.
-            waveBox.setSelectedId ((int) osc.getWaveform() + 1, juce::dontSendNotification);
+            waveButtons.setSelectedIndex ((int) osc.getWaveform());
             openWaveEditor();
             return;
         }
@@ -84,11 +84,10 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
         checkWiring(); // the wavetable's own controls come and go
         wavePreview.refresh();
     };
-    addAndMakeVisible (waveBox);
+    addAndMakeVisible (waveButtons);
 
     wavePreview.onClick = [this] { openWaveEditor(); };
     addAndMakeVisible (wavePreview);
-    addChildComponent (volumeBox); // shows itself
 
     tableBox.setTooltip ("Choose a wavetable: built in, your own, or from a pack");
     tableBox.onOpen = [this] { openTableBrowser(); };
@@ -110,54 +109,38 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     const auto textToPercent = [] (const juce::String& text) { return text.getDoubleValue() / 100.0; };
     for (auto* slider : { &positionSlider, &blendSlider })
     {
-        slider->setSliderStyle (juce::Slider::LinearHorizontal);
-        slider->setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 20); // side by side
         slider->setRange (0.0, 1.0, 0.001);
         slider->textFromValueFunction = percentToText;
         slider->valueFromTextFunction = textToPercent;
-        addChildComponent (slider);
     }
-    setSliderCaption (positionSlider, "WT Position");
     positionSlider.setTooltip ("Which of the wavetable's waves plays: 0% is the first and 100% the last. Move it while a note sounds");
     positionSlider.setValue (osc.tablePositionInput.constantValue.load(), juce::dontSendNotification);
     positionSlider.updateText();
     positionSlider.onValueChange = [this] { osc.tablePositionInput.constantValue = (float) positionSlider.getValue(); };
-    setSliderCaption (blendSlider, "WT Blend");
     blendSlider.setTooltip ("How it goes from one wave to the next. At 100% each blends into the next, at 0% it jumps from wave to wave");
     blendSlider.setValue (osc.tableBlendInput.constantValue.load(), juce::dontSendNotification);
     blendSlider.updateText();
     blendSlider.onValueChange = [this] { osc.tableBlendInput.constantValue = (float) blendSlider.getValue(); };
 
-    // Wired to a MIDI In, the note sets the frequency: the slider steps
-    // aside, and Poly appears. Wiring changes from the canvas, so watch for it.
-    playsMidi = isPlayingMidi();
-    startPhaseShown = needsStartPhase();
-    checkWiring();
-    freqSlider.setOverridden (playsMidi);
-    if (playsMidi && osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
-        setSliderCaption (freqSlider, "Freq (set by MIDI)");
-    wiringWatch.startTimerHz (8);
-
     polyToggle.setButtonText ("Poly");
-    polyToggle.setTooltip ("Play chords: each key gets its own voice. Off, it plays one note at a time.");
     polyToggle.setToggleState (osc.getPolyMode(), juce::dontSendNotification);
     polyToggle.onClick = [this]
     {
         osc.setPolyMode (polyToggle.getToggleState());
         startPhaseShown = needsStartPhase();
-        updateSize(); // startPhaseSlider's own visibility depends on this same state -- see layoutExtraContent()
+        updateSize(); // Start Phase comes and goes with it
     };
-    addChildComponent (polyToggle); // added, but hidden until MIDI-follow is on -- see layoutExtraContent()
+    addAndMakeVisible (polyToggle);
+    voicesBox.setTooltip ("How many notes can sound at once. After that, each new one takes the place of the oldest. Click to type, or drag up and down");
     addChildComponent (voicesBox);
 
-    startPhaseSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    startPhaseSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
-    setSliderCaption (startPhaseSlider, "Start Phase");
     startPhaseSlider.setRange (0.0, 1.0, 0.001);
     startPhaseSlider.setTooltip ("Where in its cycle each new note starts, from 0 to 1 (one whole cycle)");
     startPhaseSlider.setValue (osc.startPhaseInput.constantValue.load(), juce::dontSendNotification);
     startPhaseSlider.onValueChange = [this] { osc.startPhaseInput.constantValue = (float) startPhaseSlider.getValue(); };
-    addChildComponent (startPhaseSlider); // added, but hidden until Poly is actually on -- see layoutExtraContent()
+    addSetting (startPhaseSlider);
+    addSetting (positionSlider);
+    addSetting (blendSlider);
 
     unisonToggle.setButtonText ("Unison");
     unisonToggle.setTooltip ("Play each note as several copies of itself, a little out of tune with each other and spread from left to right");
@@ -182,8 +165,8 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     const auto setUp = [this] (MacroLinkableSlider& slider, gallium::InputPort& port, const char* caption, const char* tooltip)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 44, 14);
-        slider.getProperties().set ("knobPadding", 4);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 44, 15);
+        slider.getProperties().set ("knobPadding", 3);
         setSliderCaption (slider, caption);
         slider.setTooltip (tooltip);
         slider.setValue (port.constantValue.load(), juce::dontSendNotification);
@@ -226,6 +209,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     followLiveTempoToggle.onClick = [this]
     {
         osc.setFollowLiveTempo (followLiveTempoToggle.getToggleState());
+        showWhatSetsIt();
     };
     addChildComponent (followLiveTempoToggle); // hidden until BPM mode is selected -- see layoutExtraContent()
 
@@ -241,7 +225,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
             syncStraightButton.setToggleState (true, juce::dontSendNotification);
 
         osc.setSyncStraight (syncStraightButton.getToggleState());
-        if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm)
+        if (! isInHz())
             rebuildSteps (false);
     };
     addChildComponent (syncStraightButton); // hidden until BPM mode is selected -- see layoutExtraContent()
@@ -273,6 +257,12 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     addChildComponent (syncDottedButton);
 
     applyFrequencyModeToSlider(); // sets up freqSlider correctly for the starting mode
+
+    // Wired to a MIDI In, the note sets the frequency. Wiring changes from the canvas, so watch for it.
+    playsMidi = isPlayingMidi();
+    checkWiring();
+    showWhatSetsIt();
+    wiringWatch.startTimerHz (8);
 
     updateSize();
 }
@@ -345,9 +335,8 @@ void OscillatorNodeComponent::applyFrequencyModeToSlider()
     // attachment can start, never touches an existing one, so running it
     // again during this component's own construction (via the call at the
     // bottom of the constructor) can't destroy anything.
-    freqSlider.setMacroLinkingAllowed (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz);
-    setSliderCaption (freqSlider, osc.getFrequencyMode() != gallium::OscillatorNode::FrequencyMode::hz ? "Rate"
-                                  : isPlayingMidi() ? "Freq (set by MIDI)" : "Freq");
+    freqSlider.setMacroLinkingAllowed (isInHz());
+    showWhatSetsIt();
 
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
     {
@@ -395,6 +384,16 @@ void OscillatorNodeComponent::applyFrequencyModeToSlider()
     startTimerHz (20);
 }
 
+void OscillatorNodeComponent::showWhatSetsIt()
+{
+    // A note sets the pitch. In BPM it only starts the cycle, unless Live tempo
+    // has it look for a length near the note's own.
+    freqSlider.setOverridden (isPlayingMidi() && (isInHz() || osc.getFollowLiveTempo()), "MIDI");
+    detuneSlider.setOverridden (! isInHz());
+    polyToggle.setTooltip (juce::String ("Play chords: each key gets its own voice. Off, it plays one note at a time")
+                           + (isPlayingMidi() ? "" : ".\nWire a MIDI In to MIDI first"));
+}
+
 void OscillatorNodeComponent::applySliderValueToNode()
 {
     if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
@@ -430,7 +429,7 @@ bool OscillatorNodeComponent::isPlayingMidi() const
 
 bool OscillatorNodeComponent::needsStartPhase() const
 {
-    return (isPlayingMidi() && osc.getPolyMode()) || osc.startPhaseInput.mode.load() != gallium::InputSourceMode::constant;
+    return (isPlayingMidi() && osc.getPolyMode() && isInHz()) || osc.startPhaseInput.mode.load() != gallium::InputSourceMode::constant;
 }
 
 bool OscillatorNodeComponent::isInputShown (int index) const
@@ -447,7 +446,7 @@ bool OscillatorNodeComponent::isInputShown (int index) const
 
 bool OscillatorNodeComponent::canHaveUnison() const
 {
-    return osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz; // an LFO has no use for it
+    return isInHz(); // an LFO has no use for it
 }
 
 int OscillatorNodeComponent::wiredUnisonSockets() const
@@ -469,13 +468,14 @@ int OscillatorNodeComponent::getVisibleInputCount() const
 
 int OscillatorNodeComponent::getInputRow (int index) const
 {
-    // Volume goes at the bottom, below those that aren't always there.
-    int row = 0;
-    const bool isVolume = osc.inputs[(size_t) index].get() == &osc.volumeInput;
-    for (int i = 0; i < (int) osc.inputs.size(); ++i)
-        if (isInputShown (i) && i != index && (isVolume || (i < index && osc.inputs[(size_t) i].get() != &osc.volumeInput)))
-            ++row;
-    return row;
+    // The two that are only for cables, then those with a knob, then any of Unison's.
+    const auto* in = osc.inputs[(size_t) index].get();
+    if (in->acceptsMidi)
+        return 0;
+    if (in == &osc.phaseInput)
+        return 1;
+    const auto unison = unisonInputs();
+    return std::find (unison.begin(), unison.end(), in) == unison.end() ? 2 : 3;
 }
 
 void OscillatorNodeComponent::showCopies()
@@ -490,7 +490,7 @@ void OscillatorNodeComponent::checkWiring()
     const auto isWired = [] (const gallium::InputPort& in) { return in.mode.load() == gallium::InputSourceMode::connection; };
     const bool now = isPlayingMidi(), startPhase = needsStartPhase();
     const bool table = osc.getWaveform() == gallium::OscillatorNode::Waveform::wavetable;
-    const bool position = table || isWired (osc.tablePositionInput), blend = isWired (osc.tableBlendInput);
+    const bool position = table || isWired (osc.tablePositionInput), blend = table || isWired (osc.tableBlendInput);
     const bool unison = osc.getUnison() > 1 && canHaveUnison();
     const int unisonSockets = wiredUnisonSockets();
     if (table)
@@ -498,8 +498,7 @@ void OscillatorNodeComponent::checkWiring()
     unisonToggle.setToggleState (osc.getUnison() > 1, juce::dontSendNotification);
     if (unison)
         copiesBox.showNumber();
-    if (waveBox.getSelectedId() != (int) osc.getWaveform() + 1)
-        waveBox.setSelectedId ((int) osc.getWaveform() + 1, juce::dontSendNotification);
+    waveButtons.setSelectedIndex ((int) osc.getWaveform());
     if (now == playsMidi && startPhase == startPhaseShown && table == tableShown && position == positionShown && blend == blendShown
         && unison == unisonShown && unisonSockets == unisonSocketsShown)
         return;
@@ -511,44 +510,18 @@ void OscillatorNodeComponent::checkWiring()
     unisonSocketsShown = unisonSockets;
     nodeWidth = table ? 240 : 190; // more to see
     if (std::exchange (playsMidi, now) != now)
-    {
-        freqSlider.setOverridden (now);
-        if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
-            setSliderCaption (freqSlider, now ? "Freq (set by MIDI)" : "Freq");
-    }
-    updateSize(); // Poly shows only while it plays MIDI
+        showWhatSetsIt();
+    updateSize();
 }
 
 int OscillatorNodeComponent::getExtraContentHeight() const
 {
-    int height = 8 + 22 + 6   // frequency mode toggle
-                + sliderRowHeight + 6 // frequency slider
-                + 22 + 6;     // waveform combo
-
-    if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz)
-        height += sliderRowHeight + 6; // detune slider -- see detuneSlider's own comment on why Hz-only
-
-    if (tableShown)
-        height += 22 + 6                    // which wavetable
-                + tableViewHeight + 6       // its picture
-                + sliderRowHeight + 6;      // where it is in it, and how it moves
-
-    if (unisonShown) // its tick is beside the waveform
-        height += 6 + 22 + 4 + unisonKnobHeight + 2 + sliderCaptionHeight + 22 + 6 + 6; // how many and in which octaves, the knobs, and how they're spaced
-
-    if (isPlayingMidi())
-    {
-        height += 20 + 6; // poly toggle
-
-        if (osc.getPolyMode())
-            height += sliderRowHeight + 6; // phase slider -- see startPhaseSlider's own comment on why Poly-only
-    }
-
-    if (osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm)
-        height += 20 + 6      // "Live tempo" checkbox
-                + 22 + 6;     // sync family toggle row
-
-    return height;
+    return (isInHz() ? 0 : 20 + 4)                                        // the lengths it goes through
+         + 22 + 6                                                         // waveforms
+         + (tableShown ? 22 + 6 + tableViewHeight : wavePreviewHeight) + 6 // the picture, with a wavetable's name
+         + 20                                                             // Poly and Unison, or Full and Live tempo
+         + (unisonShown ? 2 + unisonHeight + 2 : 0)
+         + 6;
 }
 
 std::weak_ptr<gallium::Node> OscillatorNodeComponent::getSharedNode() const
@@ -581,14 +554,6 @@ void OscillatorNodeComponent::openWaveEditor()
     panel->onSave = [safe] { if (safe != nullptr) safe->saveTable(); };
     editor = panel.get();
     pointBoxAt (std::move (panel));
-}
-
-//==============================================================================
-void OscillatorNodeComponent::TableBox::showPopup()
-{
-    hidePopup(); // it has none of its own
-    if (onOpen)
-        onOpen();
 }
 
 void OscillatorNodeComponent::refreshTable()
@@ -694,145 +659,87 @@ void OscillatorNodeComponent::paint (juce::Graphics& g)
     const auto& s = gallium::skin::get();
     g.setColour (s.colours.text.withMultipliedAlpha (0.05f));
     g.fillRoundedRectangle (unisonArea.toFloat(), juce::jmin (s.shape.fieldCorner + 2.0f, 8.0f));
-    drawCaption (g, "Spacing", spacingCaption);
 }
 
 void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    // The waveform's picture sits beside the input sockets, below Out, in
-    // space the node already has -- row 1 to the last (Frequency to Volume),
-    // right of their names.
-    for (int i = 0; i < (int) osc.inputs.size(); ++i)
-        if (osc.inputs[(size_t) i].get() == &osc.volumeInput)
-        {
-            const auto row = getPortRowArea (getInputRow (i));
-            wavePreview.setBounds (getPortRowArea (1).getUnion (row).withTrimmedLeft (juce::jmax (92, getWidth() / 2))
-                                       .withTrimmedRight (10).reduced (0, 2));
-            volumeBox.setBounds (row.withX (59).withWidth (34).withSizeKeepingCentre (34, PortNumberBox::height));
-        }
-
-    area.reduce (8, 6);
-
-    freqModeToggle.setBounds (area.removeFromTop (22));
-    area.removeFromTop (6);
-
-    freqSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-
-    const bool hzMode = osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::hz;
-    detuneSlider.setVisible (hzMode);
-    if (hzMode)
+    const auto show = [] (bool shown, std::initializer_list<juce::Component*> parts)
     {
-        detuneSlider.setBounds (area.removeFromTop (sliderRowHeight));
-        area.removeFromTop (6);
-    }
-
-    {
-        auto row = area.removeFromTop (22);
-        auto& beside = canHaveUnison() ? unisonToggle : fullToggle;
-        unisonToggle.setVisible (&beside == &unisonToggle);
-        fullToggle.setVisible (&beside == &fullToggle);
-        beside.setBounds (row.removeFromRight (canHaveUnison() ? 70 : 52));
-        row.removeFromRight (4);
-        waveBox.setBounds (row);
-        area.removeFromTop (6);
-    }
-
-    const auto twoInARow = [&area] (int height, juce::Component& first, juce::Component& second)
-    {
-        auto row = area.removeFromTop (height);
-        first.setBounds (row.removeFromLeft ((row.getWidth() - 8) / 2));
-        second.setBounds (row.withTrimmedLeft (8));
-        area.removeFromTop (6);
+        for (auto* c : parts)
+            c->setVisible (shown);
     };
+    const bool hz = isInHz();
 
-    for (auto* c : std::initializer_list<juce::Component*> { &tableBox, &previousTable, &nextTable, &tableView, &positionSlider, &blendSlider })
-        c->setVisible (tableShown);
+    show (! hz, { &syncStraightButton, &syncTripletButton, &syncDottedButton });
+    if (! hz)
+    {
+        shareRow (area.removeFromTop (20).reduced (8, 0), { &syncStraightButton, &syncTripletButton, &syncDottedButton });
+        area.removeFromTop (4);
+    }
+
+    waveButtons.setBounds (area.removeFromTop (22).reduced (8, 0));
+    area.removeFromTop (6);
+
+    show (tableShown, { &tableBox, &previousTable, &nextTable, &tableView });
     if (tableShown)
     {
-        auto row = area.removeFromTop (22);
+        auto row = area.removeFromTop (22).reduced (8, 0);
         previousTable.setBounds (row.removeFromLeft (22));
         row.removeFromLeft (4);
         nextTable.setBounds (row.removeFromRight (22));
         row.removeFromRight (4);
         tableBox.setBounds (row);
         area.removeFromTop (6);
-        tableView.setBounds (area.removeFromTop (tableViewHeight));
-        area.removeFromTop (6);
-        twoInARow (sliderRowHeight, positionSlider, blendSlider);
+        tableView.setBounds (area.removeFromTop (tableViewHeight).reduced (8, 0));
+
+        // The wave by itself is up between the names of the first two sockets and Out's.
+        wavePreview.setBounds (juce::Rectangle<int>::leftTopRightBottom (88, getOutputLine (0).getY() + 2, getWidth() - 44, getOutputLine (0).getBottom() + rowHeight - 1));
+    }
+    else
+        wavePreview.setBounds (area.removeFromTop (wavePreviewHeight).reduced (8, 0));
+    area.removeFromTop (6);
+
+    // A tick, and its number beside it.
+    const auto tick = [] (juce::Rectangle<int> line, juce::ToggleButton& toggle, CountBox& count, int textWidth)
+    {
+        toggle.setBounds (line.removeFromLeft (textWidth));
+        count.setBounds (line.removeFromLeft (CountBox::width).withSizeKeepingCentre (CountBox::width, CountBox::height));
+    };
+    const auto line = area.removeFromTop (20).withTrimmedLeft (5);
+    const auto right = line.withTrimmedLeft (getWidth() / 2 - 14);
+    show (hz, { &polyToggle, &unisonToggle });
+    show (! hz, { &fullToggle, &followLiveTempoToggle });
+    voicesBox.setVisible (hz && isPlayingMidi() && osc.getPolyMode());
+    if (hz)
+    {
+        polyToggle.setEnabled (isPlayingMidi());
+        tick (line, polyToggle, voicesBox, 52);
+        tick (right, unisonToggle, copiesBox, 68);
+    }
+    else
+    {
+        fullToggle.setBounds (line.withWidth (60));
+        followLiveTempoToggle.setBounds (right);
     }
 
-    for (auto* c : std::initializer_list<juce::Component*> { &copiesBox, &stackBox, &spacingToggle, &spreadSlider, &widthSlider, &blendCopiesSlider, &phaseSpreadSlider })
-        c->setVisible (unisonShown);
+    show (unisonShown, { &copiesBox, &stackBox, &spacingToggle, &spreadSlider, &widthSlider, &blendCopiesSlider, &phaseSpreadSlider });
     tableSpreadSlider.setVisible (unisonShown && tableShown);
     unisonArea = {};
     if (unisonShown)
     {
-        unisonArea = area.removeFromTop (6 + 22 + 4 + unisonKnobHeight + 2 + sliderCaptionHeight + 22 + 6);
-        area.removeFromTop (6);
-        auto inside = unisonArea.reduced (5, 6);
+        area.removeFromTop (2);
+        unisonArea = area.removeFromTop (unisonHeight).reduced (8, 0);
+        auto inside = unisonArea.reduced (4, 6);
 
-        auto row = inside.removeFromTop (22);
-        copiesBox.setBounds (row.removeFromLeft (62));
-        stackBox.setBounds (row.withTrimmedLeft (4));
-        inside.removeFromTop (4);
-
-        std::vector<juce::Component*> knobs { &spreadSlider, &widthSlider, &blendCopiesSlider, &phaseSpreadSlider };
+        auto row = inside.removeFromTop (unisonKnobHeight);
         if (tableShown)
-            knobs.push_back (&tableSpreadSlider);
-        row = inside.removeFromTop (unisonKnobHeight);
-        for (size_t i = 0; i < knobs.size(); ++i)
-            knobs[i]->setBounds (row.removeFromLeft (row.getWidth() / (int) (knobs.size() - i)));
-        inside.removeFromTop (2);
-
-        spacingCaption = inside.removeFromTop (sliderCaptionHeight).translated (3, 0);
-        spacingToggle.setBounds (inside.removeFromTop (22));
-    }
-
-    const bool midiMode = isPlayingMidi();
-    polyToggle.setVisible (midiMode);
-    if (midiMode)
-    {
-        auto polyRow = area.removeFromTop (20);
-        const bool polyOn = osc.getPolyMode();
-        voicesBox.setVisible (polyOn);
-        if (polyOn)
-        {
-            voicesBox.setBounds (polyRow.removeFromRight (VoicesBox::width));
-            polyRow.removeFromRight (4);
-        }
-        polyToggle.setBounds (polyRow);
-
-        startPhaseSlider.setVisible (polyOn);
-        if (polyOn)
-        {
-            area.removeFromTop (6);
-            startPhaseSlider.setBounds (area.removeFromTop (sliderRowHeight));
-        }
-    }
-    else
-    {
-        startPhaseSlider.setVisible (false);
-        voicesBox.setVisible (false);
-    }
-
-    const bool bpmMode = osc.getFrequencyMode() == gallium::OscillatorNode::FrequencyMode::bpm;
-    followLiveTempoToggle.setVisible (bpmMode);
-    syncStraightButton.setVisible (bpmMode);
-    syncTripletButton.setVisible (bpmMode);
-    syncDottedButton.setVisible (bpmMode);
-
-    if (bpmMode)
-    {
-        area.removeFromTop (6);
-        followLiveTempoToggle.setBounds (area.removeFromTop (20));
-
-        area.removeFromTop (6);
-        auto row = area.removeFromTop (22);
-        const int buttonWidth = row.getWidth() / 3;
-        syncStraightButton.setBounds (row.removeFromLeft (buttonWidth).reduced (2, 0));
-        syncTripletButton.setBounds (row.removeFromLeft (buttonWidth).reduced (2, 0));
-        syncDottedButton.setBounds (row.reduced (2, 0));
+            shareRow (row, { &spreadSlider, &widthSlider, &blendCopiesSlider, &phaseSpreadSlider, &tableSpreadSlider }, 0);
+        else
+            shareRow (row, { &spreadSlider, &widthSlider, &blendCopiesSlider, &phaseSpreadSlider }, 0);
+        inside.removeFromTop (3);
+        spacingToggle.setBounds (inside.removeFromTop (20));
+        inside.removeFromTop (5);
+        stackBox.setBounds (inside.removeFromTop (20));
     }
 }
 

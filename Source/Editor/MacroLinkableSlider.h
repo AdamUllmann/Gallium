@@ -5,10 +5,16 @@
 #include "MacroLinks.h"
 #include "../Graph/Node.h"
 
+#include <functional>
+
 namespace gallium::editor
 {
 
 /**
+    What sets one of a node's inputs by hand: on every node a knob, with its number
+    in a box beside it (NodeComponent::addSetting()). The number can be typed,
+    dragged like the knob, or right-clicked for the same menu.
+
     A juce::Slider that can be attached to a macro directly, Serum-style:
     while a macro is "armed" (see MacroLinkController), a click on this
     slider claims it, as on any other input (see MacroLinks.h).
@@ -61,6 +67,7 @@ namespace gallium::editor
     those already behave.
 */
 class MacroLinkableSlider : public juce::Slider,
+                             public macrolinks::Taker,
                              private juce::Timer
 {
 public:
@@ -86,9 +93,39 @@ public:
     /** Takes the parameter off its macro, if it has one, at the value the macro gives it now. */
     void forceDetach();
 
-    /** Something else sets this parameter (an Oscillator's frequency, while
-        MIDI plays it): greyed out like a wired input, whatever its mode. */
-    void setOverridden (bool isOverridden);
+    /** Something else sets this parameter (an Oscillator's frequency, while MIDI
+        plays it), or nothing would come of setting it (its Detune, in BPM): greyed
+        out, whatever its mode. `inItsPlace` goes in the box instead of a number
+        nobody hears: "MIDI". */
+    void setOverridden (bool isOverridden, const juce::String& inItsPlace = {});
+    bool isOverridden() const noexcept { return overridden; }
+
+    /** Its unit is on a button in the box (UnitBox), so the number goes without. */
+    void setUnitOnButton (bool isOnButton);
+
+    /** The unit `value` is written in ("Hz", "kHz", "s"), or nothing. */
+    juce::String getUnitOf (double value);
+
+    bool isBeingLinked() const override { return canTakeMacro() && linkController.getArmedMacro() != nullptr; }
+    bool showRange() override;
+
+    // -- Settings that can be any number (a Constant, a Range's Min) ---------
+    // One range wide enough for all of them would make a volume of 0.7
+    // impossible to turn to, and very loud to try. So the knob goes from 0 to 1,
+    // and further, or below 0, as soon as the number does. It never narrows while
+    // it's on screen.
+
+    /** Makes it one of those, up to `limit` either way. */
+    void setGrowing (double limit);
+    bool isGrowing() const noexcept { return growsTo > 0.0; }
+    void makeRoomFor (double value);
+
+    /** The knob has just been given more room. */
+    std::function<void()> onGrown;
+
+    /** Its number is being dragged, not its knob: that goes on past the knob's end. */
+    void startNumberDrag();
+    void dragNumber (float pixelsUp, bool fine);
 
     // -- Editing this parameter from another control -------------------------
     // For a second control over the same parameter (the Sampler's waveform
@@ -108,7 +145,8 @@ public:
     /** The attached macro and its range, or nullptr if none -- for drawing it elsewhere. */
     const gallium::Macro* getAttachedMacro (float& rangeMin, float& rangeMax) const noexcept;
 
-    /** Value-box text: the node's own textFromValueFunction if it set one, else valueformat (440 Hz, 1.20 kHz, 12.5 ms). */
+    /** Value-box text: the node's own textFromValueFunction if it set one, else
+        valueformat (440 Hz, 1.20 kHz, 12.5 ms), without the unit if that's on a button. */
     juce::String getTextFromValue (double value) override;
     double getValueFromText (const juce::String& text) override;
 
@@ -135,6 +173,8 @@ private:
     RangeEdge hitTestRangeEdge (juce::Point<float> localPos);
     void attachToArmedMacro();
     juce::Range<float> getStartingRange() const;
+    juce::String getWholeText (double value); // with its unit, wherever that's shown
+    double readWholeText (const juce::String& text);
 
     // Body-drag (see this class's own comment): translates macroRangeMin
     // and macroRangeMax by the same amount, chosen so the value at `x`
@@ -161,6 +201,10 @@ private:
     RangeEdge draggingEdge = RangeEdge::none;
     bool draggingBody = false;
     bool overridden = false;
+    juce::String shownInstead;
+    double growsTo = 0.0;               // see setGrowing()
+    double dragged = 0.0, dragStep = 0.0; // see dragNumber()
+    bool unitOnButton = false;
     bool wasAttached = false; // to a macro or a cable, when the timer last looked
     juce::Range<float> sweep; // see paint()
 };

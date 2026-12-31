@@ -7,7 +7,7 @@
 namespace gallium::editor
 {
 
-/** Inline Time/Feedback controls, live on the Feedback node itself -- both sliders are always macro-linkable, the same as Filter's Cutoff/Resonance (neither has a BPM-style alternate meaning that would need gating). */
+/** Inline Time/Feedback controls, live on the Feedback node itself -- both are always macro-linkable, the same as Filter's Cutoff/Resonance (neither has a BPM-style alternate meaning that would need gating). */
 class FeedbackNodeComponent : public NodeComponent
 {
 public:
@@ -15,7 +15,6 @@ public:
 
 protected:
     int getExtraContentHeight() const override;
-    void layoutExtraContent (juce::Rectangle<int> area) override;
 
 private:
     gallium::FeedbackNode& feedback;

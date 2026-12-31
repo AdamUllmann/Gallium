@@ -34,7 +34,8 @@ namespace wavepicture
     /** The wave at `at` as `points` numbers. */
     std::vector<float> lineOf (const float* waves, int count, float at, int points);
 
-    /** The wave at `at` by itself. */
+    /** The wave at `at` by itself: as a line across `area`, and drawn. */
+    juce::Path pathAlone (const float* waves, int count, juce::Rectangle<float> area, float at);
     void drawAlone (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour, float thickness = 1.4f);
 }
 

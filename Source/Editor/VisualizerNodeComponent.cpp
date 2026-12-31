@@ -183,33 +183,24 @@ void VisualizerNodeComponent::showKnobsForCurrentMode()
 
 int VisualizerNodeComponent::getExtraContentHeight() const
 {
-    return 6 + 22 + 4 + 62 + 4 + 140 + 6; // margin + tabs + gap + knob row + gap + default display height + margin
+    return 22 + 6 + defaultDisplayHeight + 4 + knobRowHeight + 6; // tabs, display, knobs
 }
 
 void VisualizerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (6, 6);
+    area.reduce (8, 0);
 
     modeTabs.setBounds (area.removeFromTop (22));
-    area.removeFromTop (4);
+    area.removeFromTop (6);
+    area.removeFromBottom (6);
+    auto knobRow = area.removeFromBottom (knobRowHeight);
+    area.removeFromBottom (4);
+    display.setBounds (area); // all that's left: it's what resizing the node is for
 
-    auto knobRow = area.removeFromTop (62);
-    KnobControl* activeKnobs = nullptr;
-    switch (viz.getDisplayMode())
-    {
-        case gallium::VisualizerNode::DisplayMode::oscilloscope: activeKnobs = oscKnobs;  break;
-        case gallium::VisualizerNode::DisplayMode::spectrum:     activeKnobs = specKnobs; break;
-        case gallium::VisualizerNode::DisplayMode::vectorscope:  activeKnobs = vecKnobs;  break;
-    }
-    if (activeKnobs != nullptr)
-    {
-        const int knobWidth = knobRow.getWidth() / 3;
-        for (int i = 0; i < 3; ++i)
-            activeKnobs[i].setBounds (knobRow.removeFromLeft (knobWidth).reduced (2, 0));
-    }
-
-    area.removeFromTop (4);
-    display.setBounds (area);
+    auto& shown = viz.getDisplayMode() == gallium::VisualizerNode::DisplayMode::oscilloscope ? oscKnobs
+                : viz.getDisplayMode() == gallium::VisualizerNode::DisplayMode::spectrum     ? specKnobs
+                                                                                             : vecKnobs;
+    shareRow (knobRow, { &shown[0], &shown[1], &shown[2] });
 
     const int gripSize = 14;
     resizeGrip.setBounds (getWidth() - gripSize, getHeight() - gripSize, gripSize, gripSize);

@@ -45,6 +45,8 @@ void setSliderCaption (juce::Slider& slider, const juce::String& caption);
       - "caption" on a slider: see setSliderCaption()
       - "fontSize" on a drop-down: its text size, when the default (which grows with its height) is too big
       - "knobPadding" on a rotary slider: space around the knob in px (LookAndFeel_V4's 10 by default)
+      - "roomInBox" on a slider: what its value box leaves free at the right, in px (for a UnitBox)
+      - "boxColour" on a slider or a drop-down: the key of a skin colour for what's in its box, when that isn't its usual number or name
 */
 class GalliumLookAndFeel : public juce::LookAndFeel_V4
 {
@@ -67,6 +69,7 @@ public:
     juce::Slider::SliderLayout getSliderLayout (juce::Slider&) override;
 
     juce::Font getLabelFont (juce::Label&) override;
+    juce::BorderSize<int> getLabelBorderSize (juce::Label&) override;
     void drawLabel (juce::Graphics&, juce::Label&) override;
     void fillTextEditorBackground (juce::Graphics&, int width, int height, juce::TextEditor&) override;
     void drawTextEditorOutline (juce::Graphics&, int width, int height, juce::TextEditor&) override;

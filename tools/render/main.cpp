@@ -21,6 +21,7 @@
        gallium-render --macros-check
        gallium-render --filter-check
        gallium-render --text-check
+       gallium-render --layout-check
        gallium-render --update-check
        gallium-render --voices-check
        gallium-render --unison-check
@@ -45,6 +46,7 @@
 #include "Nodes/SamplerNode.h"
 #include "ArpCheck.h"
 #include "KeepCheck.h"
+#include "LayoutCheck.h"
 #include "ListenCheck.h"
 #include "FilterCheck.h"
 #include "TextCheck.h"
@@ -211,7 +213,8 @@ failed, 13 --filter-check failed, 14 --text-check failed, 15 --listen-check
 failed, 16 --resample-check failed, 17 --keep-check failed, 18 --tune-check
 failed, 19 --sounds-check failed, 20 --wavetable-check failed,
 21 --update-check failed, 22 --voices-check failed,
-23 --unison-check failed, 24 --move-check failed, 25 --stress failed.
+23 --unison-check failed, 24 --move-check failed, 25 --stress failed,
+26 --layout-check failed.
 )";
 }
 
@@ -222,7 +225,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false, oneThread = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false, layoutCheck = false, oneThread = false;
     juce::String stress;
 };
 
@@ -276,6 +279,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--macros-check")            args.macrosCheck = true;
         else if (k == "--filter-check")            args.filterCheck = true;
         else if (k == "--text-check")              args.textCheck = true;
+        else if (k == "--layout-check")            args.layoutCheck = true;
         else if (k == "--sounds-check")            args.soundsCheck = true;
         else if (k == "--wavetable-check")         args.wavetableCheck = true;
         else if (k == "--update-check")            args.updateCheck = true;
@@ -309,7 +313,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck || args.stress.isNotEmpty()) return true;
+    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck || args.layoutCheck || args.stress.isNotEmpty()) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && ! args.tuneCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -549,6 +553,14 @@ int main (int argc, char* argv[])
         if (! checkText())
             return 14;
         say ("OK: applying a patch's own text changes nothing");
+        return 0;
+    }
+
+    if (args.layoutCheck)
+    {
+        if (! checkLayout())
+            return 26;
+        say ("OK: nothing on a node is over anything else, in any skin, and no node of a built-in patch is over another");
         return 0;
     }
 

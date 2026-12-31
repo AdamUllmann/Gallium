@@ -1,7 +1,14 @@
 #include "Arrange.h"
 #include "CanvasGeometry.h"
+#include "../Nodes/ArpeggiatorNode.h"
+#include "../Nodes/AudioToMidiNode.h"
+#include "../Nodes/DelayNode.h"
+#include "../Nodes/GraphIONodes.h"
+#include "../Nodes/MidiInNode.h"
 #include "../Nodes/OscillatorNode.h"
+#include "../Nodes/RandomNode.h"
 #include "../Nodes/RangeNode.h"
+#include "../Nodes/SamplerNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "NodeTypes.h"
 
@@ -23,37 +30,65 @@ namespace
         if (node.drawnWidth > 0.0f && node.drawnHeight > 0.0f)
             return { node.drawnWidth, node.drawnHeight };
 
-        if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)
-            return { 210.0f, 150.0f + 50.0f * (float) node.inputs.size() };
+        // Its sockets: those with a knob on their line start below the outputs,
+        // which are beside the others. Then whatever else it has.
+        const auto sockets = [] (int plain, int withKnob, int outputs) { return 40.0f + 20.0f * (float) juce::jmax (plain, outputs) + 26.0f * (float) withKnob; };
+        const auto isFed = [] (const InputPort& in) { return in.mode.load() != InputSourceMode::constant; };
+        const int numInputs = (int) node.inputs.size(), numOutputs = (int) node.outputs.size();
+        const auto shownOutputs = [numOutputs] (bool withValues) { return withValues ? numOutputs : 1; };
+
+        if (const auto* sub = dynamic_cast<const SubgraphNode*> (&node))
+        {
+            const int knobs = (int) sub->getInnerGraph().getMacros().size();
+            return { 210.0f, sockets (numInputs - knobs, knobs, numOutputs) + 66.0f };
+        }
 
         switch (identifyNodeType (node))
         {
-            case NodeType::arpeggiator: return { 340.0f, 450.0f };
-            case NodeType::audioToMidi: return { 220.0f, 452.0f };
-            case NodeType::envelope:    return { 260.0f, 480.0f };
-            case NodeType::sampler:     return { 220.0f, 490.0f };
-            case NodeType::visualizer:  return { 260.0f, 330.0f };
-            case NodeType::midiIn:      return { 220.0f, 372.0f };
+            case NodeType::arpeggiator:
+            {
+                const bool values = dynamic_cast<const ArpeggiatorNode&> (node).showValues;
+                return { 340.0f, juce::jmax (sockets (1, 5, 1), sockets (0, 0, shownOutputs (values))) + 190.0f };
+            }
+            case NodeType::audioToMidi:
+            {
+                const bool values = dynamic_cast<const AudioToMidiNode&> (node).showValues;
+                return { 220.0f, sockets (1, 3, 1) + 20.0f * (float) (shownOutputs (values) - 1) + 156.0f };
+            }
+            case NodeType::sampler:
+            {
+                const auto& sampler = dynamic_cast<const SamplerNode&> (node);
+                const bool isPlayed = isFed (sampler.midiInput) || sampler.followMidiPitch.load();
+                return { 220.0f, sockets (3, 4, 3) + 144.0f + (isPlayed ? 40.0f : 0.0f) + (sampler.isLinked() ? sampler.recordingHearsNotes ? 48.0f : 26.0f : 0.0f) };
+            }
             case NodeType::oscillator:
             {
                 const auto& osc = dynamic_cast<const OscillatorNode&> (node);
-                const bool hasTable = osc.getWaveform() == OscillatorNode::Waveform::wavetable, hasUnison = osc.getUnison() > 1;
-                return { hasTable ? 240.0f : 190.0f,
-                         370.0f + (hasTable ? 210.0f : 0.0f) + (hasUnison ? 142.0f : 0.0f) };
+                const bool isTable = osc.getWaveform() == OscillatorNode::Waveform::wavetable, isHz = osc.getFrequencyMode() == OscillatorNode::FrequencyMode::hz;
+                const bool isPlayed = isFed (osc.midiInput) || osc.frequencyInput.mode.load() == InputSourceMode::midi;
+                const auto count = [] (std::initializer_list<bool> these) { return (int) std::count (these.begin(), these.end(), true); };
+                const auto isWired = [] (const InputPort& in) { return in.mode.load() == InputSourceMode::connection; };
+                const int knobs = 3 + count ({ (isPlayed && osc.getPolyMode() && isHz) || isFed (osc.startPhaseInput), isTable || isWired (osc.tablePositionInput), isTable || isWired (osc.tableBlendInput) });
+                const int unisonSockets = count ({ isWired (osc.spreadInput), isWired (osc.widthInput), isWired (osc.blendInput), isWired (osc.tableSpreadInput), isWired (osc.phaseSpreadInput) });
+                return { isTable ? 240.0f : 190.0f,
+                         sockets (2, knobs, 1) + 20.0f * (float) unisonSockets + (isTable ? 192.0f : 114.0f) + (isHz ? 0.0f : 24.0f) + (isHz && osc.getUnison() > 1 ? 120.0f : 0.0f) };
             }
-            case NodeType::random:      return { 190.0f, 304.0f };
-            case NodeType::shaper:      return { 190.0f, 300.0f };
-            case NodeType::filter:      return { 190.0f, 272.0f };
-            case NodeType::range:       return { 190.0f, dynamic_cast<const RangeNode&> (node).getLogMode() ? 332.0f : 268.0f };
-            case NodeType::delay:       return { 190.0f, 230.0f };
-            case NodeType::feedback:
-            case NodeType::graphInput:  return { 190.0f, 190.0f };
-            case NodeType::comment:     return { 240.0f, 130.0f };
-            case NodeType::graphOutput: return { 190.0f, 134.0f };
-            case NodeType::math:
-            case NodeType::constant:    return { 190.0f, 122.0f };
+            case NodeType::random:      return { 190.0f, sockets (0, 2, 1) + 74.0f + (dynamic_cast<const RandomNode&> (node).getTimeMode() == RandomNode::TimeMode::bpm ? 24.0f : 0.0f) };
+            case NodeType::delay:       return { 190.0f, sockets (1, 1, 1) + (dynamic_cast<const DelayNode&> (node).getTimeMode() == DelayNode::TimeMode::bpm ? 50.0f : 4.0f) };
+            case NodeType::range:       return { 190.0f, sockets (1, dynamic_cast<const RangeNode&> (node).getLogMode() ? 3 : 2, 1) + 88.0f };
+            case NodeType::envelope:    return { 220.0f, sockets (2, 4, 1) + 150.0f };
+            case NodeType::visualizer:  return { 260.0f, sockets (2, 0, 0) + 250.0f };
+            case NodeType::midiIn:      return { 220.0f, sockets (0, 0, shownOutputs (dynamic_cast<const MidiInNode&> (node).showValues)) + 106.0f };
+            case NodeType::shaper:      return { 190.0f, sockets (1, 2, 1) + 100.0f };
+            case NodeType::filter:      return { 190.0f, sockets (1, 2, 1) + 90.0f };
+            case NodeType::feedback:    return { 190.0f, sockets (1, 2, 1) + 4.0f };
+            case NodeType::math:        return { 190.0f, sockets (2, 0, 1) + 32.0f };
+            case NodeType::constant:    return { 190.0f, sockets (0, 0, 1) + 30.0f };
+            case NodeType::graphInput:  return { 190.0f, sockets (0, 0, 1) + (dynamic_cast<const GraphInputNode&> (node).isMidi() ? 78.0f : 102.0f) };
+            case NodeType::graphOutput: return { 190.0f, sockets (1, 0, 0) + 54.0f };
             case NodeType::audioInput:
-            case NodeType::audioOutput: return { 190.0f, 86.0f };
+            case NodeType::audioOutput: return { 190.0f, sockets (numInputs, 0, numOutputs) };
+            case NodeType::comment:     return { 260.0f, 140.0f };
             case NodeType::subgraph:    break;
         }
         return { 190.0f, 200.0f };

@@ -47,7 +47,7 @@ juce::Rectangle<float> SegmentedModeToggle::getSegment (int index) const
     }
 
     const float room = 14.0f; // left and right of a label together, inside its pill
-    if (widest + room <= equal)
+    if (drawPicture != nullptr || widest + room <= equal)
         return { equal * (float) index, 0.0f, equal, (float) getHeight() };
 
     const float spare = ((float) getWidth() - total) / (float) n;
@@ -81,9 +81,21 @@ void SegmentedModeToggle::paint (juce::Graphics& g)
     for (int i = 0; i < n; ++i)
     {
         const auto segBounds = getSegment (i);
-        g.setColour (i == selectedIndex ? gallium::skin::toggleSelectedTextColour() : colours.toggleText);
-        g.drawText (labels[i], segBounds, juce::Justification::centred);
+        const auto colour = i == selectedIndex ? gallium::skin::toggleSelectedTextColour() : colours.toggleText;
+        g.setColour (colour);
+        if (drawPicture != nullptr)
+            drawPicture (g, i, segBounds, colour);
+        else
+            g.drawText (labels[i], segBounds, juce::Justification::centred);
     }
+}
+
+juce::String SegmentedModeToggle::getTooltip()
+{
+    if (drawPicture == nullptr)
+        return juce::SettableTooltipClient::getTooltip();
+    const int i = segmentAt (getMouseXYRelative().toFloat());
+    return i >= 0 ? labels[i] : juce::String();
 }
 
 void SegmentedModeToggle::mouseDown (const juce::MouseEvent& e)

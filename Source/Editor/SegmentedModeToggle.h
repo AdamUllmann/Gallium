@@ -34,6 +34,11 @@ public:
 
     int getSelectedIndex() const noexcept { return selectedIndex; }
 
+    /** Draws a segment as a picture instead of its label, which is then its tooltip and what it's called. */
+    std::function<void (juce::Graphics& g, int index, juce::Rectangle<float> area, juce::Colour colour)> drawPicture;
+
+    juce::String getTooltip() override;
+
     /** Moves the selection. dontSendNotification is the default so callers can sync the widget without re-triggering their own onChange handler. */
     void setSelectedIndex (int newIndex, juce::NotificationType notify = juce::dontSendNotification);
 

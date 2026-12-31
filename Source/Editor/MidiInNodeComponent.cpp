@@ -202,18 +202,13 @@ MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
     channelBox.setTooltip ("Which MIDI channel it listens to");
     addAndMakeVisible (channelBox);
 
-    for (auto* label : { &rangeCaption, &ccCaption })
-    {
-        label->getProperties().set ("skinColour", "textDim");
-        label->setFont (juce::Font (9.5f));
-        label->setBorderSize ({});
-        addAndMakeVisible (*label);
-    }
-    rangeCaption.setText ("NOTES", juce::dontSendNotification);
+    ccCaption.getProperties().set ("skinColour", "textSecondary");
+    ccCaption.setFont (juce::Font (juce::FontOptions (12.5f)));
+    ccCaption.setBorderSize ({});
     ccCaption.setText ("CC", juce::dontSendNotification);
     ccCaption.setJustificationType (juce::Justification::centredRight);
 
-    rangeLabel.setFont (juce::Font (10.5f));
+    rangeLabel.setFont (juce::Font (juce::FontOptions (12.5f)));
     rangeLabel.setJustificationType (juce::Justification::centredRight);
     rangeLabel.setBorderSize ({});
     rangeLabel.setColour (juce::Label::textColourId, gallium::skin::get().colours.portMidi.interpolatedWith (juce::Colours::white, 0.35f));
@@ -233,9 +228,6 @@ MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
     };
     addAndMakeVisible (learnButton);
 
-    transposeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    transposeSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 62, 20);
-    setSliderCaption (transposeSlider, "Transpose");
     transposeSlider.setRange ((double) gallium::MidiInNode::minTranspose, (double) gallium::MidiInNode::maxTranspose, 1.0);
     transposeSlider.textFromValueFunction = [] (double v)
     {
@@ -247,7 +239,7 @@ MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
     transposeSlider.setDoubleClickReturnValue (true, 0.0);
     transposeSlider.onValueChange = [this] { midiIn.transpose = juce::roundToInt (transposeSlider.getValue()); };
     transposeSlider.setTooltip ("Shifts every note by this many semitones (12 = an octave)");
-    addAndMakeVisible (transposeSlider);
+    addKnob (transposeSlider);
 
     valuesToggle.setToggleState (midiIn.showValues, juce::dontSendNotification);
     valuesToggle.onClick = [this]
@@ -259,12 +251,7 @@ MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
     };
     addAndMakeVisible (valuesToggle);
 
-    ccBox.setSliderStyle (juce::Slider::IncDecButtons);
-    ccBox.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 34, 20);
-    ccBox.setRange (0.0, 127.0, 1.0);
-    ccBox.setValue (midiIn.ccNumber.load(), juce::dontSendNotification);
-    ccBox.onValueChange = [this] { midiIn.ccNumber = (int) ccBox.getValue(); };
-    ccBox.setTooltip ("Which controller the CC output follows (74 is often a synth's brightness or cutoff)");
+    ccBox.setTooltip ("Which controller the CC output follows (74 is often a synth's brightness or cutoff). Click to type, or drag up and down");
     addChildComponent (ccBox);
     addChildComponent (ccCaption);
 
@@ -354,40 +341,39 @@ void MidiInNodeComponent::learnTick()
 
 int MidiInNodeComponent::getExtraContentHeight() const
 {
-    return 8 + 22 + 6                    // channel
-         + 14 + 26 + 6                   // notes caption + strip
-         + sliderRowHeight + 6           // transpose
-         + 20 + 6;                       // show values (+ CC)
+    return 2 + settingHeight    // transpose
+         + 20 + 26 + 6          // notes and strip
+         + 20 + 6;              // show values (+ CC)
 }
 
 void MidiInNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    area.reduce (8, 6);
+    // Beside the MIDI output.
+    channelBox.setBounds (getOutputLine (0).withX (8).withWidth (140).withSizeKeepingCentre (140, 22));
+
     area.removeFromTop (2);
+    auto line = area.removeFromTop (settingHeight);
+    nameLine (line, "Transpose");
+    layoutSetting (transposeSlider, line);
 
-    channelBox.setBounds (area.removeFromTop (22));
-    area.removeFromTop (6);
-
-    auto captionRow = area.removeFromTop (14);
-    rangeCaption.setBounds (captionRow.removeFromLeft (60));
-    rangeLabel.setBounds (captionRow);
-    auto stripRow = area.removeFromTop (26);
+    line = area.removeFromTop (20);
+    nameLine (line, "Notes");
+    rangeLabel.setBounds (line.withTrimmedLeft (60).withTrimmedRight (10));
+    auto stripRow = area.removeFromTop (26).reduced (8, 0);
     learnButton.setBounds (stripRow.removeFromRight (62).reduced (0, 2));
     stripRow.removeFromRight (6);
     rangeStrip.setBounds (stripRow);
     area.removeFromTop (6);
 
-    transposeSlider.setBounds (area.removeFromTop (sliderRowHeight));
-    area.removeFromTop (6);
-
-    auto valuesRow = area.removeFromTop (20);
+    auto valuesRow = area.removeFromTop (20).withTrimmedLeft (5).withTrimmedRight (8);
     const bool shown = getVisibleOutputCount() > 1;
     ccBox.setVisible (shown);
     ccCaption.setVisible (shown);
     if (shown)
     {
-        ccBox.setBounds (valuesRow.removeFromRight (74));
-        ccCaption.setBounds (valuesRow.removeFromRight (22));
+        ccBox.setBounds (valuesRow.removeFromRight (34).withSizeKeepingCentre (34, CountBox::height));
+        valuesRow.removeFromRight (6);
+        ccCaption.setBounds (valuesRow.removeFromRight (24));
     }
     valuesToggle.setBounds (valuesRow);
 }

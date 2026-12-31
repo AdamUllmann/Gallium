@@ -41,7 +41,7 @@ MacroWidget::MacroWidget (gallium::Macro& macroToShow, MacroToolbar& ownerToolba
     deleteButton.getProperties().set ("skinRole", "delete");
     deleteButton.setTooltip ("Delete this macro");
     deleteButton.onClick = [this] { owner.requestDelete (macro); };
-    addChildComponent (deleteButton);
+    addAndMakeVisible (deleteButton);
 
     valueSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     valueSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);

@@ -10,8 +10,8 @@ namespace gallium::editor
 {
 
 /**
-    Inline Min/Max sliders plus a Log checkbox, live on the Range node
-    itself. Checking Log reveals a third slider, Mid, and its own input
+    Min and Max beside their sockets, plus a Log checkbox, live on the Range
+    node itself. Checking Log reveals a third, Mid, and its own input
     port -- RangeNode always has all four input ports (see its own class
     comment for why the port itself is never actually added or removed),
     so what toggling Log really does here is call getVisibleInputCount()
@@ -32,8 +32,7 @@ namespace gallium::editor
 /**
     The Range node's graph: Input (-1 to +1) across, the output up the
     side, from Min to Max -- a straight line, or in Log mode the curve
-    through Mid. It sits in the empty space beside the Min/Max/Mid socket
-    names and the Log box, so the node is no bigger for it.
+    through Mid.
 
     Min (the left end), Max (the right end) and, in Log mode, Mid (the
     centre) are handles: drag one up or down and the value follows the
@@ -108,8 +107,12 @@ private:
     juce::ToggleButton logToggle, zeroToggle;
     MacroLinkableSlider minSlider;
     MacroLinkableSlider maxSlider;
-    MacroLinkableSlider midSlider; // only shown/laid out, and only counted as a visible port, while logToggle is checked
+    MacroLinkableSlider midSlider; // only shown, and only counted as a visible port, while logToggle is checked
     RangeDisplay display;
+    static constexpr int displayHeight = 58;
+
+    void shareScale();
+    bool sharing = false;
 };
 
 } // namespace gallium::editor

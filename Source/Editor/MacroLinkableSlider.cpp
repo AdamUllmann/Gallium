@@ -99,8 +99,8 @@ juce::Range<float> MacroLinkableSlider::getStartingRange() const
 macrolinks::Target MacroLinkableSlider::getMacroTarget (juce::Component& owner, juce::Rectangle<int> area)
 {
     return { owner, area, port, getStartingRange(),
-             { [this] (double value) { return getTextFromValue (value); },
-               [this] (const juce::String& text) { return getValueFromText (text); },
+             { [this] (double value) { return getWholeText (value); },
+               [this] (const juce::String& text) { return readWholeText (text); },
                [this] (double value) { return juce::jlimit (getMinimum(), getMaximum(), value); } },
              isRotary(), // where they can't be dragged
              getNormalisableRange() };
@@ -376,10 +376,27 @@ void MacroLinkableSlider::mouseDoubleClick (const juce::MouseEvent& e)
         juce::Slider::mouseDoubleClick (e);
 }
 
-void MacroLinkableSlider::setOverridden (bool isOverridden)
+void MacroLinkableSlider::setOverridden (bool isOverridden, const juce::String& inItsPlace)
 {
     overridden = isOverridden;
+    shownInstead = isOverridden ? inItsPlace : juce::String();
+    // In the colour of what sets it, as its socket is (GalliumLookAndFeel::drawLabel()).
+    if (shownInstead == "MIDI")
+        getProperties().set ("boxColour", "portMidi");
+    else
+        getProperties().remove ("boxColour");
     timerCallback();
+    updateText();
+    if (auto* parent = getParentComponent())
+        parent->repaint(); // its name is on the node
+}
+
+bool MacroLinkableSlider::showRange()
+{
+    if (! isAttached())
+        return false;
+    macrolinks::showRangeBox (getMacroTarget (*this, getLocalBounds()));
+    return true;
 }
 
 void MacroLinkableSlider::timerCallback()
@@ -413,6 +430,8 @@ void MacroLinkableSlider::timerCallback()
                 const float lo = port.macroRangeMin.load();
                 const float hi = port.macroRangeMax.load();
                 const float t = macro->value.load();
+                makeRoomFor ((double) lo);
+                makeRoomFor ((double) hi);
                 setValue ((double) (lo + t * (hi - lo)), juce::dontSendNotification);
             }
         }
@@ -424,7 +443,10 @@ void MacroLinkableSlider::timerCallback()
     {
         startTimerHz (20);
         if (macroLinkingAllowed)
+        {
+            makeRoomFor ((double) port.constantValue.load());
             setValue (port.constantValue.load(), juce::dontSendNotification);
+        }
     }
 
     // connection/midi: nothing for the user to interact with here, the
@@ -443,6 +465,8 @@ void MacroLinkableSlider::timerCallback()
         // Swept too fast to follow, it stays in the middle. Three digits
         // are as many as anyone can read off a moving number.
         const auto live = port.getShown();
+        makeRoomFor ((double) live.low);
+        makeRoomFor ((double) live.high);
         const double middle = proportionOfLengthToValue (0.5 * (valueToProportionOfLength (juce::jlimit (getMinimum(), getMaximum(), (double) live.low))
                                                                 + valueToProportionOfLength (juce::jlimit (getMinimum(), getMaximum(), (double) live.high))));
         const double now = live.high > live.low ? middle : (double) live.now;
@@ -457,18 +481,106 @@ void MacroLinkableSlider::timerCallback()
     }
 }
 
-juce::String MacroLinkableSlider::getTextFromValue (double value)
+void MacroLinkableSlider::setGrowing (double limit)
+{
+    growsTo = limit;
+    setRange (0.0, 1.0, 0.001);
+}
+
+void MacroLinkableSlider::makeRoomFor (double value)
+{
+    if (! isGrowing() || (value >= getMinimum() && value <= getMaximum()))
+        return;
+
+    const double largest = juce::jmax (std::abs (value), std::abs (getMinimum()), getMaximum());
+    double limit = 1.0;
+    for (int i = 0; limit < largest && limit < growsTo; ++i)
+        limit *= i % 3 == 1 ? 2.5 : 2.0; // 1, 2, 5, 10, 20, 50...
+    limit = juce::jmin (limit, growsTo);
+
+    const double lowest = value < 0.0 || getMinimum() < 0.0 ? -limit : 0.0;
+    if (juce::exactlyEqual (limit, getMaximum()) && juce::exactlyEqual (lowest, getMinimum()))
+        return;
+    setRange (lowest, limit, 0.001);
+    if (onGrown)
+        onGrown();
+}
+
+void MacroLinkableSlider::startNumberDrag()
+{
+    // About a hundredth of the number for each pixel, in a round step, as in a NumberBox.
+    dragged = getValue();
+    const double size = std::abs (dragged);
+    dragStep = size < 1.0 ? 0.01 : std::pow (10.0, std::floor (std::log10 (size))) * 0.01;
+}
+
+void MacroLinkableSlider::dragNumber (float pixelsUp, bool fine)
+{
+    const double grid = dragStep * (fine ? 0.1 : 1.0);
+    dragged += (double) pixelsUp * grid;
+    const double value = juce::jlimit (-growsTo, growsTo, std::round (dragged / grid) * grid);
+    makeRoomFor (value);
+    externalDragTo (value);
+}
+
+namespace
+{
+    /** "1.20 kHz" as its number and its unit. A note length ("1/8 t") has none. */
+    std::pair<juce::String, juce::String> splitUnit (const juce::String& text)
+    {
+        for (const char* unit : { " kHz", " Hz", " ms", " s", " smp", " dB" })
+            if (text.endsWith (unit))
+                return { text.dropLastCharacters ((int) juce::String (unit).length()), juce::String (unit).trim() };
+        return { text, {} };
+    }
+}
+
+void MacroLinkableSlider::setUnitOnButton (bool isOnButton)
+{
+    unitOnButton = isOnButton;
+    updateText();
+}
+
+juce::String MacroLinkableSlider::getUnitOf (double value) { return splitUnit (getWholeText (value)).second; }
+
+juce::String MacroLinkableSlider::getWholeText (double value)
 {
     if (textFromValueFunction != nullptr)
         return juce::Slider::getTextFromValue (value);
     return gallium::editor::valueformat::toText (value, getTextValueSuffix(), getInterval());
 }
 
-double MacroLinkableSlider::getValueFromText (const juce::String& text)
+double MacroLinkableSlider::readWholeText (const juce::String& text)
 {
     if (valueFromTextFunction != nullptr)
         return juce::Slider::getValueFromText (text);
     return gallium::editor::valueformat::fromText (text, getTextValueSuffix());
+}
+
+juce::String MacroLinkableSlider::getTextFromValue (double value)
+{
+    if (shownInstead.isNotEmpty())
+        return shownInstead;
+    const auto text = getWholeText (value);
+    return unitOnButton ? splitUnit (text).first : text;
+}
+
+double MacroLinkableSlider::getValueFromText (const juce::String& text)
+{
+    if (isGrowing())
+    {
+        const double typed = readWholeText (text);
+        makeRoomFor (typed);
+        return typed;
+    }
+
+    // The box only has the number, so one typed by itself is in the unit on the
+    // button: 1.5 beside kHz is 1500 Hz. Unless that's further than it goes, as
+    // 440 there would be: then it's in Hz.
+    if (unitOnButton && valueFromTextFunction == nullptr && ! text.containsAnyOf ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        if (const double asShown = readWholeText (text + " " + getUnitOf (getValue())); asShown <= getMaximum() && asShown >= getMinimum())
+            return asShown;
+    return readWholeText (text);
 }
 
 } // namespace gallium::editor
