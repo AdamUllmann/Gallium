@@ -40,7 +40,7 @@ through everything you can do with one.
    Undo (Ctrl+Z, or Cmd+Z on macOS) brings anything back, even a patch you
    loaded another one over.
 3. **Learn to build.** In **Patches ▸ Tutorials**, open **1 First Sound**. There
-   are eleven, a few minutes each, with the explanations on the canvas.
+   are twelve, a few minutes each, with the explanations on the canvas.
 
 **Gallium FX** goes on a track that already has sound, like any effect. It opens
 on the [board](#the-board): click **Add effect** and pick one. Playing a guitar?
@@ -1181,7 +1181,7 @@ it as a pack, and say if it needs a newer version.)
   a grand piano, an organ and an acid bass to a drum machine that plays itself
   and a vocoder, each with its own macros. See
   [the demos' guide](../../demos/README.md) for what each one shows.
-- **Tutorials** are eleven small patches to learn from, each explained by
+- **Tutorials** are twelve small patches to learn from, each explained by
   comments on the canvas. Start with **1 First Sound** and work down.
 - **Your patches** are the patches saved in your patches folder. **Open
   folder** shows it, so you can add or tidy patches there.
