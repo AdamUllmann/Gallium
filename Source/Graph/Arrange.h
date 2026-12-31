@@ -9,8 +9,7 @@
 namespace gallium
 {
 
-/** About how big a node is drawn. The editor knows exactly; this is for
-    leaving enough room without one. */
+/** How big a node is drawn: exactly, if the editor has drawn it, and about, if it hasn't. */
 juce::Rectangle<float> roughBounds (const Node& node);
 
 /** Gives every node of `edited` that `before` also has (same id, same type)

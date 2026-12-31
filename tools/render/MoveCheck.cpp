@@ -178,15 +178,15 @@ bool checkMoving()
                 highest = juce::jmax (highest, at);
             }
         }
-        const auto near = [] (float a, float b) { return std::abs (a / b - 1.0f) < 0.02f; };
+        const auto isNear = [] (float a, float b) { return std::abs (a / b - 1.0f) < 0.02f; };
         if (range == nullptr)
             expect (false, "nothing's added to move a Cutoff");
         else if (kind == modulation::Kind::lfo)
-            expect (near (lowest, range->minInput.constantValue.load()) && near (highest, range->maxInput.constantValue.load())
-                        && near (range->midInput.constantValue.load(), 1000.0f) && lowest < 400.0f && highest > 2500.0f,
+            expect (isNear (lowest, range->minInput.constantValue.load()) && isNear (highest, range->maxInput.constantValue.load())
+                        && isNear (range->midInput.constantValue.load(), 1000.0f) && lowest < 400.0f && highest > 2500.0f,
                     "an LFO takes a Cutoff at 1 kHz from " + juce::String (lowest) + " to " + juce::String (highest));
         else
-            expect (near (range->minInput.constantValue.load(), 1000.0f) && near (highest, range->maxInput.constantValue.load()) && highest > 5000.0f,
+            expect (isNear (range->minInput.constantValue.load(), 1000.0f) && isNear (highest, range->maxInput.constantValue.load()) && highest > 5000.0f,
                     "an Envelope takes a Cutoff at 1 kHz up to " + juce::String (highest));
     }
     return ok;

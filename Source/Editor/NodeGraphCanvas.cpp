@@ -1282,7 +1282,7 @@ void NodeGraphCanvas::portDragEnded (juce::Point<float> canvasPos)
     const auto kind = pendingKind();
     pending.active = false;
     clearDragTargets();
-    constexpr float hitRadius = 14.0f;
+    static constexpr float hitRadius = 14.0f; // static: usable in the lambda below without capturing it (MSVC is picky)
     bool connected = false;
     const bool wantMidi = kind == NodeComponent::DragKind::midi;
 

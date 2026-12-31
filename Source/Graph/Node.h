@@ -390,6 +390,10 @@ public:
     float editorWidth = 0.0f;
     float editorHeight = 0.0f;
 
+    // How big the editor last drew it, if it has: for putting other nodes
+    // beside it (Graph/Arrange.h). Never saved.
+    float drawnWidth = 0.0f, drawnHeight = 0.0f;
+
     // Whether the engine leaves this node out, because all it feeds is a
     // recording (InputPort::recorded). For the editor, which draws it faded.
     // Written by GraphEngine::rebuild(). Message thread.

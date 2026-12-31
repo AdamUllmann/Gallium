@@ -58,6 +58,8 @@ void NodeComponent::updateSize()
         setSize ((int) node.editorWidth, (int) node.editorHeight);
     else
         setSize (nodeWidth, portAreaHeight() + getExtraContentHeight());
+    node.drawnWidth = (float) getWidth();
+    node.drawnHeight = (float) getHeight();
 
     // setSize() only triggers JUCE's own automatic resized() call when the
     // size actually changes -- but updateSize() can legitimately run more

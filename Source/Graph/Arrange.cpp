@@ -1,5 +1,6 @@
 #include "Arrange.h"
 #include "CanvasGeometry.h"
+#include "../Nodes/OscillatorNode.h"
 #include "../Nodes/RangeNode.h"
 #include "../Nodes/SubgraphNode.h"
 #include "NodeTypes.h"
@@ -19,6 +20,8 @@ namespace
     {
         if (node.editorWidth > 0.0f && node.editorHeight > 0.0f)
             return { node.editorWidth, node.editorHeight };
+        if (node.drawnWidth > 0.0f && node.drawnHeight > 0.0f)
+            return { node.drawnWidth, node.drawnHeight };
 
         if (dynamic_cast<const SubgraphNode*> (&node) != nullptr)
             return { 210.0f, 150.0f + 50.0f * (float) node.inputs.size() };
@@ -31,7 +34,13 @@ namespace
             case NodeType::sampler:     return { 220.0f, 490.0f };
             case NodeType::visualizer:  return { 260.0f, 330.0f };
             case NodeType::midiIn:      return { 220.0f, 372.0f };
-            case NodeType::oscillator:  return { 190.0f, 370.0f };
+            case NodeType::oscillator:
+            {
+                const auto& osc = dynamic_cast<const OscillatorNode&> (node);
+                const bool hasTable = osc.getWaveform() == OscillatorNode::Waveform::wavetable, hasUnison = osc.getUnison() > 1;
+                return { hasUnison ? 260.0f : hasTable ? 220.0f : 190.0f,
+                         370.0f + (hasTable ? 248.0f : 0.0f) + (hasUnison ? 130.0f : 0.0f) + (hasTable && hasUnison ? 38.0f : 0.0f) };
+            }
             case NodeType::random:      return { 190.0f, 304.0f };
             case NodeType::shaper:      return { 190.0f, 300.0f };
             case NodeType::filter:      return { 190.0f, 272.0f };
