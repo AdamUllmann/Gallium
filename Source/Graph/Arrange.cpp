@@ -38,9 +38,8 @@ namespace
             {
                 const auto& osc = dynamic_cast<const OscillatorNode&> (node);
                 const bool hasTable = osc.getWaveform() == OscillatorNode::Waveform::wavetable, hasUnison = osc.getUnison() > 1;
-                const bool hasMore = hasUnison && osc.showsMore.value_or (osc.usesMoreUnison());
                 return { hasTable ? 240.0f : 190.0f,
-                         370.0f + (hasTable ? 210.0f : 0.0f) + (hasUnison ? 104.0f : 0.0f) + (hasMore ? 132.0f : 0.0f) };
+                         370.0f + (hasTable ? 210.0f : 0.0f) + (hasUnison ? 142.0f : 0.0f) };
             }
             case NodeType::random:      return { 190.0f, 304.0f };
             case NodeType::shaper:      return { 190.0f, 300.0f };

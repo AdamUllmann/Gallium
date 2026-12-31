@@ -12,7 +12,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <optional>
 #include <utility>
 
 namespace gallium
@@ -457,12 +456,6 @@ public:
     Unison::Spacing getSpacing() const noexcept { return (Unison::Spacing) spacing.load (std::memory_order_relaxed); }
     void setStack (Unison::Stack s) noexcept { stack.store ((int) s, std::memory_order_relaxed); }
     Unison::Stack getStack() const noexcept { return (Unison::Stack) stack.load (std::memory_order_relaxed); }
-
-    /** Whether any of the Unison settings that the node puts away under More has been changed, or is moved by something. */
-    bool usesMoreUnison() const noexcept;
-
-    /** Whether they're shown, once that's been settled: by one of them having been changed, or by a click. Not saved. Message thread. */
-    std::optional<bool> showsMore;
 
     /** For a voice's copy of this: Unison starts its notes in other places than the next voice's. */
     void varyFrom (const OscillatorNode& master) noexcept { variation = ++master.variationsMade; }

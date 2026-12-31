@@ -1429,10 +1429,9 @@ from wherever the voice is, is what makes it a one-voice synth.
 
 It's an audio-rate thing only: in BPM mode none of it runs.
 
-The node shows how many copies, Spread and Width, and puts the rest under **More**.
-`OscillatorNode::usesMoreUnison()` opens it in a patch that has changed any of that, and
-`showsMore` keeps it as you left it while the patch is open. It isn't saved. The node is
-as wide as without Unison.
+On the node its settings are a row of knobs, so that all of them are in view and it's no
+wider than without. They're `MacroLinkableSlider`s like any others, which as a knob draws a
+macro's range as an arc around itself, set in the menu's box.
 
 `Editor/UnisonPicture.*` draws the other copies behind the wave, from `Unison::copiesOf()`,
 so they're where they're really played, but fanned out much further.

@@ -59,7 +59,7 @@ double MacroLinkableSlider::valueForX (float x)
 
 MacroLinkableSlider::RangeEdge MacroLinkableSlider::hitTestRangeEdge (juce::Point<float> localPos)
 {
-    if (! isAttached())
+    if (! isAttached() || isRotary()) // a knob is too small for that: its menu has a box to set them in
         return RangeEdge::none;
 
     const float xMin = xForValue ((double) port.macroRangeMin.load());
@@ -102,7 +102,7 @@ macrolinks::Target MacroLinkableSlider::getMacroTarget (juce::Component& owner, 
              { [this] (double value) { return getTextFromValue (value); },
                [this] (const juce::String& text) { return getValueFromText (text); },
                [this] (double value) { return juce::jlimit (getMinimum(), getMaximum(), value); } },
-             false, // the slider shows the range
+             isRotary(), // where they can't be dragged
              getNormalisableRange() };
 }
 
@@ -194,12 +194,21 @@ void MacroLinkableSlider::paint (juce::Graphics& g)
         g.fillRoundedRectangle (left, y - 4.0f, juce::jmax (1.0f, right - left), 8.0f, 4.0f);
     }
 
+    if (isRotary() && ! canBeEdited() && macroLinkingAllowed && ! sweep.isEmpty())
+        drawArc (g, sweep.getStart(), sweep.getEnd(), gallium::skin::get().colours.trace.withAlpha (0.6f));
+
     if (! isAttached())
         return;
 
     auto* macro = port.macroSource.load();
     if (macro == nullptr)
         return;
+
+    if (isRotary())
+    {
+        drawArc (g, port.macroRangeMin.load(), port.macroRangeMax.load(), macro->colour);
+        return;
+    }
 
     const float xMin = xForValue ((double) port.macroRangeMin.load());
     const float xMax = xForValue ((double) port.macroRangeMax.load());
@@ -218,12 +227,28 @@ void MacroLinkableSlider::paint (juce::Graphics& g)
     g.fillEllipse (xMax - 3.0f, barY + barHeight * 0.5f - 3.0f, 6.0f, 6.0f);
 }
 
+void MacroLinkableSlider::drawArc (juce::Graphics& g, float from, float to, juce::Colour colour)
+{
+    const auto knob = getLookAndFeel().getSliderLayout (*this).sliderBounds.toFloat();
+    const auto turn = getRotaryParameters();
+    const auto angleOf = [&] (float v)
+    {
+        const auto along = (float) valueToProportionOfLength (juce::jlimit (getMinimum(), getMaximum(), (double) v));
+        return turn.startAngleRadians + along * (turn.endAngleRadians - turn.startAngleRadians);
+    };
+    const float a = angleOf (from), b = angleOf (to), radius = juce::jmin (knob.getWidth(), knob.getHeight()) * 0.5f - 1.25f;
+    juce::Path arc;
+    arc.addCentredArc (knob.getCentreX(), knob.getCentreY(), radius, radius, 0.0f, juce::jmin (a, b) - 0.04f, juce::jmax (a, b) + 0.04f, true);
+    g.setColour (colour);
+    g.strokePath (arc, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
 void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
     {
         if (isAttached() || canTakeMacro() || (canBeMoved() && port.mode.load() == gallium::InputSourceMode::connection))
-            macrolinks::showMenu (getMacroTarget (*this, trackArea().toNearestInt()), linkController);
+            macrolinks::showMenu (getMacroTarget (*this, isRotary() ? getLocalBounds() : trackArea().toNearestInt()), linkController);
         return;
     }
 
@@ -231,6 +256,8 @@ void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
     {
         justLinked = true;
         attachToArmedMacro();
+        if (isRotary())
+            macrolinks::showRangeBox (getMacroTarget (*this, getLocalBounds()));
         return;
     }
 
@@ -240,7 +267,9 @@ void MacroLinkableSlider::mouseDown (const juce::MouseEvent& e)
         if (draggingEdge == RangeEdge::none)
         {
             draggingBody = true;
-            moveRangeToValueAtX (e.position.x); // snap immediately, same as clicking anywhere on an ordinary slider's own track
+            relativeDrag = false;
+            if (! isRotary())
+                moveRangeToValueAtX (e.position.x); // snap immediately, same as clicking anywhere on an ordinary slider's own track
         }
         return;
     }
@@ -264,7 +293,10 @@ void MacroLinkableSlider::mouseDrag (const juce::MouseEvent& e)
 
     if (draggingBody)
     {
-        moveRangeToValueAtX (e.position.x);
+        if (isRotary())
+            moveRangeToValue (fineDragValue (e));
+        else
+            moveRangeToValueAtX (e.position.x);
         return;
     }
 

@@ -335,27 +335,24 @@ other copies drawn faintly behind the wave. They fan out with Spread, take on tw
 colours with Width (one for each side), shrink with less Blend, and start apart with
 Phase Spread. Their distances are exaggerated, or you couldn't see them.
 
-- **How many**: the box under it, up to 16. Drag it up and down, or click it to type.
+- **How many**: the box at the top, up to 16. Drag it up and down, or click it to type.
 - **Spread**: how far apart they are in pitch. The outermost are this many cents from
   the note. Around 10 is gentle, 20 to 30 is a big lead, and more than that drifts
   out of tune.
 - **Width**: how far apart they are from left to right. At 0% they're all in the
   middle.
-
-That's all most sounds need. Click **More** for the rest, which stays in view in a
-patch that uses any of it:
-
 - **Blend**: how loud the outer copies are next to the middle one.
-- **Phase Spread**: at 100% each copy starts somewhere else in its cycle, a little
+- **Phase**, short for Phase Spread: at 100% each copy starts somewhere else in its cycle, a little
   differently on every note, so notes begin smoothly. At 0% they start together, which
   hits harder and sweeps like a flanger afterwards.
-- **WT Spread**, with a [wavetable](#wavetables): how far apart they are along it. The
+- **WT**, short for WT Spread, with a [wavetable](#wavetables): how far apart they are along it. The
   big picture lights up where each one is.
-- **Smooth**, **Even**, **Close** or **Random** is where they are within the Spread.
+- **Spacing** is where they are within the Spread: Smooth, Even, Close or Random.
   Even ones beat together in a steady pulse. Smooth ones don't. Close ones gather
   round the note, for a tighter sound.
-- **All at one pitch**, or some of them an octave up, an octave and a fifth up, two
-  octaves up or an octave below.
+- **Octaves**: the menu beside how many there are. It starts on **One pitch**. The
+  others put some of the copies an octave up, an octave and a fifth up, two octaves up,
+  or an octave down.
 
 It stays about as loud however many there are. Each one takes a little CPU, for every
 note you hold, so try 5 or 7 before 16. The sound is stereo from here on, in one
