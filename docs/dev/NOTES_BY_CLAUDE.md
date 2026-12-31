@@ -9,13 +9,8 @@ drive anything in the graph. It's a from-scratch rebuild of an earlier
 prototype called Dawdle, this time as a proper JUCE plugin instead of a
 standalone raw-WASAPI app, so it can actually live inside a DAW.
 
-This is an early-stage template: the graph engine, the node canvas
-(spawn nodes, wire connections, pan/zoom), and every node type's own DSP
-are all real and working — see [Status](#status) for exactly what each
-one does. That doesn't mean there's nothing left: state save/restore and
-host automation both now work (see [Saving and loading](#saving-and-loading)
-and [Host automation](#host-automation)), but plenty of real, substantial
-work remains around the edges — see [Roadmap](#roadmap).
+Every node type's DSP is real and working: see [Status](#status) for what each
+one does, and [Roadmap](#roadmap) for what's known to be missing.
 
 ## How changes are made
 
@@ -180,10 +175,7 @@ confirmed). To check audio input too, add an Audio In node and a Math
 oscillator with that same channel of Gallium's own input bus before it
 reaches Audio Out — if you then hear whatever you routed into the input
 mixed in alongside the oscillator, audio input is confirmed too, end to
-end, in the same plugin instance. (This is exactly the shape the default
-patch itself used to be, before it was simplified down to just Audio Out
-— see `PluginProcessor.cpp`'s `buildDefaultPatch()` for how little there
-now is to build back up.) If MIDI doesn't work at all on the Instrument
+end, in the same plugin instance. If MIDI doesn't work at all on the Instrument
 build, or audio never comes through no matter what you try in your
 host's routing UI, that's worth reporting directly — with which host,
 version, and what you tried — since at that point it's likely
@@ -214,7 +206,7 @@ only ever getting in its own way.
 
 | Node | Status |
 |---|---|
-| **Oscillator** | ✅ Fully implemented — sine/saw/square/triangle, frequency from a constant, a connection, or live MIDI. Frequency also has a Hz/BPM mode toggle — see [Tempo sync](#tempo-sync). `Detune`, a plain cents offset (+-2400 = +-2 octaves) applied on top of Frequency whenever it's in Hz mode, is an ordinary macro-linkable InputPort like every other parameter here — see `OscillatorNode::detuneInput`'s own header comment for why it's a node-level offset (build unison/ensemble textures by patching several independently-`Poly`'d oscillators, each with its own `Detune`) rather than a single node spawning several sub-voices per note itself, which is a larger feature — see [Roadmap](#roadmap). `Start Phase` (called `Phase` until 0.1.4) sets a freshly-assigned Poly voice's starting phase (0..1, defaults to 0 — the original, only-ever behavior unless something's actually patched in) — see [Chords / polyphony](#chords--polyphony) and `startPhaseInput`'s own header comment for its exact, deliberately narrow scope and how a `Random` node pairs with it to decorrelate a unison stack's starting phase per note. While following MIDI note pitch (in Hz mode), `Poly` turns this one node genuinely polyphonic — hold a chord, hear a chord, entirely self-contained (its own per-note voices, up to 8, summed to its one output) rather than needing polyphony anywhere else in the graph — see [Chords / polyphony](#chords--polyphony). Output is scaled by a fixed `-13dB` (`OscillatorNode::outputGain`), the same for every waveform, so a held sine matches a widely-used reference synth's own measured level rather than this node's raw waveform math's natural full-scale (0dBFS peak) level. MIDI-follow's own mute/unmute (and, in Poly mode, every voice's own note-on/note-off) ramps through a 1ms click-guard envelope rather than switching instantly — see `OscillatorNode::gateRampSeconds`'s own comment for why an instant switch clicks essentially every time, not just occasionally. `Phase`, shown as "Phase (FM)" (`InputPort::otherName`), pushes the wave's phase by whatever is wired in (`OscillatorNode::phaseInput`): one full cycle each way for an Oscillator at Volume 1 (`fmDepth`), at twice the sample rate (`HalfBand.h`, shared with the Shaper) except in BPM mode. Unwired it costs next to nothing and isn't saved, so such patches still open in 0.1.3; wired, the file is format 9 (see `useNewSocketNames()` for how older files, where Phase meant Start Phase, are read). It's one signal per node, so Poly voices share it: chords need a voice box. |
+| **Oscillator** | ✅ Fully implemented — sine/saw/square/triangle without aliasing (`Nodes/BandLimitedWaves.h`), frequency from a constant, a connection, or live MIDI. Frequency also has a Hz/BPM mode toggle — see [Tempo sync](#tempo-sync). `Detune`, a plain cents offset (+-2400 = +-2 octaves) applied on top of Frequency whenever it's in Hz mode, is an ordinary macro-linkable InputPort like every other parameter here — see `OscillatorNode::detuneInput`'s own header comment for why it's a node-level offset. `Unison` plays each note as up to 16 detuned copies, spread across a stereo cable -- see [Unison](#unison). The waveform can also be drawn, built from harmonics, or a whole wavetable -- see [Wavetables](#wavetables). `Start Phase` (called `Phase` until 0.1.4) sets a freshly-assigned Poly voice's starting phase (0..1, defaults to 0 — the original, only-ever behavior unless something's actually patched in) — see [Chords / polyphony](#chords--polyphony) and `startPhaseInput`'s own header comment for its exact, deliberately narrow scope and how a `Random` node pairs with it to decorrelate a unison stack's starting phase per note. While following MIDI note pitch (in Hz mode), `Poly` turns this one node genuinely polyphonic — hold a chord, hear a chord, entirely self-contained (its own per-note voices, 8 unless it's set to anything up to 32, summed to its one output) rather than needing polyphony anywhere else in the graph — see [Chords / polyphony](#chords--polyphony). Output is scaled by a fixed `-13dB` (`OscillatorNode::outputGain`), the same for every waveform, so a held sine matches a widely-used reference synth's own measured level rather than this node's raw waveform math's natural full-scale (0dBFS peak) level. MIDI-follow's own mute/unmute (and, in Poly mode, every voice's own note-on/note-off) ramps through a 1ms click-guard envelope rather than switching instantly — see `OscillatorNode::gateRampSeconds`'s own comment for why an instant switch clicks essentially every time, not just occasionally. `Phase`, shown as "Phase (FM)" (`InputPort::otherName`), pushes the wave's phase by whatever is wired in (`OscillatorNode::phaseInput`): one full cycle each way for an Oscillator at Volume 1 (`fmDepth`), at twice the sample rate (`HalfBand.h`, shared with the Shaper) except in BPM mode. Unwired it costs next to nothing and isn't saved, so such patches still open in 0.1.3; wired, the file is format 9 (see `useNewSocketNames()` for how older files, where Phase meant Start Phase, are read). It's one signal per node, so Poly voices share it: chords need a voice box. |
 | **Constant** | ✅ Fully implemented — outputs a fixed value every block. Its one point of difference from an InputPort's own constant mode: an output can fan out to any number of destinations, so one Constant node can drive several inputs at once and stay in sync. Its value is backed by a real `InputPort` (purely so it can be macro-linked, see [Macros](#macros)) but that port is never shown or wireable on the canvas — this node still has no *visible* inputs, just an internal implementation detail behind its one on-node slider. |
 | **Audio Out** | ✅ Fully implemented — mandatory terminal node, stereo in, writes to the host. Does *not* clamp sample amplitude to `[-1, 1]` — a genuinely hot signal is passed through as-is rather than hard-limited, which would otherwise squash it rather than just let it be loud; only a non-finite (NaN/Inf) sample is ever replaced (with silence), never a merely-large finite one. See `Nodes/AudioOutputNode.h`'s own comment. (The processor silences a block over +40 dB, which only a runaway feedback loop reaches, and empties the delays and filters: `GraphEngine::restartLoops()`.) |
 | **Audio In** | ✅ Fully implemented — reads the host's input bus directly, exposed as two plain outputs, Left and Right (no channel-select or mixing choice on the node itself, the same way any ordinary audio effect just gets both channels of whatever's on its track). Which DAW channel actually *feeds* that bus, and how reliably, depends on which plugin build you're using — see [Getting audio in](#getting-audio-in). |
@@ -228,17 +220,14 @@ only ever getting in its own way.
 | **Visualizer** | ✅ Fully implemented — oscilloscope/spectrum/vectorscope, switchable via tabs on the node itself, each with its own three knobs; the only resizable node type. See [Visualizer](#visualizer). |
 | **Random** | ✅ Fully implemented — no inputs, one output: a fresh, independent uniform-random sample in `[-1, 1)` every sample (true white noise), the same signal convention every other raw audio-style output in Gallium uses. Usable directly as a noise source, or rescaled through a `Range` node into some other node's own modulation input — `Oscillator`'s `Start Phase` being the motivating case (see `Nodes/RandomNode.h` and `startPhaseInput`'s own comment). Each instance seeds its own generator from a combination of its node id and its construction time specifically so that several `Random` nodes patched in parallel (e.g. one per unison layer) never produce correlated output, even though every instance is called the same number of times every single block. |
 
-The plugin loads with a bare default patch — a single, unconnected Audio
-Out node, silent until you build something — rather than a demo patch of
-its own; the graph is fully live from there: right-click empty canvas to
+The plugin opens with something to play: a MIDI In, an Oscillator, an Envelope on its
+Volume and an Audio Out (`Graph/DefaultPatch.*`; Settings ▸ Editing can start new
+patches from anything else). Right-click or double-click empty canvas to
 add nodes (Audio Out is capped at one; everything else is unlimited),
 drag from a port to another port to connect them (drag from an already-
 connected input to pick the wire back up and rewire or disconnect it),
 drag a node to move it, scroll to zoom toward the cursor, drag empty
-space to pan. The Oscillator's frequency/waveform/"follow MIDI"/Poly
-controls live directly on the node itself; other node types fall back to
-a plain title-and-ports box until they grow their own inline controls
-(see [The node canvas](#the-node-canvas) for how that extends).
+space to pan.
 
 The **Board | Graph | Text** toggle at the top switches to the effects
 before Audio Out as a row of pedals (see
@@ -308,7 +297,7 @@ Source/
     GraphText.*              Graph <-> JSON text conversion (parseGraphFromText / serializeGraphToText)
     Arrange.*                Where nodes go when text has no positions: as they were, or fresh, and voice boxes round their nodes
     GraphState.*             Graph <-> JSON *state* conversion -- positions/sizes/macro slots included, see Saving and loading
-    DefaultPatch.*           The one-node "just an Audio Out" starting point -- shared by the plugin's own default and New
+    DefaultPatch.*           What a new patch starts with -- shared by the plugin's own default and New
     EffectLibrary.*          The built-in effects (Resources/Effects) -- see Effects and the board
     EffectChain.*            The chain of effect subgraphs before Audio Out: find, insert, detach, move
     Resample.*               Records a part of the patch by playing it, and puts a Sampler in its place -- see Resampling
@@ -363,7 +352,8 @@ never block each other or race unsafely. Gallium's answer:
   thread through an atomic pointer -- no lock. The audio thread marks the
   sequence it's running in a *hazard pointer* (stores it, then checks it's
   still the published one, retrying if not), and the message thread frees
-  a replaced sequence only once it isn't marked. So the audio thread never
+  a replaced sequence only once it isn't marked, and a quarter of a second has gone
+  by (the host's parameters may still be looking at its macros). So the audio thread never
   waits on the message thread, and never frees anything: removed nodes stay
   alive for as long as an in-flight sequence references them, and are
   freed on the message thread. Custom wave tables and loaded samples reach
@@ -386,6 +376,14 @@ never block each other or race unsafely. Gallium's answer:
   `resolve()` always bounds-checks the index against whatever node the
   pointer currently holds before dereferencing, so the worst case is one
   block of silence — never an invalid read.
+- A connection is seen at once, before the rebuild that gets a new node ready and
+  gives it a place in the sequence. So an output has a whole piece of buffer from the
+  moment it exists, and `NodeGraph::connect()` fills a new node's with what the
+  input had, which is what's heard until the rebuild.
+- `GraphEngine::rebuild()` prepares only nodes that haven't been, for this sample rate
+  (`Node::isPreparedFor()`). The others may be playing at that moment.
+- `gallium-render --stress` edits at random while playing, for finding out what's
+  wrong with all this (`TESTING.md`).
 
 ### Pieces: the same sound at any buffer size
 
@@ -635,7 +633,7 @@ existing.) Since the position has to stay `(0,0)`, `canvas`'s own local
 coordinate range can only extend in the positive direction — `[0,
 canvasWorldExtent)` in both axes, not a space centred on `(0,0)`. Getting
 "room in every direction" back despite that is `canvasWorldCenter`'s whole
-job: `GalliumAudioProcessor::buildDefaultPatch()` places the default node
+job: `Graph/DefaultPatch.cpp` places the first nodes
 near it, and `NodeGraphEditor` starts its pan origin there too, so a fresh
 patch opens with the same ~25,000 units of room in every direction rather
 than being pinned into one corner of the canvas's valid range.
@@ -2530,8 +2528,8 @@ the same position-and-macro-slot-preserving format the host-driven path
 above uses, not `Graph/GraphText.h`'s plain, structure-only one -- so a
 saved `.json` file round-trips exactly like a saved project does: node
 layout and macro-to-host-parameter assignments included, not just which
-nodes exist and how they're wired. **New** clears the graph down to a
-single, unconnected Audio Out node -- the exact same starting point the
+nodes exist and how they're wired. **New** puts back what new
+patches start with -- the exact same starting point the
 plugin itself opens with, since both go through the same shared
 `Graph/DefaultPatch.h` function rather than two hand-written copies that
 could drift apart. **New and Load both confirm first** (replacing the
@@ -2804,31 +2802,9 @@ loaded from a saved patch the instant the editor opened.
 
 ## Roadmap
 
-Roughly in the order they'd unblock the most:
+Known to be missing, in no order. None of it is promised.
 
-- **Duplicating a node in place** — a delete button on every node and
-  Ctrl+C/Ctrl+V of the current selection both exist now (see
-  [The node canvas](#the-node-canvas)), but there's no single-gesture
-  "duplicate this node right where it is" shortcut yet; copy/paste is the
-  closest equivalent today.
-- **File import/export for the text format** — done; see the toolbar's
-  **New**/**Load**/**Save** buttons (`Editor/GraphEditorPanel.cpp`),
-  backed by `Graph/GraphState.h`'s `serializeGraphState`/`parseGraphState`.
-- **JSON error locations in the text editor** — `parseGraphFromText`'s
-  errors are currently shown as plain text below the editor; `juce::JSON::parse`'s
-  `Result` includes line/column info that isn't surfaced yet (e.g. by
-  moving the caret or highlighting the offending line).
-- **Constant expressions** for input ports (e.g. typing `2 * 440` instead of
-  a bare number) — `InputPort`'s constant mode is a single float today; a
-  small expression parser slots in without changing anything else.
-- **Whole-graph polyphony** — every other node is still deliberately
-  monophonic (last-note-priority); only `Oscillator`'s own `Poly` mode is
-  polyphonic today, entirely self-contained (see
-  [Chords / polyphony](#chords--polyphony)), not something a `Filter` or
-  `Delay` downstream of it participates in. Genuine whole-graph
-  polyphony — a chord that stays a chord through a per-voice filter
-  envelope, say — likely means running N instances of (part of) the
-  graph per voice, which remains a real design question of its own
-  rather than a small addition.
-- Band-limited oscillator waveforms (PolyBLEP or similar) — the naive
-  saw/square/triangle here will alias at higher frequencies.
+- **Note glide**, **a wider pitch bend** than two semitones, and **MPE**.
+- **Constant expressions** for input ports (typing `2 * 440` instead of a number).
+- **The line an error is on** in the text view, lit up rather than only named.
+- **Replacing a node** with another type, keeping its cables.

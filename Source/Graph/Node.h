@@ -99,10 +99,6 @@ struct InputPort
     std::atomic<int> sourceOutputIndex { -1 };
 
     // -- constant mode --
-    // TODO(gallium): the Dawdle spec also allows a *constant expression*
-    // (e.g. "2 * 440"), not just a bare number. A small expression parser
-    // that evaluates down to this same float is a natural follow-up; nothing
-    // else in the engine needs to change to support it.
     std::atomic<float> constantValue { 0.0f };
 
     // -- midi mode --
