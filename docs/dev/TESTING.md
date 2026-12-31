@@ -260,6 +260,28 @@ added has to be wired up, overlap nothing, be in the right voice box or in none,
 leave every cable and box as it was. It also plays one of each to see how far they
 take a Filter's Cutoff.
 
+## Editing at random
+
+`gallium-render --stress SEED[:STEPS]` (the CTest cases `random-edits` and
+`random-edits-threaded`, and no patch needed) opens patches, some of them damaged,
+and adds, wires, sets, deletes and undoes things at random, inside subgraphs too,
+while another thread plays. Nothing may crash, what comes out has to be numbers, and
+what's saved has to open as it was. With `--one-thread` it does the same thing every
+time for a seed. It writes what didn't match to `stress-a.json` and `stress-b.json`
+in the system's temporary folder, and the last damaged patch to `stress-damaged.json`.
+
+It finds most when built with sanitizers, which is worth doing after changing how the
+graph is edited or handed to the audio thread (GCC or Clang):
+
+```sh
+cmake -B build/asan -DCMAKE_BUILD_TYPE=Debug -DGALLIUM_BUILD_TOOLS=ON \
+      -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize=vptr -O1" -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize=vptr -O1"
+cmake --build build/asan --target gallium-render
+for seed in $(seq 1 50); do ASAN_OPTIONS=detect_leaks=0 build/asan/.../gallium-render --stress $seed:1000; done
+```
+
+and the same with `-fsanitize=thread` for data races.
+
 ## New versions
 
 `gallium-render --update-check` (the CTest case `update-notice`, and no patch
