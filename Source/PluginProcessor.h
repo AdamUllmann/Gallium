@@ -62,6 +62,9 @@ public:
         way to say so (JUCE turns infinity into kInfiniteTail); other formats
         get the longest finite tail instead. */
     /** How many blocks have been silenced because a feedback loop had run away (see processBlock()). Any thread. */
+    /** Why nothing plays, if the patch can't be (GraphEngine::getLastError()). */
+    juce::String getWhySilent() const { return engine.getLastError(); }
+
     int getRunaways() const noexcept { return runaways.load (std::memory_order_relaxed); }
 
     /** For the editor's output meter: the loudest output sample on a side (0 left, 1 right) since the last call, which starts it again. Any thread. */

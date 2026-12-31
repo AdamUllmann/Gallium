@@ -1,6 +1,7 @@
 #include "RealtimeCheck.h"
 
-#if defined(__linux__)
+// Not in a build with a sanitizer, which has replacements of its own.
+#if defined(__linux__) && ! defined(__SANITIZE_ADDRESS__) && ! defined(__SANITIZE_THREAD__)
 
 #include <atomic>
 #include <cstdint>

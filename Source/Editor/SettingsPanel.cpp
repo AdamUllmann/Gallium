@@ -830,15 +830,22 @@ public:
         rows.y -= rowGap - 2;
         place (byLabel, 18);
         rows.gap (4);
-        place (copyButton, 26, 160);
+        // As far in as the words are: a label keeps clear of its edges, these don't.
+        auto placeIn = [&] (juce::Component& c, int height, int width)
+        {
+            place (c, height, width);
+            if (apply)
+                c.setTopLeftPosition (c.getX() + 4, c.getY());
+        };
+        placeIn (copyButton, 26, 160);
         rows.gap (8);
         for (auto* l : links())
             if (l != &licenceLink)
-                place (*l, 20, 260);
+                placeIn (*l, 20, 260);
         rows.gap (4);
         rows.toggle (updatesToggle);
         rows.gap (8);
-        place (licenceLink, 20, 260);
+        placeIn (licenceLink, 20, 260);
         rows.y -= rowGap - 2;
         place (noticesLabel, 34);
         return rows.y;

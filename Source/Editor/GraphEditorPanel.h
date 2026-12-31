@@ -106,6 +106,9 @@ public:
     /** For Resample: the last key played (-1: none yet), and making whatever
         recordings the patch needs before returning. The editor says how. */
     std::function<int()> getLastKey;
+
+    /** What's wrong with the sound, for the canvas to say, or an empty string. */
+    std::function<juce::String()> getTrouble;
     std::function<void()> makeRecordings;
 
     /** Keep that -- the editor connects it to what's been heard. */

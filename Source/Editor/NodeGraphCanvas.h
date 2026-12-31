@@ -267,6 +267,9 @@ private:
     struct Knob { NodeComponent* node = nullptr; int input = -1; };
     Knob knobAt (juce::Point<float> canvasPos) const;
 
+    /** The node whose box is uppermost there, of those over `unlessOver` if it's given (which is what comes back if none is). */
+    NodeComponent* nodeOnTopAt (juce::Point<float> canvasPos, NodeComponent* unlessOver = nullptr) const;
+
     struct KnobHighlight : public juce::Component
     {
         KnobHighlight() { setInterceptsMouseClicks (false, false); }

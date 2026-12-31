@@ -6,6 +6,11 @@ release workflow puts that version's section on the release page.
 
 ## Unreleased
 
+## 0.1.5
+
+Play wavetables, make one note sound like many with Unison, and set any knob moving
+with a right-click. Your songs also keep their own copies of the samples they play.
+
 **New**
 
 - Wavetables: an Oscillator can play a whole row of waveforms and move through
@@ -48,12 +53,20 @@ release workflow puts that version's section on the release page.
   instead of storing them inside the patch.
 - Patches saved with samples, recordings, wavetables or anything else that's new here
   need Gallium 0.1.5. Older ones say so.
+- Gallium says why there's no sound when cables go round in a loop, and when one got
+  so loud that it was silenced.
+- The Text view writes 0.7 as 0.7, not 0.699999988079071, and if something in it is
+  typed wrong, takes you to the line.
 - Gallium's maker is now called Ullmann Audio. If your DAW sorts plugins by
   maker, look for it there instead of under Adam Ullmann. Your projects open
   as before.
 
 **Fixed**
 
+- Adding an Arpeggiator, or anything else that's wired in as it's added, could crash
+  Gallium if something was playing.
+- Deleting a subgraph that was being recorded could crash Gallium too.
+- A damaged sound file can't freeze Gallium any more.
 - A new patch's Envelope sets the Oscillator's volume again, so notes fade out. In
   0.1.4 it was plugged into Start Phase, and they stopped dead.
 - A waveform built from harmonics stays as you made it. With several of them
@@ -64,6 +77,9 @@ release workflow puts that version's section on the release page.
 - Pitch Correction tells your DAW that it's 30 ms late, so a tuned voice stays on
   the beat. One that's already in a song stays as it is, so nothing in it moves:
   take it out and add it again if you want this.
+- A cable let go near two sockets goes into the nearer one, and never into one that's
+  behind another node.
+- Editing a patch no longer interrupts an Audio to MIDI that's listening.
 
 ## 0.1.4
 

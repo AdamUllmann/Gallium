@@ -41,14 +41,17 @@ try it in several hosts first; some remember a plugin's bus layout in their
 projects.
 
 **Where user files live.** People can choose other folders for their
-patches, packs, skins and backups (Settings > Files, saved as `patchesFolder`,
-`packsFolder`, `skinsFolder` and `backupsFolder`), but these defaults are where
+patches, packs, sounds, wavetables, skins and backups (Settings > Files, saved as
+`patchesFolder`, `packsFolder`, `soundsFolder`, `wavetablesFolder`, `skinsFolder` and
+`backupsFolder`), but these defaults are where
 everyone else's files are; changing them would leave those behind:
 
 | What | Where |
 |---|---|
 | Patches | `Documents/Gallium/Patches` |
 | Packs | `Documents/Gallium/Packs` |
+| Sounds | `Documents/Gallium/Sounds` |
+| Wavetables | `Documents/Gallium/Wavetables` |
 | Skins | `Documents/Gallium/Skins` |
 | Backups | `Documents/Gallium/Autosave` |
 | WAV files dragged out of Gallium (songs play them from there) | `Documents/Gallium/Recordings` |

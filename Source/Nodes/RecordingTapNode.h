@@ -25,6 +25,8 @@ public:
     void process (const BlockContext& ctx) override
     {
         const int n = juce::jmin (ctx.numSamples, recording.getNumSamples() - written);
+        if (n <= 0)
+            return; // that's all of it
         for (int ch = 0; ch < recording.getNumChannels(); ++ch)
         {
             const float* from = inputs[(size_t) ch]->resolve (ctx);
@@ -32,7 +34,7 @@ public:
             for (int i = 0; i < n; ++i)
                 to[i] = std::isfinite (from[i]) ? from[i] : 0.0f;
         }
-        written += juce::jmax (0, n);
+        written += n;
     }
 
     juce::AudioBuffer<float> recording;

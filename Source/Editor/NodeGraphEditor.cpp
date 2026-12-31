@@ -72,6 +72,30 @@ NodeGraphEditor::NodeGraphEditor (gallium::NodeGraph& graphToDisplay, std::funct
     zoomControls.percent.onClick = [this] { zoomAroundCentre (1.0f); };
     zoomControls.fit.onClick = [this] { fitToContent(); };
     addAndMakeVisible (zoomControls); // after the canvas: on top of it, and not zoomed with it
+    addChildComponent (trouble);
+}
+
+void NodeGraphEditor::setTrouble (const juce::String& what)
+{
+    if (what == trouble.text)
+        return;
+    trouble.text = what;
+    trouble.setVisible (what.isNotEmpty());
+    resized();
+    trouble.repaint();
+}
+
+void NodeGraphEditor::Trouble::paint (juce::Graphics& g)
+{
+    const auto& skin = gallium::skin::get();
+    const auto area = getLocalBounds().toFloat().reduced (0.75f);
+    g.setColour (skin.colours.dialog);
+    g.fillRoundedRectangle (area, skin.shape.controlCorner);
+    g.setColour (skin.colours.warning);
+    g.drawRoundedRectangle (area, skin.shape.controlCorner, 1.5f);
+    g.setColour (skin.colours.text);
+    g.setFont (juce::Font (juce::FontOptions (13.5f)));
+    g.drawFittedText (text, getLocalBounds().reduced (12, 4), juce::Justification::centred, 2);
 }
 
 // -- Zoom controls ------------------------------------------------------------
@@ -284,6 +308,12 @@ void NodeGraphEditor::resized()
     // this viewport's size -- only the transform does.
     applyTransform();
 
+    if (trouble.isVisible())
+    {
+        const int wide = juce::roundToInt (juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (13.5f)), trouble.text)) + 32;
+        const int width = juce::jmin (wide, getWidth() - 24);
+        trouble.setBounds ((getWidth() - width) / 2, 12, width, width < wide ? 48 : 32);
+    }
     zoomControls.setBounds (getLocalBounds().removeFromBottom (40).removeFromRight (180).reduced (10, 6));
 
     // Until you first pan or zoom, the view keeps the graph framed as the

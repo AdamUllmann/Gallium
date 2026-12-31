@@ -799,6 +799,8 @@ void TakePlayer::addTo (juce::AudioBuffer<float>& output) noexcept
         int done = 0;
         for (const auto& [at, n] : { std::pair<int, int> (start1, size1), std::pair<int, int> (start2, size2) })
         {
+            if (n <= 0)
+                continue;
             for (int side = 0; side < juce::jmin (2, output.getNumChannels()); ++side)
             {
                 auto* to = output.getWritePointer (side, done);

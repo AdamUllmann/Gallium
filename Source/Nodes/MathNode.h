@@ -45,9 +45,6 @@ public:
         divide,
         modulo,
         power
-        // TODO(gallium): factorial was in the original spec too. It only
-        // makes sense on one operand (not a binary op like the rest), so it
-        // likely wants its own unary node rather than living here.
     };
 
     explicit MathNode (juce::String nodeId);

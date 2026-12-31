@@ -101,6 +101,10 @@ add_test(NAME filter
 add_test(NAME text-view
          COMMAND $<TARGET_FILE:GalliumRender> --text-check)
 
+# Editing at random, and opening damaged patches, while playing: no crash, and what's saved opens as it was.
+add_test(NAME random-edits
+         COMMAND $<TARGET_FILE:GalliumRender> --stress 1:3000 --one-thread)
+
 # The tail each case reports to hosts lasts until its sound has died away.
 add_test(NAME tail-length
          COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/audio/run.py

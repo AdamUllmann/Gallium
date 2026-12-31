@@ -95,7 +95,7 @@ void OscillatorNode::setUnison (int copies)
     if (copies > 1 && ownedCrowd == nullptr)
     {
         // The same every time a patch is opened, and different for every Oscillator and voice.
-        ownedCrowd = std::make_unique<Crowd> (id.hashCode64() + variation * (juce::int64) 0x9E3779B97F4A7C15ull);
+        ownedCrowd = std::make_unique<Crowd> ((juce::int64) ((juce::uint64) id.hashCode64() + (juce::uint64) variation * 0x9E3779B97F4A7C15ull));
         crowdMade.store (ownedCrowd.get(), std::memory_order_release);
     }
     unisonCopies.store (copies, std::memory_order_relaxed);
@@ -484,7 +484,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         const auto isSteady = [] (const InputPort& in)
         {
             const auto inputMode = in.mode.load (std::memory_order_relaxed);
-            const auto* macro = inputMode == InputSourceMode::macro ? in.macroSource.load (std::memory_order_relaxed) : nullptr;
+            const auto* macro = inputMode == InputSourceMode::macro ? in.macroSource.load (std::memory_order_acquire) : nullptr;
             return inputMode != InputSourceMode::connection && ! (macro != nullptr && macro->signalActive.load (std::memory_order_relaxed));
         };
         scan.run (tablePositionInput.resolve (ctx), isSteady (tablePositionInput), tableBlendInput.resolve (ctx), isSteady (tableBlendInput),

@@ -8,6 +8,7 @@
 #include "Graph/Recordings.h"
 #include "Graph/Resample.h"
 #include "Graph/Sounds.h"
+#include "Graph/WavetableLibrary.h"
 #include "Nodes/SamplerNode.h"
 
 #include <cmath>
@@ -702,6 +703,39 @@ namespace
         // An id that means another sound isn't settled for by name.
         expect (openState (patchWith ("\"file\": \"Tone A.wav|0123456789abcdef\"", 10))->project.getMissingSounds() == juce::StringArray { "Tone A.wav" }, "another sound with its name was taken for a lost one");
     }
+    /** Files whose parts say they're longer, or have more in them, than can be: reading one has to end. */
+    void endless()
+    {
+        const auto id = [] (juce::OutputStream& to, const char* name) { to.write (name, 4); };
+        const auto wav = [&] (int channels, bool longTags)
+        {
+            juce::MemoryOutputStream out;
+            id (out, "RIFF"); out.writeInt (1000); id (out, "WAVE");
+            id (out, "fmt "); out.writeInt (16); out.writeShort (1); out.writeShort ((short) channels);
+            out.writeInt (44100); out.writeInt (44100 * 4); out.writeShort (4); out.writeShort (16);
+            if (longTags)
+            {
+                id (out, "LIST"); out.writeInt (90000); id (out, "INFO"); id (out, "ISFT"); out.writeInt (2); out.writeShort (0);
+            }
+            else
+            {
+                id (out, "data"); out.writeInt (60000); out.writeRepeatedByte (1, 60000);
+            }
+            return out.getMemoryBlock();
+        };
+        juce::MemoryOutputStream aiff;
+        id (aiff, "FORM"); aiff.writeIntBigEndian (1000); id (aiff, "AIFF");
+        id (aiff, "SSND"); aiff.writeIntBigEndian (-1); aiff.writeRepeatedByte (0, 200);
+
+        for (const auto& [contents, name] : { std::pair (wav (8194, false), "endless.wav"), std::pair (wav (2, true), "tags.wav"), std::pair (aiff.getMemoryBlock(), "endless.aiff") })
+        {
+            const auto damagedFile = temp.getChildFile (name);
+            damagedFile.replaceWithData (contents.getData(), contents.getSize());
+            gallium::wavetables::tagsOf (damagedFile);
+            const auto sound = sounds::open (damagedFile);
+            expect (sound == nullptr || sound->audio == nullptr, juce::String (name) + " was taken for a sound");
+        }
+    }
 }
 
 bool checkSounds()
@@ -738,6 +772,7 @@ bool checkSounds()
     recordingsAsFiles();
     cantPlay();
     damaged();
+    endless();
     movedFolder();
     tooBig();
     return ok;

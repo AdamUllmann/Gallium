@@ -41,7 +41,7 @@ public:
     explicit GraphEngine (bool offline = false) { if (! offline) startTimerHz (timerHz); }
     ~GraphEngine() override { stopTimer(); }
 
-    void prepare (double newSampleRate, int newMaxBlockSize);
+    void prepare (double newSampleRate, int maxBlockSize);
 
     /** Message thread: compiles `graph` and publishes it for the audio thread. */
     void rebuild (const NodeGraph& graph);
@@ -71,13 +71,14 @@ public:
     /** Gives the voices' copies of every Sampler the recording it now plays. Message thread. */
     void shareRecordings();
 
-    /** Empty string if the graph compiled cleanly. */
+    /** Why the graph can't be played, or an empty string if it can. */
     juce::String getLastError() const;
 
 private:
-    std::mutex handover;                                   // for the next two: a host may restore a project off the message thread, where the timer runs. Never the audio thread
+    mutable std::mutex handover;                                // for the next two: a host may restore a project off the message thread, where the timer runs. Never the audio thread
     std::shared_ptr<RenderSequence> owned;                 // message thread: the published sequence
-    std::vector<std::shared_ptr<RenderSequence>> retired;  // message thread: replaced, freed once not in use
+    struct Retired { std::shared_ptr<RenderSequence> sequence; juce::uint32 since; };
+    std::vector<Retired> retired;                          // message thread: replaced, freed once not in use
     std::atomic<RenderSequence*> live { nullptr };         // what the audio thread runs
     std::atomic<RenderSequence*> inUse { nullptr };        // hazard pointer: what the audio thread is running now
 
@@ -115,7 +116,6 @@ private:
     void timerCallback() override;
 
     double sampleRate = 44100.0;
-    int maxBlockSize = 512;
 };
 
 } // namespace gallium

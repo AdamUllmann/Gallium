@@ -46,6 +46,18 @@ GalliumAudioProcessorEditor::GalliumAudioProcessorEditor (GalliumAudioProcessor&
         graphEditorPanel.onViewChanged = [this] (gallium::editor::ModeToggle::View v) { processor.editorView = (int) v; };
     }
     graphEditorPanel.getLastKey = [this] { return processor.getLastNotePlayed(); };
+    graphEditorPanel.getTrouble = [this, seen = processor.getRunaways(), lastOne = juce::uint32 (0)]() mutable -> juce::String
+    {
+        if (const auto why = processor.getWhySilent(); why.isNotEmpty())
+            return why;
+        const auto now = juce::Time::getMillisecondCounter();
+        if (const int times = processor.getRunaways(); times != seen)
+        {
+            seen = times;
+            lastOne = now;
+        }
+        return lastOne != 0 && now - lastOne < 6000 ? "That got far too loud, so it was silenced. Turn down what's feeding back." : "";
+    };
     graphEditorPanel.makeRecordings = [this] { processor.getRecordings().makeNow(); };
     gallium::HeardLately::setLength (settings->get().keepSeconds);
     processor.getHeard().startListening();

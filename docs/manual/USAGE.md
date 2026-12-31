@@ -40,7 +40,7 @@ through everything you can do with one.
    Undo (Ctrl+Z, or Cmd+Z on macOS) brings anything back, even a patch you
    loaded another one over.
 3. **Learn to build.** In **Patches ▸ Tutorials**, open **1 First Sound**. There
-   are eleven, a few minutes each, with the explanations on the canvas.
+   are twelve, a few minutes each, with the explanations on the canvas.
 
 **Gallium FX** goes on a track that already has sound, like any effect. It opens
 on the [board](#the-board): click **Add effect** and pick one. Playing a guitar?
@@ -1095,14 +1095,14 @@ zoom. Drag the grip in the bottom-right corner to resize the node.
 ## Feedback loops
 
 Wiring a node's output back into an earlier node is fine as long as the loop
-goes through a **Delay** node. Any other loop mutes the audio until you break it.
-A loop through a Delay can add up to one audio buffer of extra delay on top of
-the Delay's own time. That's inaudible on echoes, but for a tight comb filter or
-flanger use the **Feedback** node, which has its feedback built in.
+goes through a **Delay** or a **Feedback** node. Any other loop mutes the audio until
+you break it, and Gallium says so at the top of the canvas. The loop is exactly as
+long as the Delay's time, down to about 1.3 ms. For an echo, or a comb filter shorter
+than that, there's no need for one: the Feedback node has its feedback built in.
 
 A loop that makes the sound louder each time round runs away: it soon gets
 louder than anything should be. If Audio Out goes 40 dB over full scale, Gallium
-silences it and empties the loop, so it starts again from nothing. Turn the
+silences it, says so, and empties the loop, so it starts again from nothing. Turn the
 loop's level down to stop it happening again.
 
 ## Text view
@@ -1181,7 +1181,7 @@ it as a pack, and say if it needs a newer version.)
   a grand piano, an organ and an acid bass to a drum machine that plays itself
   and a vocoder, each with its own macros. See
   [the demos' guide](../../demos/README.md) for what each one shows.
-- **Tutorials** are eleven small patches to learn from, each explained by
+- **Tutorials** are twelve small patches to learn from, each explained by
   comments on the canvas. Start with **1 First Sound** and work down.
 - **Your patches** are the patches saved in your patches folder. **Open
   folder** shows it, so you can add or tidy patches there.

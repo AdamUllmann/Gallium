@@ -517,6 +517,9 @@ void GraphEditorPanel::afterEditCheck (const gallium::Project::EditCheck& check)
 
 void GraphEditorPanel::timerCallback()
 {
+    if (nodeEditor != nullptr && getTrouble)
+        nodeEditor->setTrouble (getTrouble());
+
     if (! isInSubgraph())
         return;
 
@@ -1119,7 +1122,7 @@ void GraphEditorPanel::regenerateTextFromGraph()
 {
     auto graph = gallium::serializeGraphToRead (currentGraph());
     soundsInText = gallium::sounds::makeReadable (graph);
-    textAsShown = juce::JSON::toString (graph);
+    textAsShown = gallium::toReadableText (graph);
     textEditor.setText (textAsShown, juce::dontSendNotification);
     textAsShown = textEditor.getText(); // as the editor gives it back
 }
@@ -1134,7 +1137,9 @@ void GraphEditorPanel::applyText()
     const auto text = textEditor.getText();
     std::vector<gallium::sounds::Held> sounds; // until the Samplers that play them are here
     gallium::ParsedGraphResult parsed;
-    if (juce::var graph; juce::JSON::parse (text, graph).wasOk())
+    juce::var graph;
+    const auto read = juce::JSON::parse (text, graph);
+    if (read.wasOk())
     {
         gallium::useNewSocketNames (graph);
         gallium::sounds::resolve (graph, lastProjectFile != juce::File() ? lastProjectFile.getParentDirectory() : juce::File(), sounds, soundsInText);
@@ -1147,6 +1152,16 @@ void GraphEditorPanel::applyText()
     {
         errorLabel.setText (parsed.error, juce::dontSendNotification);
         errorLabel.setVisible (true);
+        if (read.failed())
+        {
+            // To the line that's wrong ("line:column: error: ...").
+            int start = 0;
+            for (int line = 1; line < read.getErrorMessage().getIntValue() && start < text.length(); ++line)
+                start = text.indexOfChar (start, '\n') + 1;
+            const int end = text.indexOfChar (start, '\n');
+            textEditor.setHighlightedRegion ({ start, end < 0 ? text.length() : end });
+            textEditor.grabKeyboardFocus();
+        }
         return; // graph is untouched -- parseGraphFromText never mutates it
     }
 
