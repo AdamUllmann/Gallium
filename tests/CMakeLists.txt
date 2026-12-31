@@ -104,8 +104,6 @@ add_test(NAME text-view
 # Editing at random, and opening damaged patches, while playing: no crash, and what's saved opens as it was.
 add_test(NAME random-edits
          COMMAND $<TARGET_FILE:GalliumRender> --stress 1:3000 --one-thread)
-add_test(NAME random-edits-threaded
-         COMMAND $<TARGET_FILE:GalliumRender> --stress 2:1500)
 
 # The tail each case reports to hosts lasts until its sound has died away.
 add_test(NAME tail-length

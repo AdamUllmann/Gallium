@@ -120,6 +120,12 @@ jobs:
       - name: Tail length
         run: ctest --test-dir build -C Release --output-on-failure -R tail-length
 
+      # The rest, each with a section of its own in docs/dev/TESTING.md.
+      - name: Everything else
+        run: >
+          ctest --test-dir build -C Release --output-on-failure
+          -E "^(demos-load|audio-regression|block-sizes|state-roundtrip|newer-state|effects|packs|arpeggiator|audio-to-midi|macros|filter|text-view|tail-length|realtime-safety|cpu)$"
+
       - name: Real-time safety
         if: runner.os == 'Linux'
         run: ctest --test-dir build -C Release --output-on-failure -R realtime-safety

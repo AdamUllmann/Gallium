@@ -32,24 +32,13 @@ normal build in `build/` isn't changed), then:
 4. saves and reopens each case and checks nothing changed (`--roundtrip`,
    below);
 5. checks the tail each case reports to the host is long enough (`--tail`);
-6. checks a project holding a patch from a newer Gallium is kept intact
-   (`--newer-state-check`, under "Saving and reopening");
-7. checks the built-in effects and the effect chain (`--effects-check`,
-   under "Effects");
-8. loads patches while another plays, and checks the macros
-   (`--switch-check`, under "Effects");
-9. checks which notes an Arpeggiator plays, and when (`--arp-check`);
-10. checks a macro can turn every input of every node, and lets go of it
-    without a jump (`--macros-check`, under "Macros");
-11. measures a Filter against the curve on its node (`--filter-check`, under
-    "The filter's curve");
-12. applies every demo patch's own text to it, which must change nothing
-    (`--text-check`, under "The text view");
-13. on Linux, checks the audio thread never allocates, frees or locks
-    (`--rt`).
+6. on Linux, checks the audio thread never allocates, frees or locks
+   (`--rt`);
+7. runs `gallium-render`'s own checks of single parts, from packs to Unison. Each
+   has a section below, and `tests/CMakeLists.txt` lists them all.
 
 The first run takes a few minutes; after that, a run takes about a minute
-plus whatever needs recompiling. Passing any arguments runs only 1 and 2,
+or two plus whatever needs recompiling. Passing any arguments runs only 2,
 with those arguments -- e.g. `./scripts/test.sh --cpu` for the CPU check,
 which isn't in the default run (it takes a minute or two and needs
 valgrind).
@@ -262,12 +251,11 @@ take a Filter's Cutoff.
 
 ## Editing at random
 
-`gallium-render --stress SEED[:STEPS]` (the CTest cases `random-edits` and
-`random-edits-threaded`, and no patch needed) opens patches, some of them damaged,
-and adds, wires, sets, deletes and undoes things at random, inside subgraphs too,
-while another thread plays. Nothing may crash, what comes out has to be numbers, and
-what's saved has to open as it was. With `--one-thread` it does the same thing every
-time for a seed. It writes what didn't match to `stress-a.json` and `stress-b.json`
+`gallium-render --stress SEED[:STEPS]` (no patch needed) opens patches, some of them
+damaged, and adds, wires, sets, deletes and undoes things at random, inside subgraphs
+too, while another thread plays. Nothing may crash, what comes out has to be numbers,
+and what's saved has to open as it was. With `--one-thread` it does the same thing every
+time for a seed, which is how the CTest case `random-edits` runs it. It writes what didn't match to `stress-a.json` and `stress-b.json`
 in the system's temporary folder, and the last damaged patch to `stress-damaged.json`.
 
 It finds most when built with sanitizers, which is worth doing after changing how the

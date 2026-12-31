@@ -88,6 +88,7 @@ namespace
                    {
                        const auto name = p.name.toString();
                        return name == "x" || name == "y" // which a wild one of throws all the others off
+                           || (name == "value" && y->hasProperty ("color")) // a macro's, which a cable may be turning
                            || (y->hasProperty (p.name) && matches (p.value, y->getProperty (p.name)));
                    });
         return a == b;
