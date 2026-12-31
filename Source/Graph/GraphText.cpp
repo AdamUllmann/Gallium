@@ -1078,7 +1078,8 @@ ParsedGraphResult parseGraphFromText (const juce::String& text, const GraphParse
     if (! jsonResult.wasOk())
     {
         ParsedGraphResult result;
-        result.error = "Couldn't parse as JSON: " + jsonResult.getErrorMessage();
+        const auto what = jsonResult.getErrorMessage(); // "line:column: error: what's wrong"
+        result.error = "Line " + what.upToFirstOccurrenceOf (":", false, false) + ": " + what.fromFirstOccurrenceOf ("error: ", false, false);
         return result;
     }
 
