@@ -298,8 +298,8 @@ void NodeGraphCanvas::refreshFromGraph()
                          selectedNodes.end());
     marqueeBaseSelection.clear();
     groupDragStartPositions.clear();
-    if (pending.active && ! stillInGraph (pending.anchorNode))
-        pending.active = false;
+    pending.active = false; // an undo in the middle of dragging a cable: what it was dragged from is drawn afresh below
+    knobHighlight.setVisible (false);
 
     nodeComponents.clear();
     refreshVoiceBoxHandles(); // first, so they sit behind the nodes
