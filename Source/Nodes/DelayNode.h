@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Graph/Node.h"
+#include "DelayRing.h"
 
 namespace gallium
 {
@@ -166,9 +167,13 @@ private:
         written afterwards by finishDeferredInput(). */
     void render (const BlockContext& ctx, bool deferred);
 
-    juce::AudioBuffer<float> ringBuffer;
-    int ringSize = 0;
-    int writePos = 0;
+    /** Starts keeping the two sides apart, if what comes in is stereo. They stay
+        apart for as long as anything that was is still in the ring. */
+    void followSides() noexcept;
+    void countDownStereo (int numSamples) noexcept;
+
+    DelayRing ring;
+    int stereoLeft = 0; // samples until both sides are the same again, all the way through it
 
     std::atomic<int> timeMode { (int) TimeMode::milliseconds };
     std::atomic<bool> syncStraight { true };

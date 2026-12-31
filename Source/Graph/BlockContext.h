@@ -18,6 +18,9 @@ struct TransportState;
 */
 struct BlockContext
 {
+    // No piece is longer than this: GraphEngine cuts a block at least this often.
+    static constexpr int longestPiece = 64;
+
     int numSamples = 0;
     juce::uint64 blockIndex = 0; // counts up once per piece -- lets a VoiceGroup do its per-piece work once
     double sampleRate = 44100.0;

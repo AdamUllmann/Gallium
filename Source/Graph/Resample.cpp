@@ -469,9 +469,12 @@ std::shared_ptr<const Audio> play (const Recipe& r, const std::atomic<bool>* sto
     const int frames = juce::jmax (64, juce::roundToInt (seconds * r.sampleRate));
     const int after = juce::roundToInt (SamplerNode::loopJoinSeconds * r.sampleRate) + 4;
 
-    auto tap = std::make_shared<RecordingTapNode> (graph->generateUniqueId ("recording"), r.rightNode.isNotEmpty() ? 2 : 1, frames + after);
+    // One cable is both sides of the recording: it can carry stereo.
+    const bool oneCable = r.rightNode.isEmpty();
+    auto tap = std::make_shared<RecordingTapNode> (graph->generateUniqueId ("recording"), 2, frames + after);
     graph->addNode (tap);
-    if (! graph->connect (r.leftNode, r.leftOutput, tap->id, 0) || (r.rightNode.isNotEmpty() && ! graph->connect (r.rightNode, r.rightOutput, tap->id, 1)))
+    if (! graph->connect (r.leftNode, r.leftOutput, tap->id, 0)
+        || ! graph->connect (oneCable ? r.leftNode : r.rightNode, oneCable ? r.leftOutput : r.rightOutput, tap->id, 1))
         return nullptr;
 
     // The same noise every time, until another take is asked for.
@@ -504,6 +507,10 @@ std::shared_ptr<const Audio> play (const Recipe& r, const std::atomic<bool>* sto
         engine.process (output, nullptr, midi, transport);
         midi.clear();
     }
+
+    if (const auto* sides = tap->recording.getArrayOfReadPointers();
+        oneCable && std::equal (sides[0], sides[0] + tap->recording.getNumSamples(), sides[1]))
+        tap->recording.setSize (1, tap->recording.getNumSamples(), true);
 
     auto sound = std::make_shared<Audio>();
     sound->recording = true;
@@ -654,8 +661,11 @@ void playInstead (const Sound& sound, SamplerNode& sampler)
     sampler.prepare (sound.left->getSampleRate(), sound.left->getMaxBlockSize());
     for (auto* in : sound.into)
     {
-        const bool right = sound.right != nullptr && in->sourceNode.load() == sound.right && in->sourceOutputIndex.load() == sound.rightOutput;
-        in->sourceOutputIndex = right ? 1 : 0;
+        // One cable was both sides, so a socket that took both still does.
+        const bool right = sound.right != nullptr ? in->sourceNode.load() == sound.right && in->sourceOutputIndex.load() == sound.rightOutput
+                                                  : in->side == InputPort::Side::right;
+        const bool both = sound.right == nullptr && in->side == InputPort::Side::both;
+        in->sourceOutputIndex = both ? 2 : right ? 1 : 0;
         in->sourceNode = &sampler;
     }
 }

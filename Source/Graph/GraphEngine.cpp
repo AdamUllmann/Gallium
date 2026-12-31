@@ -264,7 +264,7 @@ void GraphEngine::processPiece (RenderSequence* seq,
             if (out->buffer.getNumChannels() == 0 || out->buffer.getNumSamples() < ctx.numSamples)
                 continue;
 
-            const auto peak = out->buffer.getMagnitude (0, 0, ctx.numSamples);
+            const auto peak = out->getMagnitude (ctx.numSamples);
             const auto held = out->level.load (std::memory_order_relaxed) * decay;
             out->level.store (std::isfinite (peak) ? juce::jmax (peak, held) : held, std::memory_order_relaxed);
             out->levelTimeMs.store (nowMs, std::memory_order_relaxed);

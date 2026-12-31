@@ -62,6 +62,8 @@ public:
     OutputPort& result;
 
 private:
+    void work (const float* a, const float* b, float* out, int numSamples) const noexcept;
+
     std::atomic<int> operation { (int) Operation::add };
 };
 

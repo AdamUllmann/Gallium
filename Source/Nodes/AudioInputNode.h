@@ -7,7 +7,7 @@ namespace gallium
 
 /**
     Reads directly from the plugin's own input bus and exposes it as two
-    plain outputs, Left and Right -- exactly what any ordinary audio
+    plain outputs, Left and Right, and both together as Stereo -- exactly what any ordinary audio
     effect plugin does with whatever's on the track/mixer channel it's
     inserted on. No channel-select or mixing choice on this node itself:
     you get both of whatever the host actually routed in, as-is, the same
@@ -36,6 +36,7 @@ public:
 
     OutputPort& leftOutput;
     OutputPort& rightOutput;
+    OutputPort& stereoOutput; // the two of them in one cable
 };
 
 } // namespace gallium

@@ -6,7 +6,8 @@ namespace gallium
 AudioInputNode::AudioInputNode (juce::String nodeId)
     : Node (std::move (nodeId), "Audio In"),
       leftOutput (addOutput ("Left", SignalKind::audio)),
-      rightOutput (addOutput ("Right", SignalKind::audio))
+      rightOutput (addOutput ("Right", SignalKind::audio)),
+      stereoOutput (addOutput ("Stereo", SignalKind::audio))
 {
 }
 
@@ -20,6 +21,8 @@ void AudioInputNode::process (const BlockContext& ctx)
     {
         leftOutput.buffer.clear (0, n);
         rightOutput.buffer.clear (0, n);
+        stereoOutput.buffer.clear (0, n);
+        stereoOutput.setMono();
         return;
     }
 
@@ -36,6 +39,18 @@ void AudioInputNode::process (const BlockContext& ctx)
     const float* rightSrc = in.getReadPointer (numHostChannels > 1 ? 1 : 0);
     for (int i = 0; i < n; ++i)
         right[i] = rightSrc[i];
+
+    if (numHostChannels > 1)
+    {
+        juce::FloatVectorOperations::copy (stereoOutput.sides.getWritePointer (0), left, n);
+        juce::FloatVectorOperations::copy (stereoOutput.sides.getWritePointer (1), right, n);
+        stereoOutput.mixSides (n);
+    }
+    else
+    {
+        juce::FloatVectorOperations::copy (stereoOutput.buffer.getWritePointer (0), left, n);
+        stereoOutput.setMono();
+    }
 }
 
 } // namespace gallium

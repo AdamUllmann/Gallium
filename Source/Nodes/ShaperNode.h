@@ -56,19 +56,24 @@ public:
     OutputPort& audioOutput;
 
 private:
-    template <typename Shape> void run (const BlockContext& ctx, const Shape& shape) noexcept;
 
     std::atomic<int> curve { (int) Curve::soft };
 
     // Audio thread's own.
-    HalfBand halfBand;
-    double lastBent = 0.0;     // the previous point along the curve...
-    double lastIntegral = 0.0; // ...and the curve's integral there
+    struct State
+    {
+        HalfBand halfBand;
+        double lastBent = 0.0;     // the previous point along the curve...
+        double lastIntegral = 0.0; // ...and the curve's integral there
+        bool fresh = true;         // neither is worth anything yet
+        bool silent = true;        // nothing in, and nothing left to come out
+    };
+    template <typename Shape> void run (const BlockContext& ctx, const Shape& shape, const float* in, float* out, State& s) noexcept;
+    State state[2];                // the second is the right side's, while there is one
+    bool wasStereo = false;
     Curve lastCurve = Curve::soft;
-    bool fresh = true;         // neither is worth anything yet
     float lastDrive = -1000.0f;
     double gain = 1.0;
-    bool silent = true;        // nothing in, and nothing left to come out
 };
 
 } // namespace gallium

@@ -207,6 +207,7 @@ set(GALLIUM_SOURCES
         Nodes/ConstantNode.h
         Nodes/DelayNode.cpp
         Nodes/DelayNode.h
+        Nodes/DelayRing.h
         Nodes/EnvelopeNode.cpp
         Nodes/EnvelopeNode.h
         Nodes/FeedbackNode.cpp
