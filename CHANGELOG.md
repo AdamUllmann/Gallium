@@ -42,6 +42,8 @@ release workflow puts that version's section on the release page.
 
 **Fixed**
 
+- A new patch's Envelope sets the Oscillator's volume again, so notes fade out. In
+  0.1.4 it was plugged into Start Phase, and they stopped dead.
 - A waveform built from harmonics stays as you made it. With several of them
   turned up high, it was cut off flat when the patch was next opened, which
   changed how it sounded.
