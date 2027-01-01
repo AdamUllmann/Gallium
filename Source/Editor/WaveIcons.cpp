@@ -35,7 +35,7 @@ namespace
     {
         constexpr int rows = 3, points = 28;
         constexpr float width = 13.0f, height = 2.6f, right = 2.9f, back = 4.0f; // each stands this much further right and up
-        const auto pointOn = [] (int row, float at)
+        const auto pointOn = [&] (int row, float at)
         {
             return juce::Point<float> (at * width + (float) row * right, 14.2f - height - (float) row * back - waveBehind (row, at) * height);
         };

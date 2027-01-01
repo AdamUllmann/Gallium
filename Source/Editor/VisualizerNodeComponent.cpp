@@ -195,9 +195,11 @@ void VisualizerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     area.removeFromBottom (4);
     display.setBounds (area); // all that's left: it's what resizing the node is for
 
-    auto& shown = viz.getDisplayMode() == gallium::VisualizerNode::DisplayMode::oscilloscope ? oscKnobs
-                : viz.getDisplayMode() == gallium::VisualizerNode::DisplayMode::spectrum     ? specKnobs
-                                                                                             : vecKnobs;
+    KnobControl* shown = vecKnobs;
+    if (viz.getDisplayMode() == gallium::VisualizerNode::DisplayMode::oscilloscope)
+        shown = oscKnobs;
+    else if (viz.getDisplayMode() == gallium::VisualizerNode::DisplayMode::spectrum)
+        shown = specKnobs;
     shareRow (knobRow, { &shown[0], &shown[1], &shown[2] });
 
     const int gripSize = 14;

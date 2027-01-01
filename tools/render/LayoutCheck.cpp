@@ -13,6 +13,7 @@
 
 #include <iostream>
 #include <set>
+#include <typeinfo>
 
 namespace
 {
