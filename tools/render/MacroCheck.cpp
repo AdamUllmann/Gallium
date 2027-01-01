@@ -1,6 +1,7 @@
 #include <JuceHeader.h>
 
 #include "MacroCheck.h"
+#include "Editor/MacroToolbar.h"
 #include "Graph/GraphText.h"
 #include "Graph/NodeGraph.h"
 #include "Graph/NodeTypes.h"
@@ -83,5 +84,23 @@ bool checkMacros()
         std::cerr << "macros check: found only " << inputs << " inputs, " << signalInputs << " of them for signals\n";
         ok = false;
     }
+    // One that's waiting to be linked, and then deleted, isn't any more.
+    {
+        gallium::NodeGraph graph;
+        gallium::editor::MacroLinkController links;
+        gallium::editor::MacroToolbar toolbar (graph, links, nullptr);
+        auto* kept = toolbar.addMacro();
+        auto* gone = toolbar.addMacro();
+        links.setArmedMacro (kept);
+        toolbar.deleteMacroConfirmed (juce::String (gone->id));
+        const bool stillWaits = links.getArmedMacro() == kept;
+        toolbar.deleteMacroConfirmed (juce::String (kept->id));
+        if (! stillWaits || links.getArmedMacro() != nullptr)
+        {
+            std::cerr << "macros check: a macro that's deleted while it's waiting to be linked can still be linked\n";
+            ok = false;
+        }
+    }
+
     return ok;
 }

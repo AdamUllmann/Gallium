@@ -239,8 +239,12 @@ void MacroToolbar::deleteMacroConfirmed (const juce::String& macroId)
     // it after it's gone -- see MacroParameterPool::clearSlot()'s own
     // comment.
     if (auto* m = graph.findMacro (macroId))
+    {
         if (macroParameterPool != nullptr)
             macroParameterPool->clearSlot (m->hostSlot);
+        if (linkController.getArmedMacro() == m) // or the next input to be clicked would link to it
+            linkController.setArmedMacro (nullptr);
+    }
 
     graph.removeMacro (macroId); // reverts every port it was attached to back to a plain constant first -- see NodeGraph::removeMacro()
     rebuildWidgets();

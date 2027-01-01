@@ -76,6 +76,7 @@ with a right-click. Your songs also keep their own copies of the samples they pl
 - Adding an Arpeggiator, or anything else that's wired in as it's added, could crash
   Gallium if something was playing.
 - Deleting a subgraph that was being recorded could crash Gallium too.
+- So could deleting a macro while its Link button was lit, and then clicking a knob.
 - A damaged sound file can't freeze Gallium any more.
 - A new patch's Envelope sets the Oscillator's volume again, so notes fade out. In
   0.1.4 it was plugged into Start Phase, and they stopped dead.
