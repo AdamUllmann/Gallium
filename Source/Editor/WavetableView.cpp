@@ -32,6 +32,11 @@ namespace
         return line;
     }
 
+    std::vector<float> outline (const float* waves, int count, float at, int points, const WarpPicture& warps)
+    {
+        return warps.isOn() ? warps.warp (outline (waves, count, at, 1024), points) : outline (waves, count, at, points);
+    }
+
     /** Where the waves stand: the front one low on the left, the others further back, up and to the right, and smaller. */
     struct Stand
     {
@@ -75,7 +80,7 @@ namespace
 namespace wavepicture
 {
 
-void drawStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float blend, float strength)
+void drawStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float blend, float strength, const WarpPicture& warps)
 {
     if (waves == nullptr || count < 1)
         return;
@@ -91,7 +96,7 @@ void drawStack (juce::Graphics& g, const float* waves, int count, juce::Rectangl
     const auto draw = [&] (float at, bool isWave)
     {
         const float depth = count > 1 ? at / (float) (count - 1) : 0.0f;
-        const auto path = standing (stand, outline (waves, count, at, points), depth);
+        const auto path = standing (stand, outline (waves, count, at, points, warps), depth);
         const float there = isWave ? 1.0f : blend;
         g.setColour (c.display.withAlpha (there * (between > 0 ? juce::jmap (blend, 0.72f, 0.45f) : 0.72f))); // hides what's behind it
         g.fillPath (closed (stand, path, depth, -1.05f));
@@ -112,14 +117,14 @@ void drawStack (juce::Graphics& g, const float* waves, int count, juce::Rectangl
     }
 }
 
-void drawInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at)
+void drawInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, const WarpPicture& warps)
 {
     if (waves == nullptr || count < 1)
         return;
     const auto& c = skin::get().colours;
     const Stand stand { area };
     const float depth = count > 1 ? juce::jlimit (0.0f, 1.0f, at / (float) (count - 1)) : 0.0f;
-    const auto path = standing (stand, outline (waves, count, at, pointsFor (area.getWidth())), depth);
+    const auto path = standing (stand, outline (waves, count, at, pointsFor (area.getWidth()), warps), depth);
 
     g.setColour (c.traceAlt.withAlpha (0.16f));
     g.fillPath (closed (stand, path, depth, 0.0f));
@@ -129,13 +134,13 @@ void drawInStack (juce::Graphics& g, const float* waves, int count, juce::Rectan
     g.strokePath (path, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
-void drawGhostInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour)
+void drawGhostInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour, const WarpPicture& warps)
 {
     if (waves == nullptr || count < 1)
         return;
     const float depth = count > 1 ? juce::jlimit (0.0f, 1.0f, at / (float) (count - 1)) : 0.0f;
     g.setColour (colour);
-    g.strokePath (standing (Stand { area }, outline (waves, count, at, pointsFor (area.getWidth())), depth), juce::PathStrokeType (1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath (standing (Stand { area }, outline (waves, count, at, pointsFor (area.getWidth()), warps), depth), juce::PathStrokeType (1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 std::vector<float> lineOf (const float* waves, int count, float at, int points)
@@ -208,6 +213,15 @@ void WavetableView::timerCallback()
         at = -1.0f;
         still.repaint();
     }
+    // Something may move a warp all the time, and there's a lot to draw: every other time will do.
+    if (const auto warped = WarpPicture::of (osc); ! warped.looksLike (warps) && ! std::exchange (justWarped, true))
+    {
+        warps = warped;
+        at = -1.0f;
+        still.repaint();
+    }
+    else
+        justWarped = false;
     setTooltip (missing ? "Gallium can't find this wavetable's file, so it's silent. Click to choose it"
                         : canDrag() ? "The whole wavetable, with the wave that's playing lit up. Drag up and down to go through it, or click to change it"
                                     : "The whole wavetable, with the wave that's playing lit up. Click to change it");
@@ -250,7 +264,7 @@ void WavetableView::Still::paint (juce::Graphics& g)
     const float corner = juce::jmin (s.shape.fieldCorner, 6.0f);
     skin::drawDisplayBackground (g, bounds, corner);
     if (view.table != nullptr)
-        wavepicture::drawStack (g, view.table->getWave (0), view.table->getNumWaves(), view.pictureArea(), view.blend);
+        wavepicture::drawStack (g, view.table->getWave (0), view.table->getNumWaves(), view.pictureArea(), view.blend, 1.0f, view.warps);
     else
     {
         g.setColour (view.missing ? s.colours.danger : s.colours.textDim);
@@ -270,9 +284,9 @@ void WavetableView::Moving::paint (juce::Graphics& g)
         view.unison.forEachGhost (skin::get().colours.traceAlt, [&] (int, const gallium::Unison::Copy&, float along, juce::Colour colour)
         {
             const float where = gallium::WavetableScan::settled (view.osc.tablePositionInput.getShown().now + along, view.blend, count);
-            wavepicture::drawGhostInStack (g, view.table->getWave (0), count, view.pictureArea(), where, colour);
+            wavepicture::drawGhostInStack (g, view.table->getWave (0), count, view.pictureArea(), where, colour, view.warps);
         });
-    wavepicture::drawInStack (g, view.table->getWave (0), count, view.pictureArea(), view.at);
+    wavepicture::drawInStack (g, view.table->getWave (0), count, view.pictureArea(), view.at, view.warps);
     g.setFont (juce::Font (juce::FontOptions (10.0f)));
     g.setColour (skin::get().colours.displayText);
     g.drawText (juce::String (juce::roundToInt (view.at) + 1) + " / " + juce::String (count), getLocalBounds().reduced (7, 4).removeFromBottom (12), juce::Justification::centredRight);

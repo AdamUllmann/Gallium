@@ -47,7 +47,22 @@ namespace
 
     // An Oscillator's Unison: in the order of Unison::Spacing and Unison::Stack.
     constexpr const char* spacingNames[] = { "smooth", "even", "close", "random" };
+    constexpr const char* warpNames[] = { "none", "bend", "sync", "mirror", "squeeze", "steps" };
+    static_assert (std::size (warpNames) == Warps::numModes);
     constexpr const char* stackNames[] = { "none", "octaveup", "fifthandoctave", "twooctaves", "octavebelow" };
+
+    /** In the order of OscillatorNode::shownSockets. */
+    std::array<const InputPort*, 5> unisonInputsOf (const OscillatorNode& osc)
+    {
+        return { &osc.spreadInput, &osc.widthInput, &osc.blendInput, &osc.tableSpreadInput, &osc.phaseSpreadInput };
+    }
+
+    /** A socket for a warp it hasn't got. */
+    bool isUnusedWarp (const Node& node, const InputPort& in)
+    {
+        const auto* osc = dynamic_cast<const OscillatorNode*> (&node);
+        return osc != nullptr && std::find (osc->warpInputs.begin() + osc->getNumWarps(), osc->warpInputs.end(), &in) != osc->warpInputs.end();
+    }
 
     /** A setting for Unison that needn't be saved: there isn't any, and it's as it comes. */
     bool isUnusedUnisonInput (const OscillatorNode& osc, const InputPort& in)
@@ -122,7 +137,7 @@ namespace
     int findInputIndexByName (const Node& node, const juce::String& name)
     {
         if (const int index = findPortIndexByName (node.inputs, name); index >= 0)
-            return index;
+            return isUnusedWarp (node, *node.inputs[(size_t) index]) ? -1 : index;
         for (int i = 0; i < (int) node.inputs.size(); ++i)
             if (const auto& in = *node.inputs[(size_t) i]; in.otherName.isNotEmpty()
                                                            && (in.otherName.equalsIgnoreCase (name) || in.getLabel().equalsIgnoreCase (name)))
@@ -224,6 +239,15 @@ namespace
         // 0.1.4. The socket called Phase now has no number of its own to write.
         if (auto* osc = dynamic_cast<OscillatorNode*> (&node); osc != nullptr && key == "phase")
             return applyPropertyToPort (osc->startPhaseInput, value, context, error);
+
+        // How much there is of a warp, back to where it does nothing: see withThoseBackToNormal().
+        if (auto* osc = dynamic_cast<OscillatorNode*> (&node); osc != nullptr && value.isVoid())
+            for (size_t i = 0; i < osc->warpInputs.size(); ++i)
+                if (key == normaliseKey (osc->warpInputs[i]->name))
+                {
+                    osc->warpInputs[i]->constantValue = Warps::neutral (osc->getWarps()[i]);
+                    return true;
+                }
 
         // Generic: does this key match one of the node's own input port names?
         // (Not a MIDI socket: it only ever takes a connection, and "midi"
@@ -338,6 +362,47 @@ namespace
             if (key == "poly") { osc->setPolyMode ((bool) value); return true; }
             if (key == "voices") { osc->setPolyVoices ((int) value); return true; }
             if (key == "unison") { osc->setUnison ((int) value); return true; }
+            if (key == "sockets")
+            {
+                juce::uint32 shown = 0;
+                for (int i = 0; i < value.size(); ++i)
+                    for (size_t k = 0; k < unisonInputsOf (*osc).size(); ++k)
+                        if (normaliseKey (value[i].toString()) == normaliseKey (unisonInputsOf (*osc)[k]->name))
+                            shown |= (juce::uint32) 1 << k;
+                osc->shownSockets = shown;
+                return true;
+            }
+            if (key == "warps") // before "warp1" and so on: see applyNodeProperties()
+            {
+                const juce::StringArray names (warpNames, (int) std::size (warpNames));
+                OscillatorNode::WarpModes modes {};
+                const auto before = osc->getWarps();
+                if (! value.isArray() || value.size() > Warps::most)
+                {
+                    error = context + ": \"warps\" is a list of up to " + juce::String (Warps::most) + ", such as [\"bend\", \"sync\"].";
+                    return false;
+                }
+                for (int i = 0; i < value.size(); ++i)
+                {
+                    const int m = names.indexOf (value[i].toString().toLowerCase().trim());
+                    if (m < 1)
+                    {
+                        error = context + ": unknown warp \"" + value[i].toString() + "\" (try " + names.joinIntoString (", ", 1) + ").";
+                        return false;
+                    }
+                    modes[(size_t) i] = (Warps::Mode) m;
+                    if (before[(size_t) i] == Warps::Mode::none) // a new one does nothing until it's told how much
+                        osc->warpInputs[(size_t) i]->constantValue = Warps::neutral (modes[(size_t) i]);
+                }
+                osc->setWarps (modes);
+                for (size_t i = (size_t) value.size(); i < osc->warpInputs.size(); ++i) // nothing goes on moving one that isn't there
+                {
+                    osc->warpInputs[i]->mode = InputSourceMode::constant;
+                    osc->warpInputs[i]->sourceNode = nullptr;
+                    osc->warpInputs[i]->macroSource = nullptr;
+                }
+                return true;
+            }
             if (key == "spacing" || key == "stack")
             {
                 const auto name = value.toString().toLowerCase().removeCharacters (" -_");
@@ -798,7 +863,7 @@ namespace
                 for (int i = 0; i < (int) n->inputs.size(); ++i)
                 {
                     auto& in = *n->inputs[(size_t) i];
-                    if (in.mode.load() != InputSourceMode::macro || in.macroSource.load() != m.get())
+                    if (in.mode.load() != InputSourceMode::macro || isUnusedWarp (*n, in) || in.macroSource.load() != m.get())
                         continue;
 
                     juce::DynamicObject::Ptr targetObj = new juce::DynamicObject();
@@ -1263,14 +1328,8 @@ ParsedGraphResult parseGraphFromVar (const juce::var& parsed, const GraphParseCo
                 return result;
             }
 
-            if (auto* propsObj = propsVar.getDynamicObject())
-            {
-                for (auto& prop : propsObj->getProperties())
-                {
-                    if (! applyNodeProperty (*node, prop.name.toString(), prop.value, result.error))
-                        return result;
-                }
-            }
+            if (! applyNodeProperties (*node, propsVar, result.error))
+                return result;
 
             graph->addNode (std::move (node));
         }
@@ -1354,7 +1413,7 @@ juce::var serializeNodeProperties (const Node& nodeRef)
                         && (in.get() == &osc->phaseInput
                             || (in.get() == &osc->startPhaseInput && juce::exactlyEqual (in->constantValue.load(), 0.0f))
                             || ((in.get() == &osc->tablePositionInput || in.get() == &osc->tableBlendInput) && ! osc->hasTable())
-                            || isUnusedUnisonInput (*osc, *in)))
+                            || isUnusedUnisonInput (*osc, *in) || isUnusedWarp (*osc, *in)))
                     break;
                 propsObj->setProperty (key, (double) in->constantValue.load());
                 hasProps = true;
@@ -1416,6 +1475,21 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             propsObj->setProperty ("spacing", spacingNames[(size_t) osc->getSpacing()]);
         if (osc->getStack() != Unison::Stack::none)
             propsObj->setProperty ("stack", stackNames[(size_t) osc->getStack()]);
+        if (const auto shown = osc->shownSockets.load(); shown != 0)
+        {
+            juce::Array<juce::var> names;
+            for (size_t k = 0; k < unisonInputsOf (*osc).size(); ++k)
+                if (((shown >> k) & 1u) != 0)
+                    names.add (normaliseKey (unisonInputsOf (*osc)[k]->name));
+            propsObj->setProperty ("sockets", names);
+        }
+        if (const int count = osc->getNumWarps(); count > 0)
+        {
+            juce::Array<juce::var> warps;
+            for (int i = 0; i < count; ++i)
+                warps.add (warpNames[(size_t) osc->getWarps()[(size_t) i]]);
+            propsObj->setProperty ("warps", warps);
+        }
         hasProps = true;
     }
     else if (auto* delayNode = dynamic_cast<DelayNode*> (n))
@@ -1684,6 +1758,7 @@ juce::var withThoseBackToNormal (const juce::var& now, const juce::var& before)
         { "unison", 1 }, { "spacing", spacingNames[0] }, { "stack", stackNames[0] }, { "fullrange", false },
         { "restart", true }, { "attackcurve", EnvelopeNode::defaultAttackCurve }, { "decaycurve", EnvelopeNode::defaultDecayCurve },
         { "releasecurve", EnvelopeNode::defaultReleaseCurve }, { "zerotoone", false }, { "root", SamplerNode::midiRootNote }, { "off", false }, { "bypass", false },
+        { "sockets", juce::Array<juce::var>() }, { "warps", juce::Array<juce::var>() }, { "warp1", {} }, { "warp2", {} }, { "warp3", {} }, { "warp4", {} },
     };
 
     juce::DynamicObject::Ptr all = now.getDynamicObject() != nullptr ? new juce::DynamicObject (*now.getDynamicObject()) : new juce::DynamicObject();
@@ -1696,9 +1771,11 @@ juce::var withThoseBackToNormal (const juce::var& now, const juce::var& before)
 
 bool applyNodeProperties (Node& node, const juce::var& props, juce::String& error, const juce::StringArray& skipKeys)
 {
+    if (props.hasProperty ("warps") && ! applyNodeProperty (node, "warps", props["warps"], error)) // how much of each comes after what they are
+        return false;
     if (auto* obj = props.getDynamicObject())
         for (auto& p : obj->getProperties())
-            if (! skipKeys.contains (p.name.toString()))
+            if (! skipKeys.contains (p.name.toString()) && p.name.toString() != "warps")
                 if (! applyNodeProperty (node, p.name.toString(), p.value, error))
                     return false;
     return true;
@@ -1769,7 +1846,7 @@ namespace
                     continue;
 
                 auto* src = in->sourceNode.load();
-                if (src == nullptr || (only != nullptr && (in->recorded || ! only (*src))))
+                if (src == nullptr || isUnusedWarp (*n, *in) || (only != nullptr && (in->recorded || ! only (*src))))
                     continue;
 
                 const int outIdx = in->sourceOutputIndex.load();

@@ -68,9 +68,12 @@ public:
     int getVisibleInputCount() const override;
     bool isInputShown (int index) const override;
     bool isInputConnectable (int index) const override { return isInputShown (index); }
+    bool canShowSocket (int index) const override;
+    void showSocket (int index, bool shouldBeShown) override;
 
 protected:
     int getInputRow (int index) const override;
+    juce::String getInputName (int index) const override;
     int getExtraContentHeight() const override;
     void layoutExtraContent (juce::Rectangle<int> area) override;
     void paint (juce::Graphics& g) override;
@@ -141,6 +144,47 @@ private:
     juce::Component::SafePointer<WaveEditorPanel> editor;
     juce::TimedCallback wiringWatch { [this] { checkWiring(); } };
 
+    // Its warps (OscillatorNode::setWarps()), a line for each, like any other setting's but
+    // that what kind it is is a menu, which also takes it out again, and that the dots before
+    // that drag it up or down. The button that adds one is in a corner of the wave's picture,
+    // so an Oscillator without any is no bigger for it.
+    struct WarpLine
+    {
+        WarpLine (gallium::InputPort& input, MacroLinkController& linkController) : slider (input, linkController) {}
+
+        struct Grip : public juce::Component, public juce::SettableTooltipClient
+        {
+            Grip();
+            void paint (juce::Graphics& g) override;
+            void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+            void mouseExit (const juce::MouseEvent&) override { repaint(); }
+            void mouseDrag (const juce::MouseEvent& e) override { if (onDrag) onDrag (e.getEventRelativeTo (getParentComponent()).y, false); }
+            void mouseUp (const juce::MouseEvent& e) override { repaint(); if (onDrag && ! e.mouseWasClicked()) onDrag (e.getEventRelativeTo (getParentComponent()).y, true); }
+
+            std::function<void (int y, bool isOver)> onDrag;
+        };
+        Grip grip;
+        juce::ComboBox kind;
+        MacroLinkableSlider slider;
+    };
+    std::array<WarpLine, (size_t) gallium::Warps::most> warpLines;
+    juce::TextButton addWarpButton { "+ Warp" };
+    gallium::OscillatorNode::WarpModes warpsShown {};
+    int numWarpsShown = 0;
+    void showWarps();                            // what kinds they are
+    void warpKindChosen (int index, int id);
+    void dragWarp (int index, int y, bool isOver);
+    void tellCanvasLater();                      // that cables may have moved. It makes this component again
+    int warpIndexOf (const gallium::InputPort& in) const;
+
+    /** Where a warp being dragged would go. */
+    struct DropLine : public juce::Component
+    {
+        DropLine() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override;
+    };
+    DropLine dropLine;
+
     // Greyed out until something plays it: see OscillatorNode.h's own
     // comment on Poly mode for exactly what it does. Not there in BPM,
     // where it does nothing.
@@ -151,7 +195,7 @@ private:
     // Every note as several copies of itself: see Unison in OscillatorNode.h. All
     // but the tick and how many only show while it's on: a row of knobs, how
     // they're spaced and in which octaves. Their sockets show only with something
-    // plugged in, below the others.
+    // plugged in, or once they're asked for (showSocket()), below the others.
     juce::ToggleButton unisonToggle, fullToggle; // either: one for a sound, one for an LFO
     CountBox copiesBox { [this] { return osc.getUnison(); }, [this] (int count) { osc.setUnison (count); unisonCopies = osc.getUnison(); showCopies(); }, 2, gallium::Unison::maxCopies };
     MacroLinkableSlider spreadSlider, widthSlider, blendCopiesSlider, phaseSpreadSlider, tableSpreadSlider;
@@ -164,7 +208,7 @@ private:
     bool canHaveUnison() const;
     void showCopies(); // in the pictures, as they're changed
     int unisonSocketsShown = 0; // a bit for each
-    int wiredUnisonSockets() const;
+    int unisonSocketsNeeded() const;
     std::array<const gallium::InputPort*, 5> unisonInputs() const { return { &osc.spreadInput, &osc.widthInput, &osc.blendInput, &osc.tableSpreadInput, &osc.phaseSpreadInput }; }
 
     // Only shown/laid out in BPM.

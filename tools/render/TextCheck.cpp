@@ -180,8 +180,8 @@ namespace
     {
         struct Setting { gallium::NodeType type; const char* changed; const char* back; };
         const Setting settings[] = {
-            { gallium::NodeType::oscillator, R"({ "waveform": "saw", "unison": 7, "spacing": "even", "stack": "octaveup", "fullrange": true })",
-                                             R"({ "waveform": "sine", "unison": 1, "spacing": "smooth", "stack": "none", "fullrange": false })" },
+            { gallium::NodeType::oscillator, R"({ "waveform": "saw", "unison": 7, "spacing": "even", "stack": "octaveup", "fullrange": true, "warps": ["steps", "sync"], "warp2": 0.4 })",
+                                             R"({ "waveform": "sine", "unison": 1, "spacing": "smooth", "stack": "none", "fullrange": false, "warps": [] })" },
             { gallium::NodeType::envelope,   R"({ "restart": false, "attackcurve": 0.5, "decaycurve": 0.5, "releasecurve": 0.5 })",
                                              R"({ "restart": true, "attackcurve": 0, "decaycurve": -0.45, "releasecurve": -0.45 })" },
             { gallium::NodeType::range,      R"({ "log": true, "zerotoone": true })", R"({ "log": false, "zerotoone": false })" },

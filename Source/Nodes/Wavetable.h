@@ -58,6 +58,27 @@ public:
         return place.play (phase01);
     }
 
+    /** The same for a wave whose speed changes as it goes (see Warps.h), and with it how many
+        harmonics it can have. Blending over 8% would be heard, so it's always on its way through
+        three levels, an octave in all. */
+    float sampleSmoothly (float at, double phase01, double allowed) const noexcept
+    {
+        Place place;
+        const int first = juce::jlimit (0, numWaves - 1, (int) at);
+        place.blend = first + 1 < numWaves ? juce::jlimit (0.0f, 1.0f, at - (float) first) : 0.0f;
+        constexpr double apart = 1.2599210498948732; // from one level to the next
+        const auto read = [&] (int l) { return place.read (waveIn (levels[(size_t) juce::jlimit (0, numLevels - 1, l)], first), phase01); };
+
+        allowed *= apart; // what's half gone by then is above 18 kHz
+        const double full = levels[0].limit * apart;
+        if (allowed >= full * apart)
+            return read (0);
+        const int l = allowed >= full ? -1 : levelFor (allowed);
+        const double limit = l < 0 ? full : levels[(size_t) l].limit;
+        const float into = (float) juce::jlimit (0.0, 1.0, (allowed / limit - 1.0) / (apart - 1.0)), left = 1.0f - into;
+        return 0.5f * into * into * read (l) + (0.5f + into * left) * read (l + 1) + 0.5f * left * left * read (l + 2);
+    }
+
     /** Where in the levels a wave is, for a note: worked out once, for as long
         as neither moves. */
     class Place
@@ -191,6 +212,17 @@ public:
             return v;
         const float left = leaving[(size_t) i];
         return left > 0.0f ? v + (table.sample (from, phase01, allowed) - v) * left : v;
+    }
+
+    /** Either of play() and playFurther(), through sampleSmoothly(). */
+    float playSmoothly (const Wavetable& table, int i, double phase01, double allowed, float further) const noexcept
+    {
+        const bool moved = ! juce::exactlyEqual (further, 0.0f);
+        const float top = (float) (table.getNumWaves() - 1);
+        const auto placed = [&] (float still, float notHeld) { return moved ? hold (juce::jlimit (0.0f, top, notHeld + further * top), widths[(size_t) i]) : still; };
+        const float v = table.sampleSmoothly (placed (at[(size_t) i], moved ? unheld[(size_t) i] : 0.0f), phase01, allowed);
+        const float left = fading ? leaving[(size_t) i] : 0.0f;
+        return left > 0.0f ? v + (table.sampleSmoothly (placed (from, fromUnheld), phase01, allowed) - v) * left : v;
     }
 
     /** The same for a copy that's `further` along the table (from -1 to 1, all of it). */

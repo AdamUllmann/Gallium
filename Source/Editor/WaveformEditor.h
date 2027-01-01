@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "UnisonPicture.h"
+#include "WarpPicture.h"
 #include "CloseButton.h"
 #include "../Nodes/OscillatorNode.h"
 #include "../Nodes/WaveHarmonics.h"
@@ -49,6 +50,8 @@ public:
 private:
     void timerCallback() override;
     void setLit (bool shouldBeLit);
+    static int startsAt (const gallium::OscillatorNode& node); // how many of CustomWave::numPoints into the cycle that is
+    static std::vector<float> oneCycle (const gallium::OscillatorNode& node); // from its start, finely enough to warp
 
     gallium::OscillatorNode& osc;
     int shownWaveform = -1;
@@ -56,6 +59,7 @@ private:
     std::shared_ptr<const gallium::Wavetable> table; // while it plays one
     float at = 0.0f;                                 // and where in it
     UnisonPicture unison;                            // drawn behind it
+    WarpPicture warps;                               // what it's drawn through
     bool tellsOfGhosts = false;                      // in the tooltip
     bool lit = false; // under the mouse
     bool pressed = false; // here: a press that only closed the editor lets go here too

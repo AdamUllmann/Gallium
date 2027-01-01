@@ -4,6 +4,7 @@
 #include "ValueFormat.h"
 #include "WaveIcons.h"
 #include "WavetableBrowser.h"
+#include "../Graph/WarpEdits.h"
 #include "../Nodes/SamplerNode.h"
 
 #include <algorithm>
@@ -11,6 +12,27 @@
 
 namespace gallium::editor
 {
+
+namespace
+{
+    constexpr const char* warpNames[] { "", "Bend", "Sync", "Mirror", "Squeeze", "Steps" };
+    static_assert (std::size (warpNames) == gallium::Warps::numModes);
+    constexpr int removeWarp = 100;
+
+    juce::String whatWarpDoes (gallium::Warps::Mode mode)
+    {
+        switch (mode)
+        {
+            case gallium::Warps::Mode::bend:    return "Bend: pulls the wave in to the middle, above 50%, or pushes it out to the sides, below. At 50% it does nothing";
+            case gallium::Warps::Mode::sync:    return "Sync: goes through the wave more than once a cycle, up to 16 times, and starts it again with each. Turn it while a note plays";
+            case gallium::Warps::Mode::mirror:  return "Mirror: goes through the wave and then back again";
+            case gallium::Warps::Mode::squeeze: return "Squeeze: fits the wave into less of each cycle, with silence after it. It gets thinner";
+            case gallium::Warps::Mode::steps:   return "Steps: stops at fewer and fewer places in the wave, like an old games console";
+            case gallium::Warps::Mode::none:    break;
+        }
+        return {};
+    }
+}
 
 OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscillatorNode, MacroLinkController& linkController, const NodeComponentContext& nodeContext)
     : NodeComponent (oscillatorNode), osc (oscillatorNode), context (nodeContext),
@@ -21,6 +43,7 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
       tableView (osc),
       positionSlider (osc.tablePositionInput, linkController),
       blendSlider (osc.tableBlendInput, linkController),
+      warpLines { { { *osc.warpInputs[0], linkController }, { *osc.warpInputs[1], linkController }, { *osc.warpInputs[2], linkController }, { *osc.warpInputs[3], linkController } } },
       startPhaseSlider (osc.startPhaseInput, linkController),
       spreadSlider (osc.spreadInput, linkController),
       widthSlider (osc.widthInput, linkController),
@@ -141,6 +164,42 @@ OscillatorNodeComponent::OscillatorNodeComponent (gallium::OscillatorNode& oscil
     addSetting (startPhaseSlider);
     addSetting (positionSlider);
     addSetting (blendSlider);
+
+    for (size_t i = 0; i < warpLines.size(); ++i)
+    {
+        auto& w = warpLines[i];
+        for (int m = 1; m < gallium::Warps::numModes; ++m)
+            w.kind.addItem (warpNames[m], m);
+        w.kind.addSeparator();
+        w.kind.addItem ("Remove", removeWarp);
+        w.kind.onChange = [this, i] { warpKindChosen ((int) i, warpLines[i].kind.getSelectedId()); };
+        w.slider.setRange (0.0, 1.0, 0.001);
+        w.slider.textFromValueFunction = [] (double v) { return valueformat::number (v * 100.0, juce::roundToInt (v * 1000.0) % 10 == 0 ? 0 : 1) + "%"; };
+        w.slider.valueFromTextFunction = textToPercent;
+        w.slider.setValue (osc.warpInputs[i]->constantValue.load(), juce::dontSendNotification);
+        w.slider.updateText();
+        w.slider.onValueChange = [this, i]
+        {
+            osc.warpInputs[i]->constantValue = (float) warpLines[i].slider.getValue();
+            showCopies();
+        };
+        w.grip.onDrag = [this, i] (int y, bool isOver) { dragWarp ((int) i, y, isOver); };
+        addSetting (w.slider);
+        addChildComponent (w.kind);
+        addChildComponent (w.grip);
+    }
+    addWarpButton.getProperties().set ("onPicture", true); // so that it may be over something (--layout-check)
+    addWarpButton.setTooltip ("Bend the wave out of shape. Each warp is a line of its own, with a knob and a socket. There can be up to four");
+    addWarpButton.onClick = [this]
+    {
+        if (gallium::warpedits::add (osc, gallium::warpedits::suggest (osc)))
+        {
+            checkWiring();
+            wavePreview.refresh();
+        }
+    };
+    addAndMakeVisible (addWarpButton);
+    addChildComponent (dropLine);
 
     unisonToggle.setButtonText ("Unison");
     unisonToggle.setTooltip ("Play each note as several copies of itself, a little out of tune with each other and spread from left to right");
@@ -441,6 +500,8 @@ bool OscillatorNodeComponent::isInputShown (int index) const
     for (size_t i = 0; i < unison.size(); ++i)
         if (in == unison[i])
             return ((unisonSocketsShown >> i) & 1) != 0;
+    if (const int warp = warpIndexOf (*in); warp >= 0)
+        return warp < numWarpsShown;
     return in == &osc.startPhaseInput ? startPhaseShown : in == &osc.tablePositionInput ? positionShown : in == &osc.tableBlendInput ? blendShown : true;
 }
 
@@ -449,13 +510,43 @@ bool OscillatorNodeComponent::canHaveUnison() const
     return isInHz(); // an LFO has no use for it
 }
 
-int OscillatorNodeComponent::wiredUnisonSockets() const
+int OscillatorNodeComponent::unisonSocketsNeeded() const
 {
-    int wired = 0;
+    int needed = osc.getUnison() > 1 && canHaveUnison() ? (int) osc.shownSockets.load() : 0;
     const auto unison = unisonInputs();
     for (size_t i = 0; i < unison.size(); ++i)
-        wired |= unison[i]->mode.load() == gallium::InputSourceMode::connection ? 1 << i : 0;
-    return wired;
+        needed |= unison[i]->mode.load() == gallium::InputSourceMode::connection ? 1 << i : 0;
+    return needed;
+}
+
+bool OscillatorNodeComponent::canShowSocket (int index) const
+{
+    const auto unison = unisonInputs();
+    return unisonShown && std::find (unison.begin(), unison.end(), osc.inputs[(size_t) index].get()) != unison.end();
+}
+
+void OscillatorNodeComponent::showSocket (int index, bool shouldBeShown)
+{
+    const auto unison = unisonInputs();
+    for (size_t i = 0; i < unison.size(); ++i)
+        if (unison[i] == osc.inputs[(size_t) index].get())
+        {
+            const auto bit = (juce::uint32) 1 << i;
+            osc.shownSockets = shouldBeShown ? osc.shownSockets.load() | bit : osc.shownSockets.load() & ~bit;
+        }
+    checkWiring();
+}
+
+int OscillatorNodeComponent::warpIndexOf (const gallium::InputPort& in) const
+{
+    const auto it = std::find (osc.warpInputs.begin(), osc.warpInputs.end(), &in);
+    return it != osc.warpInputs.end() ? (int) (it - osc.warpInputs.begin()) : -1;
+}
+
+juce::String OscillatorNodeComponent::getInputName (int index) const
+{
+    // A warp's is in its menu.
+    return warpIndexOf (*osc.inputs[(size_t) index]) >= 0 ? juce::String() : NodeComponent::getInputName (index);
 }
 
 int OscillatorNodeComponent::getVisibleInputCount() const
@@ -468,14 +559,14 @@ int OscillatorNodeComponent::getVisibleInputCount() const
 
 int OscillatorNodeComponent::getInputRow (int index) const
 {
-    // The two that are only for cables, then those with a knob, then any of Unison's.
+    // The two that are only for cables, then those with a knob, then the warps, then any of Unison's.
     const auto* in = osc.inputs[(size_t) index].get();
     if (in->acceptsMidi)
         return 0;
     if (in == &osc.phaseInput)
         return 1;
     const auto unison = unisonInputs();
-    return std::find (unison.begin(), unison.end(), in) == unison.end() ? 2 : 3;
+    return std::find (unison.begin(), unison.end(), in) != unison.end() ? 4 : warpIndexOf (*in) >= 0 ? 3 : 2;
 }
 
 void OscillatorNodeComponent::showCopies()
@@ -492,7 +583,8 @@ void OscillatorNodeComponent::checkWiring()
     const bool table = osc.getWaveform() == gallium::OscillatorNode::Waveform::wavetable;
     const bool position = table || isWired (osc.tablePositionInput), blend = table || isWired (osc.tableBlendInput);
     const bool unison = osc.getUnison() > 1 && canHaveUnison();
-    const int unisonSockets = wiredUnisonSockets();
+    const int unisonSockets = unisonSocketsNeeded();
+    const auto warps = osc.getWarps();
     if (table)
         refreshTable();
     unisonToggle.setToggleState (osc.getUnison() > 1, juce::dontSendNotification);
@@ -500,8 +592,10 @@ void OscillatorNodeComponent::checkWiring()
         copiesBox.showNumber();
     waveButtons.setSelectedIndex ((int) osc.getWaveform());
     if (now == playsMidi && startPhase == startPhaseShown && table == tableShown && position == positionShown && blend == blendShown
-        && unison == unisonShown && unisonSockets == unisonSocketsShown)
+        && unison == unisonShown && unisonSockets == unisonSocketsShown && warps == warpsShown)
         return;
+    if (std::exchange (warpsShown, warps) != warps)
+        showWarps();
     startPhaseShown = startPhase;
     tableShown = table;
     positionShown = position;
@@ -511,6 +605,110 @@ void OscillatorNodeComponent::checkWiring()
     if (std::exchange (playsMidi, now) != now)
         showWhatSetsIt();
     updateSize();
+}
+
+// -- Warps -----------------------------------------------------------------------------
+
+void OscillatorNodeComponent::showWarps()
+{
+    numWarpsShown = osc.getNumWarps();
+    for (size_t i = 0; i < warpLines.size(); ++i)
+    {
+        auto& w = warpLines[i];
+        const auto mode = warpsShown[i];
+        const bool shown = mode != gallium::Warps::Mode::none;
+        w.kind.setVisible (shown);
+        w.grip.setVisible (shown);
+        if (! shown)
+            continue;
+        const double neutral = (double) gallium::Warps::neutral (mode);
+        w.kind.setSelectedId ((int) mode, juce::dontSendNotification);
+        w.kind.setTooltip (whatWarpDoes (mode));
+        w.slider.setTooltip (whatWarpDoes (mode));
+        w.slider.setTitle (warpNames[(int) mode]);
+        w.slider.getProperties().set ("fillFrom", neutral); // Bend goes both ways
+        w.slider.setDoubleClickReturnValue (true, neutral);
+        w.slider.setValue (osc.warpInputs[i]->constantValue.load(), juce::dontSendNotification);
+        w.slider.repaint();
+        w.grip.setTooltip (numWarpsShown > 1 ? "Drag up or down to put the warps in another order: each works on what the one above it made" : "");
+        w.grip.setEnabled (numWarpsShown > 1);
+    }
+    addWarpButton.setVisible (numWarpsShown < gallium::Warps::most);
+    addWarpButton.setButtonText (numWarpsShown == 0 ? "+ Warp" : "+"); // by then it's plain what it adds, and there's more to see behind it
+}
+
+void OscillatorNodeComponent::warpKindChosen (int index, int id)
+{
+    if (id == removeWarp)
+    {
+        gallium::warpedits::remove (osc, index);
+        return tellCanvasLater();
+    }
+    if (id < 1 || id >= gallium::Warps::numModes)
+        return;
+    gallium::warpedits::change (osc, index, (gallium::Warps::Mode) id);
+    checkWiring();
+    wavePreview.refresh();
+}
+
+void OscillatorNodeComponent::dragWarp (int index, int y, bool isOver)
+{
+    // It goes where the mouse is: before the first line whose middle is below it.
+    const auto lineOf = [this] (int warp)
+    {
+        for (int i = 0; i < (int) osc.inputs.size(); ++i)
+            if (osc.inputs[(size_t) i].get() == osc.warpInputs[(size_t) warp])
+                return getInputLine (i);
+        return juce::Rectangle<int>();
+    };
+    int before = 0;
+    while (before < numWarpsShown && y > lineOf (before).getCentreY())
+        ++before;
+    const int to = before > index ? before - 1 : before;
+
+    dropLine.setVisible (! isOver && to != index);
+    if (! isOver)
+    {
+        const int at = before < numWarpsShown ? lineOf (before).getY() : lineOf (numWarpsShown - 1).getBottom();
+        dropLine.setBounds (8, at - 2, getWidth() - 16, 4);
+        dropLine.toFront (false);
+    }
+    else if (to != index)
+    {
+        gallium::warpedits::move (osc, index, to);
+        tellCanvasLater();
+    }
+}
+
+void OscillatorNodeComponent::tellCanvasLater()
+{
+    juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<OscillatorNodeComponent> (this)]
+    {
+        if (safe != nullptr)
+            if (auto* canvas = safe->findParentComponentOfClass<NodeGraphCanvas>())
+                canvas->graphChangedByNode();
+    });
+}
+
+OscillatorNodeComponent::WarpLine::Grip::Grip()
+{
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+}
+
+void OscillatorNodeComponent::WarpLine::Grip::paint (juce::Graphics& g)
+{
+    const auto& c = gallium::skin::get().colours;
+    g.setColour ((isMouseOverOrDragging() && isEnabled() ? c.text : c.textDim).withMultipliedAlpha (isEnabled() ? 0.9f : 0.35f));
+    const auto centre = getLocalBounds().toFloat().getCentre();
+    for (const float x : { -2.0f, 2.0f })
+        for (const float y : { -4.0f, 0.0f, 4.0f })
+            g.fillEllipse (juce::Rectangle<float> (2.0f, 2.0f).withCentre (centre + juce::Point<float> (x, y)));
+}
+
+void OscillatorNodeComponent::DropLine::paint (juce::Graphics& g)
+{
+    g.setColour (gallium::skin::get().colours.accent);
+    g.fillRoundedRectangle (getLocalBounds().toFloat().withSizeKeepingCentre ((float) getWidth(), 2.0f), 1.0f);
 }
 
 int OscillatorNodeComponent::getExtraContentHeight() const
@@ -697,6 +895,20 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     else
         wavePreview.setBounds (area.removeFromTop (wavePreviewHeight).reduced (8, 0));
     area.removeFromTop (6);
+
+    // Where there's the least of the picture behind it.
+    const auto picture = (tableShown ? tableView.getBounds() : wavePreview.getBounds()).reduced (4);
+    const int addWidth = numWarpsShown == 0 ? 46 : 18;
+    addWarpButton.setBounds (juce::Rectangle<int> (addWidth, 16).withPosition (tableShown ? picture.getX() : picture.getRight() - addWidth, picture.getY()));
+    for (int i = 0; i < numWarpsShown; ++i)
+        for (int input = 0; input < (int) osc.inputs.size(); ++input)
+            if (osc.inputs[(size_t) input].get() == osc.warpInputs[(size_t) i])
+            {
+                const auto place = getInputLine (input);
+                auto& w = warpLines[(size_t) i];
+                w.grip.setBounds (place.withX (14).withWidth (12));
+                w.kind.setBounds (place.withX (28).withWidth (96).withSizeKeepingCentre (96, 20));
+            }
 
     // A tick, and its number beside it.
     const auto tick = [] (juce::Rectangle<int> line, juce::ToggleButton& toggle, CountBox& count, int textWidth)

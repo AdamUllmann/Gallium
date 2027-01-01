@@ -89,6 +89,7 @@ set(GALLIUM_SOURCES
         Editor/ChooserBox.h
         Editor/CountBox.cpp
         Editor/CountBox.h
+        Editor/WarpPicture.h
         Editor/UnisonPicture.cpp
         Editor/UnisonPicture.h
         Editor/UnitBox.cpp
@@ -147,6 +148,8 @@ set(GALLIUM_SOURCES
         Graph/GraphLibrary.h
         Graph/GraphEngine.h
         Graph/Arrange.cpp
+        Graph/WarpEdits.cpp
+        Graph/WarpEdits.h
         Graph/GraphText.cpp
         Graph/GraphText.h
         Graph/GraphState.cpp
@@ -233,8 +236,11 @@ set(GALLIUM_SOURCES
         Nodes/CustomWave.h
         Nodes/WaveHarmonics.cpp
         Nodes/WaveHarmonics.h
+        Nodes/QuickMath.h
         Nodes/Unison.cpp
         Nodes/Unison.h
+        Nodes/Warps.cpp
+        Nodes/Warps.h
         Nodes/Wavetable.cpp
         Nodes/Wavetable.h
         Nodes/OscillatorNode.cpp

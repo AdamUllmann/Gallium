@@ -7,6 +7,7 @@
 #include "CustomWave.h"
 #include "HalfBand.h"
 #include "Unison.h"
+#include "Warps.h"
 #include "Wavetable.h"
 
 #include <array>
@@ -448,6 +449,29 @@ public:
     InputPort& phaseSpreadInput;
     static constexpr float defaultSpread = 18.0f, defaultWidth = 1.0f, defaultBlend = 0.8f, defaultPhaseSpread = 1.0f;
 
+    // **Warps**: up to four ways of bending the wave out of shape while it plays, one
+    // after another (see Warps.h for what each does, and how it stays clean). Any
+    // waveform can be warped. Without any, none of this runs.
+    //
+    // Each has a socket, for how much of it there is, from 0 to 1. They're followed
+    // sample by sample, and shared by all the notes, like WT Position. The editor shows
+    // those that are in use.
+    std::array<InputPort*, (size_t) Warps::most> warpInputs;
+
+    /** What they are, first to last, up to the first none. Any thread. */
+    using WarpModes = std::array<Warps::Mode, (size_t) Warps::most>;
+    void setWarps (const WarpModes& modes) noexcept;
+    WarpModes getWarps() const noexcept { return unpackWarps (warpModes.load (std::memory_order_relaxed)); }
+    int getNumWarps() const noexcept;
+
+    /** Them as they are just now, for the editor to draw: how many, and what each comes to. */
+    int getShownWarps (Warps::Chain& chain) const noexcept;
+
+    // Unison's knobs only show a socket once something's plugged into it. One can be asked for
+    // first: a bit for each of spreadInput, widthInput, blendInput, tableSpreadInput and
+    // phaseSpreadInput. Saved with the patch.
+    std::atomic<juce::uint32> shownSockets { 0 };
+
     /** Message thread, since the first time there's more than one it makes room for them. */
     void setUnison (int copies);
     int getUnison() const noexcept { return unisonCopies.load (std::memory_order_relaxed); }
@@ -555,6 +579,9 @@ private:
         const Wavetable* table = nullptr;
         const WavetableScan* scan = nullptr;
         float further = 0.0f; // along the table than WT Position says: one of Unison's copies
+        bool warped = false;  // through `warping`, at twice the sample rate, if it's a sound
+        bool pushed = false;  // there's something in FM
+        bool uneven = false;  // warped or pushed so that its speed changes all the way through its cycle
     };
 
     /** Sample i of the block, at phase01, `increment` cycles per sample -- every shape but sine needs it to stay band-limited. */
@@ -605,6 +632,63 @@ private:
     {
         return pushedWave (p, i, phase01 + (0.5 * half - HalfBand::upDelay) * increment, 0.5 * increment, step, 2.0 * sampleRate);
     }
+
+    std::atomic<juce::uint32> warpModes { 0 }; // four bits each, the first lowest
+    static WarpModes unpackWarps (juce::uint32 packed) noexcept;
+
+    /** Its warps in this piece, and what's been played through them. Audio thread. */
+    struct Warping
+    {
+        static constexpr int longest = BlockContext::longestPiece;
+        std::array<Warps::Chain, (size_t) longest> chains; // one for each sample, or if they're still, only the first
+        int count = 0;
+        bool still = true;
+
+        // How far off centre they leave the wave as the piece starts and ends, which is taken out again,
+        // and what that was worked out from.
+        float dcBefore = 0.0f, dcAfter = 0.0f, perSample = 0.0f;
+        bool wasStill = false;
+        Waveform centred = Waveform::sine;
+        const void* centredOn = nullptr;
+        float centredAt = 0.0f;
+
+        Warps::Line left, right;
+
+        /** An amount on its way to where it's been put. */
+        struct Amount { float now = 0.0f, target = 0.0f, step = 0.0f; int left = 0; };
+        std::array<Amount, (size_t) Warps::most> amounts;
+        juce::uint32 modes = 0; // as of the last piece
+        bool fresh = true;      // it hasn't played anything yet
+
+        // When they change, the wave does, all at once. What that makes the output jump by is faded out.
+        bool restarts = false;
+        std::array<float, 2> last {}, seam {};
+        int seamLeft = 0;
+
+        const Warps::Chain& at (int i) const noexcept { return chains[still ? 0 : (size_t) i]; }
+    };
+    Warping warping;
+
+    /** Sets `warping` up for this piece. False if there are no warps. */
+    bool startWarping (const BlockContext& ctx, const Playing& playing) noexcept;
+    void finishWarped (float* out, int numSamples) noexcept; // without Unison: see finishCrowd()
+    void mendSeam (int numSamples, double sampleRate) noexcept;
+
+    /** The middle of a whole cycle of it. */
+    static double centreOf (const Playing& p, int i, const Warps::Chain& chain, int count, double sampleRate) noexcept;
+
+    /** The wave at a point of its cycle, warped, from -1 to 1. `per`: how many of the steps that `at` takes make a
+        sample of the block. */
+    static double warpedWave (const Playing& p, int i, const Warps::Chain& chain, int count, Warps::Place at, double per, double sampleRate) noexcept
+    {
+        return waveAt (p, i, Warps::through (chain, count, at), per, sampleRate);
+    }
+    static double waveAt (const Playing& p, int i, const Warps::Place& at, double per, double sampleRate) noexcept; // once it is
+
+    /** Half a sample of it (see pushedHalf()), and the corrections to any jump in it, at `left` and `right`. */
+    void addWarped (const Playing& p, int i, int half, double phase01, double increment, Push::Step step, double sampleRate,
+                    double left, double right, Warping& to) const noexcept;
+
     std::atomic<int> frequencyMode { (int) FrequencyMode::hz };
     std::atomic<bool> syncStraight { true };
     std::atomic<bool> syncTriplet { false };
@@ -653,10 +737,10 @@ private:
     void leave (const Crowd& crowd) noexcept; // back to one of each note, from where the copies were
 
     /** One note, added up: `hz` and `level` in the crowd are its own, sample by sample. */
-    void addNote (Crowd& crowd, Unison::Note& note, const Playing& playing, double sampleRate, bool pushed, bool silent) const noexcept;
+    void addNote (Crowd& crowd, Unison::Note& note, const Playing& playing, double sampleRate, bool silent) noexcept;
 
     /** All of them, onto the cable. */
-    void finishCrowd (Crowd& crowd, int numSamples, const float* volume, bool pushed) noexcept;
+    void finishCrowd (Crowd& crowd, int numSamples, const float* volume, const Playing& playing) noexcept;
 
     double phase = 0.0; // 0..1, audio-thread-only state -- the single, non-Poly voice only
 

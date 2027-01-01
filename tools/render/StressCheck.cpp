@@ -283,6 +283,14 @@ bool runStress (int seed, int steps, bool threads)
                 one->setProperty (chosen.name, to);
                 if (identifyNodeType (*n) == NodeType::oscillator && random.nextInt (3) == 0)
                     one->setProperty ("unison", 1 + random.nextInt (16));
+                if (identifyNodeType (*n) == NodeType::oscillator && random.nextInt (2) == 0)
+                {
+                    juce::Array<juce::var> warps;
+                    for (int i = random.nextInt (6); --i >= 0;)
+                        warps.add (juce::StringArray { "bend", "sync", "mirror", "squeeze", "steps" } [random.nextInt (5)]);
+                    one->setProperty ("warps", warps); // five are too many, and do nothing
+                    one->setProperty ("sockets", juce::Array<juce::var> { random.nextBool() ? "spread" : "phasespread" });
+                }
                 last = "setting " + n->id + "'s " + chosen.name.toString() + " to " + to.toString().substring (0, 40);
                 juce::String error;
                 applyNodeProperties (*n, juce::var (one.get()), error);

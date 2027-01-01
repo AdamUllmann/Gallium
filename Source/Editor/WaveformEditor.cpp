@@ -89,13 +89,37 @@ CustomWave::Shape WavePreview::shapeFor (const OscillatorNode& node)
     return CustomWave::basicShape ((int) w);
 }
 
+int WavePreview::startsAt (const OscillatorNode& node)
+{
+    const auto w = node.getWaveform();
+    return w == OscillatorNode::Waveform::saw ? CustomWave::numPoints / 2 : w == OscillatorNode::Waveform::triangle ? CustomWave::numPoints * 3 / 4 : 0;
+}
+
 CustomWave::Shape WavePreview::drawnFromTheMiddle (const OscillatorNode& node)
 {
     auto shape = shapeFor (node);
-    const auto w = node.getWaveform();
-    const int later = w == OscillatorNode::Waveform::saw ? CustomWave::numPoints / 2 : w == OscillatorNode::Waveform::triangle ? CustomWave::numPoints * 3 / 4 : 0;
-    std::rotate (shape.begin(), shape.begin() + later, shape.end());
+    std::rotate (shape.begin(), shape.begin() + startsAt (node), shape.end());
     return shape;
+}
+
+std::vector<float> WavePreview::oneCycle (const OscillatorNode& node)
+{
+    const auto w = node.getWaveform();
+    if (w == OscillatorNode::Waveform::custom)
+    {
+        const auto shape = shapeFor (node);
+        return { shape.begin(), shape.end() };
+    }
+    std::vector<float> cycle (2048);
+    for (size_t i = 0; i < cycle.size(); ++i)
+    {
+        const float x = (float) i / (float) cycle.size();
+        cycle[i] = w == OscillatorNode::Waveform::saw      ? 2.0f * x - 1.0f
+                 : w == OscillatorNode::Waveform::square   ? (x < 0.5f ? 1.0f : -1.0f)
+                 : w == OscillatorNode::Waveform::triangle ? 4.0f * std::abs (x - 0.5f) - 1.0f
+                                                           : std::sin (juce::MathConstants<float>::twoPi * x);
+    }
+    return cycle;
 }
 
 void WavePreview::setLit (bool shouldBeLit)
@@ -116,7 +140,15 @@ void WavePreview::timerCallback()
         unison = copies;
         repaint();
     }
+    if (const auto now = WarpPicture::of (osc); ! now.looksLike (warps))
+    {
+        warps = now;
+        repaint();
+    }
     const bool hasGhosts = unison.isOn();
+    const int rate = isTable || hasGhosts || warps.isOn() ? 30 : 10;
+    if (getTimerInterval() != 1000 / rate)
+        startTimerHz (rate);
     if (w != shownWaveform || version != shownVersion || hasGhosts != tellsOfGhosts)
     {
         shownWaveform = w;
@@ -124,7 +156,6 @@ void WavePreview::timerCallback()
         tellsOfGhosts = hasGhosts;
         setTooltip (juce::String (isTable ? "The wave that's playing. Click to change it" : "Click to draw your own waveform, or build it from harmonics")
                     + (hasGhosts ? ".\nThe faint ones are Unison's other copies, in one colour for each side" : ""));
-        startTimerHz (isTable || hasGhosts ? 30 : 10);
         repaint();
     }
 
@@ -158,13 +189,26 @@ void WavePreview::paint (juce::Graphics& g)
         if (table != nullptr)
         {
             const int count = table->getNumWaves();
-            line = wavepicture::pathAlone (table->getWave (0), count, area, at);
             lineOf = [this, count, points = juce::roundToInt (area.getWidth() * 1.4f)] (float along)
             {
                 const float where = juce::exactlyEqual (along, 0.0f) ? at : gallium::WavetableScan::settled (osc.tablePositionInput.getShown().now + along, osc.tableBlendInput.getShown().now, count);
-                return wavepicture::lineOf (table->getWave (0), count, where, points);
+                return warps.isOn() ? warps.warp (wavepicture::lineOf (table->getWave (0), count, where, 1024), 2 * points)
+                                    : wavepicture::lineOf (table->getWave (0), count, where, points);
             };
+            if (warps.isOn())
+            {
+                const auto warped = lineOf (0.0f);
+                line = wavePath (warped.data(), (int) warped.size(), area, false);
+            }
+            else
+                line = wavepicture::pathAlone (table->getWave (0), count, area, at);
         }
+    }
+    else if (warps.isOn())
+    {
+        const auto warped = warps.warp (oneCycle (osc), juce::roundToInt (area.getWidth() * 3.0f), (double) startsAt (osc) / CustomWave::numPoints);
+        line = wavePath (warped.data(), (int) warped.size(), area, false);
+        lineOf = [warped] (float) { return warped; };
     }
     else
     {

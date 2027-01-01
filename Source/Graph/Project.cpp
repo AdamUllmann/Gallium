@@ -48,7 +48,7 @@ namespace
     //    "sounds" in a host's project; an Oscillator's wavetable; how many
     //    "voices" Poly has; a graph's "latency"; an Oscillator's Unison
     //    and "fullrange"; the Stereo output of a Sampler and of an Audio In; a
-    //    Range's "zerotoone"; any node's "off"
+    //    Range's "zerotoone"; any node's "off"; an Oscillator's "warps" and "sockets"
     constexpr int projectFormatVersion = Project::formatVersion;
     static_assert (projectFormatVersion >= newSocketNamesVersion);
 
@@ -63,7 +63,7 @@ namespace
         if (type.equalsIgnoreCase ("Range") && p.hasProperty ("zerotoone"))
             return true;
         if (type.equalsIgnoreCase ("Oscillator"))
-            for (const auto* key : { "unison", "spacing", "stack", "spread", "width", "blend", "wtspread", "phasespread", "fullrange" })
+            for (const auto* key : { "unison", "spacing", "stack", "spread", "width", "blend", "wtspread", "phasespread", "fullrange", "warps", "sockets" })
                 if (p.hasProperty (key))
                     return true;
         if (p.hasProperty ("voices") && ! type.equalsIgnoreCase ("Subgraph")) // a per-note one has always had them
@@ -182,7 +182,7 @@ namespace
                 const auto* items = g.getProperty (list, juce::var()).getArray();
                 return items != nullptr && std::any_of (items->begin(), items->end(), needs);
             };
-            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Blend", "Spread", "Width", "Blend", "WT Spread", "Phase Spread" })
+            return any ("nodes", needsVersion10) || usesSocket (g, { "WT Position", "WT Blend", "Spread", "Width", "Blend", "WT Spread", "Phase Spread", "Warp 1", "Warp 2", "Warp 3", "Warp 4" })
                        || usesStereoOutput (g) || g.hasProperty ("latency") ? 10
                  : needsVersion9 (g) ? 9
                  : needsVersion8 (g) ? 8

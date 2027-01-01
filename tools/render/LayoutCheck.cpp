@@ -5,6 +5,8 @@
 #include "Editor/NodeResizeGrip.h"
 #include "Editor/SkinManager.h"
 #include "Editor/UnitBox.h"
+#include "Editor/WaveformEditor.h"
+#include "Editor/WavetableView.h"
 #include "Graph/Arrange.h"
 #include "Graph/EffectLibrary.h"
 #include "Graph/PatchLibrary.h"
@@ -53,6 +55,12 @@ namespace
                         all.push_back ({ "Oscillator", properties, midi });
                         all.push_back ({ "Oscillator", properties, midi, { "Start Phase", "WT Position", "WT Blend", "Spread", "Phase Spread" } });
                     }
+        for (const auto* properties : { R"("warps": ["bend"])", R"("warps": ["bend", "sync", "mirror", "squeeze"], "poly": true)", R"("waveform": "wavetable", "unison": 7, "sockets": ["spread", "width"], "warps": ["steps", "sync"])",
+                                        R"("waveform": "saw", "freqmode": "bpm", "sockets": ["blend"], "warps": ["squeeze"])" })
+        {
+            all.push_back ({ "Oscillator", properties });
+            all.push_back ({ "Oscillator", properties, "MIDI", { "Warp 1", "Spread" } });
+        }
         return all;
     }
 
@@ -94,6 +102,11 @@ namespace
         {
             return dynamic_cast<const gallium::editor::UnitBox*> (unit.component) != nullptr && knob.area.contains (unit.area);
         };
+        const auto isOnPicture = [] (const Part& button, const Part& picture) // on purpose: + Warp
+        {
+            return button.component->getProperties().contains ("onPicture") && picture.area.contains (button.area)
+                && (dynamic_cast<const gallium::editor::WavePreview*> (picture.component) != nullptr || dynamic_cast<const gallium::editor::WavetableView*> (picture.component) != nullptr);
+        };
         const auto nameOf = [] (const Part& part) { return juce::String (typeid (*part.component).name()).retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"); };
         for (size_t a = 0; a < parts.size(); ++a)
         {
@@ -102,7 +115,7 @@ namespace
             if (! c.getLocalBounds().contains (parts[a].area.reduced (3, 0))) // a knob's arc may touch the edge
                 problems.add ("a control sticks out: " + nameOf (parts[a]) + " " + say (parts[a].area));
             for (size_t b = a + 1; b < parts.size(); ++b)
-                if (parts[a].area.intersects (parts[b].area) && ! isIn (parts[a], parts[b]) && ! isIn (parts[b], parts[a]))
+                if (parts[a].area.intersects (parts[b].area) && ! isIn (parts[a], parts[b]) && ! isIn (parts[b], parts[a]) && ! isOnPicture (parts[a], parts[b]) && ! isOnPicture (parts[b], parts[a]))
                     problems.add ("a control is over another: " + nameOf (parts[a]) + " " + say (parts[a].area) + " and " + nameOf (parts[b]) + " " + say (parts[b].area));
         }
 

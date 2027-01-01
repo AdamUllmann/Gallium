@@ -66,8 +66,10 @@ namespace
                     const auto count = [] (std::initializer_list<bool> these) { return (int) std::count (these.begin(), these.end(), true); };
                     const auto isWired = [] (const InputPort& in) { return in.mode.load() == InputSourceMode::connection; };
                     const int knobs = 3 + count ({ (isPlayed && osc.getPolyMode() && isHz) || isFed (osc.startPhaseInput), isTable || isWired (osc.tablePositionInput), isTable || isWired (osc.tableBlendInput) });
-                    const int unisonSockets = count ({ isWired (osc.spreadInput), isWired (osc.widthInput), isWired (osc.blendInput), isWired (osc.tableSpreadInput), isWired (osc.phaseSpreadInput) });
-                    return sockets (2, knobs, 1) + 20.0f * (float) unisonSockets + (isTable ? 192.0f : 114.0f) + (isHz ? 0.0f : 24.0f) + (isHz && osc.getUnison() > 1 ? 120.0f : 0.0f);
+                    const auto asked = isHz && osc.getUnison() > 1 ? osc.shownSockets.load() : 0;
+                    const int unisonSockets = count ({ isWired (osc.spreadInput) || (asked & 1) != 0, isWired (osc.widthInput) || (asked & 2) != 0, isWired (osc.blendInput) || (asked & 4) != 0,
+                                                       isWired (osc.tableSpreadInput) || (asked & 8) != 0, isWired (osc.phaseSpreadInput) || (asked & 16) != 0 });
+                    return sockets (2, knobs + osc.getNumWarps(), 1) + 20.0f * (float) unisonSockets + (isTable ? 192.0f : 114.0f) + (isHz ? 0.0f : 24.0f) + (isHz && osc.getUnison() > 1 ? 120.0f : 0.0f);
                 }
                 case NodeType::random:      return sockets (0, 2, 1) + 74.0f + (dynamic_cast<const RandomNode&> (node).getTimeMode() == RandomNode::TimeMode::bpm ? 24.0f : 0.0f);
                 case NodeType::delay:       return sockets (1, 1, 1) + (dynamic_cast<const DelayNode&> (node).getTimeMode() == DelayNode::TimeMode::bpm ? 50.0f : 4.0f);

@@ -27,6 +27,7 @@
        gallium-render --update-check
        gallium-render --voices-check
        gallium-render --unison-check
+       gallium-render --warp-check
        gallium-render --move-check
        gallium-render --stress SEED[:STEPS] [--one-thread]
 
@@ -66,6 +67,7 @@
 #include "StressCheck.h"
 #include "UnisonCheck.h"
 #include "VoicesCheck.h"
+#include "WarpCheck.h"
 #include "WavetableCheck.h"
 
 #include <thread>
@@ -208,6 +210,9 @@ Options:
   --unison-check           Check that Unison is as loud as one copy, even on
                            both sides and the same at any block size, and that
                            a stereo cable is two in one. Needs no patch.
+  --warp-check             Check that an Oscillator's Warps add nothing that
+                           isn't a harmonic, do nothing until they're turned,
+                           and don't click. Needs no patch.
   --stress SEED[:STEPS]    Edit at random while playing, for finding crashes
                            (docs/dev/TESTING.md). Needs no patch.
   --move-check             Check what's added to move a knob, on every knob of
@@ -230,7 +235,7 @@ failed, 19 --sounds-check failed, 20 --wavetable-check failed,
 21 --update-check failed, 22 --voices-check failed,
 23 --unison-check failed, 24 --move-check failed, 25 --stress failed,
 26 --layout-check failed, 27 --keys-check failed,
-28 --off-check failed.
+28 --off-check failed, 29 --warp-check failed.
 )";
 }
 
@@ -241,7 +246,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false, layoutCheck = false, keysCheck = false, offCheck = false, oneThread = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false, layoutCheck = false, keysCheck = false, offCheck = false, warpCheck = false, oneThread = false;
     juce::String stress;
 };
 
@@ -303,6 +308,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--update-check")            args.updateCheck = true;
         else if (k == "--voices-check")            args.voicesCheck = true;
         else if (k == "--unison-check")            args.unisonCheck = true;
+        else if (k == "--warp-check")              args.warpCheck = true;
         else if (k == "--move-check")              args.moveCheck = true;
         else if (k == "--one-thread")              args.oneThread = true;
         else if (k == "--stress")                  args.stress = value();
@@ -331,7 +337,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck || args.layoutCheck || args.keysCheck || args.offCheck || args.stress.isNotEmpty()) return true;
+    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck || args.layoutCheck || args.keysCheck || args.offCheck || args.warpCheck || args.stress.isNotEmpty()) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && ! args.tuneCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -493,6 +499,14 @@ int main (int argc, char* argv[])
         if (! checkResampling())
             return 16;
         say ("OK: a recording is what it was made from, and stays up to date with it");
+        return 0;
+    }
+
+    if (args.warpCheck)
+    {
+        if (! checkWarps())
+            return 29;
+        say ("OK: Warps add nothing that isn't a harmonic, do nothing until they're turned, and don't click");
         return 0;
     }
 

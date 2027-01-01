@@ -1,3 +1,4 @@
+#include "NodeComponent.h"
 #include "MacroLinks.h"
 #include "MenuPlacement.h"
 #include "PortNumberBox.h"
@@ -179,7 +180,16 @@ void showMenu (const Target& target, MacroLinkController& controller)
         return;
     controller.takeKeys();
 
-    enum { setRange = 1, unassign, addLfo, addEnvelope, disconnect, newMacro, firstMacro, firstMover = 1000 };
+    enum { setRange = 1, unassign, addLfo, addEnvelope, disconnect, newMacro, socket, firstMacro, firstMover = 1000 };
+    auto* onNode = dynamic_cast<NodeComponent*> (&target.owner);
+    if (onNode == nullptr)
+        onNode = target.owner.findParentComponentOfClass<NodeComponent>();
+    int input = -1;
+    if (onNode != nullptr)
+        for (int i = 0; i < (int) onNode->getNode().inputs.size(); ++i)
+            if (onNode->getNode().inputs[(size_t) i].get() == &target.port)
+                input = i;
+    const bool showsSocket = onNode != nullptr && input >= 0 && onNode->isInputShown (input);
     const auto macros = controller.getMacros ? controller.getMacros() : std::vector<gallium::Macro*>();
     const auto* current = target.port.mode.load() == gallium::InputSourceMode::macro ? target.port.macroSource.load() : nullptr;
 
@@ -216,6 +226,8 @@ void showMenu (const Target& target, MacroLinkController& controller)
         for (size_t i = 0; i < movers.size(); ++i)
             there.addItem (firstMover + (int) i, movers[i].name);
         menu.addSubMenu ("Connect to", there, ! movers.empty());
+        if (! isWired && input >= 0 && onNode->canShowSocket (input))
+            menu.addItem (socket, showsSocket ? "Hide socket" : "Show socket");
         menu.addSeparator();
     }
     if (current != nullptr)
@@ -232,7 +244,7 @@ void showMenu (const Target& target, MacroLinkController& controller)
 
     // The macro is looked up again by its id: it could be gone by the time it's chosen.
     menu.showMenuAsync (menuAtMouse (target.owner),
-        [target, &controller, macroIds, movers, owner = juce::Component::SafePointer<juce::Component> (&target.owner)] (int result)
+        [target, &controller, macroIds, movers, input, showsSocket, onNode = juce::Component::SafePointer<NodeComponent> (onNode), owner = juce::Component::SafePointer<juce::Component> (&target.owner)] (int result)
         {
             if (owner == nullptr || result == 0)
                 return;
@@ -241,6 +253,12 @@ void showMenu (const Target& target, MacroLinkController& controller)
 
             if (result == setRange)
                 return showRangeBox (target);
+            if (result == socket)
+            {
+                if (onNode != nullptr)
+                    onNode->showSocket (input, ! showsSocket);
+                return;
+            }
             if (result == addLfo || result == addEnvelope)
                 return controller.addMover (target.port, result == addLfo ? gallium::modulation::Kind::lfo : gallium::modulation::Kind::envelope, target.travel);
             if (result >= firstMover)

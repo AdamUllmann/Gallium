@@ -88,6 +88,10 @@ to a direct `cmake -B build ...`/`cmake --preset ...` invocation, same as
 any other CMake cache variable. The two are genuinely different plugin
 files — see immediately below for why this exists and which one you want.
 
+**What only Visual Studio refuses.** A `constexpr` float from outside a lambda has to be
+captured (`[&]`), though GCC and clang don't need it. `a ? array : other` can't be bound to an
+`auto&`: use `auto*`. And `near` and `far` are macros in Windows' own headers.
+
 **Characters outside ASCII.** Never write one as `"\u203a"` in a plain string: MSVC turns it
 into Windows-1252, `String::fromUTF8()` can't read that, and on Windows there's nothing
 where it should be. Give the UTF-8 bytes (`"\xe2\x80\xba"`), or draw arrows and such as
@@ -206,7 +210,7 @@ only ever getting in its own way.
 
 | Node | Status |
 |---|---|
-| **Oscillator** | ✅ Fully implemented — sine/saw/square/triangle without aliasing (`Nodes/BandLimitedWaves.h`), frequency from a constant, a connection, or live MIDI. Frequency also has a Hz/BPM mode toggle — see [Tempo sync](#tempo-sync). `Detune`, a plain cents offset (+-2400 = +-2 octaves) applied on top of Frequency whenever it's in Hz mode, is an ordinary macro-linkable InputPort like every other parameter here — see `OscillatorNode::detuneInput`'s own header comment for why it's a node-level offset. `Unison` plays each note as up to 16 detuned copies, spread across a stereo cable -- see [Unison](#unison). The waveform can also be drawn, built from harmonics, or a whole wavetable -- see [Wavetables](#wavetables). `Start Phase` (called `Phase` until 0.1.4) sets a freshly-assigned Poly voice's starting phase (0..1, defaults to 0 — the original, only-ever behavior unless something's actually patched in) — see [Chords / polyphony](#chords--polyphony) and `startPhaseInput`'s own header comment for its exact, deliberately narrow scope and how a `Random` node pairs with it to decorrelate a unison stack's starting phase per note. While following MIDI note pitch (in Hz mode), `Poly` turns this one node genuinely polyphonic — hold a chord, hear a chord, entirely self-contained (its own per-note voices, 8 unless it's set to anything up to 32, summed to its one output) rather than needing polyphony anywhere else in the graph — see [Chords / polyphony](#chords--polyphony). Output is scaled by a fixed `-13dB` (`OscillatorNode::outputGain`), the same for every waveform, so a held sine matches a widely-used reference synth's own measured level rather than this node's raw waveform math's natural full-scale (0dBFS peak) level. MIDI-follow's own mute/unmute (and, in Poly mode, every voice's own note-on/note-off) ramps through a 1ms click-guard envelope rather than switching instantly — see `OscillatorNode::gateRampSeconds`'s own comment for why an instant switch clicks essentially every time, not just occasionally. `Phase`, shown as "Phase (FM)" (`InputPort::otherName`), pushes the wave's phase by whatever is wired in (`OscillatorNode::phaseInput`): one full cycle each way for an Oscillator at Volume 1 (`fmDepth`), at twice the sample rate (`HalfBand.h`, shared with the Shaper) except in BPM mode. Unwired it costs next to nothing and isn't saved, so such patches still open in 0.1.3; wired, the file is format 9 (see `useNewSocketNames()` for how older files, where Phase meant Start Phase, are read). It's one signal per node, so Poly voices share it: chords need a voice box. |
+| **Oscillator** | ✅ Fully implemented — sine/saw/square/triangle without aliasing (`Nodes/BandLimitedWaves.h`), frequency from a constant, a connection, or live MIDI. Frequency also has a Hz/BPM mode toggle — see [Tempo sync](#tempo-sync). `Detune`, a plain cents offset (+-2400 = +-2 octaves) applied on top of Frequency whenever it's in Hz mode, is an ordinary macro-linkable InputPort like every other parameter here — see `OscillatorNode::detuneInput`'s own header comment for why it's a node-level offset. `Unison` plays each note as up to 16 detuned copies, spread across a stereo cable -- see [Unison](#unison). Its wave can be bent out of shape as it plays -- see [Warps](#warps). The waveform can also be drawn, built from harmonics, or a whole wavetable -- see [Wavetables](#wavetables). `Start Phase` (called `Phase` until 0.1.4) sets a freshly-assigned Poly voice's starting phase (0..1, defaults to 0 — the original, only-ever behavior unless something's actually patched in) — see [Chords / polyphony](#chords--polyphony) and `startPhaseInput`'s own header comment for its exact, deliberately narrow scope and how a `Random` node pairs with it to decorrelate a unison stack's starting phase per note. While following MIDI note pitch (in Hz mode), `Poly` turns this one node genuinely polyphonic — hold a chord, hear a chord, entirely self-contained (its own per-note voices, 8 unless it's set to anything up to 32, summed to its one output) rather than needing polyphony anywhere else in the graph — see [Chords / polyphony](#chords--polyphony). Output is scaled by a fixed `-13dB` (`OscillatorNode::outputGain`), the same for every waveform, so a held sine matches a widely-used reference synth's own measured level rather than this node's raw waveform math's natural full-scale (0dBFS peak) level. MIDI-follow's own mute/unmute (and, in Poly mode, every voice's own note-on/note-off) ramps through a 1ms click-guard envelope rather than switching instantly — see `OscillatorNode::gateRampSeconds`'s own comment for why an instant switch clicks essentially every time, not just occasionally. `Phase`, shown as "Phase (FM)" (`InputPort::otherName`), pushes the wave's phase by whatever is wired in (`OscillatorNode::phaseInput`): one full cycle each way for an Oscillator at Volume 1 (`fmDepth`), at twice the sample rate (`HalfBand.h`, shared with the Shaper) except in BPM mode. Unwired it costs next to nothing and isn't saved, so such patches still open in 0.1.3; wired, the file is format 9 (see `useNewSocketNames()` for how older files, where Phase meant Start Phase, are read). It's one signal per node, so Poly voices share it: chords need a voice box. |
 | **Constant** | ✅ Fully implemented — outputs a fixed value every block. Its one point of difference from an InputPort's own constant mode: an output can fan out to any number of destinations, so one Constant node can drive several inputs at once and stay in sync. Its value is backed by a real `InputPort` (purely so it can be macro-linked, see [Macros](#macros)) but that port is never shown or wireable on the canvas — this node still has no *visible* inputs, just an internal implementation detail behind its one on-node slider. |
 | **Audio Out** | ✅ Fully implemented — mandatory terminal node, stereo in, writes to the host. Does *not* clamp sample amplitude to `[-1, 1]` — a genuinely hot signal is passed through as-is rather than hard-limited, which would otherwise squash it rather than just let it be loud; only a non-finite (NaN/Inf) sample is ever replaced (with silence), never a merely-large finite one. See `Nodes/AudioOutputNode.h`'s own comment. (The processor silences a block over +40 dB, which only a runaway feedback loop reaches, and empties the delays and filters: `GraphEngine::restartLoops()`.) |
 | **Audio In** | ✅ Fully implemented — reads the host's input bus directly, exposed as two plain outputs, Left and Right (no channel-select or mixing choice on the node itself, the same way any ordinary audio effect just gets both channels of whatever's on its track). Which DAW channel actually *feeds* that bus, and how reliably, depends on which plugin build you're using — see [Getting audio in](#getting-audio-in). |
@@ -266,8 +270,9 @@ Source/
     MacroToolbar.*                 The macro control strip itself: one MacroWidget per macro, plus "+" -- see Macros
     NodeComponent.*               One node's box: title bar with its switch and x, ports, the lines its settings are on, selection/group-dragging, port-drag-to-connect
     NodeComponentFactory.*        Picks the right NodeComponent subclass per node (see below)
-    OscillatorNodeComponent.*     Its knobs, waveform buttons and picture, tempo sync, Poly and Unison; freqSlider is macro-linkable in Hz mode only. With a wavetable, its name, picture, position and blend
+    OscillatorNodeComponent.*     Its knobs, waveform buttons and picture, tempo sync, Poly, warps and Unison; freqSlider is macro-linkable in Hz mode only. With a wavetable, its name, picture, position and blend
     WaveformEditor.*              The small picture of an Oscillator's waveform, and the editor it opens: Draw, Harmonics, and a wavetable's waves -- see Wavetables
+    WarpPicture.h                 An Oscillator's warps as they are now, to draw a wave through
     WavetableView.*               A wavetable in 3D, on its node (and how wavetables are drawn everywhere)
     WavetableBrowser.*            The box of wavetables to choose from
     CloseButton.h                 The x in the corner of that box and the waveform editor
@@ -298,6 +303,7 @@ Source/
     BlockContext.h         Everything a Node::process() call needs, bundled
     NodeTypes.*             NodeType enum + factory + text-format identifiers (the "add a node type" seam)
     GraphText.*              Graph <-> JSON text conversion (parseGraphFromText / serializeGraphToText)
+    WarpEdits.*              Adding, moving and taking out an Oscillator's warps, with what sets each
     Arrange.*                Where nodes go when text has no positions: as they were, or fresh, and voice boxes round their nodes. How big each is, too
     GraphState.*             Graph <-> JSON *state* conversion -- positions/sizes/macro slots included, see Saving and loading
     DefaultPatch.*           What a new patch starts with -- shared by the plugin's own default and New
@@ -313,6 +319,7 @@ Source/
     Macro.h                 One macro's own state (id/name/colour/value) -- see Macros. Deliberately not a Node.
   Nodes/
     OscillatorNode.*, AudioOutputNode.*,
+    Warps.*                                     Ways of bending an Oscillator's wave out of shape -- see Warps
     Wavetable.*, CustomWave.*                   What an Oscillator plays a table or a drawn waveform from -- see Wavetables
     WaveHarmonics.*                             A wave as its harmonics and back, for the editor
     AudioInputNode.*, ConstantNode.*,
@@ -1476,6 +1483,43 @@ macro's range as an arc around itself, set in the menu's box.
 `Editor/UnisonPicture.*` draws the other copies behind the wave, from `Unison::copiesOf()`,
 so they're where they're really played, but fanned out much further.
 
+Their sockets are hidden until something's plugged in. `NodeComponent::canShowSocket()`
+and `showSocket()` are for the menu item that shows one first, and
+`OscillatorNode::shownSockets` remembers it.
+
+## Warps
+
+`Nodes/Warps.h` says what each kind does: a different way through the wave's cycle.
+`OscillatorNode` plays through them (`Warping`, `startWarping()`, `addWarped()`).
+
+- **One after another.** The first warps the wave and the next warps what came of that. To
+  read the wave, that's done backwards: where it is in the cycle goes through the last
+  one first (`Warps::through()`).
+- **Without aliasing.** They're played at twice the sample rate, like FM. Every jump and
+  corner they make is corrected as a plain saw's and triangle's are:
+  `Warps::forEachJump()` goes back through the warps to find exactly when each was. The
+  corrections begin before the jump does, so the wave is worked out a little ahead
+  (`Warps::Line::early`) and comes out on time. With something in FM it can't be, and is
+  4 samples late.
+- **Bend** is `tan (pi y) = k tan (pi x)`, which is smooth all the way round, so it makes
+  no corners. The usual way, two curves that meet in the middle, was at least 15 dB dirtier.
+- **Wavetables** are read through three levels at once while a Bend or FM changes their
+  speed (`Wavetable::sampleSmoothly()`): going from one level to the next in the middle
+  of a cycle was the loudest thing wrong with them.
+- **Off centre.** Sync and some others leave a wave's middle above or below 0, which would
+  thump as a note starts. `centreOf()` works out by how much, and it's taken off.
+- **Amounts** are followed sample by sample and shared by every note. One set by hand
+  glides for 10 ms, and a cable's can take 1 ms from one end to the other.
+- **Changing what they are** makes the wave jump. The filters start from where the new one
+  does, and what's left is faded out over 5 ms (`mendSeam()`).
+- **In BPM mode** there's none of that but the shape: an LFO's edges stay exact.
+- **What they cost.** A saw through one is about a quarter of a percent of a core for each
+  note, and a wavetable through a Bend about 0.7. Unison's copies each cost that.
+
+`Graph/WarpEdits.*` adds, moves and takes them out, with what sets each. On the node each is
+a line like any other setting's, and only those there are have one. `Editor/WarpPicture.h`
+draws a wave through them.
+
 ## Stereo cables
 
 An `OutputPort` has its one `buffer`, as ever, and `sides`, two channels that are
@@ -2278,7 +2322,7 @@ by an LLM from a plain description, not just built by clicking.
 
 | `"type"` | Properties |
 |---|---|
-| `"Oscillator"` | `waveform`: `sine` \| `saw` \| `square` \| `triangle` \| `custom` \| `wavetable`. `wave`: for `custom`, one cycle as a list of numbers from -1 to 1. `table`: for `wavetable`, a built-in one's name (`"Growl"`), a file's (`"My growl.wav"`), or a list of waves, each a list like `wave`'s with straight lines between its points: `[[0, 1, 0, -1], [1, 1, -1, -1]]`. `packtable`: one in a pack. `wtposition`, `wtblend`: `0`–`1` — see [Wavetables](#wavetables). `frequency`: a number, or `midi` (see below). `freqmode`: `hz` \| `bpm`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `freqmode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). `poly`: `true`/`false` (default `false`) — see [Chords / polyphony](#chords--polyphony). `voices`: how many notes `poly` plays at once, 1 to 32 (default 8). `unison`: `1`–`16` copies of each note (default 1); `spread` (cents), `width`, `blend`, `wtspread`, `phasespread` (`0`–`1`); `spacing`: `smooth` \| `even` \| `close` \| `random`; `stack`: `none` \| `octaveup` \| `fifthandoctave` \| `twooctaves` \| `octavebelow` — see [Unison](#unison). `fullrange`: `true`/`false` (default `false`) — in BPM mode, it goes from -1 to 1 instead of being as loud as a sound. |
+| `"Oscillator"` | `waveform`: `sine` \| `saw` \| `square` \| `triangle` \| `custom` \| `wavetable`. `wave`: for `custom`, one cycle as a list of numbers from -1 to 1. `table`: for `wavetable`, a built-in one's name (`"Growl"`), a file's (`"My growl.wav"`), or a list of waves, each a list like `wave`'s with straight lines between its points: `[[0, 1, 0, -1], [1, 1, -1, -1]]`. `packtable`: one in a pack. `wtposition`, `wtblend`: `0`–`1` — see [Wavetables](#wavetables). `frequency`: a number, or `midi` (see below). `freqmode`: `hz` \| `bpm`. `syncstraight`/`synctriplet`/`syncdotted`: `true`/`false`, only consulted when `freqmode` is `bpm`. `followlivetempo`: `true`/`false` (default `false`) — see [Tempo sync](#tempo-sync). `poly`: `true`/`false` (default `false`) — see [Chords / polyphony](#chords--polyphony). `voices`: how many notes `poly` plays at once, 1 to 32 (default 8). `unison`: `1`–`16` copies of each note (default 1); `spread` (cents), `width`, `blend`, `wtspread`, `phasespread` (`0`–`1`); `spacing`: `smooth` \| `even` \| `close` \| `random`; `stack`: `none` \| `octaveup` \| `fifthandoctave` \| `twooctaves` \| `octavebelow` — see [Unison](#unison). `warps`: up to four of `bend` \| `sync` \| `mirror` \| `squeeze` \| `steps`, as a list, and `warp1`–`warp4`: how much of each, `0`–`1` (`bend` does nothing at 0.5, the others at 0) — see [Warps](#warps). `sockets`: which of Unison's inputs show a socket without a cable. `fullrange`: `true`/`false` (default `false`) — in BPM mode, it goes from -1 to 1 instead of being as loud as a sound. |
 | `"Constant"` | `value`: a number or `midi`, same format as every other InputPort-backed property in this table — though the editor's own UI only ever offers a plain number or a macro attachment for it (see [Macros](#macros)'s own note on why this node's `InputPort` exists in the first place); `midi` here is reachable only by hand-editing text. |
 | `"AudioOutput"` | None (`left`/`right` accept a property too, per the generic rule below, but there's rarely a reason to). |
 | `"AudioInput"` | None. Reads whatever your DAW has routed into Gallium's own input bus directly out to its `Left`/`Right` ports — see [Status](#status) for what that does and doesn't mean. |

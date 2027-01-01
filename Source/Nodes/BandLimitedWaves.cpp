@@ -97,23 +97,6 @@ namespace
         return table[(size_t) i] + frac * (table[(size_t) i + 1] - table[(size_t) i]);
     }
 
-    /** What a jump at d = 0 adds at a sample d samples after it (before it if
-        negative), on top of the plain jump: band-limited step minus ideal step. */
-    inline float stepResidual (double d) noexcept
-    {
-        if (d <= -halfWidth || d >= halfWidth)
-            return 0.0f;
-        return lookup (tables().step, d) - (d >= 0.0 ? 1.0f : 0.0f);
-    }
-
-    /** The same for a corner: band-limited ramp minus ideal ramp (slope 1 per sample). */
-    inline float rampResidual (double d) noexcept
-    {
-        if (d <= -halfWidth || d >= halfWidth)
-            return 0.0f;
-        return lookup (tables().ramp, d) - (float) juce::jmax (0.0, d);
-    }
-
     /** Adds `jump`'s correction for an edge at phase `edge` (0..1), at every
         cycle's copy of it within reach of this sample. `slope`: a corner
         instead -- `jump` is then the change in slope, per cycle. */
@@ -148,6 +131,20 @@ namespace
         const double m = 1.0 - phase01;
         return m >= 1.0 ? m - 1.0 : m;
     }
+}
+
+float stepResidual (double d) noexcept
+{
+    if (d <= -halfWidth || d >= halfWidth)
+        return 0.0f;
+    return lookup (tables().step, d) - (d >= 0.0 ? 1.0f : 0.0f);
+}
+
+float rampResidual (double d) noexcept
+{
+    if (d <= -halfWidth || d >= halfWidth)
+        return 0.0f;
+    return lookup (tables().ramp, d) - (float) juce::jmax (0.0, d);
 }
 
 void prepare()

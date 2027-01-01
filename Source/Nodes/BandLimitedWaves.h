@@ -57,4 +57,12 @@ float saw (double phase01, double increment, float amount) noexcept;      // -1.
 float square (double phase01, double increment, float amount) noexcept;   // +1 for the first half, -1 for the second
 float triangle (double phase01, double increment, float amount) noexcept; // +1 at phase 0, -1 at phase 0.5
 
+/** What a jump at d = 0 adds at a sample d samples after it (before it if
+    negative), on top of the plain jump: band-limited step minus ideal step.
+    Nothing from 8 samples away. */
+float stepResidual (double d) noexcept;
+
+/** stepResidual() for a corner: band-limited ramp minus ideal ramp (slope 1 per sample). */
+float rampResidual (double d) noexcept;
+
 } // namespace gallium::bandlimited

@@ -199,6 +199,11 @@ public:
         there is worked out as it is, so it goes in the socket. */
     virtual juce::Component* getKnob (int inputIndex) const;
 
+    /** Whether an input has a knob here but shows no socket until something's plugged into it, and can
+        show an empty one when it's asked for. */
+    virtual bool canShowSocket (int inputIndex) const { juce::ignoreUnused (inputIndex); return false; }
+    virtual void showSocket (int inputIndex, bool shouldBeShown) { juce::ignoreUnused (inputIndex, shouldBeShown); }
+
     /** Which input that is for the one at `localPos`, or -1. */
     int getKnobAt (juce::Point<float> localPos) const;
 

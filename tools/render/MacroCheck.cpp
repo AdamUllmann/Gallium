@@ -5,6 +5,7 @@
 #include "Graph/GraphText.h"
 #include "Graph/NodeGraph.h"
 #include "Graph/NodeTypes.h"
+#include "Nodes/OscillatorNode.h"
 
 #include <iostream>
 
@@ -20,6 +21,8 @@ bool checkMacros()
         const auto type = (gallium::NodeType) t;
         gallium::NodeGraph graph;
         graph.addNode (gallium::createNode (type, "n"));
+        if (auto* osc = dynamic_cast<gallium::OscillatorNode*> (graph.findNode ("n"))) // each has an input
+            osc->setWarps ({ gallium::Warps::Mode::bend, gallium::Warps::Mode::sync, gallium::Warps::Mode::mirror, gallium::Warps::Mode::steps });
 
         const auto addMacro = [&graph]
         {

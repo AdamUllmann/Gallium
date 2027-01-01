@@ -11,6 +11,7 @@ through everything you can do with one.
 - [Moving a knob](#moving-a-knob)
 - [Nodes](#nodes)
 - [Wavetables](#wavetables)
+- [Warps](#warps)
 - [Unison](#unison)
 - [Playing with MIDI](#playing-with-midi)
 - [Arpeggiator](#arpeggiator)
@@ -210,7 +211,9 @@ Right-click any knob or number (or its socket):
 - **Connect to** uses something that's there already: an Envelope, an LFO, a Random,
   or how hard you play, the mod wheel or the pressure on the keys.
 
-Or drag a cable from any output and drop it on the knob.
+Or drag a cable from any output and drop it on the knob. Unison's knobs only have a
+socket once there's a cable in it. **Show socket**, in the same menu, gives one an
+empty socket to begin with.
 
 Either way you get ordinary nodes, wired up and set to move the knob around where
 you had it. The **Range** in between is how far it goes: drag its two ends, or its
@@ -229,7 +232,7 @@ too, so each note has its own. An LFO stays outside, so they all move together.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square, triangle, a custom shape you draw or build from harmonics (click the picture of its waveform; see [Custom waveforms](#custom-waveforms)), or a whole row of shapes to move through (see [Wavetables](#wavetables)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level. **Unison** thickens it into several copies (see [Unison](#unison)). Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
+| **Oscillator** | Sine, saw, square, triangle, a custom shape you draw or build from harmonics (click the picture of its waveform; see [Custom waveforms](#custom-waveforms)), or a whole row of shapes to move through (see [Wavetables](#wavetables)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level. **+ Warp** bends its wave out of shape (see [Warps](#warps)), and **Unison** thickens it into several copies (see [Unison](#unison)). Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
 | **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its knob goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. An input with no cable uses the number in the box beside it: click it to type, or drag it up and down (Shift for fine steps). So a Multiply with only **A** wired and 0.5 in **B** halves its input. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph shows what it does to each frequency from 20 Hz to 20 kHz, and moves with anything that moves the filter. Drag the dot sideways for Cutoff, up or down for Resonance. |
@@ -339,6 +342,29 @@ tag editors can fill in:
 - **Copyright**: a web address in this one (or in the comment) becomes a link
   there, to your shop, say.
 - **Comment**: a line about the wavetable, shown below its name.
+
+## Warps
+
+Click **+ Warp**, in the corner of an Oscillator's picture, and it gets a line with a
+menu, a knob and a socket of its own. Turn the knob and the wave bends out of shape,
+which the picture shows. It works on every waveform, drawn ones and wavetables too, and
+does nothing until you turn it. Move it while a note plays: that's where the sound is.
+
+- **Bend** goes both ways. Above 50% it pulls the wave in to the middle of its cycle, and
+  below 50% it pushes it out to the sides.
+- **Sync** goes through the wave more than once a cycle, up to 16 times, and starts it
+  again with each one. Sweep it for the tearing lead that two synced oscillators make.
+- **Mirror** goes through the wave and then back again.
+- **Squeeze** fits the wave into less of its cycle, with silence after it. The sound gets
+  thinner and more hollow.
+- **Steps** stops at fewer and fewer places in the wave, like an old games console.
+
+An Oscillator can have four, and two can be the same. Each works on what the one above it
+made, so their order matters: drag one by its dots to move it. Its cable or macro goes
+with it. The menu changes what kind it is, and **Remove**, at the bottom, takes it out.
+
+Double-click a knob to put it back to where it does nothing. A warp takes more CPU than a
+plain wave, for every note and every one of Unison's copies.
 
 ## Unison
 

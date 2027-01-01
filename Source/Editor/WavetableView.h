@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UnisonPicture.h"
+#include "WarpPicture.h"
 #include "../Nodes/OscillatorNode.h"
 
 #include <JuceHeader.h>
@@ -22,14 +23,14 @@ namespace gallium::editor
 */
 namespace wavepicture
 {
-    /** `waves` is `count` waves of Wavetable::waveSize samples; `blend` is WT Blend. */
-    void drawStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float blend, float strength = 1.0f);
+    /** `waves` is `count` waves of Wavetable::waveSize samples; `blend` is WT Blend; `warps` is what they're played through. */
+    void drawStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float blend, float strength = 1.0f, const WarpPicture& warps = {});
 
     /** The wave at `at` (3.25: a quarter of the way from the fourth to the fifth) where it stands among them, lit. */
-    void drawInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at);
+    void drawInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, const WarpPicture& warps = {});
 
     /** One of Unison's other copies, where it stands: only a line. */
-    void drawGhostInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour);
+    void drawGhostInStack (juce::Graphics& g, const float* waves, int count, juce::Rectangle<float> area, float at, juce::Colour colour, const WarpPicture& warps = {});
 
     /** The wave at `at` as `points` numbers. */
     std::vector<float> lineOf (const float* waves, int count, float at, int points);
@@ -91,6 +92,8 @@ private:
     gallium::OscillatorNode& osc;
     std::shared_ptr<const gallium::Wavetable> table; // what it's showing
     float at = -1.0f, blend = -1.0f, dragFrom = 0.0f;
+    WarpPicture warps;
+    bool justWarped = false;
     UnisonPicture unison;
     bool missing = false, pressed = false;
     Still still { *this };

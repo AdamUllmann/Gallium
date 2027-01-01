@@ -21,6 +21,9 @@ public:
     /** How late what up() gives is, in samples of the lower rate (for everything but the highest highs). */
     static constexpr double upDelay = 1.35;
 
+    /** And how late what down() gives is. */
+    static constexpr double downDelay = 0.85;
+
     void up (double in, double (&out)[2]) noexcept
     {
         out[0] = upA.run (chainA, in);
@@ -30,6 +33,13 @@ public:
     double down (const double (&in)[2]) noexcept
     {
         return 0.5 * (downB.run (chainB, in[0]) + downA.run (chainA, in[1]));
+    }
+
+    /** As if down() had been getting nothing but `v` for a long time. */
+    void startDownAt (double v) noexcept
+    {
+        for (int i = 0; i < 4; ++i)
+            downA.x1[i] = downA.y1[i] = downB.x1[i] = downB.y1[i] = v;
     }
 
 private:

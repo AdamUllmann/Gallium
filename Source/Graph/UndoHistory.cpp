@@ -243,6 +243,15 @@ namespace
         if (! added.empty())
             return "Replaced the patch";
 
+        // An Oscillator's warps, whose cables go with them.
+        for (auto& [id, a] : nodesAfter)
+        {
+            const auto now = a["properties"]["warps"], was = nodesBefore.at (id)["properties"]["warps"];
+            if (now.size() > was.size()) return "Added a warp to " + nodeLabel (a);
+            if (now.size() < was.size()) return "Took a warp off " + nodeLabel (a);
+            if (toText (now) != toText (was)) return "Changed the warps of " + nodeLabel (a);
+        }
+
         // Cables.
         const auto cablesBefore = connectionSet (before);
         const auto cablesAfter = connectionSet (after);

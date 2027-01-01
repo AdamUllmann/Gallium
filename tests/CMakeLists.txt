@@ -77,6 +77,10 @@ add_test(NAME poly-voices
 add_test(NAME unison
          COMMAND $<TARGET_FILE:GalliumRender> --unison-check)
 
+# An Oscillator's Warps: no aliasing, nothing until they're turned, no clicks (Nodes/Warps.h).
+add_test(NAME warps
+         COMMAND $<TARGET_FILE:GalliumRender> --warp-check)
+
 # What's added to move a knob, on every knob of every built-in patch (Graph/Modulation.h).
 add_test(NAME moving-knobs
          COMMAND $<TARGET_FILE:GalliumRender> --move-check)

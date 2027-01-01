@@ -241,6 +241,15 @@ of them, as loud on one side as the other, the same on both at no Width, and the
 at any block size; that turning it up and down while a note plays doesn't click; and
 that it's saved, but only in patches that use it.
 
+## Warps
+
+`gallium-render --warp-check` (the CTest case `warps`, and no patch needed) plays every
+kind of warp on every waveform, on its own, with Poly and with Unison, and measures what
+isn't a harmonic of the note: that's aliasing. It also checks that one that's just been
+added changes nothing, that adding, moving, changing and taking them out doesn't click,
+that the sound is the same at any block size, that an LFO's edges stay exact, that what
+sets each goes with it, and that they're saved, but only in patches that have any.
+
 ## Moving knobs
 
 `gallium-render --move-check` (the CTest case `moving-knobs`, and no patch needed)

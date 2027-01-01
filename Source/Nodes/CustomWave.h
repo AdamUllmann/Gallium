@@ -65,7 +65,27 @@ public:
             size_t t = 0;
             while (t + 1 < maxHarmonic.size() && (double) maxHarmonic[t] > allowed)
                 ++t;
+            return read (t, phase01);
+        }
 
+        /** The same for a wave whose speed changes as it goes (see Warps.h). Going from one table to
+            the next all at once would be heard, so it's always on its way through three of them. */
+        float sampleSmoothly (double phase01, double increment) const noexcept
+        {
+            const double allowed = increment > 0.0 ? 0.9 / increment : 1.0e9;
+            const int last = (int) maxHarmonic.size() - 1;
+            int t = 0;
+            while (t < last && (double) maxHarmonic[(size_t) t] > allowed)
+                ++t;
+            const double limit = maxHarmonic[(size_t) t], above = t > 0 ? (double) maxHarmonic[(size_t) t - 1] : limit * 1.5;
+            const float into = (float) juce::jlimit (0.0, 1.0, (allowed - limit) / (above - limit)), left = 1.0f - into;
+            return 0.5f * into * into * read ((size_t) t, phase01) + (0.5f + into * left) * read ((size_t) juce::jmin (last, t + 1), phase01)
+                       + 0.5f * left * left * read ((size_t) juce::jmin (last, t + 2), phase01);
+        }
+
+    private:
+        float read (size_t t, double phase01) const noexcept
+        {
             const auto& table = data[t];
             const double pos = phase01 * size;
             const int i = juce::jlimit (0, size - 1, (int) pos);

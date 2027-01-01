@@ -147,6 +147,13 @@ spaced, panned and balanced (the tables in `Source/Nodes/Unison.cpp`) and what e
 `spread`, `width`, `blend` and `phasespread`, as they're only written when they differ.
 A better spacing would be a new name in the list.
 
+**Warps** (from 0.1.5, file version 10). `warps` lists what kinds an Oscillator has, in
+order, and `warp1` to `warp4` are how much of each, always written, as what does nothing
+isn't the same for all of them. What each kind does to the wave at each amount
+(`Warps::Stage` and `forward()` in `Source/Nodes/Warps.h`) can't change once released,
+nor can how many there can be become fewer. A new kind is a new name in the list.
+`sockets` only says which of Unison's sockets show without a cable.
+
 **Stereo cables** (from 0.1.5). Whether a cable is stereo isn't in the file: it
 follows from what's at its other end. A socket called Left or Right (or L or R) takes
 that side, so those names in a subgraph matter. Nothing in patches from before is

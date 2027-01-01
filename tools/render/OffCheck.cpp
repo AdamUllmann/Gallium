@@ -192,6 +192,7 @@ bool checkOff()
         { "an Oscillator", osc.replace ("\"id\": \"osc\"", "\"id\": \"n\""), toOut ("n.Out"), {}, {} },
         { "an Oscillator playing chords", osc.replace ("\"id\": \"osc\"", "\"id\": \"n\"").replace ("\"frequency\": 220", "\"poly\": true"), midi + toOut ("n.Out"), {}, {} },
         { "an Oscillator with Unison", wide.replace ("\"id\": \"osc\"", "\"id\": \"n\""), toOut ("n.Out"), {}, {} },
+        { "an Oscillator with warps", osc.replace ("\"id\": \"osc\"", "\"id\": \"n\"").replace ("\"properties\": {", "\"properties\": { \"warps\": [\"bend\", \"mirror\"], \"warp1\": 0.7, \"warp2\": 0.5,"), toOut ("n.Out"), {}, {} },
         { "an Oscillator in a voice box", osc.replace ("\"id\": \"osc\"", "\"id\": \"n\""), midi + toOut ("n.Out"), {}, {}, box },
         { "a Sampler", osc + node ("Sampler", R"("sample": "Drum Loop", "loop": true, "playonload": true)"), toOut ("n.Left"), {}, {} },
         { "a Random", osc + node ("Random", R"("time": 40, "smooth": 1)"), toOut ("n.Out"), {}, {} },

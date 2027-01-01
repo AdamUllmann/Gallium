@@ -23,9 +23,13 @@ with a right-click. Your songs also keep their own copies of the samples they pl
   how wide, and stack some of them an octave away. The waveform's picture shows the
   copies behind it, moving as you change them. It works with wavetables, FM and
   chords.
+- Warps: click + Warp on an Oscillator to bend its wave out of shape: Bend, Sync,
+  Mirror, Squeeze or Steps. Up to four, one after another, each with a knob and a
+  socket. They work on every waveform and don't alias.
 - Right-click any knob and choose Add LFO or Add envelope, and it's added, wired up
   and set to move the knob around where you had it. Do it again to add another. Or
-  drop a cable straight on a knob.
+  drop a cable straight on a knob. Show socket, in the same menu, gives one of
+  Unison's knobs a socket before there's anything to put in it.
 - Let go of a new cable in empty space to add a node there, already plugged in.
 - Cables can carry stereo, so one takes both sides of a sound through a filter or an
   effect. A Sampler and an Audio In have a Stereo output for this.
