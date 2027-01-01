@@ -15,15 +15,9 @@ namespace
     /** `text`, unless it's hard to read on that background: then black or white. */
     juce::Colour readableOn (juce::Colour background, juce::Colour text)
     {
-        const auto luminance = [] (juce::Colour c)
-        {
-            const auto linear = [] (float v) { return v <= 0.04f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); };
-            return 0.2126f * linear (c.getFloatRed()) + 0.7152f * linear (c.getFloatGreen()) + 0.0722f * linear (c.getFloatBlue());
-        };
-        const float a = luminance (background) + 0.05f, b = luminance (text) + 0.05f;
-        if (juce::jmax (a, b) / juce::jmin (a, b) >= 2.65f)
+        if (skin::contrast (background, text) >= 2.65f)
             return text;
-        return a > 0.3f ? juce::Colours::black : juce::Colours::white;
+        return skin::contrast (background, juce::Colours::black) > 6.0f ? juce::Colours::black : juce::Colours::white;
     }
 
     juce::String roleOf (const juce::Component& c)
@@ -1164,7 +1158,8 @@ void GalliumLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& bu
     if (role == "current")
         colour = s.colours.text;
     if (role == "delete") // quiet until the mouse is on it: there's one on every node
-        colour = isMouseOverButton ? s.colours.accentText : s.colours.textSecondary.withMultipliedAlpha (0.6f);
+        colour = isMouseOverButton ? s.colours.accentText
+                                   : (button.getProperties().contains ("onTitle") ? s.colours.nodeTitleText : s.colours.textSecondary).withMultipliedAlpha (0.6f);
     colour = s.colourNamed (button.getProperties()["textColour"].toString()).value_or (colour);
 
     if (role == "toolbar" || role == "crumb" || role == "crumbCurrent" || role == "addTile")

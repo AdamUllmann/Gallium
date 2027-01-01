@@ -88,6 +88,9 @@ public:
     // this class's own comment for the full reasoning.
     static constexpr float maxFeedback = 0.98f;
 
+protected:
+    InputPort* inputWhenOff() noexcept override { return &audioInput; }
+
 private:
     // processBeforeInput(): each sample's delayed value and feedback amount,
     // kept for finishDeferredInput() to write input + feedback * delayed.

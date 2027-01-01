@@ -104,7 +104,6 @@ private:
     juce::TextButton openButton { "Open" };
 
     // Play the whole subgraph once per note.
-    juce::TextButton bypassButton { "Bypass" };
     juce::ToggleButton perNoteToggle { "Once per note" };
     CountBox voicesBox { [this] { return subgraph.voices.load(); }, [this] (int count) { setVoices (count); }, 1, 64 };
     void setVoices (int count);

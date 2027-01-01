@@ -232,6 +232,12 @@ namespace
             if (! in->acceptsMidi && normaliseKey (in->name) == key)
                 return applyPropertyToPort (*in, value, context, error);
 
+        if (key == "off" && node.canBeOff())
+        {
+            node.off = (bool) value;
+            return true;
+        }
+
         // Node-type-specific properties that aren't ports.
         // (ConstantNode's "value" used to be handled here as a special
         // case, back when it was a bare atomic float rather than a real
@@ -605,7 +611,7 @@ namespace
             if (key == "pernote") { sub->perNote = (bool) value; return true; }
             if (key == "voices")  { sub->voices = juce::jlimit (1, 64, (int) value); return true; }
             if (key == "restrike") { sub->restrike = (bool) value; return true; }
-            if (key == "bypass")  { sub->bypassed = (bool) value; return true; }
+            if (key == "bypass")  { sub->off = (bool) value; return true; }
         }
         else if (auto* viz = dynamic_cast<VisualizerNode*> (&node))
         {
@@ -1656,8 +1662,14 @@ juce::var serializeNodeProperties (const Node& nodeRef)
             if (sub->restrike.load())
                 propsObj->setProperty ("restrike", true);
         }
-        if (sub->bypassed.load())
-            propsObj->setProperty ("bypass", true);
+        if (sub->off.load())
+            propsObj->setProperty ("bypass", true); // what it's been called since version 3
+        hasProps = true;
+    }
+
+    if (n->off.load() && dynamic_cast<SubgraphNode*> (n) == nullptr)
+    {
+        propsObj->setProperty ("off", true);
         hasProps = true;
     }
 
@@ -1671,7 +1683,7 @@ juce::var withThoseBackToNormal (const juce::var& now, const juce::var& before)
     static const std::map<juce::String, juce::var> normal {
         { "unison", 1 }, { "spacing", spacingNames[0] }, { "stack", stackNames[0] }, { "fullrange", false },
         { "restart", true }, { "attackcurve", EnvelopeNode::defaultAttackCurve }, { "decaycurve", EnvelopeNode::defaultDecayCurve },
-        { "releasecurve", EnvelopeNode::defaultReleaseCurve }, { "zerotoone", false }, { "root", SamplerNode::midiRootNote },
+        { "releasecurve", EnvelopeNode::defaultReleaseCurve }, { "zerotoone", false }, { "root", SamplerNode::midiRootNote }, { "off", false }, { "bypass", false },
     };
 
     juce::DynamicObject::Ptr all = now.getDynamicObject() != nullptr ? new juce::DynamicObject (*now.getDynamicObject()) : new juce::DynamicObject();

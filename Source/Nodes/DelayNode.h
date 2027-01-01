@@ -162,6 +162,9 @@ public:
 
     static constexpr float maxDelayMs = 2000.0f;
 
+protected:
+    InputPort* inputWhenOff() noexcept override { return &audioInput; }
+
 private:
     /** deferred: closing a feedback loop -- read history only; the input is
         written afterwards by finishDeferredInput(). */

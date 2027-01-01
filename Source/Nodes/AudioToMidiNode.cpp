@@ -352,6 +352,7 @@ void AudioToMidiNode::process (const BlockContext& ctx)
     const bool inDb = measure.load (std::memory_order_relaxed) == Measure::level;
     const float untilHeard = MidiState::noteNumberToFrequencyHz (lastNote, 0.0f); // in tune, for now
     const bool byLevel = inDb || following; // a pitch comes from a wave, which is below any value half the time
+    const bool isOff = off.load (std::memory_order_relaxed); // then it hears nothing
 
     for (int i = 0; i < ctx.numSamples; ++i)
     {
@@ -382,6 +383,7 @@ void AudioToMidiNode::process (const BlockContext& ctx)
                 now = x > threshold[i];
         }
         sinceChange = juce::jmin (sinceChange + 1, 1 << 30);
+        now = now && ! isOff;
 
         if (now != above)
         {

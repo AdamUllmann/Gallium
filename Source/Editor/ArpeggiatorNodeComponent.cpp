@@ -706,7 +706,7 @@ void ArpeggiatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     shapeBox.setBounds (beside.removeFromTop (22));
     beside.removeFromTop (6);
     auto line = beside.removeFromTop (20);
-    stepsArea = line.removeFromLeft (38);
+    nameLine (line.removeFromLeft (38), "Steps");
     stepsBox.setBounds (line.removeFromLeft (CountBox::width).withSizeKeepingCentre (CountBox::width, CountBox::height));
     beside.removeFromTop (6);
     valuesToggle.setBounds (beside.removeFromTop (20).withTrimmedLeft (-3));
@@ -721,16 +721,6 @@ void ArpeggiatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     shareRow (row.removeFromLeft (150).reduced (0, 1), { &syncStraightButton, &syncTripletButton, &syncDottedButton });
     row.removeFromLeft (10);
     restartToggle.setBounds (row);
-}
-
-void ArpeggiatorNodeComponent::paint (juce::Graphics& g)
-{
-    NodeComponent::paint (g);
-    if (isOverview())
-        return;
-    g.setFont (juce::Font (juce::FontOptions (12.5f)));
-    g.setColour (gallium::skin::get().colours.textSecondary);
-    g.drawText ("Steps", stepsArea, juce::Justification::centredLeft);
 }
 
 } // namespace gallium::editor

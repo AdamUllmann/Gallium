@@ -108,12 +108,30 @@ public:
         float from = 0.0f;     // the level a release started from
         double elapsed = 0.0;  // samples into the stage
         float progress = 0.0f; // 0 - 1 through the stage, for the display
+        float open = 0.0f;     // the gate by itself, with its corners rounded off: see unshaped()
     };
 
     /** One sample of the envelope: the math this node runs, also used by a
         sound's voice running its own copy (an Oscillator whose Volume
         socket is wired to an Envelope). Returns the level. */
     static float advance (State& state, bool gateOpen, bool retrigger, const Shape& shape, double sampleRate) noexcept;
+
+    /** Turned off, an envelope has no shape: it's all the way up while a key is down
+        and all the way down once it isn't. This is that, for sample `i` of `n`, faded in
+        from `level`, what advance() just gave, as the switch goes from `s.from` to `s.to`. */
+    static float unshaped (State& state, float level, bool gateOpen, const Switching& s, int i, int n, double sampleRate) noexcept
+    {
+        if (i == 0 && s.from <= 0.0f)
+            state.open = gateOpen ? 1.0f : 0.0f; // it wasn't kept up to date
+        const float step = (float) (1.0 / (0.002 * sampleRate));
+        state.open += juce::jlimit (-step, step, (gateOpen ? 1.0f : 0.0f) - state.open);
+        return level + (state.open - level) * (s.from + (s.to - s.from) * (float) (i + 1) / (float) n);
+    }
+
+    /** Where its switch was at the start of this piece and is at its end, for whoever
+        runs a copy of it. Audio thread, once it has run. */
+    const Switching& getSwitching() const noexcept { return switching; }
+    bool isOffInPart() const noexcept { return switching.from > 0.0f || switching.to > 0.0f; }
 
     /** How far (0 - 1) a stage has moved toward its target at `p` (0 - 1)
         of its time, for a curve `bendAmount`: (1 - e^-kp) / (1 - e^-k),
@@ -136,7 +154,7 @@ public:
 
     /** Finished releasing (or never started). Audio thread -- for a voice to know it can stop. */
     bool isIdle() const noexcept { return state.stage == Stage::idle; }
-    bool isStillSounding() const noexcept override { return ! isIdle(); }
+    bool isStillSounding() const noexcept override { return ! isIdle() || (switching.to > 0.0f && state.open > 0.0f); }
 
     /** Copies where a voice's copy of it is, for the editor's display. */
     void copyDisplayStateFrom (const Node& voice) noexcept override
@@ -152,9 +170,13 @@ public:
         displayProgress.store (other.displayProgress.load (std::memory_order_relaxed), std::memory_order_relaxed);
     }
 
+protected:
+    bool switchesItself() const noexcept override { return true; }
+
 private:
     double sampleRate = 44100.0;
     State state;
+    Switching switching;
     int samplesSinceSignal = 1 << 30; // for the Gate input's hold time
     bool gateWasOpen = false;
     std::bitset<128> previousHeld; // the keys held last block: a key not in here is a new note

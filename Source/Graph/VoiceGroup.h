@@ -57,6 +57,7 @@ class VoiceMidiNode : public Node
 public:
     explicit VoiceMidiNode (const juce::String& id);
     void process (const BlockContext&) override {}
+    bool canBeOff() const noexcept override { return false; }
 
     /** One voice's note and values, laid out like a MIDI In's outputs. Audio thread. */
     void update (const MidiState& source, int note, float velocity, bool gateOpen, int ccNumber, int numSamples, bool pressedNow = false);
@@ -153,6 +154,7 @@ class VoiceMemberNode : public Node
 public:
     VoiceMemberNode (std::shared_ptr<VoiceGroup> group, size_t memberIndex);
     void process (const BlockContext& ctx) override { group->processMember (index, ctx); }
+    bool canBeOff() const noexcept override { return false; }
     void processBeforeInput (const BlockContext& ctx) override { group->processMember (index, ctx, true); }
     void finishDeferredInput (const BlockContext& ctx) override { group->finishMemberInput (index, ctx); }
     void reset() override { group->resetMember (index); }

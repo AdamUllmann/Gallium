@@ -105,7 +105,6 @@ class ArpeggiatorNodeComponent : public NodeComponent
 public:
     ArpeggiatorNodeComponent (gallium::ArpeggiatorNode& arpNode, MacroLinkController& linkController);
 
-    void paint (juce::Graphics& g) override;
 
 protected:
     int getExtraContentHeight() const override;
@@ -132,7 +131,6 @@ private:
     juce::TextButton syncStraightButton { "4/4" }, syncTripletButton { "Trip" }, syncDottedButton { "Dot" };
     juce::ToggleButton restartToggle { "Restart on new chord" };
 
-    juce::Rectangle<int> stepsArea; // its name
     double typedRate = -100.0;      // a length just typed into the box, kept as it is
     bool valueWired = false;        // an output other than MIDI feeds something, so they're all shown
     juce::TimedCallback watch { [this] { updateValuesToggle(); } };

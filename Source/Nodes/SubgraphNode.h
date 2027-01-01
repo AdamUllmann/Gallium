@@ -133,13 +133,6 @@ public:
     std::atomic<bool> restrike { true }; // see NodeGraph::VoiceBox
     std::shared_ptr<std::atomic<int>> playing = std::make_shared<std::atomic<int>> (0);
 
-    /** Bypass: each output gives the input in the same position (Left in
-        to Left out, and so on) instead of what the inner graph makes, and
-        an output with no input to match is silent. The inner graph keeps
-        running, so a reverb's tail or a delay's echoes are still there
-        when bypass is turned off. Switching crossfades over 10 ms. */
-    std::atomic<bool> bypassed { false };
-
     /** Snapshot of the inner graph's canonical text taken when this instance was last in sync with its definition -- see Project::detectEdits(). */
     juce::String baselineSignature;
 
@@ -169,6 +162,13 @@ public:
     */
     static void swapInto (NodeGraph& parent, SubgraphNode& oldNode, std::shared_ptr<SubgraphNode> replacement);
 
+protected:
+    /** Off, each output gives the input in the same position (Left in to Left
+        out, and so on) instead of what the inner graph makes, and an output
+        with no input to match is silent. The inner graph keeps running, so a
+        reverb's tail or a delay's echoes are still there once it's on again. */
+    bool switchesItself() const noexcept override { return true; }
+
 private:
     void buildFromInterface (const Interface& iface);
 
@@ -178,8 +178,6 @@ private:
     std::vector<std::shared_ptr<GraphOutputNode>> outputNodes;
     juce::StringArray inputKeys, outputKeys;
     int numSignalInputs = 0;
-    float bypassAmount = 0.0f; // audio thread: 0 = the inner graph's outputs, 1 = the inputs, moving towards `bypassed`
-    bool playedYet = false;    // audio thread
 };
 
 /** Feeds a Subgraph node's resolved inputs into its inner graph, once per block, scheduled before any inner node that reads them -- see SubgraphNode's own comment. */
@@ -192,6 +190,7 @@ public:
 
     void prepare (double newSampleRate, int newMaxBlockSize) override;
     void process (const BlockContext& ctx) override;
+    bool canBeOff() const noexcept override { return false; }
 
     /** True if this stage already feeds exactly the objects `iface` would -- see SubgraphNode::syncInterface(). */
     bool hasSameTargets (const SubgraphNode::Interface& iface) const;

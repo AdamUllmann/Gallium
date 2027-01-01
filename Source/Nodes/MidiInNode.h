@@ -109,6 +109,10 @@ public:
     /** The CC output's name for a controller number, e.g. "CC 74". */
     static juce::String ccOutputName (int cc) { return "CC " + juce::String (cc); }
 
+protected:
+    /** Off, no notes get through: it lets go of what's down, and what's pressed then stays silent. */
+    bool switchesItself() const noexcept override { return true; }
+
 private:
     /** What it listens to, as this block has it. */
     struct Filter { int channel, low, high, shift; };
@@ -137,6 +141,7 @@ private:
     // The audio thread's: what it has seen of them, and the channel each sounds on (0: it doesn't).
     juce::uint32 changesSeen = 0;
     bool lookAgain = false, isHeard = true;
+    bool wasOff = false;
     std::array<juce::uint32, 128> pressesSeen {};
     std::array<int, 128> channelByHand {};
 

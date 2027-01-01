@@ -23,6 +23,7 @@
        gallium-render --text-check
        gallium-render --layout-check
        gallium-render --keys-check
+       gallium-render --off-check
        gallium-render --update-check
        gallium-render --voices-check
        gallium-render --unison-check
@@ -61,6 +62,7 @@
 #include "SoundsCheck.h"
 #include "UpdateCheck.h"
 #include "MoveCheck.h"
+#include "OffCheck.h"
 #include "StressCheck.h"
 #include "UnisonCheck.h"
 #include "VoicesCheck.h"
@@ -195,6 +197,9 @@ Options:
   --keys-check             Check that keys pressed on a MIDI In itself play
                            like ones from outside, only there, and that none
                            can get stuck. Needs no patch.
+  --off-check              Check what every kind of node does while it's turned
+                           off, that turning it on again leaves no trace, and
+                           that neither clicks. Needs no patch.
   --update-check           Check what's made of the page that says which
                            version is the latest, and when that's mentioned.
                            Nothing goes online. Needs no patch.
@@ -224,7 +229,8 @@ failed, 16 --resample-check failed, 17 --keep-check failed, 18 --tune-check
 failed, 19 --sounds-check failed, 20 --wavetable-check failed,
 21 --update-check failed, 22 --voices-check failed,
 23 --unison-check failed, 24 --move-check failed, 25 --stress failed,
-26 --layout-check failed, 27 --keys-check failed.
+26 --layout-check failed, 27 --keys-check failed,
+28 --off-check failed.
 )";
 }
 
@@ -235,7 +241,7 @@ struct Args
     juce::int64 seed = 0; bool fixedSeed = false;
     int sampleRate = 48000, block = 512;
     bool asFloat = false, checkOnly = false, quiet = false, roundtrip = false, tailCheck = false, rtCheck = false,
-         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false, layoutCheck = false, keysCheck = false, oneThread = false;
+         newerStateCheck = false, effectsCheck = false, switchCheck = false, packsCheck = false, tuneCheck = false, arpCheck = false, listenCheck = false, resampleCheck = false, keepCheck = false, macrosCheck = false, filterCheck = false, textCheck = false, soundsCheck = false, wavetableCheck = false, updateCheck = false, voicesCheck = false, unisonCheck = false, moveCheck = false, layoutCheck = false, keysCheck = false, offCheck = false, oneThread = false;
     juce::String stress;
 };
 
@@ -291,6 +297,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (k == "--text-check")              args.textCheck = true;
         else if (k == "--layout-check")            args.layoutCheck = true;
         else if (k == "--keys-check")              args.keysCheck = true;
+        else if (k == "--off-check")               args.offCheck = true;
         else if (k == "--sounds-check")            args.soundsCheck = true;
         else if (k == "--wavetable-check")         args.wavetableCheck = true;
         else if (k == "--update-check")            args.updateCheck = true;
@@ -324,7 +331,7 @@ bool parseArgs (const juce::StringArray& a, Args& args)
         else if (args.patch == juce::File())       args.patch = file (k);
         else                                       { std::cerr << "Unexpected argument " << k << "\n"; return false; }
     }
-    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck || args.layoutCheck || args.keysCheck || args.stress.isNotEmpty()) return true;
+    if (args.arpCheck || args.listenCheck || args.resampleCheck || args.keepCheck || args.macrosCheck || args.filterCheck || args.textCheck || args.soundsCheck || args.wavetableCheck || args.updateCheck || args.voicesCheck || args.unisonCheck || args.moveCheck || args.layoutCheck || args.keysCheck || args.offCheck || args.stress.isNotEmpty()) return true;
     if (args.patch == juce::File()) { std::cerr << "No patch given (see --help)\n"; return false; }
     if (args.sampleRate < 8000 || args.block < 1) { std::cerr << "--sample-rate or --block out of range\n"; return false; }
     if (! args.checkOnly && ! args.newerStateCheck && ! args.effectsCheck && ! args.switchCheck && ! args.packsCheck && ! args.tuneCheck && args.out == juce::File() && args.fingerprint == juce::File())
@@ -580,6 +587,14 @@ int main (int argc, char* argv[])
         if (! checkKeys())
             return 27;
         say ("OK: keys pressed on a MIDI In play there, and none gets stuck");
+        return 0;
+    }
+
+    if (args.offCheck)
+    {
+        if (! checkOff())
+            return 28;
+        say ("OK: a node that's turned off gets out of the way, and turned on again it's as if it had never been");
         return 0;
     }
 
@@ -965,7 +980,7 @@ int main (int argc, char* argv[])
         // Bypassed, every effect passes the source straight through.
         for (auto& id : ids)
             if (auto* sub = dynamic_cast<gallium::SubgraphNode*> (root.findNode (id)))
-                sub->bypassed = true;
+                sub->off = true;
         p->notifyGraphChanged();
         lateBy (*p, 0.0, "with every effect bypassed");
 
@@ -982,7 +997,7 @@ int main (int argc, char* argv[])
                   + juce::String ((int) c2.pedals.size()));
         int bypassedAfter = 0;
         for (auto* pedal : c2.pedals)
-            bypassedAfter += pedal->bypassed.load() ? 1 : 0;
+            bypassedAfter += pedal->off.load() ? 1 : 0;
         if (bypassedAfter != (int) ids.size())
             fail ("after reopening, " + juce::String (bypassedAfter) + " pedals are bypassed, not " + juce::String ((int) ids.size()));
 

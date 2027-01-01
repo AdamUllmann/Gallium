@@ -1528,7 +1528,7 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
 
     auto* sub = selectedNodes.size() == 1 ? dynamic_cast<gallium::SubgraphNode*> (selectedNodes.front()) : nullptr;
 
-    enum { open = 1, bypass, cut, copy, duplicate, disconnect, remove, firstSound = 100 };
+    enum { open = 1, turn, cut, copy, duplicate, disconnect, remove, firstSound = 100 };
 
     // What it sounds like, or what goes into an Audio Out: one sound, or one for each output that isn't half of a pair.
     std::vector<gallium::resample::Sound> sounds;
@@ -1575,7 +1575,6 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
     if (sub != nullptr)
     {
         menu.addItem (open, "Open", componentContext.openSubgraph != nullptr);
-        menu.addItem (bypass, "Bypass", true, sub->bypassed.load());
         menu.addSeparator();
     }
     if (sounds.size() == 1)
@@ -1595,11 +1594,16 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
     menu.addItem (withKeys (copy, "Copy", command ("C")));
     menu.addItem (withKeys (duplicate, "Duplicate", command ("D")));
     menu.addSeparator();
+    // Off if any of them is on.
+    const auto isOn = [] (const gallium::Node* n) { return n->canBeOff() && ! n->off.load(); };
+    const bool turnsOff = std::any_of (selectedNodes.begin(), selectedNodes.end(), isOn);
+    if (turnsOff || std::any_of (selectedNodes.begin(), selectedNodes.end(), [] (const gallium::Node* n) { return n->canBeOff(); }))
+        menu.addItem (turn, turnsOff ? "Turn off" : "Turn on");
     menu.addItem (disconnect, "Disconnect cables");
     menu.addItem (withKeys (remove, "Delete", "Delete"));
 
     menu.showMenuAsync (gallium::editor::menuAtMouse (*this),
-        [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), id = selectedNodes.front()->id, sounds] (int result)
+        [safeThis = juce::Component::SafePointer<NodeGraphCanvas> (this), id = selectedNodes.front()->id, sounds, turnsOff] (int result)
         {
             if (safeThis == nullptr)
                 return;
@@ -1614,12 +1618,10 @@ void NodeGraphCanvas::nodeMenuRequested (NodeComponent& source)
                 case open:
                     if (canvas.componentContext.openSubgraph) canvas.componentContext.openSubgraph (id);
                     break;
-                case bypass:
-                    if (auto* s = dynamic_cast<gallium::SubgraphNode*> (canvas.graph.findNode (id)))
-                    {
-                        s->bypassed = ! s->bypassed.load();
-                        canvas.graphChangedByNode();
-                    }
+                case turn:
+                    for (auto& c : canvas.nodeComponents)
+                        if (canvas.isNodeSelected (*c))
+                            c->setOff (turnsOff);
                     break;
                 case cut:        canvas.cutSelected(); break;
                 case copy:       canvas.copySelectedToClipboard(); break;

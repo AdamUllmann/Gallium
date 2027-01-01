@@ -7,6 +7,7 @@
 
 #include <juce_dsp/juce_dsp.h>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -88,6 +89,15 @@ CustomWave::Shape WavePreview::shapeFor (const OscillatorNode& node)
     return CustomWave::basicShape ((int) w);
 }
 
+CustomWave::Shape WavePreview::drawnFromTheMiddle (const OscillatorNode& node)
+{
+    auto shape = shapeFor (node);
+    const auto w = node.getWaveform();
+    const int later = w == OscillatorNode::Waveform::saw ? CustomWave::numPoints / 2 : w == OscillatorNode::Waveform::triangle ? CustomWave::numPoints * 3 / 4 : 0;
+    std::rotate (shape.begin(), shape.begin() + later, shape.end());
+    return shape;
+}
+
 void WavePreview::setLit (bool shouldBeLit)
 {
     if (std::exchange (lit, shouldBeLit) != shouldBeLit)
@@ -158,7 +168,7 @@ void WavePreview::paint (juce::Graphics& g)
     }
     else
     {
-        const auto shape = shapeFor (osc);
+        const auto shape = drawnFromTheMiddle (osc);
         line = wavePath (shape.data(), CustomWave::numPoints, area, true);
         lineOf = [shape] (float) { return std::vector<float> (shape.begin(), shape.end()); };
     }

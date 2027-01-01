@@ -358,6 +358,17 @@ void setActive (const Skin* skin)
 }
 
 //==============================================================================
+float contrast (juce::Colour a, juce::Colour b)
+{
+    const auto luminance = [] (juce::Colour c)
+    {
+        const auto linear = [] (float v) { return v <= 0.04f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); };
+        return 0.2126f * linear (c.getFloatRed()) + 0.7152f * linear (c.getFloatGreen()) + 0.0722f * linear (c.getFloatBlue()) + 0.05f;
+    };
+    const float x = luminance (a), y = luminance (b);
+    return juce::jmax (x, y) / juce::jmin (x, y);
+}
+
 void fillShaded (juce::Graphics& g, const juce::Path& shape, juce::Rectangle<float> bounds, juce::Colour base, float amount)
 {
     if (amount <= 0.0f)

@@ -145,6 +145,9 @@ public:
     InputPort& resonanceInput;
     OutputPort& audioOutput;
 
+protected:
+    InputPort* inputWhenOff() noexcept override { return &audioInput; }
+
 private:
     // A single two-pole TPT/ZDF stage's own per-sample update -- exactly
     // Zavalishin's state-variable filter, factored out so it can be

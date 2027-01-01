@@ -55,6 +55,9 @@ public:
     InputPort& biasInput;
     OutputPort& audioOutput;
 
+protected:
+    InputPort* inputWhenOff() noexcept override { return &audioInput; }
+
 private:
 
     std::atomic<int> curve { (int) Curve::soft };

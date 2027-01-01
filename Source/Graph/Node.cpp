@@ -263,6 +263,58 @@ void Node::prepare (double newSampleRate, int newMaxBlockSize)
         out->prepare (newMaxBlockSize);
 }
 
+Node::Switching Node::moveSwitch (const BlockContext& ctx) noexcept
+{
+    const float target = off.load (std::memory_order_relaxed) ? 1.0f : 0.0f;
+    if (! std::exchange (hasRun, true))
+        offAmount = target;
+    const float from = offAmount, most = (float) ((double) ctx.numSamples / juce::jmax (1.0, ctx.sampleRate * 0.01));
+    offAmount += juce::jlimit (-most, most, target - from);
+    return { from, offAmount };
+}
+
+void Node::fadeOff (const BlockContext& ctx, bool inputIsIn) noexcept
+{
+    if (switchesItself())
+    {
+        hasRun = true;
+        return;
+    }
+
+    const auto [from, to] = moveSwitch (ctx);
+    if (from <= 0.0f && to <= 0.0f)
+        return;
+
+    const int n = ctx.numSamples;
+    const bool isOff = from >= 1.0f && to >= 1.0f;
+    auto* through = inputIsIn ? inputWhenOff() : nullptr;
+    for (auto& out : outputs)
+    {
+        auto* in = std::exchange (through, nullptr); // only for the first
+        if (out->kind.load (std::memory_order_relaxed) == SignalKind::midi || out->buffer.getNumSamples() < n)
+            continue;
+
+        const bool stereo = (out->isStereo() && ! isOff) || (in != nullptr && in->isStereo());
+        for (int side = 0; side < (stereo ? 2 : 1); ++side)
+        {
+            float* const written = stereo ? out->sides.getWritePointer (side) : out->buffer.getWritePointer (0);
+            const float* wet = stereo && ! out->isStereo() ? out->buffer.getReadPointer (0) : written;
+            const float* dry = in == nullptr ? nullptr : stereo ? in->resolveSide (ctx, side) : in->resolve (ctx);
+            if (isOff && dry != nullptr)
+                juce::FloatVectorOperations::copy (written, dry, n);
+            else if (isOff)
+                juce::FloatVectorOperations::clear (written, n);
+            else
+                for (int i = 0; i < n; ++i)
+                    written[i] = wet[i] + ((dry != nullptr ? dry[i] : 0.0f) - wet[i]) * (from + (to - from) * (float) (i + 1) / (float) n);
+        }
+        if (stereo)
+            out->mixSides (n);
+        else
+            out->setMono();
+    }
+}
+
 InputPort& Node::addInput (const juce::String& portName)
 {
     auto port = std::make_unique<InputPort>();

@@ -251,10 +251,12 @@ void GraphEngine::processPiece (RenderSequence* seq,
     for (size_t k = 0; k < seq->order.size(); ++k)
     {
         auto& node = seq->order[k];
-        if (anyDeferred && seq->deferInput[k])
+        const bool inputComesLater = anyDeferred && seq->deferInput[k];
+        if (inputComesLater)
             node->processBeforeInput (ctx);   // closes a feedback loop: history now, input below
         else
             node->process (ctx);
+        node->applySwitch (ctx, ! inputComesLater);
 
         if (! measureLevels)
             continue;

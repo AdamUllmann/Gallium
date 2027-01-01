@@ -35,6 +35,7 @@ public:
     explicit GraphInputNode (juce::String nodeId);
 
     void process (const BlockContext& ctx) override;
+    bool canBeOff() const noexcept override { return false; }
 
     // Message-thread only (read by the editor, the text format and
     // SubgraphNode's interface computation -- never by the audio thread).
@@ -71,6 +72,7 @@ public:
 
     /** No-op: the owning Subgraph node reads `input` itself, after this node's own position in the render order -- see SubgraphNode::process(). */
     void process (const BlockContext&) override {}
+    bool canBeOff() const noexcept override { return false; }
 
     juce::String portName { "Out" };
     int order = 0;

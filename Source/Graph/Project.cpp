@@ -47,7 +47,7 @@ namespace
     //    "sounds" in a host's project; an Oscillator's wavetable; how many
     //    "voices" Poly has; a graph's "latency"; an Oscillator's Unison
     //    and "fullrange"; the Stereo output of a Sampler and of an Audio In; a
-    //    Range's "zerotoone"
+    //    Range's "zerotoone"; any node's "off"
     constexpr int projectFormatVersion = Project::formatVersion;
     static_assert (projectFormatVersion >= newSocketNamesVersion);
 
@@ -56,7 +56,7 @@ namespace
     {
         const auto p = node.getProperty ("properties", juce::var());
         const auto type = node.getProperty ("type", juce::var()).toString();
-        for (const auto* key : { "table", "packtable", "wtposition", "wtblend" })
+        for (const auto* key : { "table", "packtable", "wtposition", "wtblend", "off" })
             if (p.hasProperty (key))
                 return true;
         if (type.equalsIgnoreCase ("Range") && p.hasProperty ("zerotoone"))

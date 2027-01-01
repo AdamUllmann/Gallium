@@ -188,6 +188,7 @@ void EnvelopeNode::process (const BlockContext& ctx)
     const bool gateUsed = gateInput.mode.load() != InputSourceMode::constant || gate[0] > gateThreshold;
     const int holdSamples = (int) (gateHoldMs * 0.001 * sampleRate);
     Shape shape = getShape(); // the curves; times and sustain per sample below
+    switching = moveSwitch (ctx);
 
     for (int i = 0; i < ctx.numSamples; ++i)
     {
@@ -211,6 +212,8 @@ void EnvelopeNode::process (const BlockContext& ctx)
         shape.sustain = sustain[i];
         shape.releaseMs = release[i];
         out[i] = advance (state, gateOpen, retrigger, shape, sampleRate);
+        if (isOffInPart())
+            out[i] = unshaped (state, out[i], gateOpen, switching, i, ctx.numSamples, sampleRate);
     }
 
     displayStage.store ((int) state.stage, std::memory_order_relaxed);

@@ -23,6 +23,8 @@ namespace
 
     constexpr double chordWaitSeconds = 0.025;
 
+    const MidiState noNotes; // at file scope so it's made at startup: making one allocates
+
     double quartersPerSample (double bpm, double sampleRate) noexcept
     {
         return (bpm > 0.0 ? bpm : 120.0) / (60.0 * juce::jmax (1.0, sampleRate));
@@ -714,19 +716,23 @@ void ArpeggiatorNode::process (const BlockContext& ctx)
     if (in != nullptr)
         state.copyControllersFrom (*in);
 
+    // Off, the keys go through as they're played.
+    const auto& goingOut = ! off.load (std::memory_order_relaxed) ? state : in != nullptr ? *in : noNotes;
+    midiOutput.midiData = &goingOut;
+
     // -- Values, as a MIDI In gives them --
-    const bool noteHeld = state.isNoteHeld();
+    const bool noteHeld = goingOut.isNoteHeld();
     if (noteHeld)
     {
-        lastNote = state.getCurrentNote();
-        lastVelocity = state.getVelocity();
+        lastNote = goingOut.getCurrentNote();
+        lastVelocity = goingOut.getVelocity();
     }
     const auto fill = [&ctx] (OutputPort& out, float value)
     {
         juce::FloatVectorOperations::fill (out.buffer.getWritePointer (0), value, ctx.numSamples);
     };
     fill (midiOutput, noteHeld ? 1.0f : 0.0f);
-    fill (pitchOutput, MidiState::noteNumberToFrequencyHz (lastNote, state.getPitchBendSemitones()));
+    fill (pitchOutput, MidiState::noteNumberToFrequencyHz (lastNote, goingOut.getPitchBendSemitones()));
     fill (gateOutput, noteHeld ? 1.0f : 0.0f);
     fill (velocityOutput, lastVelocity);
     fill (noteOutput, (float) lastNote);

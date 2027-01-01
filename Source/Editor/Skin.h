@@ -45,7 +45,7 @@ namespace gallium::skin
     X (buttonBorder,       0xff5a5a66, "Button outline") \
     X (buttonText,         0xffe6e6ec, "Button text") \
     X (buttonOn,           0xff3b77a8, "Toggle buttons that are on (Graphs, sync buttons, Link)") \
-    X (buttonPrimary,      0xff2f6798, "The main action in a view (Save & Apply, dialog confirm)") \
+    X (buttonPrimary,      0xff2f6798, "The main action in a view (Save and apply, dialog confirm)") \
     X (subgraphButton,     0xff63384a, "A subgraph node's Open button") \
     X (field,              0xff18181d, "Text boxes, value boxes and drop-downs") \
     X (fieldBorder,        0xff45454f, "Text box outline") \
@@ -93,7 +93,7 @@ namespace gallium::skin
 // Node title colours by category. X (key, default ARGB, description)
 #define GALLIUM_SKIN_CATEGORIES(X) \
     X (source,   0xff4fa3e0, "Oscillator, Sampler") \
-    X (process,  0xffb07cf0, "Filter, Delay, Feedback") \
+    X (process,  0xffb07cf0, "Filter, Shaper, Delay, Feedback") \
     X (utility,  0xff8d93a3, "Envelope, Random, Range, Math, Constant") \
     X (io,       0xff4fd0a0, "MIDI In, Arpeggiator, Audio to MIDI, Audio In/Out, Graph Input/Output") \
     X (display,  0xffe0a030, "Visualizer") \
@@ -252,5 +252,8 @@ void drawDisplayBorder (juce::Graphics&, juce::Rectangle<float> bounds, float co
 
 /** A vertical fill shaded by the skin's lighting amount. */
 void fillShaded (juce::Graphics&, const juce::Path& shape, juce::Rectangle<float> bounds, juce::Colour base, float amount);
+
+/** How easy one is to see on the other: 1 (the same) to 21 (black and white). */
+float contrast (juce::Colour a, juce::Colour b);
 
 } // namespace gallium::skin

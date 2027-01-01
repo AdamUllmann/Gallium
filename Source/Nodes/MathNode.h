@@ -58,6 +58,9 @@ public:
     InputPort& inputB;
     OutputPort& result;
 
+protected:
+    InputPort* inputWhenOff() noexcept override { return &inputA; }
+
 private:
     void work (const float* a, const float* b, float* out, int numSamples) const noexcept;
 

@@ -267,6 +267,19 @@ namespace
             return "Changed cables";
         }
 
+        // Nodes turned on or off.
+        const auto isOff = [] (const juce::var& node)
+        {
+            const auto p = node.getProperty ("properties", juce::var());
+            return (bool) p.getProperty ("off", false) || (bool) p.getProperty ("bypass", false);
+        };
+        std::vector<juce::var> switched;
+        for (auto& [id, a] : nodesAfter)
+            if (isOff (a) != isOff (nodesBefore.at (id)))
+                switched.push_back (a);
+        if (! switched.empty())
+            return "Turned " + (switched.size() == 1 ? nodeLabel (switched.front()) : countOf ((int) switched.size(), "node")) + (isOff (switched.front()) ? " off" : " on");
+
         // Settings, positions and sizes of nodes that are in both.
         std::vector<juce::var> changed, moved, resized;
         for (auto& [id, a] : nodesAfter)

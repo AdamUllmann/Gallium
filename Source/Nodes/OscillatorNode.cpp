@@ -534,7 +534,7 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
     if (trackingMidiNote && mode == FrequencyMode::hz && getPolyMode() && ctx.midi != nullptr)
     {
         const bool sounding = std::any_of (voices.begin(), voices.end(), [] (const Voice& v) { return v.noteNumber >= 0; });
-        processPoly (ctx, playing, detuneRatio, detunePerSample, perNoteEnvelope ? &envShape : nullptr, volume, fm, crowdFor (ctx, sounding));
+        processPoly (ctx, playing, detuneRatio, detunePerSample, perNoteEnvelope ? volumeEnvelope : nullptr, perNoteEnvelope ? &envShape : nullptr, volume, fm, crowdFor (ctx, sounding));
         return;
     }
     auto* crowd = crowdFor (ctx, gateEnvelope > 0.0);
@@ -674,9 +674,11 @@ void OscillatorNode::render (const BlockContext& ctx, bool notesFromSocket)
         else if (gateEnvelope > gateTarget)
             gateEnvelope = juce::jmax (gateTarget, gateEnvelope - gateIncrement);
 
-        const float level = perNoteEnvelope
+        float level = perNoteEnvelope
             ? EnvelopeNode::advance (monoEnv, envGate, i == 0 && envRetrigger, envShape, ctx.sampleRate)
             : volume[i];
+        if (perNoteEnvelope && volumeEnvelope->isOffInPart())
+            level = EnvelopeNode::unshaped (monoEnv, level, envGate, volumeEnvelope->getSwitching(), i, ctx.numSamples, ctx.sampleRate);
         const double increment = (double) effectiveFreq / ctx.sampleRate;
         if (crowd != nullptr)
         {
@@ -834,7 +836,7 @@ void OscillatorNode::updatePolyVoices (const MidiState& midi, float initialPhase
 }
 
 void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playing, float detuneRatio, const float* detunePerSample,
-                                  const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm, Crowd* crowd) noexcept
+                                  const EnvelopeNode* volumeEnvelope, const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm, Crowd* crowd) noexcept
 {
     jassert (ctx.midi != nullptr); // only ever called with a non-null ctx.midi -- see process()'s own guard
 
@@ -921,7 +923,8 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
     };
 
     // A voice's click guard and its copy of the Volume envelope, one sample on.
-    const auto advance = [&] (Voice& voice)
+    const auto* envelopeSwitch = volumeEnvelope != nullptr && volumeEnvelope->isOffInPart() ? &volumeEnvelope->getSwitching() : nullptr;
+    const auto advance = [&] (Voice& voice, int i)
     {
         // With a Volume envelope, the voice stays open until its envelope has released.
         const bool sounding = voice.held || (voiceEnvelope != nullptr && (voice.envRetrigger || voice.env.stage != EnvelopeNode::Stage::idle));
@@ -936,7 +939,10 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
         {
             env = EnvelopeNode::advance (voice.env, voice.held, voice.envRetrigger, *voiceEnvelope, ctx.sampleRate);
             voice.envRetrigger = false;
+            if (envelopeSwitch != nullptr)
+                env = EnvelopeNode::unshaped (voice.env, env, voice.held, *envelopeSwitch, i, ctx.numSamples, ctx.sampleRate);
         }
+        voice.level = env;
         return env;
     };
 
@@ -960,7 +966,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
             setPitch (voiceFreqHz[(size_t) v]);
             for (int i = 0; i < ctx.numSamples; ++i)
             {
-                const float env = advance (voice);
+                const float env = advance (voice, i);
                 crowd->level[(size_t) i] = (float) voice.gateEnvelope * env;
             }
             addNote (*crowd, crowd->voices[(size_t) v], playing, ctx.sampleRate, fm != nullptr, false);
@@ -974,7 +980,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
             for (int i = 0; i < ctx.numSamples; ++i)
             {
                 fade -= fadeStep;
-                crowd->level[(size_t) i] = (float) voice.gateEnvelope * juce::jmax (0.0f, fade) * (voiceEnvelope != nullptr ? voice.env.level : 1.0f);
+                crowd->level[(size_t) i] = (float) voice.gateEnvelope * juce::jmax (0.0f, fade) * voice.level;
             }
             addNote (*crowd, crowd->stolen[v], playing, ctx.sampleRate, fm != nullptr, false);
         }
@@ -996,7 +1002,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
             if (voice.noteNumber < 0)
                 continue; // genuinely free -- contributes nothing, and its own phase deliberately isn't advanced while silent
 
-            const float env = advance (voice);
+            const float env = advance (voice, i);
             addVoice (voice, i, voiceFreqHz[(size_t) v] * ratio, (float) voice.gateEnvelope, env);
         }
 
@@ -1008,7 +1014,7 @@ void OscillatorNode::processPoly (const BlockContext& ctx, const Playing& playin
                     continue;
 
                 fade -= fadeStep;
-                const float gain = juce::jmax (0.0f, fade) * (voiceEnvelope != nullptr ? voice.env.level : 1.0f);
+                const float gain = juce::jmax (0.0f, fade) * voice.level;
                 addVoice (voice, i, stolenFreqHz[v] * ratio, (float) voice.gateEnvelope, gain);
             }
 

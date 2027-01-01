@@ -178,18 +178,6 @@ SubgraphNodeComponent::SubgraphNodeComponent (gallium::SubgraphNode& nodeToShow,
     };
     addAndMakeVisible (openButton);
 
-    bypassButton.setTooltip ("Bypass: what comes in goes straight out, Left to Left and Right to Right");
-    bypassButton.setClickingTogglesState (true);
-    bypassButton.setToggleState (subgraph.bypassed.load(), juce::dontSendNotification);
-    bypassButton.onClick = [this]
-    {
-        subgraph.bypassed = bypassButton.getToggleState();
-        repaint();
-        if (auto* canvas = dynamic_cast<NodeGraphCanvas*> (getParentComponent()))
-            canvas->graphChangedByNode();
-    };
-    addAndMakeVisible (bypassButton);
-
     perNoteToggle.setTooltip ("Everything inside this subgraph plays once per note: each key gets its own copy.");
     perNoteToggle.setToggleState (subgraph.perNote.load(), juce::dontSendNotification);
     perNoteToggle.onClick = [this]
@@ -234,9 +222,6 @@ juce::String SubgraphNodeComponent::getTitleText() const
 
 juce::String SubgraphNodeComponent::getStatusText() const
 {
-    if (subgraph.bypassed.load())
-        return "Bypassed";
-
     if (subgraph.perNote.load())
     {
         const int playing = subgraph.playing->load (std::memory_order_relaxed);
@@ -260,9 +245,7 @@ juce::String SubgraphNodeComponent::getStatusText() const
 
 void SubgraphNodeComponent::timerCallback()
 {
-    // Bypass can be switched from the board too.
-    if (bypassButton.getToggleState() != subgraph.bypassed.load())
-        bypassButton.setToggleState (subgraph.bypassed.load(), juce::dontSendNotification);
+    showSwitch(); // the board has one too
 
     const auto title = getTitleText();
     const auto status = getStatusText();
@@ -286,20 +269,17 @@ void SubgraphNodeComponent::setVoices (int count)
 
 int SubgraphNodeComponent::getExtraContentHeight() const
 {
-    return 22 + 4 // Open and Bypass
+    return 22 + 4 // Open
          + 20     // once per note
          + 16 + 4; // what it is
 }
 
 void SubgraphNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 {
-    auto row = area.removeFromTop (22).reduced (8, 0);
-    bypassButton.setBounds (row.removeFromRight (64));
-    row.removeFromRight (4);
-    openButton.setBounds (row);
+    openButton.setBounds (area.removeFromTop (22).reduced (8, 0));
     area.removeFromTop (4);
 
-    row = area.removeFromTop (20).withTrimmedLeft (5);
+    auto row = area.removeFromTop (20).withTrimmedLeft (5);
     perNoteToggle.setBounds (row.removeFromLeft (112));
     voicesBox.setBounds (row.removeFromLeft (CountBox::width).withSizeKeepingCentre (CountBox::width, CountBox::height));
     voicesBox.setVisible (subgraph.perNote.load());
@@ -332,7 +312,7 @@ void SubgraphNodeComponent::paint (juce::Graphics& g)
         return;
 
     g.setFont (juce::Font (juce::FontOptions (11.5f)));
-    g.setColour (gallium::skin::get().colours.textDim);
+    g.setColour (gallium::skin::get().colours.textDim.withMultipliedAlpha (getStrength()));
     g.drawText (lastStatus, statusArea, juce::Justification::centredLeft);
 }
 

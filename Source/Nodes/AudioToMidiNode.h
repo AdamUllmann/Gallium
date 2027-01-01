@@ -115,6 +115,9 @@ public:
     int getShownNote() const noexcept                { return noteShown.load (std::memory_order_relaxed); }
     float getHeardNote() const noexcept              { return heardShown.load (std::memory_order_relaxed); }
 
+protected:
+    bool switchesItself() const noexcept override { return true; } // off, it hears nothing
+
 private:
     struct Change { juce::int64 due = 0; bool on = false; int note = -1; }; // note: found by pitch, or -1 to read Note
 

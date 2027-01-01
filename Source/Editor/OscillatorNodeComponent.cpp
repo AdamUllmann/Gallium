@@ -657,7 +657,7 @@ void OscillatorNodeComponent::paint (juce::Graphics& g)
 
     // What goes with Unison is together, on a patch of its own.
     const auto& s = gallium::skin::get();
-    g.setColour (s.colours.text.withMultipliedAlpha (0.05f));
+    g.setColour (s.colours.text.withMultipliedAlpha (0.05f * getStrength()));
     g.fillRoundedRectangle (unisonArea.toFloat(), juce::jmin (s.shape.fieldCorner + 2.0f, 8.0f));
 }
 

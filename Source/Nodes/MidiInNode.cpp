@@ -125,7 +125,7 @@ void MidiInNode::noteOn (int ch, int key, juce::uint8 velocity, int position, co
     noteOff (ch, key, position);
 
     const int note = key + filter.shift;
-    if (key < filter.low || key > filter.high || ! juce::isPositiveAndBelow (note, 128))
+    if (wasOff || key < filter.low || key > filter.high || ! juce::isPositiveAndBelow (note, 128))
         return;
 
     sounding[(size_t) (ch - 1)][(size_t) key] = note;
@@ -147,6 +147,11 @@ void MidiInNode::process (const BlockContext& ctx)
     const int hi = juce::jlimit (0, 127, highNote.load (std::memory_order_relaxed));
     const Filter filter { channel.load (std::memory_order_relaxed), juce::jmin (lo, hi), juce::jmax (lo, hi),
                           juce::jlimit (minTranspose, maxTranspose, transpose.load (std::memory_order_relaxed)) };
+
+    if (std::exchange (wasOff, off.load (std::memory_order_relaxed)) != wasOff && wasOff)
+        for (int ch = 1; ch <= 16; ++ch)
+            for (int key = 0; key < 128; ++key)
+                noteOff (ch, key, 0);
 
     if (ctx.firstPieceOfBlock)
         playByHand (ctx, filter);

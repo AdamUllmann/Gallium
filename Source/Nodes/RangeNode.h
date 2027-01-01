@@ -82,6 +82,9 @@ public:
     InputPort& midInput;
     OutputPort& output;
 
+protected:
+    InputPort* inputWhenOff() noexcept override { return &valueInput; }
+
 private:
     std::atomic<bool> logMode { false }, fromZero { false };
     std::atomic<float> lastInput { 0.0f }, lastMin { 0.0f }, lastMax { 1.0f }, lastMid { 0.5f };

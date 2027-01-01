@@ -22,6 +22,8 @@ public:
             addSignalInput (ch == 0 ? "Left" : "Right");
     }
 
+    bool canBeOff() const noexcept override { return false; }
+
     void process (const BlockContext& ctx) override
     {
         const int n = juce::jmin (ctx.numSamples, recording.getNumSamples() - written);

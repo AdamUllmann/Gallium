@@ -322,6 +322,26 @@ public:
     /** Called when playback state resets (e.g. host transport relocate/loop). Optional to override. */
     virtual void reset() {}
 
+    // -- The switch in its title bar --
+
+    /** Turned off, what comes in goes straight out, and a node that makes sound or
+        notes of its own is silent. It runs all the same, so once it's on again it's
+        as if it had been all along. Any thread. */
+    std::atomic<bool> off { false };
+
+    /** Whether it has a switch. */
+    virtual bool canBeOff() const noexcept { return true; }
+
+    /** Does that to what it has just put out, after process(), fading from one to
+        the other over 10 ms. `inputIsIn`: false after processBeforeInput(), when
+        there's nothing yet to let through -- so a Delay that's part of a feedback
+        loop is silent while it's off, and the loop with it. Audio thread. */
+    void applySwitch (const BlockContext& ctx, bool inputIsIn = true) noexcept
+    {
+        if (off.load (std::memory_order_relaxed) || offAmount > 0.0f || ! hasRun)
+            fadeOff (ctx, inputIsIn);
+    }
+
     /** For a node that starts and ends notes by itself (an Arpeggiator).
         Notes are read once per piece, so GraphEngine cuts a piece at each of
         these, as it does at the host's MIDI events: before a piece runs,
@@ -404,6 +424,16 @@ public:
     bool idle = false;
 
 protected:
+    /** What goes straight out of its first output while it's off, or nullptr if nothing does. */
+    virtual InputPort* inputWhenOff() noexcept { return nullptr; }
+
+    /** Whether process() sees to `off` by itself, with moveSwitch(). */
+    virtual bool switchesItself() const noexcept { return false; }
+
+    /** How far off it is, 0 to 1, at the start of a piece and at its end. Once a piece. Audio thread. */
+    struct Switching { float from = 0.0f, to = 0.0f; };
+    Switching moveSwitch (const BlockContext& ctx) noexcept;
+
     InputPort& addInput (const juce::String& portName);
 
     /** Adds an input that's only for a signal: see InputPort::signalOnly. */
@@ -421,7 +451,11 @@ protected:
     int maxBlockSize = BlockContext::longestPiece;
 
 private:
+    void fadeOff (const BlockContext& ctx, bool inputIsIn) noexcept;
+
     bool prepared = false;
+    bool hasRun = false;      // the audio thread's: one that starts out off is off at once
+    float offAmount = 0.0f;   // the audio thread's: where the fade is
 };
 
 // -- Here, not in Node.cpp, because every node asks for its inputs in every

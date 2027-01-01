@@ -24,7 +24,7 @@ namespace
                     before = juce::jmax (before, latencyAt (source, known));
 
         const auto* sub = dynamic_cast<const SubgraphNode*> (node);
-        const double own = sub != nullptr && ! sub->bypassed.load (std::memory_order_relaxed) ? latencyOf (sub->getInnerGraph()) : 0.0;
+        const double own = sub != nullptr && ! sub->off.load (std::memory_order_relaxed) ? latencyOf (sub->getInnerGraph()) : 0.0;
         return known[node] = before + own;
     }
 }

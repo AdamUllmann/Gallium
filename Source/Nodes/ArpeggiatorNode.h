@@ -153,6 +153,9 @@ public:
     /** How many steps play something (aren't rests), before `end`. */
     int countPlayedSteps (int end) const noexcept;
 
+protected:
+    bool switchesItself() const noexcept override { return true; } // off, the keys go through as they're played
+
 private:
     double lineTime (juce::int64 line) const noexcept;
     juce::int64 lineAt (double position, double tolerance) const noexcept;

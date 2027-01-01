@@ -61,6 +61,7 @@ public:
 
     void prepare (double newSampleRate, int newMaxBlockSize) override;
     void process (const BlockContext& ctx) override;
+    bool canBeOff() const noexcept override { return false; }
 
     void setDisplayMode (DisplayMode m) noexcept { displayMode.store ((int) m, std::memory_order_relaxed); }
     DisplayMode getDisplayMode() const noexcept { return (DisplayMode) displayMode.load (std::memory_order_relaxed); }

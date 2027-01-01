@@ -430,6 +430,7 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
             for (size_t i = 0; i < master.inputs.size() && i < clone.inputs.size(); ++i)
                 if (! master.inputs[i]->acceptsMidi)
                     copyPortState (*master.inputs[i], *clone.inputs[i]);
+            clone.off.store (master.off.load (std::memory_order_relaxed), std::memory_order_relaxed);
         }
 
         const bool fading = voices[v].nextNote >= 0; // stolen: what it was playing fades out first
@@ -441,6 +442,7 @@ void VoiceGroup::processMember (size_t memberIndex, const BlockContext& ctx, boo
             clone.processBeforeInput (voiceCtx);
         else
             clone.process (voiceCtx);
+        clone.applySwitch (voiceCtx, ! beforeInput);
 
         for (size_t k = 0; k < master.outputs.size() && k < clone.outputs.size(); ++k)
         {

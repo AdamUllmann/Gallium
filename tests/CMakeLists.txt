@@ -109,6 +109,10 @@ add_test(NAME layout
 add_test(NAME keys
          COMMAND $<TARGET_FILE:GalliumRender> --keys-check)
 
+# A node that's turned off gets out of the way, without a click, and turned on again it's as if it had never been (Node::off in Graph/Node.h).
+add_test(NAME off
+         COMMAND $<TARGET_FILE:GalliumRender> --off-check)
+
 # Editing at random, and opening damaged patches, while playing: no crash, and what's saved opens as it was.
 add_test(NAME random-edits
          COMMAND $<TARGET_FILE:GalliumRender> --stress 1:3000 --one-thread)

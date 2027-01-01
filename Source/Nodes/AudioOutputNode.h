@@ -41,6 +41,9 @@ public:
 
     InputPort& leftInput;
     InputPort& rightInput;
+
+protected:
+    bool switchesItself() const noexcept override { return true; }
 };
 
 } // namespace gallium

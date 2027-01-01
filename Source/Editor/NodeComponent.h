@@ -123,6 +123,11 @@ public:
     static bool isHiddenInOverview (const juce::Component& c);
     bool isSelected() const noexcept { return selected; }
 
+    /** Turns the node off or on (gallium::Node::off), as the switch in its title bar does. */
+    void setOff (bool shouldBeOff);
+    /** Shows it as it is, after something else did that. */
+    void showSwitch();
+
     void paint (juce::Graphics& g) override;
     void resized() override;
 
@@ -209,6 +214,9 @@ protected:
 
     /** Its colour around the socket. */
     static void drawMacroTarget (juce::Graphics& g, juce::Rectangle<float> dot, const gallium::Macro& macro);
+
+    /** How strongly to draw what a subclass draws itself: faintly while the node's off. */
+    float getStrength() const noexcept { return shownOff ? offAlpha : 1.0f; }
 
     /** Drawn as a block, because the canvas is zoomed far out: see setOverview(). */
     bool isOverview() const noexcept { return overview; }
@@ -337,6 +345,21 @@ private:
     static constexpr int gapBelowSockets = 4;
     static constexpr int deleteButtonSize = 18;
     static constexpr int deleteButtonMargin = 6;
+
+
+    // On the other side from the x, so that missing one doesn't press the other.
+    struct SwitchButton : public juce::Button
+    {
+        explicit SwitchButton (NodeComponent& n) : juce::Button ({}), owner (n) {}
+        void paintButton (juce::Graphics& g, bool isMouseOver, bool isDown) override;
+        NodeComponent& owner;
+    };
+    SwitchButton switchButton { *this };
+    static constexpr int switchSize = 18;
+    bool shownOff = false;
+    bool hasSwitch() const noexcept { return node.canBeOff(); }
+    void updateFading(); // of the controls: in the overview, and while it's off
+    static constexpr float offAlpha = 0.4f;
 
     gallium::Node& node;
 

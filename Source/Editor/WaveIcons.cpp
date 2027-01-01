@@ -15,7 +15,7 @@ namespace
     {
         static const std::array<juce::Path, 5> shapes { // only ever drawn, so only on the message thread
             juce::Drawable::parseSVGPath ("M1 7.5Q5 -3.5 9 7.5T17 7.5"),       // sine
-            juce::Drawable::parseSVGPath ("M2 12.5L15 2.5V12.5"),              // saw
+            juce::Drawable::parseSVGPath ("M1.5 7.5L9 2.5V12.5L16.5 7.5"),      // saw
             juce::Drawable::parseSVGPath ("M2 12.5V2.5H9V12.5H16V2.5"),        // square
             juce::Drawable::parseSVGPath ("M1 7.5L5 2.5L13 12.5L17 7.5"),      // triangle
             juce::Drawable::parseSVGPath ("M0.5 8.1C1.3 3.9 2.3 1.5 3.5 1.5S5.1 5.1 6.3 5.1S7.7 2.9 8.9 3.7S9.9 13.3 11.7 13.3S12.9 8.9 14.3 8.9S15.9 11.5 17.5 8.1"), // custom

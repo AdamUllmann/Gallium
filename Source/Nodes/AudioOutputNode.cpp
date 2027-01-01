@@ -47,6 +47,10 @@ void AudioOutputNode::process (const BlockContext& ctx)
         for (int i = 0; i < n; ++i)
             out.setSample (1, i, sanitize (right[i]));
 
+    if (const auto [from, to] = moveSwitch (ctx); from > 0.0f || to > 0.0f)
+        for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
+            out.applyGainRamp (ch, 0, n, 1.0f - from, 1.0f - to);
+
     // If the host's output bus somehow has more than two channels, mirror
     // L/R across the extras rather than leaving them silent.
     for (int ch = 2; ch < numChannels; ++ch)

@@ -42,6 +42,10 @@ public:
     /** The custom shape, or the built-in waveform's. */
     static gallium::CustomWave::Shape shapeFor (const gallium::OscillatorNode& node);
 
+    /** The same as it's drawn: from where it goes up through the middle, as waves
+        usually are. A saw and a triangle play from another point in their cycle. */
+    static gallium::CustomWave::Shape drawnFromTheMiddle (const gallium::OscillatorNode& node);
+
 private:
     void timerCallback() override;
     void setLit (bool shouldBeLit);

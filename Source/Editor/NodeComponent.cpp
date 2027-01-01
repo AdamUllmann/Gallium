@@ -29,6 +29,8 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
 
     deleteButton.getProperties().set ("skinRole", "delete");
     deleteButton.setTooltip ("Delete this node");
+    if (gallium::skin::get().style.deleteButton == gallium::skin::DeleteStyle::plain)
+        deleteButton.getProperties().set ("onTitle", true); // and not on a box of its own
     deleteButton.onClick = [this]
     {
         if (listener != nullptr)
@@ -36,6 +38,11 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
     };
     addAndMakeVisible (deleteButton);
     addChildComponent (overviewCover);
+
+    switchButton.onClick = [this] { setOff (! node.off.load()); };
+    switchButton.setTitle ("On or off");
+    addChildComponent (switchButton);
+    switchButton.setVisible (hasSwitch());
 
     updateSize();
 }
@@ -233,6 +240,7 @@ void NodeComponent::resized()
                              (titleHeight - deleteButtonSize) / 2,
                              deleteButtonSize, deleteButtonSize);
 
+    switchButton.setBounds (6, (titleHeight - switchSize) / 2, switchSize, switchSize);
     overviewCover.setBounds (getLocalBounds());
 
     // Each input's knob goes where its socket is, and comes and goes with it.
@@ -253,6 +261,81 @@ void NodeComponent::resized()
     lineNames.clear();
     layoutExtraContent (area);
 }
+    showSwitch();
+}
+
+// -- Its switch -----------------------------------------------------------------------
+
+namespace
+{
+    /** What turning a node off comes to, for the switch's tooltip. */
+    juce::String whatOffIs (const gallium::Node& node)
+    {
+        using Type = gallium::NodeType;
+        const auto type = gallium::identifyNodeType (node);
+        const auto isOneOf = [type] (std::initializer_list<Type> types) { return std::find (types.begin(), types.end(), type) != types.end(); };
+
+        if (type == Type::subgraph ? ! node.inputs.empty() && ! node.inputs.front()->acceptsMidi
+                                   : isOneOf ({ Type::filter, Type::shaper, Type::delay, Type::feedback, Type::math, Type::range, Type::arpeggiator }))
+            return "what comes in goes straight out";
+        if (type == Type::envelope)
+            return "it's all the way up while a key is down, and nothing else";
+        return isOneOf ({ Type::midiIn, Type::audioToMidi }) ? "it plays no notes" : "it's silent";
+    }
+}
+
+void NodeComponent::setOff (bool shouldBeOff)
+{
+    if (! hasSwitch())
+        return;
+    node.off = shouldBeOff;
+    showSwitch();
+}
+
+void NodeComponent::showSwitch()
+{
+    const bool isOff = hasSwitch() && node.off.load();
+    switchButton.setTooltip (isOff ? "Turn it on again" : "Turn it off: " + whatOffIs (node));
+    if (std::exchange (shownOff, isOff) != isOff)
+        repaint();
+    updateFading();
+}
+
+void NodeComponent::updateFading()
+{
+    // By alpha rather than visibility, which nodes change themselves (a mode
+    // switch showing other controls): an invisible control stays invisible,
+    // and a visible one is just not drawn, or faintly.
+    for (auto* child : getChildren())
+        if (child != &overviewCover)
+            child->setAlpha (overview ? 0.0f : shownOff && child != &deleteButton && child != &switchButton ? offAlpha : 1.0f);
+}
+
+void NodeComponent::SwitchButton::paintButton (juce::Graphics& g, bool isMouseOver, bool)
+{
+    const auto& skin = gallium::skin::get();
+    const auto& c = skin.colours;
+    const bool isOn = ! owner.shownOff;
+
+    // On, it's in the node's colour, if that shows on its title bar and isn't
+    // a grey that would look as if it were off.
+    const auto category = skin.categoryColourFor (owner.node.displayName);
+    const auto behind = skin.style.nodeTitle == gallium::skin::TitleStyle::gradient ? c.nodeTitle.interpolatedWith (category, juce::jmin (1.0f, skin.shape.titleTint * 2.5f))
+                      : skin.style.nodeTitle == gallium::skin::TitleStyle::fill     ? category : c.nodeTitle;
+    const auto colour = ! isOn ? c.nodeTitleText.withMultipliedAlpha (isMouseOver ? 0.85f : 0.55f)
+                      : gallium::skin::contrast (category, behind) < 2.0f || category.getSaturation() < 0.25f ? c.nodeTitleText : category;
+    const auto centre = getLocalBounds().toFloat().getCentre();
+    if (isOn || isMouseOver)
+    {
+        g.setColour (colour.withMultipliedAlpha (isMouseOver ? 0.34f : 0.16f));
+        g.fillEllipse (juce::Rectangle<float> (17.0f, 17.0f).withCentre (centre));
+    }
+    juce::Path sign;
+    sign.addCentredArc (centre.x, centre.y + 0.5f, 4.7f, 4.7f, 0.0f, 0.75f, juce::MathConstants<float>::twoPi - 0.75f, true);
+    sign.startNewSubPath (centre.x, centre.y - 5.4f);
+    sign.lineTo (centre.x, centre.y - 0.4f);
+    g.setColour (colour);
+    g.strokePath (sign, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
 void NodeComponent::OverviewCover::pass (const juce::MouseEvent& e, void (NodeComponent::*handler) (const juce::MouseEvent&))
 {
@@ -270,11 +353,7 @@ void NodeComponent::setOverview (bool shouldBeOverview, float zoom)
 
     if (changed)
     {
-        // Hidden by alpha rather than visibility, which nodes change
-        // themselves (a mode switch showing other controls): an invisible
-        // control stays invisible, and a visible one is just not drawn.
-        for (auto* child : getChildren())
-            child->setAlpha (overview ? 0.0f : 1.0f);
+        updateFading();
         overviewCover.setBounds (getLocalBounds());
         overviewCover.setVisible (overview);
         repaint(); // a change of zoom alone redraws the whole canvas anyway
@@ -298,11 +377,12 @@ void NodeComponent::paintOverview (juce::Graphics& g)
 
     juce::Path body;
     body.addRoundedRectangle (bounds, corner);
-    gallium::skin::fillShaded (g, body, bounds, c.nodeBody.interpolatedWith (category, 0.22f), skin.shape.lighting * 0.5f);
-    g.setColour (selected ? c.selection : category.withMultipliedAlpha (0.8f));
+    const auto fill = shownOff ? c.nodeBody : c.nodeBody.interpolatedWith (category, 0.22f);
+    gallium::skin::fillShaded (g, body, bounds, fill, skin.shape.lighting * 0.5f);
+    g.setColour (selected ? c.selection : category.withMultipliedAlpha (shownOff ? 0.3f : 0.8f));
     g.drawRoundedRectangle (bounds.reduced (1.5f * px), corner, (selected ? 3.0f : 2.0f) * px);
 
-    g.setColour (c.nodeTitleText);
+    g.setColour (shownOff ? c.textDim : gallium::skin::contrast (c.nodeTitleText, fill) < 2.5f ? c.text : c.nodeTitleText);
     drawOverviewTitle (g, bounds.reduced ((isOverviewTextProse() ? 7.0f : 4.0f) * px, 1.5f * px));
 
     // The ports, unlabelled, so cables still meet something.
@@ -426,14 +506,14 @@ void NodeComponent::paint (juce::Graphics& g)
     title.addRoundedRectangle (titleArea.getX(), titleArea.getY(), titleArea.getWidth(), titleArea.getHeight(),
                                corner, corner, true, true, false, false);
 
-    const auto category = skin.categoryColourFor (node.displayName);
+    const auto category = shownOff ? c.nodeBorder : skin.categoryColourFor (node.displayName); // off, it's none of them
     const auto titleStyle = skin.style.nodeTitle;
     const auto titleColour = titleStyle == gallium::skin::TitleStyle::fill
                                  ? c.nodeTitle.interpolatedWith (category, juce::jmax (0.35f, skin.shape.titleTint))
                                  : c.nodeTitle;
     gallium::skin::fillShaded (g, title, titleArea, titleColour, skin.shape.lighting);
 
-    float titleIndent = 0.0f; // room for a stripe or dot before the title text
+    float titleIndent = hasSwitch() ? 17.0f : 0.0f; // room for its switch, or a stripe or dot, before the title text
 
     if (titleStyle == gallium::skin::TitleStyle::gradient)
     {
@@ -452,9 +532,9 @@ void NodeComponent::paint (juce::Graphics& g)
         g.setColour (category);
         g.fillRect (titleArea.withWidth (5.0f));
         g.restoreState();
-        titleIndent = 3.0f;
+        titleIndent += 3.0f;
     }
-    else if (titleStyle == gallium::skin::TitleStyle::dot)
+    else if (titleStyle == gallium::skin::TitleStyle::dot && ! hasSwitch()) // or the switch is that
     {
         const float d = 8.0f;
         const auto dot = juce::Rectangle<float> (d, d).withCentre ({ titleArea.getX() + 10.0f + d * 0.5f, titleArea.getCentreY() });
@@ -481,7 +561,7 @@ void NodeComponent::paint (juce::Graphics& g)
     g.setColour (c.shadow.withMultipliedAlpha (0.3f));
     g.drawHorizontalLine ((int) titleArea.getBottom() - 1, titleArea.getX(), titleArea.getRight());
 
-    g.setColour (c.nodeTitleText);
+    g.setColour (c.nodeTitleText.withMultipliedAlpha (shownOff ? 0.55f : 1.0f));
     g.setFont (juce::Font (14.5f, juce::Font::bold));
     auto titleTextArea = titleArea.reduced (10.0f, 0.0f).withTrimmedLeft (titleIndent);
     titleTextArea.removeFromRight ((float) deleteButtonSize + (float) deleteButtonMargin);
@@ -489,6 +569,12 @@ void NodeComponent::paint (juce::Graphics& g)
 
     g.setFont (juce::Font (12.5f));
 
+    if (shownOff)
+        g.beginTransparencyLayer (offAlpha);
+
+    auto midiName = c.portMidi.interpolatedWith (c.textSecondary, 0.35f);
+    if (gallium::skin::contrast (midiName, c.nodeBody) < 2.0f)
+        midiName = c.textSecondary;
     // While a cable is being dragged, ports it can't plug into fade back,
     // and MIDI sockets that can take a MIDI cable glow.
     const auto fits = [this] (bool isMidi) { return dragKind == DragKind::none || isMidi == (dragKind == DragKind::midi); };
@@ -514,7 +600,7 @@ void NodeComponent::paint (juce::Graphics& g)
             if (dragKind == DragKind::midi)
                 glow (dot);
             gallium::skin::drawMidiSocket (g, dot, c.portMidi.withMultipliedAlpha (alpha), in.mode.load() == gallium::InputSourceMode::connection);
-            g.setColour (c.portMidi.interpolatedWith (c.textSecondary, 0.35f).withMultipliedAlpha (alpha));
+            g.setColour (midiName.withMultipliedAlpha (alpha));
         }
         else
         {
@@ -547,7 +633,7 @@ void NodeComponent::paint (juce::Graphics& g)
         if (isMidi)
         {
             gallium::skin::drawMidiSocket (g, portDotBounds (false, i), c.portMidi.withMultipliedAlpha (alpha), true);
-            g.setColour (c.portMidi.interpolatedWith (c.textSecondary, 0.35f).withMultipliedAlpha (alpha));
+            g.setColour (midiName.withMultipliedAlpha (alpha));
         }
         else
         {
@@ -557,6 +643,8 @@ void NodeComponent::paint (juce::Graphics& g)
         g.drawText (out.name, portLabelBounds (false, i), juce::Justification::centredRight);
     }
 
+    if (shownOff)
+        g.endTransparencyLayer();
     if (selected)
     {
         g.setColour (c.selection.withMultipliedAlpha (0.25f));

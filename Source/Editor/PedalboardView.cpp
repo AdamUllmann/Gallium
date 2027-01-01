@@ -248,9 +248,9 @@ public:
     {
         for (auto& k : knobs)
             k->update();
-        if (shownBypassed != node.bypassed.load())
+        if (shownBypassed != node.off.load())
         {
-            shownBypassed = node.bypassed.load();
+            shownBypassed = node.off.load();
             for (auto& k : knobs)
                 k->setAlpha (shownBypassed ? 0.45f : 1.0f);
             repaint();
@@ -282,7 +282,7 @@ public:
         const auto& s = skin::get();
         const auto r = getLocalBounds().toFloat().reduced (1.0f);
         const float corner = s.shape.nodeCorner;
-        const bool bypassed = node.bypassed.load();
+        const bool bypassed = node.off.load();
 
         g.setColour (s.colours.nodeBody);
         g.fillRoundedRectangle (r, corner);
@@ -342,7 +342,7 @@ public:
         {
             g.setColour (s.colours.textDim);
             g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)).withExtraKerningFactor (0.08f));
-            g.drawText ("BYPASSED", getLocalBounds().withBottom (ledArea().getY() - 3).removeFromBottom (14), juce::Justification::centred);
+            g.drawText ("OFF", getLocalBounds().withBottom (ledArea().getY() - 3).removeFromBottom (14), juce::Justification::centred);
         }
     }
 
@@ -358,7 +358,7 @@ public:
             setTooltip (part == Part::header     ? "Drag to move this effect along the chain"
                       : part == Part::open       ? "Open this effect in the Graph view"
                       : part == Part::remove     ? "Remove this effect"
-                      : part == Part::footswitch ? (node.bypassed.load() ? "Turn this effect back on" : "Bypass this effect")
+                      : part == Part::footswitch ? (node.off.load() ? "Turn this effect on again" : "Turn this effect off")
                                                  : "");
             repaint();
         }
@@ -413,7 +413,7 @@ public:
         switch (part)
         {
             case Part::footswitch:
-                node.bypassed = ! node.bypassed.load();
+                node.off = ! node.off.load();
                 update();
                 repaint();
                 if (board.onValueChanged)

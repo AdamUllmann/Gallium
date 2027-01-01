@@ -15,7 +15,7 @@ namespace gallium
     heard. One inside another, or after another, adds to it. Beside each other,
     the latest counts.
 
-    One that's bypassed isn't late.
+    One that's off isn't late.
 */
 double latencyOf (const NodeGraph& graph);
 

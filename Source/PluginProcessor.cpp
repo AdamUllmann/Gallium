@@ -140,7 +140,7 @@ void GalliumAudioProcessor::timerCallback()
     if (! guard.owns_lock())
         return;
     updateTailLength();
-    updateLatency(); // an effect can be bypassed
+    updateLatency(); // an effect can be turned off
 }
 
 void GalliumAudioProcessor::notifyGraphChanged()
@@ -568,7 +568,7 @@ bool GalliumAudioProcessor::applyInPlace (const juce::var& from, const juce::var
         // that's gone, rather than changed, needs the full reload.
         juce::DynamicObject::Ptr props = new juce::DynamicObject();
         const auto pa = a.getProperty ("properties", juce::var());
-        const auto pb = b.getProperty ("properties", juce::var());
+        const auto pb = gallium::withThoseBackToNormal (b.getProperty ("properties", juce::var()), pa);
         if (auto* objA = pa.getDynamicObject())
             for (auto& p : objA->getProperties())
                 if (! pb.hasProperty (p.name))

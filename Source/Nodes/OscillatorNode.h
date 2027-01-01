@@ -499,7 +499,7 @@ private:
     struct Playing;
     struct Crowd;
     void processPoly (const BlockContext& ctx, const Playing& playing, float detuneRatio, const float* detunePerSample,
-                      const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm, Crowd* crowd) noexcept;
+                      const EnvelopeNode* volumeEnvelope, const EnvelopeNode::Shape* voiceEnvelope, const float* volume, const float* fm, Crowd* crowd) noexcept;
 
     /** process(), with ctx.midi being the wired MIDI In's notes when notesFromSocket. */
     void render (const BlockContext& ctx, bool notesFromSocket);
@@ -694,6 +694,7 @@ private:
         uint64_t assignedAtCounter = 0;
         double gateEnvelope = 0.0;
         EnvelopeNode::State env; // its copy of the Volume envelope
+        float level = 1.0f;      // what that came to last
         bool envRetrigger = false;
     };
     std::array<Voice, (size_t) maxPolyVoices> voices;

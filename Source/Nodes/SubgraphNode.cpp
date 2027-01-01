@@ -263,18 +263,8 @@ void SubgraphNode::prepare (double newSampleRate, int newMaxBlockSize)
 void SubgraphNode::process (const BlockContext& ctx)
 {
     const int count = juce::jmin ((int) outputNodes.size(), (int) outputs.size());
-    const float target = bypassed.load (std::memory_order_relaxed) ? 1.0f : 0.0f;
-    const float step = (float) (1.0 / juce::jmax (1.0, getSampleRate() * 0.01)); // 10 ms from one to the other
-
-    // A node that starts out bypassed (a project just opened) is simply bypassed, with no fade.
-    if (! playedYet)
-    {
-        bypassAmount = target;
-        playedYet = true;
-    }
-    float amount = bypassAmount;
-
-    const bool inUse = bypassAmount <= 0.0f && target <= 0.0f; // not bypassed, and not fading
+    const auto [from, to] = moveSwitch (ctx);
+    const bool isOn = from <= 0.0f && to <= 0.0f; // and not fading
     for (int k = 0; k < count; ++k)
     {
         auto& wetInput = outputNodes[(size_t) k]->input;
@@ -282,27 +272,25 @@ void SubgraphNode::process (const BlockContext& ctx)
         if (output.buffer.getNumSamples() < ctx.numSamples)
             continue;
 
-        // While it's bypassed, the input in the same position, or silence.
-        auto* dryInput = ! inUse && k < numSignalInputs && ! inputs[(size_t) k]->acceptsMidi ? inputs[(size_t) k].get() : nullptr;
+        // While it's off, the input in the same position, or silence.
+        auto* dryInput = ! isOn && k < numSignalInputs && ! inputs[(size_t) k]->acceptsMidi ? inputs[(size_t) k].get() : nullptr;
         const bool stereo = wetInput.isStereo() || (dryInput != nullptr && dryInput->isStereo());
 
         for (int side = 0; side < (stereo ? 2 : 1); ++side)
         {
             const float* wet = stereo ? wetInput.resolveSide (ctx, side) : wetInput.resolve (ctx);
             float* out = stereo ? output.sides.getWritePointer (side) : output.buffer.getWritePointer (0);
-            if (inUse)
+            if (isOn)
             {
                 juce::FloatVectorOperations::copy (out, wet, ctx.numSamples);
                 continue;
             }
 
             const float* dry = dryInput == nullptr ? nullptr : stereo ? dryInput->resolveSide (ctx, side) : dryInput->resolve (ctx);
-            amount = bypassAmount;
             for (int s = 0; s < ctx.numSamples; ++s)
             {
-                amount = amount < target ? juce::jmin (target, amount + step) : juce::jmax (target, amount - step);
                 const float d = dry != nullptr ? dry[s] : 0.0f;
-                out[s] = wet[s] + (d - wet[s]) * amount;
+                out[s] = wet[s] + (d - wet[s]) * (from + (to - from) * (float) (s + 1) / (float) ctx.numSamples);
             }
         }
 
@@ -311,8 +299,6 @@ void SubgraphNode::process (const BlockContext& ctx)
         else
             output.setMono();
     }
-
-    bypassAmount = count > 0 ? amount : target;
 }
 
 Macro* SubgraphNode::getMacroForInput (int index) const
@@ -394,7 +380,7 @@ void SubgraphNode::swapInto (NodeGraph& parent, SubgraphNode& oldNode, std::shar
         replacement->baselineSignature = old->baselineSignature;
     replacement->editorPosition = old->editorPosition;
     replacement->perNote = old->perNote.load();
-    replacement->bypassed = old->bypassed.load();
+    replacement->off = old->off.load();
     replacement->voices = old->voices.load();
     replacement->playing = old->playing;
     replacement->editorWidth = old->editorWidth;

@@ -17,6 +17,7 @@ public:
     explicit CommentNode (juce::String nodeId) : Node (std::move (nodeId), "Comment") {}
 
     void process (const BlockContext&) override {}
+    bool canBeOff() const noexcept override { return false; }
 
     juce::String text; // message thread only
 };
