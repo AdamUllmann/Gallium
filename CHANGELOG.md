@@ -35,7 +35,7 @@ with a right-click. Your songs also keep their own copies of the samples they pl
   DAW's project, so moving or deleting a file can't silence it. Saving a patch
   copies its samples to your Sounds folder, `Documents/Gallium/Sounds`, and the
   patch just names them, so it's still something you can read and write by hand.
-- A Sampler says when its file is missing, in red, with a Find button. Find one,
+- A Sampler says when its file is missing, in red. Click that to find it,
   and any others from the same folder come back with it.
 - Save ▸ Save one file to share puts a patch and all its sounds in one file.
   Whoever you send it to drops it on Gallium to open it.
@@ -43,6 +43,11 @@ with a right-click. Your songs also keep their own copies of the samples they pl
 - Poly plays up to 32 notes at once, on an Oscillator or a Sampler. Set how many
   beside it. Patches you've already made go on playing 8.
 - 32 macros instead of 16, all of which your DAW can automate.
+- A switch on every node turns it off and on again without a click, to hear what it
+  does. Effects let the sound straight through, and anything that makes sound is
+  silent. Right-click to switch several at once.
+- Play a MIDI In's keys with the mouse. Hold keeps them down, for a chord while you
+  turn knobs.
 - On Linux, Gallium plays MP3 files.
 - Gallium tells you when there's a new version, with a line at the top of its
   window. It looks once a week and never installs anything. You can turn it off in
@@ -50,6 +55,10 @@ with a right-click. Your songs also keep their own copies of the samples they pl
 
 **Changed**
 
+- Every node has a new layout: a line for each setting, with its socket, its name, its
+  number and a knob. Drag the number, or type one. The nodes with knobs are all the
+  same width, so they line up. Patches you've already made get room for that when you
+  open them, and sound the same.
 - Saving a patch turns any recordings in it into WAV files in your Sounds folder,
   instead of storing them inside the patch.
 - Patches saved with samples, recordings, wavetables or anything else that's new here
@@ -73,6 +82,8 @@ with a right-click. Your songs also keep their own copies of the samples they pl
 - A waveform built from harmonics stays as you made it. With several of them
   turned up high, it was cut off flat when the patch was next opened, which
   changed how it sounded.
+- Setting something back to normal in a voice box reaches its notes, an Envelope's
+  curves for one. They kept the old setting until the patch was opened again.
 - A voice box inside a subgraph is saved with the patch. It used to be gone when
   the patch was next opened.
 - Pitch Correction tells your DAW that it's 30 ms late, so a tuned voice stays on

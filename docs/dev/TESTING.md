@@ -464,6 +464,24 @@ takes the text the Text view shows for each demo patch and:
 - renames a node, so it counts as a new one: it must find a free place, in the
   voice box it's listed in, while everything else stays put.
 
+## The nodes
+
+`gallium-render --layout-check` (the CTest case `layout`, and no patch needed) draws
+every form a node has in every built-in skin: nothing on it may lie over anything
+else or stick out, and it must be as big as `Source/Graph/Arrange.cpp` says. No two
+nodes of a built-in patch may overlap either. It also opens a patch laid out for the
+narrower nodes there were before 0.1.5 and checks that it gets just the room it needs.
+
+`gallium-render --keys-check` (the CTest case `keys`, and no patch needed) plays a
+MIDI In's own keys: only that MIDI In plays, with its channel, range and Transpose,
+no note is left stuck, and Keep that and a DAW hear what they should.
+
+`gallium-render --off-check` (the CTest case `off`, and no patch needed) turns every
+kind of node off and on while it plays, in and out of voice boxes. Off, a patch must
+be exactly what it is without the node (or with an Envelope that has no shape). On
+again, it must be exactly as if it had never been off. Neither may click, and both
+must be saved.
+
 ## The filter's curve
 
 `gallium-render --filter-check` (the CTest case `filter`, and no patch needed)

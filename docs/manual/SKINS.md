@@ -255,7 +255,7 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `toggleOutline` | 0 | 0 – 3 | Outline width around segmented selectors (0 = none) |
 | `toggleGloss` | 0 | 0 – 0.5 | Shading on the selected segment (0 = flat) |
 | `valueFontSize` | 13 | 8 – 18 | Largest font size for a knob or slider's value box; smaller boxes shrink it to fit |
-| `captionFontSize` | 10 | 6 – 11 | Font size of the small name above a knob or slider (see style.captions) |
+| `captionFontSize` | 11 | 6 – 11 | Font size of the small name above a knob (see style.captions) |
 
 ### style
 
@@ -266,8 +266,8 @@ The colour a node's title takes (see `style.nodeTitle`).
 | `nodeTitle` | `line` | `line`, `fill`, `plain`, `gradient`, `stripe`, `outline`, `dot` | line: a category-coloured line along the top of the node. fill: the title bar takes the category colour. plain: no category colour. gradient: the category colour fades across the title bar. stripe: a category-coloured bar at the left of the title. outline: the node's outline takes the category colour. dot: a category-coloured dot before the title |
 | `ports` | `ring` | `ring`, `dot`, `square`, `diamond`, `bar`, `led` | ring: an input set to a constant is drawn as a hollow ring, a driven one as a dot. dot: always a dot. square, diamond: like ring, in that shape. bar: a small upright bar. led: a glowing dot |
 | `grid` | `dots` | `dots`, `lines`, `none`, `crosses`, `graph`, `diagonal`, `staggered` | The canvas background pattern. dots: a dot at each grid point. lines: ruled lines. none: plain. crosses: small plus marks. graph: graph paper, fine lines between the main ones. diagonal: slanted lines. staggered: dots offset on every other row |
-| `deleteButton` | `boxed` | `boxed`, `plain` | boxed: delete buttons have a fill and outline. plain: just the cross, with a fill on hover |
-| `captions` | `upper` | `upper`, `normal` | How the small names above knobs and sliders are written: upper: CAPITALS, slightly spaced. normal: as written ("Freq") |
+| `deleteButton` | `plain` | `boxed`, `plain` | boxed: delete buttons have a fill and outline. plain: just the cross, with a fill on hover |
+| `captions` | `normal` | `upper`, `normal` | How the small names above knobs and sliders are written: upper: CAPITALS, slightly spaced. normal: as written ("Freq") |
 | `buttons` | `raised` | `raised`, `flat`, `outline`, `pill`, `bevel`, `glass` | raised: a shaded fill with an outline. flat: a plain fill, no outline. outline: just an outline until hovered or on. pill: fully rounded ends. bevel: a hardware-style raised edge, pressed in when down. glass: a glossy highlight across the top |
 | `cables` | `curve` | `curve`, `straight`, `stepped`, `angled`, `sag` | How cables run: curve: smooth S-curves. straight: straight lines. stepped: right angles with rounded corners. angled: out, across at a slant, and in, like a circuit board. sag: hanging down like real patch cables |
 | `toggles` | `pill` | `pill`, `box`, `underline`, `outline`, `inset` | Segmented selectors (LP/HP/BP, Scope/Spectrum/Vector): pill: a rounded track with a filled segment. box: squarer corners. underline: a line under the selected segment. outline: the selected segment outlined. inset: a recessed track with a raised segment |
@@ -278,7 +278,7 @@ What each looks like, in the Dark skin:
 
 ![Knob styles](images/styles/knobs.png)
 
-**sliderThumb**
+**sliderThumb** (the sliders in Settings)
 
 ![Slider thumb styles](images/styles/sliders.png)
 

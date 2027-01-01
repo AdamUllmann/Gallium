@@ -94,7 +94,8 @@ the board, ready for effects.
 | Move nodes | Drag a node. Dragging any selected node moves the whole selection. |
 | Select several nodes | Ctrl-click (Cmd-click on macOS) nodes, or Ctrl-drag a box on empty canvas. Ctrl+A selects everything, Escape nothing. |
 | Copy, cut, paste, duplicate | Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D, or right-click a node. The copies keep their arrangement, the cables between them, their voice box if all of it was selected, and the macros that turn them. |
-| Delete a node | Select it and press Delete (or Backspace), or click the **x** that appears on its title bar when you point at it. Select several to delete them together. |
+| Turn a node off | Click the switch at the left of its title bar, and again to turn it back on. See [Turning a node off](#turning-a-node-off). |
+| Delete a node | Select it and press Delete (or Backspace), or click the **x** at the right of its title bar. Select several to delete them together. |
 | Unplug a node | Right-click it and choose **Disconnect cables**. A right-click on one cable disconnects just that one. |
 | Record a sound and play it back | Right-click the node, output or cable it comes from and choose **Resample**. See [Resampling](#resampling). |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS), or the arrows beside Save. |
@@ -152,22 +153,39 @@ cable only goes from a MIDI output into a MIDI socket. While you drag a cable,
 the sockets it can't plug into fade back, so it's always clear where it can go.
 See [Playing with MIDI](#playing-with-midi).
 
+### Turning a node off
+
+The switch at the left of a node's title bar turns it off, so you can hear what it
+does without unplugging it.
+
+- **An effect, a Math or a Range** lets what comes in straight out. That's a Filter,
+  Shaper, Delay, Feedback, [subgraph](#subgraphs) or [Arpeggiator](#arpeggiator) too.
+- **Anything that makes a sound or notes** is silent.
+- **An Envelope** is all the way up while a key is down.
+
+A node keeps running while it's off, so there's no click and no wait when you turn it
+on again, and a reverb still has its tail. To turn several on or off at once, select
+them, right-click one and choose **Turn off** or **Turn on**. A patch remembers what's
+off, and so does undo.
+
 ## Setting inputs
 
 Every input on every node can be driven in one of four ways:
 
-- **A value** — drag the slider on the node, or type a number into its box.
-  Hold **Shift** while dragging for fine steps, and double-click a slider or
-  knob to put it back to its default. Frequencies and times can be typed in
-  either unit: 1.2k or 1200 for a frequency, 1.5 s or 1500 for a time.
-- **A cable** — connect another node's output. A connected input ignores its slider.
+- **A value** — each setting has a line with its socket, its name, its number and a
+  knob. Drag the knob or the number up and down, or click the number to type one.
+  Hold **Shift** while dragging for fine steps, and double-click the knob to put it
+  back to its default. Frequencies and times can be typed in
+  either unit: 1.2k or 1200 for a frequency, 1.5 s or 1500 for a time. Where there's
+  more than one unit, like Hz and BPM, click the one beside the number to change it.
+- **A cable** — connect another node's output. A connected input ignores its knob.
 - **MIDI** — a MIDI In's values (velocity, mod wheel...) are outputs like any
   other: see [Playing with MIDI](#playing-with-midi).
 - **A macro** — see [Macros](#macros-and-daw-automation).
 
 To have a knob move by itself, see [Moving a knob](#moving-a-knob).
 
-A slider or knob whose range runs from negative to positive (Feedback, Detune,
+A knob whose range runs from negative to positive (Feedback, Detune,
 a Sampler's Speed, a negative Constant) fills outward from zero, with a small tick
 marking zero, so you can see at a glance which side of zero it's on.
 
@@ -185,7 +203,7 @@ that side; in one that sets a number, the two mixed.
 
 ![Right-clicking a knob, and what Add LFO makes](images/moving-a-knob.png)
 
-Right-click any knob, slider or number (or its socket):
+Right-click any knob or number (or its socket):
 
 - **Add LFO** has it go up and down in time with your song.
 - **Add envelope** has it rise and fall with each note.
@@ -211,8 +229,8 @@ too, so each note has its own. An LFO stays outside, so they all move together.
 
 | Node | What it does |
 |---|---|
-| **Oscillator** | Sine, saw, square, triangle, a custom shape you draw or build from harmonics (click the little picture of its waveform; see [Custom waveforms](#custom-waveforms)), or a whole row of shapes to move through (see [Wavetables](#wavetables)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level, a number in the box beside the socket until you wire something in. **Unison** thickens it into several copies (see [Unison](#unison)). Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
-| **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its slider goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
+| **Oscillator** | Sine, saw, square, triangle, a custom shape you draw or build from harmonics (click the picture of its waveform; see [Custom waveforms](#custom-waveforms)), or a whole row of shapes to move through (see [Wavetables](#wavetables)). **Frequency** in Hz or synced to tempo; **Detune** in cents; **Phase (FM)** takes a sound that pushes the wave back and forth, for growls and bells (see [FM](#fm)); **Volume** is its level. **Unison** thickens it into several copies (see [Unison](#unison)). Wire its **MIDI** socket to play notes. Then **Poly** plays chords, and with it on, **Start Phase** sets where in its cycle each new note starts. Saw, square and triangle are band-limited at audio pitches, so high notes stay clean instead of turning harsh; below 20 Hz (as an LFO or clock) they're the exact plain shapes. |
+| **Constant** | Outputs one value. Useful for feeding the same number into several inputs, or as a volume for a Math multiply. Its knob goes from 0 to 1; type a bigger (or negative) number and the range grows to fit it. |
 | **Math** | Add, subtract, multiply, divide, modulo or power of **A** and **B**, sample by sample. Multiply is your volume control and VCA. An input with no cable uses the number in the box beside it: click it to type, or drag it up and down (Shift for fine steps). So a Multiply with only **A** wired and 0.5 in **B** halves its input. |
 | **Filter** | Lowpass, highpass or bandpass with **Cutoff**, **Resonance** and a 6–24 dB/oct slope. The graph shows what it does to each frequency from 20 Hz to 20 kHz, and moves with anything that moves the filter. Drag the dot sideways for Cutoff, up or down for Resonance. |
 | **Shaper** | Bends a sound's waveform, from a little warmth to heavy distortion. **Drive** is how hard, in dB. Four curves: **Soft** rounds it off, **Tube** does that more on one side, **Hard** clips it flat, **Fold** turns the peaks back on themselves. **Bias** pushes the sound off centre first, which brings out the even harmonics. The graph is the curve (in across, out up), lit as far as the sound reaches. |
@@ -269,8 +287,8 @@ same: change one, and you can move between them.
 
 A wavetable is a row of waveforms, and an Oscillator can play any of them or
 move through them as a note sounds: a sine that opens into a saw, a bass that
-growls, a pad that never sits still. Pick **Wavetable** in an Oscillator's
-waveform menu.
+growls, a pad that never sits still. Click the last of an Oscillator's waveform
+buttons.
 
 - **WT Position** is where in the row it is: 0% is the first wave and 100% the
   last. Wire an Envelope, an LFO or anything else into its socket to move it as
@@ -279,7 +297,7 @@ waveform menu.
   the next, so there are no steps. At 0% it jumps from wave to wave. In between,
   it stays on each one for a while and blends quickly.
 - **The big picture** is the whole wavetable, with the wave that's playing lit up.
-  The small one beside the sockets is that wave by itself.
+  The small one at the top of the node is that wave by itself.
 
 **Choosing one.** Click the name of the wavetable, or the arrows either side of it
 for the next and the last.
@@ -335,7 +353,7 @@ other copies drawn faintly behind the wave. They fan out with Spread, take on tw
 colours with Width (one for each side), shrink with less Blend, and start apart with
 Phase Spread. Their distances are exaggerated, or you couldn't see them.
 
-- **How many**: the box at the top, up to 16. Drag it up and down, or click it to type.
+- **How many**: the box beside it, up to 16. Drag it up and down, or click it to type.
 - **Spread**: how far apart they are in pitch. The outermost are this many cents from
   the note. Around 10 is gentle, 20 to 30 is a big lead, and more than that drifts
   out of tune.
@@ -350,7 +368,7 @@ Phase Spread. Their distances are exaggerated, or you couldn't see them.
 - **Spacing** is where they are within the Spread: Smooth, Even, Close or Random.
   Even ones beat together in a steady pulse. Smooth ones don't. Close ones gather
   round the note, for a tighter sound.
-- **Octaves**: the menu beside how many there are. It starts on **One pitch**. The
+- **Octaves**: the menu at the bottom. It starts on **One pitch**. The
   others put some of the copies an octave up, an octave and a fifth up, two octaves up,
   or an octave down.
 
@@ -404,7 +422,7 @@ then plays whatever the MIDI In hears:
 
 | Node | With its MIDI socket wired |
 |---|---|
-| **Oscillator** | Plays the note's pitch, with pitch bend, and goes silent when no key is held. Its Frequency slider is set aside. Tick **Poly** to play chords: up to 8 notes, or as many as you set beside it, up to 32. |
+| **Oscillator** | Plays the note's pitch, with pitch bend, and goes silent when no key is held. Its Frequency says MIDI, and its knob rests. Tick **Poly** to play chords: up to 8 notes, or as many as you set beside it, up to 32. |
 | **Sampler** | Plays the sample transposed to each key (its Root note plays it as recorded: middle C, unless you change it). See [Sampler](#sampler). |
 | **Envelope** | Starts with each note and releases when you let go. See [Envelope](#envelope). |
 | **Subgraph** | Passes the notes to the MIDI sockets inside, through a MIDI Graph Input. See [Subgraphs](#subgraphs). |
@@ -422,11 +440,16 @@ straight away.
 
 - **Channel**: all, or just one (1–16), to play different parts from different
   DAW tracks or keyboard zones.
-- **Notes**: the range of keys it passes on. Drag the purple handles on the key
-  strip (double-click it for every key), or click **Learn** and play the lowest
-  key, then the highest. Keys you play light up on the strip: purple when the
-  node passes them on, grey when they're outside its range.
+- **Notes**: the lowest and the highest key it passes on. Type them (C2, F#3), drag
+  them up and down, or click **Learn** and play the lowest key, then the highest.
 - **Transpose**: shifts every note by this many semitones (12 = an octave).
+
+**Playing it with the mouse.** Click its keys, or drag across them. Lower down on a
+key is louder. The arrows either side move along the keyboard. Tick **Hold** and keys
+stay down until you click them again, for a chord while you turn knobs. Only the node
+you click plays, on its own channel and with its Transpose. A key you play on your
+keyboard lights up too: purple when the node passes it on, grey when it's outside its
+range, and an arrow lights up if it's further along. Keys outside the range are dark.
 
 Use several MIDI In nodes to **split** the keyboard (a bass oscillator on the
 low keys, a sampler on the rest, as above) or to **layer** two sounds on the
@@ -446,7 +469,7 @@ signals you can wire into anything, a Math node, a Range, a filter's cutoff:
 | **Bend** | Pitch bend, in semitones |
 | **Mod Wheel** | The mod wheel, 0–1 |
 | **Pressure** | Channel pressure (aftertouch), 0–1 |
-| **CC** | The controller number chosen next to Show values (74 to start with), 0–1 |
+| **CC** | The controller number chosen beside this output (74 to start with), 0–1 |
 
 For example, **Velocity** into a Math multiply after the oscillator makes notes
 louder the harder you play, and **Mod Wheel** into a **Range** (Min 200, Max
@@ -565,7 +588,7 @@ the kick through, a band-pass around 3 kHz mostly the snare.
 
 **Which note it plays.**
 
-- **Fixed** plays the note you set. Wire something into the **Note** socket and
+- **Fixed note** plays the note you set. Wire something into the **Note** socket and
   each note is whatever that says as it starts.
 - **Follow pitch** plays the note it hears, so you can hum a bassline and have a
   bass play it. It follows one note at a time, from a low bass (40 Hz) to the
@@ -740,12 +763,13 @@ the canvas, with the key in view.
 **Board**, beside Graph and Text, shows the effects just before Audio Out
 as a row of pedals:
 
-![The board in Gallium FX: Audio In, then Drive, Chorus (bypassed) and Reverb, then Audio Out](images/board.png)
+![The board in Gallium FX: Audio In, then Drive, Chorus (off) and Reverb, then Audio Out](images/board.png)
 
 - **Source**, on the left, is everything that feeds the first effect: the
   synth, or Audio In in Gallium FX. Click it to see it in the Graph view.
-- Each **pedal** has its effect's knobs. The **footswitch** bypasses it
-  (its light goes out): the sound passes through untouched. The **arrow**
+- Each **pedal** has its effect's knobs. The **footswitch** turns it off
+  (its light goes out): the sound passes through untouched, as with the switch on its
+  [node](#turning-a-node-off). The **arrow**
   opens it in the Graph view; the **cross** removes it and joins up what
   was either side of it.
 - **Drag a pedal's name** to move it along the chain.
@@ -777,24 +801,22 @@ its own range.
    its colour. Its value shows beside its knob.
 2. Click the macro's **Link** button. It lights up, and so does every input
    the macro could turn.
-3. Click one of them: a slider, a knob, a number such as Math's **B**, or just
-   the socket or its name. On a slider, a bar in the macro's colour now shows
-   the range the macro sweeps. For a number or a bare socket, a small box opens
-   with the two ends of the range: type them, or drag up and down.
+3. Click one of them: a knob, a number such as Math's **B**, or just the socket or
+   its name. A small box opens with the two ends of the range the macro sweeps: type
+   them, or drag up and down. An arc around the knob, in the macro's colour, shows it.
 4. Turn the macro. Everything linked to it moves with it.
 
 Or right-click any input and choose **Link to macro**. **New macro** in that
 menu makes one for it. An input with a cable in it can't be linked until you
 unplug the cable.
 
-To change the range on a slider, drag either end of the coloured bar, or drag
-the slider itself to slide the whole range up or down. For a number, click it to
-open the box again, or drag it to move the whole range. On any input you can
-also right-click and choose **Set range...** to type the two ends.
+To change the range, drag the knob to move all of it up or down, or click the number
+beside it for a box with the two ends: type them, or drag them. You can also
+right-click any input and choose **Set range...**.
 
 **Unassign from macro**, in the same menu, takes an input off its macro. The
 macro's **x** (point at the macro to see it) deletes the macro. Either way,
-sliders, knobs and numbers keep the value they had at that moment.
+knobs and numbers keep the value they had at that moment.
 
 **DAW automation:** each macro in the top-level graph appears in your DAW as
 **Macro 1** … **Macro 32**. Automate those, and the macro moves exactly as if you
@@ -805,11 +827,11 @@ link anything you want to automate to a macro first.
 
 ![Oscillator and Delay in BPM mode](images/tempo-sync.png)
 
-The Oscillator's **Hz / BPM** switch and the Delay's and Random's
-unit switches put them in time with your DAW. In BPM mode the slider steps through note
+Click the unit beside an Oscillator's Frequency, or a Delay's or Random's Time, and
+choose **BPM** to put it in time with your DAW. The knob then steps through note
 lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 
-- **4/4**, **Trip** and **Dot** choose which note lengths the slider offers:
+- **4/4**, **Trip** and **Dot** choose which note lengths the knob offers:
   straight, triplet, dotted, or any mix.
 - The rate follows tempo changes automatically, staying on the note length you
   picked. Tick **Live tempo** instead to re-pick the nearest length every time
@@ -821,15 +843,15 @@ lengths — 1/16, 1/8 t, 1/4. and so on — instead of raw numbers.
 A slow BPM-synced oscillator makes a tempo-locked LFO. The quickest way to get one is
 to right-click what it should move, a filter's Cutoff say, and choose **Add LFO** (see
 [Moving a knob](#moving-a-knob)). To make one yourself, wire the Oscillator through a
-**Range**, and tick **Full** beside its waveform. It then goes all the way from −1 to
+**Range**, and tick its **Full**. It then goes all the way from −1 to
 1, so the Range gets from its Min to its Max. Without Full it's only as loud as a
 sound, about a fifth of that.
 
-**Any length:** type one into the slider's box as a fraction of a whole note.
+**Any length:** type one into the number as a fraction of a whole note.
 5/16 or 7/8 makes a cycle that doesn't fit a 4/4 bar, so it falls in a
 different place each time round: a 5/16 pattern over a 4/4 beat takes five
 bars to come back to where it started. It stays in time with the song just the
-same. Moving the slider goes back to the lengths it steps through.
+same. Turning the knob goes back to the lengths it steps through.
 
 ## Random
 
@@ -839,7 +861,7 @@ The Random node puts out random values from −1 to 1. Its settings decide how
 often a new value comes and how the output gets there:
 
 - **Time** is how long each value lasts before a new one is picked, in
-  **Samples**, **ms**, **Hz** (new values per second, like an LFO's rate) or
+  samples (**smp**), **ms**, **Hz** (new values per second, like an LFO's rate) or
   **BPM** (note lengths, like [Tempo sync](#tempo-sync)).
   The default, 1 sample, is a new value every sample: white noise. Switching
   unit keeps the same speed, so 120 ms becomes 5292 samples at 44.1 kHz,
@@ -870,17 +892,18 @@ Some ways to use it:
 
 ![The Sampler node](images/sampler.png)
 
-1. Click **Load…** and pick **Audio file…**, for a WAV, AIFF, FLAC, OGG or MP3
+1. Open the menu above the waveform, which has the name of its sound, and pick
+   **Audio file…**, for a WAV, AIFF, FLAC, OGG or MP3
    from your computer. **Your sounds** lists what's in your Sounds folder, and
    **Built in** the samples that come with Gallium.
 2. Click **Play** to hear it, **Stop** to silence it. Tick **Loop** to repeat it.
    Tick **Play on load** to have it start by itself when the patch opens.
 3. **Start** and **End** crop the file; the waveform dims the parts that are cut
-   off. Set them with their sliders, or drag the two markers on the waveform
+   off. Set them with their knobs, or drag the two markers on the waveform
    itself. **Speed** changes playback rate — 2 is an octave up, negative plays it
    backwards, from End. **Volume** sets its level (1 plays it as recorded).
 
-A marker drag does exactly what dragging its slider would. While a macro
+Dragging a marker does exactly what turning its knob would. While a macro
 controls Start or End, its marker takes the macro's colour, a band along the
 bottom of the waveform shows the macro's range, and dragging the marker slides
 that whole range. If a macro is armed, dragging a marker assigns it. A marker
@@ -900,13 +923,12 @@ as usual.
 To play it from the keyboard, wire its **MIDI** socket to a MIDI In. Four more
 settings appear:
 
-- **Root note** — the key that plays the sample as it is, middle C (C3) to begin
+- **Root** — the key that plays the sample as it is, middle C (C3) to begin
   with. The others play it higher and faster, or lower and slower. Set it to the
   note your sample is of, and every key is in tune. Loading another sample sets
   it back to C3.
 - **Poly** — each key gets its own copy, so you can play chords. The box beside
-  **Only while held** then says how many can sound at once, from 1 to 32. After that,
-  the oldest gives way to each new one. Drums and long sounds that play to their end
+  it then says how many can sound at once, from 1 to 32. After that, the oldest gives way to each new one. Drums and long sounds that play to their end
   use them up quickest.
 - **Only while held** — the sample stops when you let go of the key.
 - **Retrigger** — every new note starts the sample from the beginning.
@@ -929,8 +951,8 @@ A Sampler can also play a recording of your own patch: see below.
 - **A file over 200 MB** isn't copied into your project. The song plays it from
   where it is, so leave it there. Gallium tells you when you load one.
 
-If a sample can't be found, the Sampler says so in red and **Load…** becomes
-**Find…**. Pick the file, and any others that are missing from the same graph
+If a sample can't be found, the Sampler says so in red. Click that and pick the file,
+and any others that are missing from the same graph
 and are in the same folder come back with it.
 
 A patch written by hand names a sample the same way: `"file": "kick.wav"` is a
@@ -1061,11 +1083,11 @@ Serum's envelope works:
 - The time scale fits itself to the envelope when you let go.
 - A dot rides along the curve while it plays.
 
-The four sliders under the graph set the same values and are handy for
-typing an exact time. The Attack, Decay and Release sliders give most of their
-length to 0 to 2 s, where most envelopes are, with each tenfold step taking
+The four knobs above the graph set the same values and are handy for
+typing an exact time. The Attack, Decay and Release knobs give most of their
+turn to 0 to 2 s, where most envelopes are, with each tenfold step taking
 the same room (10 ms to 100 ms, 100 ms to 1 s); 2 s to 20 s is the last
-stretch. Hold **Shift** for fine steps, or type a time. A point whose value comes from a cable or a macro
+stretch. A point whose value comes from a cable or a macro
 is dimmed and can't be dragged.
 
 Each stage takes exactly its time: a 300 ms Release reaches silence 300 ms
@@ -1092,9 +1114,9 @@ In the text view its curves are `attackcurve`, `decaycurve` and
 
 Wire any signal into **Left** (and **Right**), then pick a tab:
 
-- **Oscilloscope** — the waveform over time. **Window** sets how much time is shown.
+- **Scope** — the waveform over time. **Window** sets how much time is shown.
 - **Spectrum** — level against frequency. **Resolution** trades speed for detail.
-- **Vectorscope** — Left against Right, for checking stereo width and phase.
+- **Vector** — Left against Right, for checking stereo width and phase.
 
 Each mode has an **Update** knob for its refresh rate and a range knob for
 zoom. Drag the grip in the bottom-right corner to resize the node.
@@ -1148,6 +1170,8 @@ A patch looks like this:
 
 Any input can be set in `properties` by its name in lowercase without spaces
 (`"Audio In"` becomes `audioin`), to a number or one of the MIDI values above.
+`"off": true` is a node that's [turned off](#turning-a-node-off), except that a
+Subgraph's is `"bypass": true`.
 A MIDI socket is only ever connected, like `"midi-1.MIDI"` to `"osc-1.MIDI"`
 above; connecting a MIDI output anywhere else (or anything else to a MIDI
 socket) is reported as a mistake.
@@ -1290,9 +1314,9 @@ build it.
 **Order** on a Graph Input or Output sets where its socket sits on the node.
 Only the top-level graph can have an Audio Out.
 
-**Bypass**, beside **Open**, passes sound straight through the node: each
-input goes out of the output in the same position (the first input out of
-the first output, and so on), with a short crossfade. What's inside keeps
+**Turned off** with the switch in its title bar, a subgraph passes sound straight
+through: each input goes out of the output in the same position (the first input out
+of the first output, and so on), with a short crossfade. What's inside keeps
 running, so a reverb's tail is still there when you turn it back on.
 
 ![Inside a subgraph](images/subgraph-inside.png)

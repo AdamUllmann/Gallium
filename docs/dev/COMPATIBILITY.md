@@ -152,6 +152,18 @@ follows from what's at its other end. A socket called Left or Right (or L or R) 
 that side, so those names in a subgraph matter. Nothing in patches from before is
 stereo, so they sound as they did.
 
+**Turned off** (from 0.1.5, file version 10): `"off": true`, and for a Subgraph its
+`"bypass"`, which has been there since version 3. What a node does while it's off
+(`Node::off` in `Source/Graph/Node.h`) is part of how a patch sounds, so it can't
+change once released.
+
+**Where nodes are** isn't part of the sound, except for which voice box they're in,
+and that goes by their top left corner. So nodes can change size. Before 0.1.5 most
+were 190 px wide, and now those with knobs are 240. A file that has no `nodewidth` was
+laid out for the old ones, and `makeRoomForWidths()` (`Source/Graph/Arrange.cpp`)
+moves its columns apart where they'd overlap, keeping their order, so each voice box
+holds what it did. If they change again, write the new width there and do the same.
+
 **A drawn waveform's points** (`wave`) can be past -1 and 1 in files from before
 0.1.5: several harmonics turned up made them so. They're cut off flat on reading, as
 they always were, or those patches would sound different. The editor no longer

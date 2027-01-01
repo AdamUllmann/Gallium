@@ -254,21 +254,24 @@ Source/
     EffectBrowser.*               The list of built-in effects the board's + buttons open
     ConfirmationOverlay.*         Reusable in-app confirm/cancel prompt (used for both warnings and macro deletion)
     MacroLinkController.h          Tiny shared state: which macro (if any) is "armed", waiting for a click on an input -- see Macros
-    MacroLinkableSlider.*           A juce::Slider that can be linked to a macro, Serum-style range bar and all -- see Macros
+    MacroLinkableSlider.*           A knob and its number, which can be linked to a macro -- see Macros
     MacroLinks.*                   The menu and range box for linking any input to a macro -- see Macros
-    PortNumberBox.*                The number beside a socket with no slider (Math's A and B)
+    PortNumberBox.*                The number beside a socket with no knob (Math's A and B)
+    UnitBox.*                      The unit in a number's box, to click for another (Hz or BPM) -- see How a node is laid out
+    ChooserBox.h                   A drop-down that opens a menu or a box of its own (a Sampler's sound, a wavetable)
+    WaveIcons.*                    The pictures on the Oscillator's waveform buttons
     NoteBox.*                      A key by name, to type or drag (and the note names used everywhere)
     KeepPanel.*                    Keep that: what's been heard lately as a waveform, to pick from -- see Resampling
     DragOutButton.*                Drags a sound out of Gallium as a WAV file, or saves it
     MacroToolbar.*                 The macro control strip itself: one MacroWidget per macro, plus "+" -- see Macros
-    NodeComponent.*               One node's box: title + delete button, ports, selection/group-dragging, port-drag-to-connect
+    NodeComponent.*               One node's box: title bar with its switch and x, ports, the lines its settings are on, selection/group-dragging, port-drag-to-connect
     NodeComponentFactory.*        Picks the right NodeComponent subclass per node (see below)
-    OscillatorNodeComponent.*     Inline frequency/waveform/MIDI-follow controls + Hz/BPM tempo sync + Poly checkbox; freqSlider is macro-linkable in Hz mode only. With a wavetable, its name, picture, position and blend
+    OscillatorNodeComponent.*     Its knobs, waveform buttons and picture, tempo sync, Poly and Unison; freqSlider is macro-linkable in Hz mode only. With a wavetable, its name, picture, position and blend
     WaveformEditor.*              The small picture of an Oscillator's waveform, and the editor it opens: Draw, Harmonics, and a wavetable's waves -- see Wavetables
     WavetableView.*               A wavetable in 3D, on its node (and how wavetables are drawn everywhere)
     WavetableBrowser.*            The box of wavetables to choose from
     CloseButton.h                 The x in the corner of that box and the waveform editor
-    VoicesBox.*                   How many voices Poly has, beside its tick
+    CountBox.*                    How many, beside a tick: Poly's voices, Unison's copies
     InfoHeader.*                  Who made a pack, or a folder of wavetables, and a link: above its list
     UpdateChecker.*               Whether there's a newer Gallium: asks GitHub once a week -- see New versions
     UpdateNotice.*                The line at the top of the window that says so
@@ -277,7 +280,7 @@ Source/
     MathNodeComponent.*           Inline operation selector
     ConstantNodeComponent.*       Inline value MacroLinkableSlider -- see the "odd one out" note under Macros
     FilterNodeComponent.*         Inline LP/HP/BP type selector + Cutoff/Resonance MacroLinkableSliders + Slope knob
-    ShaperNodeComponent.*         Curve selector + Drive/Bias sliders + the curve itself, lit as far as the sound reaches
+    ShaperNodeComponent.*         Curve selector + Drive/Bias knobs + the curve itself, lit as far as the sound reaches
     FilterResponseGraph.*         The Filter node's curve, from where Cutoff and Resonance really are (InputPort::getShown())
     RangeNodeComponent.*          Inline Log checkbox + Min/Max/Mid MacroLinkableSliders -- see getVisibleInputCount() below
     VisualizerNodeComponent.*     Oscilloscope/spectrum/vectorscope tabs + per-mode knobs, resizable -- see Visualizer
@@ -295,7 +298,7 @@ Source/
     BlockContext.h         Everything a Node::process() call needs, bundled
     NodeTypes.*             NodeType enum + factory + text-format identifiers (the "add a node type" seam)
     GraphText.*              Graph <-> JSON text conversion (parseGraphFromText / serializeGraphToText)
-    Arrange.*                Where nodes go when text has no positions: as they were, or fresh, and voice boxes round their nodes
+    Arrange.*                Where nodes go when text has no positions: as they were, or fresh, and voice boxes round their nodes. How big each is, too
     GraphState.*             Graph <-> JSON *state* conversion -- positions/sizes/macro slots included, see Saving and loading
     DefaultPatch.*           What a new patch starts with -- shared by the plugin's own default and New
     EffectLibrary.*          The built-in effects (Resources/Effects) -- see Effects and the board
@@ -717,15 +720,55 @@ stereo Audio Out's Left and Right to two unrelated sources, which is
 perfectly valid, or from leaving inputs unconnected, which just falls
 back to their constant/MIDI value as designed).
 
+### How a node is laid out
+
+The same way for every node, by `NodeComponent`, so a new one only says what it has:
+
+- **Sockets** are in one block at the top, inputs on the left and outputs on the right.
+  Ones that only turn up sometimes (Log's Mid) go under the others, so nothing moves.
+- **A setting is a line**: its socket and name, its number in a box, and a knob
+  (`addKnob()`, `addSetting()`). It's one `MacroLinkableSlider` with its value box to
+  the left of the knob. The box can be dragged as well as typed in. With more than one
+  unit, a `UnitBox` sits in the end of it.
+- **What else it has** goes under them, in `layoutExtraContent()`.
+- **Widths** are in one place, `widthOf()` in `Graph/Arrange.cpp`: 240 for anything with
+  a knob, so they line up, 190 for the few without one, 340 for the Arpeggiator's steps.
+  `roughSize()` there gives heights without drawing anything. `--layout-check` fails if
+  it's a pixel out, or if anything on a node touches anything else in any skin.
+- The x is always there. So is the switch, on the other side from it.
+
+A control that's being dragged must never call `graphChangedByNode()`, which makes every
+node's component again, that one included. `settingChangedByNode()` only tells the engine.
+
+### Turning a node off
+
+`Node::off`, from the switch in its title bar or the right-click menu. The node runs all
+the same, so it's instantly as if it had never been off, and so it still uses CPU.
+`GraphEngine` and `VoiceGroup` call `applySwitch()` after each node's `process()`, which
+fades over 10 ms to what goes through instead: the input `inputWhenOff()` names, or
+silence. A few see to it by themselves (`switchesItself()`, `moveSwitch()`): a Subgraph,
+output by output; an Envelope, which becomes a gate with 2 ms corners, also in the copies
+an Oscillator's Volume runs; and whatever sends notes, which lets go of them, except the
+Arpeggiator, which passes on the keys as they're played. A Delay that closes a feedback
+loop has nothing to let through yet when it runs, so it's silent.
+
+### Playing a MIDI In with the mouse
+
+`MidiInNode::press()` and `release()` set a state per key, any thread, and the audio
+thread turns what has changed into notes once a block, on the node's own channel. They
+aren't MIDI from the host, so no other MIDI In hears them, and they're told to the last
+note played and to Keep that separately. Everything's let go when the window closes. A
+render never hears them.
+
 ### Showing where a wired input is
 
-A slider whose input has a cable in it is greyed out, but it still follows the
+A knob whose input has a cable in it is greyed out, but it still follows the
 signal, and so does the Filter's curve. `InputPort::getShown()` says where the
 input is: its number, what its macro gives it, or what has just come in through
 the cable, which the engine notes with `InputPort::watch()` after each node
 runs (in a voice box, from the newest note's copy). That covers about 15 ms at
 a time. If the signal went back and forth in it, faster than can be drawn, the
-two ends are given as well, and the slider and curve show a band. None of it
+two ends are given as well, and the knob and curve show a band. None of it
 runs unless an editor is open.
 
 ### Presses that only close a menu
@@ -772,25 +815,22 @@ node graph it controls.
 **Any input that takes a value can be linked, with a click.** Click a
 macro's **Link** button — it lights up, "armed" and waiting — and every
 input it could turn lights up in its colour (`NodeComponent::armedMacroFor()`).
-The next click on one claims it: on the socket or its name, on its slider,
-on the number box beside it (Math's A and B, the Oscillator's Volume) or on
-a Subgraph's knob. Right-clicking any of those opens the same menu
+The next click on one claims it: on the socket or its name, on its knob, or
+on the number box beside it (Math's A and B). Right-clicking any of those opens the same menu
 (`Editor/MacroLinks`): link it to a macro or a new one, type the range,
 unassign it. An input with a cable in it isn't offered, nor are Audio Out's,
-where a still value would only be a thump. On a slider, a coloured bar then
-appears right on its own track, in the macro's colour, spanning
+where a still value would only be a thump. An arc then appears around the knob,
+in the macro's colour, spanning
 the range it'll sweep that parameter across — seeded from a sensible
-spread around wherever the slider already was, and kept within the slider so
-both ends can be dragged. An input with no slider has nowhere to show the
-range, so a small box with its two ends opens instead. Turning the
-macro's own knob afterward moves the slider's own displayed position
-through that range live, in real time, so the slider always shows what
+spread around wherever the knob already was, and kept within its own range —
+and a small box opens with its two ends. Turning the
+macro's own knob afterward moves the other knob
+through that range live, in real time, so it always shows what
 the parameter is actually doing right now, not a frozen value that
 quietly stopped meaning anything the moment the macro took over.
 
-**Adjusting the range happens on the slider too**, Serum-style: drag
-either end of that coloured bar directly to widen or narrow it, at any
-time, not just when first attaching. Right-click an attached slider for
+**Adjusting the range**: drag the knob to move all of it, or click its number for
+the box with its two ends. Right-click an attached knob for
 **Unassign from macro** to free it without touching anything else the
 macro drives. Deleting the macro (the small **x** in the toolbar) frees
 everything it was driving in one step. Either way the parameter keeps the
@@ -2032,10 +2072,10 @@ A project bundle:
   and parent macros address sockets as `subgraph-1.Cutoff`.
 - A Subgraph node's `"bypass": true` (absent means false) makes each
   output give the input in the same position instead of the inner graph's
-  result (`SubgraphNode::bypassed`): output *k* gives input *k*, or
-  silence if there's no such input, crossfading over 10 ms. The inner
-  graph keeps running, so tails are still there when it's switched back
-  on, and a node that starts bypassed starts without a fade.
+  result (`Node::off`, see [Turning a node off](#turning-a-node-off)): output
+  *k* gives input *k*, or silence if there's no such input, crossfading over
+  10 ms. The inner graph keeps running, so tails are still there when it's
+  switched back on, and a node that starts off starts without a fade.
 - `"draft": true` marks a modified or unsaved graph (one owner only);
   `derivedfrom` names the saved graph a modified copy came from.
 - In the folder form, `project.json` has the same shape with each `graphs`
@@ -2256,6 +2296,10 @@ by an LLM from a plain description, not just built by clicking.
 | `"GraphOutput"` | `name`, `order`: as for `GraphInput`. Its one input is `In`. |
 | `"Subgraph"` | `graph`: the id of the graph it uses (from the project's `graphs`). Every other property sets a socket by name — Graph Input sockets and macro knobs alike. Needs a project file (see [Subgraphs](#subgraphs)); a plain graph pasted without one fails with a clear error. |
 | `"Visualizer"` | `displaymode`: `oscilloscope` \| `spectrum` \| `vectorscope` (default `oscilloscope`; `spectrogram` is also accepted when reading, an alias for `spectrum`). `oscupdatehz`, `oscwindowms`, `oscdbrange`: Oscilloscope's three knobs (Hz, ms, dB gain). `specresolution` (512/1024/2048/4096), `specupdatehz`, `specdbrange`: Spectrum's three. `vecupdatehz`, `vecrange`, `vecsamplecount`: Vectorscope's three. See [Visualizer](#visualizer) for what each one does. |
+
+Any of them but `"Comment"`, `"Visualizer"`, `"GraphInput"` and `"GraphOutput"` can also
+have `"off": true` (see [Turning a node off](#turning-a-node-off)), and a Subgraph has
+`"bypass": true` for the same.
 
 **The generic rule behind most of these:** any property key that matches
 one of the node's own input port names (lowercased, spaces/underscores/
@@ -2764,6 +2808,9 @@ one that phones home.
    this one's specifically what makes it reachable from the canvas's own
    right-click "add node" menu.
 5. Add the two files to `Source/CMakeLists.txt`.
+6. Give it a width in `widthOf()` and a height in `roughSize()`, in `Graph/Arrange.cpp`,
+   and its forms to `tools/render/LayoutCheck.cpp`. If sound goes through it, override
+   `inputWhenOff()`, and add it to `tools/render/OffCheck.cpp`.
 
 Nothing else in the engine needs to know about the new node type, unless it
 passes notes on (see [Arpeggiator](#arpeggiator)).
