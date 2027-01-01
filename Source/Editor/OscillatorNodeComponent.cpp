@@ -508,7 +508,6 @@ void OscillatorNodeComponent::checkWiring()
     blendShown = blend;
     unisonShown = unison;
     unisonSocketsShown = unisonSockets;
-    nodeWidth = table ? 240 : 190; // more to see
     if (std::exchange (playsMidi, now) != now)
         showWhatSetsIt();
     updateSize();
@@ -705,8 +704,9 @@ void OscillatorNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
         toggle.setBounds (line.removeFromLeft (textWidth));
         count.setBounds (line.removeFromLeft (CountBox::width).withSizeKeepingCentre (CountBox::width, CountBox::height));
     };
-    const auto line = area.removeFromTop (20).withTrimmedLeft (5);
-    const auto right = line.withTrimmedLeft (getWidth() / 2 - 14);
+    auto line = area.removeFromTop (20);
+    const auto right = line.withTrimmedLeft (secondTick);
+    line = line.withTrimmedLeft (5);
     show (hz, { &polyToggle, &unisonToggle });
     show (! hz, { &fullToggle, &followLiveTempoToggle });
     voicesBox.setVisible (hz && isPlayingMidi() && osc.getPolyMode());

@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 10,
+  "nodewidth": 240,
   "name": "Pitch Correction",
   "root": {
     "id": "main",
@@ -9,8 +10,8 @@
       {
         "id": "note0",
         "type": "Comment",
-        "x": 25000.0,
-        "y": -19847.0,
+        "x": 24442.0,
+        "y": 24720.0,
         "properties": {
           "text": "Put Gallium FX on a track with one voice, and choose the song's key on the Audio to MIDI, such as C# and Minor. It hears which note is being sung, and the Pitch Shift moves the voice onto it.\n\nWith Speed all the way up it's the hard, robotic effect. Turn it down and more of the natural voice comes through."
         },
@@ -20,14 +21,14 @@
       {
         "id": "in",
         "type": "AudioInput",
-        "x": 25000.0,
-        "y": -19638.0
+        "x": 24442.0,
+        "y": 24929.0
       },
       {
         "id": "listen",
         "type": "AudioToMidi",
-        "x": 25300.0,
-        "y": -19580.0,
+        "x": 24742.0,
+        "y": 24987.0,
         "properties": {
           "threshold": -45.0,
           "followpitch": true
@@ -36,8 +37,8 @@
       {
         "id": "shift",
         "type": "Subgraph",
-        "x": 25625.0,
-        "y": -19638.0,
+        "x": 25067.0,
+        "y": 24929.0,
         "properties": {
           "graph": "pitch-shift",
           "amount": 1.0,
@@ -47,8 +48,8 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 25925.0,
-        "y": -19638.0
+        "x": 25367.0,
+        "y": 24929.0
       }
     ],
     "connections": [
@@ -118,7 +119,7 @@
           "id": "note0",
           "type": "Comment",
           "x": 25000.0,
-          "y": 27123.0,
+          "y": 27129.0,
           "properties": {
             "text": "Moves a voice from the pitch it has (Heard) to the one it should have (In Tune), both in Hz.\n\nTwo copies of it glide along a Delay, one wave of the voice apart, and it fades from one to the other before either runs out. As they're exactly a wave apart, they stay in step.\n\nHow far along they are is the difference between two slow saws: the further out of tune the voice is, the more one of them runs ahead of the other or falls behind.\n\nThe first Delay lines the voice up with Heard, which is always 24 ms behind it."
           },
@@ -129,7 +130,7 @@
           "id": "in-in",
           "type": "GraphInput",
           "x": 25000.0,
-          "y": 27353.0,
+          "y": 27424.0,
           "properties": {
             "name": "In",
             "order": 0,
@@ -140,7 +141,7 @@
           "id": "in-tune",
           "type": "GraphInput",
           "x": 25000.0,
-          "y": 27904.0,
+          "y": 27888.0,
           "properties": {
             "name": "In Tune",
             "order": 2,
@@ -151,7 +152,7 @@
           "id": "in-heard",
           "type": "GraphInput",
           "x": 25000.0,
-          "y": 27684.0,
+          "y": 27689.0,
           "properties": {
             "name": "Heard",
             "order": 1,
@@ -162,7 +163,7 @@
           "id": "difference",
           "type": "Math",
           "x": 25250.0,
-          "y": 27834.0,
+          "y": 27833.0,
           "properties": {
             "operation": "subtract"
           }
@@ -171,7 +172,7 @@
           "id": "speed",
           "type": "Feedback",
           "x": 25500.0,
-          "y": 27834.0,
+          "y": 27832.0,
           "properties": {
             "feedback": 0.9
           }
@@ -179,8 +180,8 @@
         {
           "id": "rate",
           "type": "Math",
-          "x": 25750.0,
-          "y": 27834.0,
+          "x": 25760.0,
+          "y": 27831.0,
           "properties": {
             "operation": "multiply",
             "b": 0.0005
@@ -189,8 +190,8 @@
         {
           "id": "glide",
           "type": "Oscillator",
-          "x": 26250.0,
-          "y": 27772.0,
+          "x": 26260.0,
+          "y": 27760.0,
           "properties": {
             "waveform": "saw",
             "volume": 2.2334
@@ -199,8 +200,8 @@
         {
           "id": "offset",
           "type": "Math",
-          "x": 26000.0,
-          "y": 27793.0,
+          "x": 26010.0,
+          "y": 27802.0,
           "properties": {
             "operation": "add",
             "b": 10.0
@@ -209,8 +210,8 @@
         {
           "id": "still",
           "type": "Oscillator",
-          "x": 26250.0,
-          "y": 27409.0,
+          "x": 26260.0,
+          "y": 27193.0,
           "properties": {
             "waveform": "saw",
             "frequency": 10.0,
@@ -220,7 +221,7 @@
         {
           "id": "apart",
           "type": "Math",
-          "x": 26500.0,
+          "x": 26520.0,
           "y": 27619.0,
           "properties": {
             "operation": "subtract"
@@ -229,8 +230,8 @@
         {
           "id": "between",
           "type": "Math",
-          "x": 26750.0,
-          "y": 27620.0,
+          "x": 26770.0,
+          "y": 27749.0,
           "properties": {
             "operation": "add",
             "b": 1.0
@@ -239,8 +240,8 @@
         {
           "id": "waves",
           "type": "Math",
-          "x": 27000.0,
-          "y": 27621.0,
+          "x": 27020.0,
+          "y": 27761.0,
           "properties": {
             "operation": "multiply",
             "b": 100.0
@@ -249,8 +250,8 @@
         {
           "id": "position",
           "type": "Math",
-          "x": 27250.0,
-          "y": 27623.0,
+          "x": 27270.0,
+          "y": 27836.0,
           "properties": {
             "operation": "modulo",
             "b": 1.0
@@ -259,7 +260,7 @@
         {
           "id": "behind",
           "type": "Math",
-          "x": 27500.0,
+          "x": 27520.0,
           "y": 27940.0,
           "properties": {
             "operation": "add",
@@ -269,8 +270,8 @@
         {
           "id": "position2",
           "type": "Math",
-          "x": 27750.0,
-          "y": 27986.0,
+          "x": 27770.0,
+          "y": 27978.0,
           "properties": {
             "operation": "modulo",
             "b": 1.0
@@ -279,8 +280,8 @@
         {
           "id": "two-waves",
           "type": "Math",
-          "x": 27500.0,
-          "y": 27690.0,
+          "x": 27520.0,
+          "y": 27672.0,
           "properties": {
             "operation": "divide",
             "a": 2000.0
@@ -289,8 +290,8 @@
         {
           "id": "ease",
           "type": "Filter",
-          "x": 27750.0,
-          "y": 27686.0,
+          "x": 27770.0,
+          "y": 27676.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 12,
@@ -301,8 +302,8 @@
         {
           "id": "line-up",
           "type": "Delay",
-          "x": 27750.0,
-          "y": 27348.0,
+          "x": 27770.0,
+          "y": 27424.0,
           "properties": {
             "timemode": "ms",
             "time": 24.0
@@ -311,8 +312,8 @@
         {
           "id": "copy1",
           "type": "Delay",
-          "x": 28250.0,
-          "y": 27392.0,
+          "x": 28280.0,
+          "y": 27438.0,
           "properties": {
             "timemode": "ms"
           }
@@ -320,8 +321,8 @@
         {
           "id": "time1",
           "type": "Math",
-          "x": 28000.0,
-          "y": 27623.0,
+          "x": 28030.0,
+          "y": 27836.0,
           "properties": {
             "operation": "multiply"
           }
@@ -329,8 +330,8 @@
         {
           "id": "copy2",
           "type": "Delay",
-          "x": 28250.0,
-          "y": 27581.0,
+          "x": 28280.0,
+          "y": 27549.0,
           "properties": {
             "timemode": "ms"
           }
@@ -338,8 +339,8 @@
         {
           "id": "time2",
           "type": "Math",
-          "x": 28000.0,
-          "y": 27925.0,
+          "x": 28030.0,
+          "y": 27969.0,
           "properties": {
             "operation": "multiply"
           }
@@ -347,8 +348,8 @@
         {
           "id": "centre",
           "type": "Math",
-          "x": 27500.0,
-          "y": 27539.0,
+          "x": 27520.0,
+          "y": 27537.0,
           "properties": {
             "operation": "subtract",
             "b": 0.5
@@ -357,8 +358,8 @@
         {
           "id": "squared",
           "type": "Math",
-          "x": 27750.0,
-          "y": 27536.0,
+          "x": 27770.0,
+          "y": 27538.0,
           "properties": {
             "operation": "multiply"
           }
@@ -366,8 +367,8 @@
         {
           "id": "fade",
           "type": "Range",
-          "x": 28500.0,
-          "y": 27764.0,
+          "x": 28540.0,
+          "y": 27721.0,
           "properties": {
             "min": 0.0,
             "max": 1.0
@@ -376,8 +377,8 @@
         {
           "id": "edge",
           "type": "Math",
-          "x": 28000.0,
-          "y": 27773.0,
+          "x": 28030.0,
+          "y": 27642.0,
           "properties": {
             "operation": "subtract",
             "b": 0.0625
@@ -386,8 +387,8 @@
         {
           "id": "steep",
           "type": "Math",
-          "x": 28250.0,
-          "y": 27772.0,
+          "x": 28280.0,
+          "y": 27719.0,
           "properties": {
             "operation": "multiply",
             "b": 32.0
@@ -396,8 +397,8 @@
         {
           "id": "change",
           "type": "Math",
-          "x": 28500.0,
-          "y": 27528.0,
+          "x": 28540.0,
+          "y": 27529.0,
           "properties": {
             "operation": "subtract"
           }
@@ -405,7 +406,7 @@
         {
           "id": "swap",
           "type": "Math",
-          "x": 28750.0,
+          "x": 28800.0,
           "y": 27527.0,
           "properties": {
             "operation": "multiply"
@@ -414,8 +415,8 @@
         {
           "id": "mix",
           "type": "Math",
-          "x": 29000.0,
-          "y": 27441.0,
+          "x": 29050.0,
+          "y": 27437.0,
           "properties": {
             "operation": "add"
           }
@@ -423,8 +424,8 @@
         {
           "id": "out-out",
           "type": "GraphOutput",
-          "x": 29250.0,
-          "y": 27444.0,
+          "x": 29300.0,
+          "y": 27439.0,
           "properties": {
             "name": "Out",
             "order": 0

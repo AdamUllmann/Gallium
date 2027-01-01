@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NodeGraph.h"
+#include "NodeTypes.h"
 
 /*
     Where nodes sit on the canvas when nobody has put them there: in a patch
@@ -8,6 +9,17 @@
 */
 namespace gallium
 {
+
+/** How wide a node is, unless it's been made another size: standardNodeWidth if
+    it has settings, so that nodes line up in columns. */
+constexpr float standardNodeWidth = 240.0f;
+float widthOf (NodeType type) noexcept;
+
+/** Makes room in a graph's JSON from before 0.1.5, whose nodes were narrower: its
+    columns go apart as far as it takes for nothing to be over what it was
+    beside. Everything keeps its height, its order from left to right and its
+    voice box, so it sounds the same. Nothing changes where there's room. */
+void makeRoomForWidths (const juce::var& graph);
 
 /** How big a node is drawn: exactly, if the editor has drawn it, and about, if it hasn't. */
 juce::Rectangle<float> roughBounds (const Node& node);

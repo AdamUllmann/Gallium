@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 5,
+  "nodewidth": 240,
   "name": "9 Arpeggiator",
   "root": {
     "id": "main",
@@ -74,7 +75,7 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26510.0,
+        "x": 26560.0,
         "y": 25000.0,
         "properties": {}
       },
@@ -82,34 +83,34 @@
         "id": "n1",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25234.0,
+        "y": 25215.0,
         "properties": {
           "text": "Try another chord, or add a note to this one: the pattern stays, on the new notes."
         },
-        "editorwidth": 240,
-        "editorheight": 101
+        "editorwidth": 240.0,
+        "editorheight": 101.0
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25290.0,
-        "y": 25470.0,
+        "y": 25404.0,
         "properties": {
           "text": "Each column is a step and each row a note of your chord, the lowest at the bottom. Rows past the end of it are the same notes an octave up.\n\nDrag to draw: along a row for one long note, onto another row for the next. Click a note to take it out.\n\nUp, Random and the rest of the menu are ready-made. Draw on one to change it."
         },
-        "editorwidth": 340,
-        "editorheight": 211
+        "editorwidth": 340.0,
+        "editorheight": 213.0
       },
       {
         "id": "n3",
         "type": "Comment",
         "x": 26030.0,
-        "y": 25370.0,
+        "y": 25304.0,
         "properties": {
           "text": "The bars under the pattern are how hard each step plays. Show values (ticked) gives that as an output, Velocity. Multiplied with the Envelope, it makes harder steps louder."
         },
         "editorwidth": 410,
-        "editorheight": 101
+        "editorheight": 101.0
       }
     ],
     "connections": [
@@ -152,8 +153,8 @@
         "id": "voicebox-1",
         "x": 25680.0,
         "y": 24950.0,
-        "w": 800,
-        "h": 700,
+        "w": 850,
+        "h": 570,
         "voices": 8,
         "restrike": true
       }

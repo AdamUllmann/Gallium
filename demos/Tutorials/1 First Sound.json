@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 4,
+  "nodewidth": 240,
   "name": "1 First Sound",
   "root": {
     "id": "main",
@@ -55,45 +56,45 @@
         "id": "n1",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25228.0,
+        "y": 25215.0,
         "properties": {
-          "text": "MIDI In: your notes come in here. Its purple MIDI output plays anything with a purple MIDI socket."
+          "text": "MIDI In: your notes come in here. No keyboard? Click its keys. Its purple MIDI output plays anything with a purple MIDI socket."
         },
-        "editorwidth": 240,
-        "editorheight": 117
+        "editorwidth": 240.0,
+        "editorheight": 117.0
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25290.0,
-        "y": 25572.0,
+        "y": 25438.0,
         "properties": {
           "text": "Envelope: Attack, Decay, Sustain, Release, like any synth's amp envelope. Drag the points on its graph."
         },
-        "editorwidth": 260,
-        "editorheight": 117
+        "editorwidth": 240.0,
+        "editorheight": 117.0
       },
       {
         "id": "n3",
         "type": "Comment",
         "x": 25620.0,
-        "y": 25386.0,
+        "y": 25330.0,
         "properties": {
           "text": "Oscillator: wired to MIDI, it plays your notes. Poly lets it play chords.\n\nIts Volume socket takes the Envelope, so every note gets its own fade in and out."
         },
-        "editorwidth": 230,
-        "editorheight": 165
+        "editorwidth": 240.0,
+        "editorheight": 165.0
       },
       {
         "id": "n4",
         "type": "Comment",
         "x": 25880.0,
-        "y": 25102.0,
+        "y": 25104.0,
         "properties": {
           "text": "Audio Out: what reaches your speakers. Left and Right both come from the one oscillator."
         },
         "editorwidth": 220,
-        "editorheight": 101
+        "editorheight": 101.0
       }
     ],
     "connections": [

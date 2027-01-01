@@ -122,7 +122,7 @@ void placeMidiInBesideListeners (NodeGraph& graph, const juce::String& midiInId)
         if (n.get() != midiIn)
             graphMinX = juce::jmin (graphMinX, n->editorPosition.x);
 
-    float x = minX - 250.0f;
+    float x = minX - 290.0f;
     if (x < graphMinX)
     {
         const float shift = graphMinX - x;

@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 4,
+  "nodewidth": 240,
   "name": "8 Sampler",
   "root": {
     "id": "main",
@@ -12,7 +13,7 @@
         "x": 25000.0,
         "y": 24889.0,
         "properties": {
-          "text": "The Sampler plays audio. Load\u2026 picks a file from your computer or a sample built into Gallium; this one plays the built-in flute. Wired to MIDI, its Root note (middle C, unless you change it) plays it as recorded, and other keys transpose it."
+          "text": "The Sampler plays audio. The menu above its waveform picks a file from your computer or a sample built into Gallium; this one plays the built-in flute. Wired to MIDI, its Root (middle C, unless you change it) plays it as recorded, and other keys transpose it."
         },
         "editorwidth": 1060,
         "editorheight": 85
@@ -62,12 +63,12 @@
         "id": "n1",
         "type": "Comment",
         "x": 25300.0,
-        "y": 25506.0,
+        "y": 25412.0,
         "properties": {
           "text": "This file holds ten flute notes in a row. Start and End (30% to 40%) pick one of them: drag the markers on the waveform to pick another.\n\nOnly while held stops a note when you let go. Volume sets the level."
         },
         "editorwidth": 400,
-        "editorheight": 149
+        "editorheight": 149.0
       }
     ],
     "connections": [
@@ -103,7 +104,7 @@
           "id": "in",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 24410.0,
+          "y": 24538.0,
           "properties": {
             "name": "In",
             "order": 0
@@ -113,7 +114,7 @@
           "id": "time",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 24058.0,
+          "y": 23990.0,
           "properties": {
             "name": "Time",
             "order": 1,
@@ -124,7 +125,7 @@
           "id": "fb",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 24296.0,
+          "y": 24355.0,
           "properties": {
             "name": "Feedback",
             "order": 2,
@@ -135,7 +136,7 @@
           "id": "damp",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 24172.0,
+          "y": 24173.0,
           "properties": {
             "name": "Damping",
             "order": 3,
@@ -146,7 +147,7 @@
           "id": "sum",
           "type": "Math",
           "x": 25290.0,
-          "y": 24374.0,
+          "y": 24282.0,
           "properties": {
             "operation": "add"
           }
@@ -155,13 +156,13 @@
           "id": "delay",
           "type": "Delay",
           "x": 25530.0,
-          "y": 24042.0
+          "y": 24041.0
         },
         {
           "id": "lp",
           "type": "Filter",
-          "x": 25770.0,
-          "y": 24144.0,
+          "x": 25790.0,
+          "y": 24150.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 6,
@@ -171,8 +172,8 @@
         {
           "id": "gain",
           "type": "Math",
-          "x": 26010.0,
-          "y": 24375.0,
+          "x": 26050.0,
+          "y": 24334.0,
           "properties": {
             "operation": "multiply"
           }
@@ -180,8 +181,8 @@
         {
           "id": "out",
           "type": "GraphOutput",
-          "x": 26030.0,
-          "y": 24042.0,
+          "x": 26070.0,
+          "y": 24040.0,
           "properties": {
             "name": "Out",
             "order": 0
@@ -239,7 +240,7 @@
           "id": "in",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25971.0,
+          "y": 25994.0,
           "properties": {
             "name": "In",
             "order": 0
@@ -249,7 +250,7 @@
           "id": "time",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 26085.0,
+          "y": 26178.0,
           "properties": {
             "name": "Time",
             "order": 1,
@@ -260,7 +261,7 @@
           "id": "g",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25857.0,
+          "y": 25811.0,
           "properties": {
             "name": "Gain",
             "order": 2,
@@ -271,7 +272,7 @@
           "id": "v",
           "type": "Math",
           "x": 25290.0,
-          "y": 25961.0,
+          "y": 25960.0,
           "properties": {
             "operation": "add"
           }
@@ -280,13 +281,13 @@
           "id": "delay",
           "type": "Delay",
           "x": 25530.0,
-          "y": 26023.0
+          "y": 26020.0
         },
         {
           "id": "gd",
           "type": "Math",
           "x": 25530.0,
-          "y": 25837.0,
+          "y": 25833.0,
           "properties": {
             "operation": "multiply"
           }
@@ -294,8 +295,8 @@
         {
           "id": "gv",
           "type": "Math",
-          "x": 25770.0,
-          "y": 25939.0,
+          "x": 25790.0,
+          "y": 25948.0,
           "properties": {
             "operation": "multiply"
           }
@@ -303,8 +304,8 @@
         {
           "id": "y",
           "type": "Math",
-          "x": 26010.0,
-          "y": 26024.0,
+          "x": 26030.0,
+          "y": 26020.0,
           "properties": {
             "operation": "subtract"
           }
@@ -312,8 +313,8 @@
         {
           "id": "out",
           "type": "GraphOutput",
-          "x": 26250.0,
-          "y": 26024.0,
+          "x": 26270.0,
+          "y": 26019.0,
           "properties": {
             "name": "Out",
             "order": 0
@@ -505,7 +506,7 @@
         {
           "id": "apL1",
           "type": "Subgraph",
-          "x": 26740.0,
+          "x": 26760.0,
           "y": 25829.0,
           "properties": {
             "graph": "reverb-allpass",
@@ -516,7 +517,7 @@
         {
           "id": "wetL",
           "type": "Math",
-          "x": 26990.0,
+          "x": 27020.0,
           "y": 25847.0,
           "properties": {
             "operation": "multiply",
@@ -526,7 +527,7 @@
         {
           "id": "dryL",
           "type": "Math",
-          "x": 26990.0,
+          "x": 27020.0,
           "y": 25997.0,
           "properties": {
             "operation": "multiply",
@@ -536,7 +537,7 @@
         {
           "id": "sumL",
           "type": "Math",
-          "x": 27230.0,
+          "x": 27260.0,
           "y": 25919.0,
           "properties": {
             "operation": "add"
@@ -650,7 +651,7 @@
         {
           "id": "apR1",
           "type": "Subgraph",
-          "x": 26740.0,
+          "x": 26760.0,
           "y": 26708.0,
           "properties": {
             "graph": "reverb-allpass",
@@ -661,7 +662,7 @@
         {
           "id": "wetR",
           "type": "Math",
-          "x": 26990.0,
+          "x": 27020.0,
           "y": 26708.0,
           "properties": {
             "operation": "multiply",
@@ -671,7 +672,7 @@
         {
           "id": "dryR",
           "type": "Math",
-          "x": 26990.0,
+          "x": 27020.0,
           "y": 26858.0,
           "properties": {
             "operation": "multiply",
@@ -681,7 +682,7 @@
         {
           "id": "sumR",
           "type": "Math",
-          "x": 27230.0,
+          "x": 27260.0,
           "y": 26802.0,
           "properties": {
             "operation": "add"
@@ -690,7 +691,7 @@
         {
           "id": "out-l",
           "type": "GraphOutput",
-          "x": 27470.0,
+          "x": 27500.0,
           "y": 25917.0,
           "properties": {
             "name": "Left",
@@ -700,7 +701,7 @@
         {
           "id": "out-r",
           "type": "GraphOutput",
-          "x": 27470.0,
+          "x": 27500.0,
           "y": 26802.0,
           "properties": {
             "name": "Right",

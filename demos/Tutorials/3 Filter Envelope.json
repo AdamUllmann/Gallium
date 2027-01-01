@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 4,
+  "nodewidth": 240,
   "name": "3 Filter Envelope",
   "root": {
     "id": "main",
@@ -71,41 +72,41 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26200.0,
+        "x": 26210.0,
         "y": 25000.0
       },
       {
         "id": "n1",
         "type": "Comment",
         "x": 25290.0,
-        "y": 25572.0,
+        "y": 25438.0,
         "properties": {
           "text": "Envelope: one output can feed as many sockets as you like. For a filter that moves differently from the volume, give it an Envelope of its own."
         },
-        "editorwidth": 300,
-        "editorheight": 117
+        "editorwidth": 240.0,
+        "editorheight": 133.0
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25640.0,
-        "y": 25664.0,
+        "y": 25630.0,
         "properties": {
           "text": "Range: turns the Envelope's 0 to 1 into a frequency. 0 lands on Mid (200 Hz) and 1 on Max (6000 Hz)."
         },
-        "editorwidth": 300,
-        "editorheight": 101
+        "editorwidth": 240.0,
+        "editorheight": 101.0
       },
       {
         "id": "n3",
         "type": "Comment",
         "x": 25950.0,
-        "y": 25288.0,
+        "y": 25226.0,
         "properties": {
           "text": "Filter: turn Resonance up for more squelch, or raise the Range's Max for a brighter pluck."
         },
-        "editorwidth": 260,
-        "editorheight": 101
+        "editorwidth": 240.0,
+        "editorheight": 101.0
       }
     ],
     "connections": [

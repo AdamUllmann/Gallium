@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 2,
+  "nodewidth": 240,
   "name": "Tape Ping-Pong",
   "root": {
     "id": "main",
@@ -24,7 +25,7 @@
       {
         "id": "monoh",
         "type": "Math",
-        "x": 25510.0,
+        "x": 25530.0,
         "y": 28953.0,
         "properties": {
           "operation": "multiply",
@@ -44,7 +45,7 @@
       {
         "id": "wowd",
         "type": "Math",
-        "x": 25510.0,
+        "x": 25530.0,
         "y": 28496.0,
         "properties": {
           "operation": "multiply",
@@ -54,7 +55,7 @@
       {
         "id": "wowt",
         "type": "Math",
-        "x": 25750.0,
+        "x": 25770.0,
         "y": 28491.0,
         "properties": {
           "operation": "add",
@@ -64,7 +65,7 @@
       {
         "id": "sumL",
         "type": "Math",
-        "x": 25750.0,
+        "x": 25770.0,
         "y": 28876.0,
         "properties": {
           "operation": "add"
@@ -73,7 +74,7 @@
       {
         "id": "dL",
         "type": "Delay",
-        "x": 25990.0,
+        "x": 26010.0,
         "y": 28877.0,
         "properties": {
           "timemode": "bpm",
@@ -86,13 +87,13 @@
       {
         "id": "wL",
         "type": "Delay",
-        "x": 26230.0,
+        "x": 26270.0,
         "y": 28307.0
       },
       {
         "id": "lpL",
         "type": "Filter",
-        "x": 26470.0,
+        "x": 26530.0,
         "y": 28378.0,
         "properties": {
           "filtertype": "lowpass",
@@ -104,7 +105,7 @@
       {
         "id": "hpL",
         "type": "Filter",
-        "x": 26710.0,
+        "x": 26790.0,
         "y": 28386.0,
         "properties": {
           "filtertype": "highpass",
@@ -115,7 +116,7 @@
       {
         "id": "drvL",
         "type": "Math",
-        "x": 26950.0,
+        "x": 27050.0,
         "y": 28527.0,
         "properties": {
           "operation": "multiply",
@@ -125,7 +126,7 @@
       {
         "id": "squareL",
         "type": "Math",
-        "x": 27190.0,
+        "x": 27290.0,
         "y": 28588.0,
         "properties": {
           "operation": "multiply"
@@ -134,7 +135,7 @@
       {
         "id": "plusL",
         "type": "Math",
-        "x": 27190.0,
+        "x": 27290.0,
         "y": 28438.0,
         "properties": {
           "operation": "add",
@@ -144,7 +145,7 @@
       {
         "id": "rootL",
         "type": "Math",
-        "x": 27310.0,
+        "x": 27410.0,
         "y": 28287.0,
         "properties": {
           "operation": "power",
@@ -154,7 +155,7 @@
       {
         "id": "satL",
         "type": "Math",
-        "x": 27430.0,
+        "x": 27530.0,
         "y": 28523.0,
         "properties": {
           "operation": "divide"
@@ -163,7 +164,7 @@
       {
         "id": "trimL",
         "type": "Math",
-        "x": 27670.0,
+        "x": 27770.0,
         "y": 28524.0,
         "properties": {
           "operation": "multiply",
@@ -173,7 +174,7 @@
       {
         "id": "fbL",
         "type": "Math",
-        "x": 27910.0,
+        "x": 28010.0,
         "y": 28749.0,
         "properties": {
           "operation": "multiply",
@@ -183,7 +184,7 @@
       {
         "id": "wetL",
         "type": "Math",
-        "x": 27910.0,
+        "x": 28010.0,
         "y": 28396.0,
         "properties": {
           "operation": "multiply",
@@ -193,7 +194,7 @@
       {
         "id": "mixL",
         "type": "Math",
-        "x": 28150.0,
+        "x": 28250.0,
         "y": 28645.0,
         "properties": {
           "operation": "add"
@@ -202,7 +203,7 @@
       {
         "id": "dR",
         "type": "Delay",
-        "x": 25990.0,
+        "x": 26010.0,
         "y": 28578.0,
         "properties": {
           "timemode": "bpm",
@@ -215,13 +216,13 @@
       {
         "id": "wR",
         "type": "Delay",
-        "x": 26230.0,
+        "x": 26270.0,
         "y": 28495.0
       },
       {
         "id": "lpR",
         "type": "Filter",
-        "x": 26470.0,
+        "x": 26530.0,
         "y": 28889.0,
         "properties": {
           "filtertype": "lowpass",
@@ -233,7 +234,7 @@
       {
         "id": "hpR",
         "type": "Filter",
-        "x": 26710.0,
+        "x": 26790.0,
         "y": 28890.0,
         "properties": {
           "filtertype": "highpass",
@@ -244,7 +245,7 @@
       {
         "id": "drvR",
         "type": "Math",
-        "x": 26950.0,
+        "x": 27050.0,
         "y": 28986.0,
         "properties": {
           "operation": "multiply",
@@ -254,7 +255,7 @@
       {
         "id": "squareR",
         "type": "Math",
-        "x": 27190.0,
+        "x": 27290.0,
         "y": 29044.0,
         "properties": {
           "operation": "multiply"
@@ -263,7 +264,7 @@
       {
         "id": "plusR",
         "type": "Math",
-        "x": 27190.0,
+        "x": 27290.0,
         "y": 28894.0,
         "properties": {
           "operation": "add",
@@ -273,7 +274,7 @@
       {
         "id": "rootR",
         "type": "Math",
-        "x": 27310.0,
+        "x": 27410.0,
         "y": 28744.0,
         "properties": {
           "operation": "power",
@@ -283,7 +284,7 @@
       {
         "id": "satR",
         "type": "Math",
-        "x": 27430.0,
+        "x": 27530.0,
         "y": 28980.0,
         "properties": {
           "operation": "divide"
@@ -292,7 +293,7 @@
       {
         "id": "trimR",
         "type": "Math",
-        "x": 27670.0,
+        "x": 27770.0,
         "y": 28896.0,
         "properties": {
           "operation": "multiply",
@@ -302,7 +303,7 @@
       {
         "id": "fbR",
         "type": "Math",
-        "x": 27910.0,
+        "x": 28010.0,
         "y": 28546.0,
         "properties": {
           "operation": "multiply",
@@ -312,7 +313,7 @@
       {
         "id": "wetR",
         "type": "Math",
-        "x": 27910.0,
+        "x": 28010.0,
         "y": 28900.0,
         "properties": {
           "operation": "multiply",
@@ -322,7 +323,7 @@
       {
         "id": "mixR",
         "type": "Math",
-        "x": 28150.0,
+        "x": 28250.0,
         "y": 28816.0,
         "properties": {
           "operation": "add"
@@ -331,7 +332,7 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 28390.0,
+        "x": 28490.0,
         "y": 28720.0
       }
     ],

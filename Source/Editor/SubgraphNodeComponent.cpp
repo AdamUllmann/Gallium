@@ -167,8 +167,6 @@ void MacroPortKnob::paint (juce::Graphics& g)
 SubgraphNodeComponent::SubgraphNodeComponent (gallium::SubgraphNode& nodeToShow, MacroLinkController& linkController, const NodeComponentContext& ctx)
     : NodeComponent (nodeToShow), subgraph (nodeToShow), context (ctx)
 {
-    nodeWidth = 210;
-
     openButton.setTooltip ("Open this subgraph in the editor");
     openButton.getProperties().set ("skinRole", "open");
     openButton.onClick = [this]

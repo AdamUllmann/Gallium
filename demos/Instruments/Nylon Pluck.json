@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 5,
+  "nodewidth": 240,
   "name": "Nylon Pluck",
   "root": {
     "id": "main",
@@ -10,7 +11,7 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 29842.0,
+        "y": 29830.0,
         "properties": {
           "values": true
         }
@@ -19,7 +20,7 @@
         "id": "exenv",
         "type": "Envelope",
         "x": 25370.0,
-        "y": 29987.0,
+        "y": 29986.0,
         "properties": {
           "attack": 0,
           "decay": 6,
@@ -31,13 +32,13 @@
         "id": "noise",
         "type": "Random",
         "x": 25370.0,
-        "y": 29483.0
+        "y": 29566.0
       },
       {
         "id": "exc",
         "type": "Math",
         "x": 25670.0,
-        "y": 30059.0,
+        "y": 30026.0,
         "properties": {
           "operation": "multiply"
         }
@@ -46,7 +47,7 @@
         "id": "excv",
         "type": "Math",
         "x": 25670.0,
-        "y": 29909.0,
+        "y": 29893.0,
         "properties": {
           "operation": "multiply"
         }
@@ -55,7 +56,7 @@
         "id": "exlp",
         "type": "Filter",
         "x": 25910.0,
-        "y": 29919.0,
+        "y": 29928.0,
         "properties": {
           "filtertype": "lowpass",
           "slope": 12,
@@ -66,7 +67,7 @@
         "id": "period",
         "type": "Math",
         "x": 25670.0,
-        "y": 29715.0,
+        "y": 29691.0,
         "properties": {
           "operation": "divide",
           "a": 1000.0
@@ -76,7 +77,7 @@
         "id": "pick",
         "type": "Math",
         "x": 25910.0,
-        "y": 29769.0,
+        "y": 29745.0,
         "properties": {
           "operation": "multiply",
           "b": 0.2
@@ -85,14 +86,14 @@
       {
         "id": "pickd",
         "type": "Delay",
-        "x": 26150.0,
-        "y": 29922.0
+        "x": 26170.0,
+        "y": 29881.0
       },
       {
         "id": "pickc",
         "type": "Math",
-        "x": 26150.0,
-        "y": 29768.0,
+        "x": 26170.0,
+        "y": 29747.0,
         "properties": {
           "operation": "subtract"
         }
@@ -100,8 +101,8 @@
       {
         "id": "string",
         "type": "Feedback",
-        "x": 26390.0,
-        "y": 29507.0,
+        "x": 26430.0,
+        "y": 29539.0,
         "properties": {
           "feedback": 0.975
         }
@@ -109,8 +110,8 @@
       {
         "id": "body",
         "type": "Filter",
-        "x": 26630.0,
-        "y": 29565.0,
+        "x": 26690.0,
+        "y": 29590.0,
         "properties": {
           "filtertype": "bandpass",
           "slope": 12,
@@ -121,8 +122,8 @@
       {
         "id": "bodyl",
         "type": "Math",
-        "x": 26870.0,
-        "y": 29655.0,
+        "x": 26950.0,
+        "y": 29652.0,
         "properties": {
           "operation": "multiply",
           "b": 1.5
@@ -131,8 +132,8 @@
       {
         "id": "withbody",
         "type": "Math",
-        "x": 26870.0,
-        "y": 29503.0,
+        "x": 26950.0,
+        "y": 29519.0,
         "properties": {
           "operation": "add"
         }
@@ -140,8 +141,8 @@
       {
         "id": "aenv",
         "type": "Envelope",
-        "x": 26630.0,
-        "y": 29865.0,
+        "x": 26690.0,
+        "y": 29829.0,
         "properties": {
           "attack": 0,
           "decay": 0,
@@ -152,8 +153,8 @@
       {
         "id": "amp",
         "type": "Math",
-        "x": 27110.0,
-        "y": 29720.0,
+        "x": 27190.0,
+        "y": 29758.0,
         "properties": {
           "operation": "multiply"
         }
@@ -161,8 +162,8 @@
       {
         "id": "haas",
         "type": "Delay",
-        "x": 27670.0,
-        "y": 29938.0,
+        "x": 27750.0,
+        "y": 29918.0,
         "properties": {
           "time": 11.0
         }
@@ -170,8 +171,8 @@
       {
         "id": "spL",
         "type": "Feedback",
-        "x": 27910.0,
-        "y": 29779.0,
+        "x": 28010.0,
+        "y": 29681.0,
         "properties": {
           "time": 290.0,
           "feedback": 0.35
@@ -180,8 +181,8 @@
       {
         "id": "swL",
         "type": "Math",
-        "x": 28150.0,
-        "y": 29778.0,
+        "x": 28270.0,
+        "y": 29683.0,
         "properties": {
           "operation": "multiply",
           "b": 0.25
@@ -190,8 +191,8 @@
       {
         "id": "smL",
         "type": "Math",
-        "x": 28390.0,
-        "y": 29719.0,
+        "x": 28510.0,
+        "y": 29758.0,
         "properties": {
           "operation": "add"
         }
@@ -199,8 +200,8 @@
       {
         "id": "volL",
         "type": "Math",
-        "x": 28630.0,
-        "y": 29722.0,
+        "x": 28750.0,
+        "y": 29726.0,
         "properties": {
           "operation": "multiply",
           "b": 0.8
@@ -209,8 +210,8 @@
       {
         "id": "spR",
         "type": "Feedback",
-        "x": 27910.0,
-        "y": 29998.0,
+        "x": 28010.0,
+        "y": 29979.0,
         "properties": {
           "time": 410.0,
           "feedback": 0.35
@@ -219,8 +220,8 @@
       {
         "id": "swR",
         "type": "Math",
-        "x": 28150.0,
-        "y": 30000.0,
+        "x": 28270.0,
+        "y": 29979.0,
         "properties": {
           "operation": "multiply",
           "b": 0.25
@@ -229,8 +230,8 @@
       {
         "id": "smR",
         "type": "Math",
-        "x": 28390.0,
-        "y": 29940.0,
+        "x": 28510.0,
+        "y": 29908.0,
         "properties": {
           "operation": "add"
         }
@@ -238,8 +239,8 @@
       {
         "id": "volR",
         "type": "Math",
-        "x": 28630.0,
-        "y": 29898.0,
+        "x": 28750.0,
+        "y": 29903.0,
         "properties": {
           "operation": "multiply",
           "b": 0.8
@@ -248,8 +249,8 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 28870.0,
-        "y": 29819.0
+        "x": 28990.0,
+        "y": 29824.0
       }
     ],
     "connections": [
@@ -487,7 +488,7 @@
         "id": "voicebox-1",
         "x": 25330.0,
         "y": 29423.0,
-        "w": 2010.0,
+        "w": 2090.0,
         "h": 1080.0,
         "voices": 12,
         "restrike": true

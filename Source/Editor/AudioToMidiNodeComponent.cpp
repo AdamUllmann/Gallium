@@ -221,7 +221,6 @@ AudioToMidiNodeComponent::AudioToMidiNodeComponent (AudioToMidiNode& listenerNod
       noteSlider (listener.noteInput, linkController),
       velocitySlider (listener.velocityInput, linkController)
 {
-    nodeWidth = 220;
     otherThreshold = listener.measure.load() == Measure::level ? 0.0f : AudioToMidiNode::defaultThresholdDb;
 
     const auto setUpSlider = [this] (MacroLinkableSlider& slider, const juce::String& tooltip, UnitBox* unit = nullptr)

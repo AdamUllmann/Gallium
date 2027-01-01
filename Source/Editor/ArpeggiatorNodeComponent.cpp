@@ -490,7 +490,6 @@ ArpeggiatorNodeComponent::ArpeggiatorNodeComponent (ArpeggiatorNode& arpNode, Ma
       octavesSlider (arp.octavesInput, linkController),
       densitySlider (arp.densityInput, linkController)
 {
-    nodeWidth = 340;
     settingsRight = 170; // the rest goes beside them
 
     // Item ids are the Shape values plus one.

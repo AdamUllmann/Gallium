@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 10,
+  "nodewidth": 240,
   "name": "12 Wavetables",
   "root": {
     "id": "main",
@@ -55,34 +56,34 @@
         "id": "n1",
         "type": "Comment",
         "x": 25290.0,
-        "y": 25610.0,
+        "y": 25464.0,
         "properties": {
           "text": "Make the Attack longer, and it opens more slowly. Or unplug the cable from WT Position, and drag up and down on the big picture to go through the waves yourself."
         },
         "editorwidth": 310,
-        "editorheight": 131
+        "editorheight": 117.0
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25620.0,
-        "y": 25610.0,
+        "y": 25464.0,
         "properties": {
           "text": "Click Ooh Aah to choose another. Bloom and Growl are for basses, Glass and Drift for pads.\n\nTurn WT Blend down, and it jumps from wave to wave instead of blending."
         },
         "editorwidth": 330,
-        "editorheight": 131
+        "editorheight": 133.0
       },
       {
         "id": "n3",
         "type": "Comment",
         "x": 26000.0,
-        "y": 25110.0,
+        "y": 25104.0,
         "properties": {
           "text": "To change the wave it's playing, click the small picture. You can draw one, or set its harmonics."
         },
         "editorwidth": 240,
-        "editorheight": 101
+        "editorheight": 101.0
       }
     ],
     "connections": [
@@ -118,7 +119,7 @@
         "x": 25290.0,
         "y": 24940.0,
         "w": 660,
-        "h": 655,
+        "h": 500,
         "voices": 8
       }
     ]

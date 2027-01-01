@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 2,
+  "nodewidth": 240,
   "name": "Robot Choir Vocoder",
   "root": {
     "id": "main",
@@ -10,13 +11,13 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 26261.0
+        "y": 26262.0
       },
       {
         "id": "osc0",
         "type": "Oscillator",
         "x": 25310.0,
-        "y": 25040.0,
+        "y": 25077.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -26,8 +27,8 @@
       {
         "id": "osc1",
         "type": "Oscillator",
-        "x": 25550.0,
-        "y": 26276.0,
+        "x": 25570.0,
+        "y": 26295.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -38,7 +39,7 @@
         "id": "osc2",
         "type": "Oscillator",
         "x": 25310.0,
-        "y": 25419.0,
+        "y": 25424.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -48,8 +49,8 @@
       {
         "id": "osc3",
         "type": "Oscillator",
-        "x": 25550.0,
-        "y": 26676.0,
+        "x": 25570.0,
+        "y": 26642.0,
         "properties": {
           "waveform": "square",
           "poly": true,
@@ -59,8 +60,8 @@
       {
         "id": "c01",
         "type": "Math",
-        "x": 25790.0,
-        "y": 25083.0,
+        "x": 25830.0,
+        "y": 25082.0,
         "properties": {
           "operation": "add"
         }
@@ -68,8 +69,8 @@
       {
         "id": "c23",
         "type": "Math",
-        "x": 25790.0,
-        "y": 25419.0,
+        "x": 25830.0,
+        "y": 25426.0,
         "properties": {
           "operation": "add"
         }
@@ -77,8 +78,8 @@
       {
         "id": "carrier",
         "type": "Math",
-        "x": 26030.0,
-        "y": 25082.0,
+        "x": 26070.0,
+        "y": 24961.0,
         "properties": {
           "operation": "add"
         }
@@ -87,13 +88,13 @@
         "id": "noise",
         "type": "Random",
         "x": 25310.0,
-        "y": 25797.0
+        "y": 25766.0
       },
       {
         "id": "hiss",
         "type": "Filter",
-        "x": 25550.0,
-        "y": 25786.0,
+        "x": 25570.0,
+        "y": 25754.0,
         "properties": {
           "filtertype": "highpass",
           "slope": 12,
@@ -103,8 +104,8 @@
       {
         "id": "air",
         "type": "Math",
-        "x": 26030.0,
-        "y": 26964.0,
+        "x": 26070.0,
+        "y": 27099.0,
         "properties": {
           "operation": "multiply",
           "b": 0.06
@@ -113,8 +114,8 @@
       {
         "id": "carrier2",
         "type": "Math",
-        "x": 26270.0,
-        "y": 25891.0,
+        "x": 26310.0,
+        "y": 25841.0,
         "properties": {
           "operation": "add"
         }
@@ -123,13 +124,13 @@
         "id": "in",
         "type": "AudioInput",
         "x": 25030.0,
-        "y": 26131.0
+        "y": 26089.0
       },
       {
         "id": "voice",
         "type": "Math",
         "x": 25310.0,
-        "y": 26130.0,
+        "y": 26088.0,
         "properties": {
           "operation": "add"
         }
@@ -137,8 +138,8 @@
       {
         "id": "band0",
         "type": "Subgraph",
-        "x": 26530.0,
-        "y": 25262.0,
+        "x": 26570.0,
+        "y": 25205.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 160
@@ -147,8 +148,8 @@
       {
         "id": "band1",
         "type": "Subgraph",
-        "x": 26790.0,
-        "y": 25427.0,
+        "x": 26830.0,
+        "y": 25387.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 230
@@ -157,8 +158,8 @@
       {
         "id": "band2",
         "type": "Subgraph",
-        "x": 26530.0,
-        "y": 24949.0,
+        "x": 26570.0,
+        "y": 24810.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 330
@@ -167,8 +168,8 @@
       {
         "id": "band3",
         "type": "Subgraph",
-        "x": 26790.0,
-        "y": 25113.0,
+        "x": 26830.0,
+        "y": 24987.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 470
@@ -177,8 +178,8 @@
       {
         "id": "band4",
         "type": "Subgraph",
-        "x": 26530.0,
-        "y": 26791.0,
+        "x": 26570.0,
+        "y": 26714.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 670
@@ -187,8 +188,8 @@
       {
         "id": "band5",
         "type": "Subgraph",
-        "x": 26790.0,
-        "y": 26460.0,
+        "x": 26830.0,
+        "y": 26531.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 950
@@ -197,8 +198,8 @@
       {
         "id": "band6",
         "type": "Subgraph",
-        "x": 26530.0,
-        "y": 26537.0,
+        "x": 26570.0,
+        "y": 26960.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 1350
@@ -207,8 +208,8 @@
       {
         "id": "band7",
         "type": "Subgraph",
-        "x": 26790.0,
-        "y": 25681.0,
+        "x": 26830.0,
+        "y": 25634.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 1900
@@ -217,8 +218,8 @@
       {
         "id": "band8",
         "type": "Subgraph",
-        "x": 26530.0,
-        "y": 26267.0,
+        "x": 26570.0,
+        "y": 26319.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 2700
@@ -227,8 +228,8 @@
       {
         "id": "band9",
         "type": "Subgraph",
-        "x": 26790.0,
-        "y": 26189.0,
+        "x": 26830.0,
+        "y": 26135.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 3800
@@ -237,8 +238,8 @@
       {
         "id": "band10",
         "type": "Subgraph",
-        "x": 26530.0,
-        "y": 27045.0,
+        "x": 26570.0,
+        "y": 27207.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 5400
@@ -247,8 +248,8 @@
       {
         "id": "band11",
         "type": "Subgraph",
-        "x": 26790.0,
-        "y": 25935.0,
+        "x": 26830.0,
+        "y": 25885.0,
         "properties": {
           "graph": "vocoder-band",
           "frequency": 7600
@@ -257,8 +258,8 @@
       {
         "id": "mix0",
         "type": "Math",
-        "x": 27090.0,
-        "y": 25379.0,
+        "x": 27130.0,
+        "y": 25321.0,
         "properties": {
           "operation": "add"
         }
@@ -266,8 +267,8 @@
       {
         "id": "mix1",
         "type": "Math",
-        "x": 27090.0,
-        "y": 25066.0,
+        "x": 27130.0,
+        "y": 24945.0,
         "properties": {
           "operation": "add"
         }
@@ -275,8 +276,8 @@
       {
         "id": "mix2",
         "type": "Math",
-        "x": 27090.0,
-        "y": 26782.0,
+        "x": 27130.0,
+        "y": 26813.0,
         "properties": {
           "operation": "add"
         }
@@ -284,8 +285,8 @@
       {
         "id": "mix3",
         "type": "Math",
-        "x": 27090.0,
-        "y": 27091.0,
+        "x": 27130.0,
+        "y": 26952.0,
         "properties": {
           "operation": "add"
         }
@@ -293,8 +294,8 @@
       {
         "id": "mix4",
         "type": "Math",
-        "x": 27090.0,
-        "y": 26417.0,
+        "x": 27130.0,
+        "y": 26322.0,
         "properties": {
           "operation": "add"
         }
@@ -302,8 +303,8 @@
       {
         "id": "mix5",
         "type": "Math",
-        "x": 27090.0,
-        "y": 26596.0,
+        "x": 27130.0,
+        "y": 26679.0,
         "properties": {
           "operation": "add"
         }
@@ -311,8 +312,8 @@
       {
         "id": "mix6",
         "type": "Math",
-        "x": 27320.0,
-        "y": 25382.0,
+        "x": 27360.0,
+        "y": 25331.0,
         "properties": {
           "operation": "add"
         }
@@ -320,8 +321,8 @@
       {
         "id": "mix7",
         "type": "Math",
-        "x": 27320.0,
-        "y": 26772.0,
+        "x": 27360.0,
+        "y": 26815.0,
         "properties": {
           "operation": "add"
         }
@@ -329,8 +330,8 @@
       {
         "id": "mix8",
         "type": "Math",
-        "x": 27320.0,
-        "y": 26459.0,
+        "x": 27360.0,
+        "y": 26449.0,
         "properties": {
           "operation": "add"
         }
@@ -338,8 +339,8 @@
       {
         "id": "mix9",
         "type": "Math",
-        "x": 27550.0,
-        "y": 26373.0,
+        "x": 27590.0,
+        "y": 26500.0,
         "properties": {
           "operation": "add"
         }
@@ -347,8 +348,8 @@
       {
         "id": "mix10",
         "type": "Math",
-        "x": 27780.0,
-        "y": 26437.0,
+        "x": 27820.0,
+        "y": 26430.0,
         "properties": {
           "operation": "add"
         }
@@ -356,8 +357,8 @@
       {
         "id": "qcomp",
         "type": "Math",
-        "x": 28010.0,
-        "y": 26429.0,
+        "x": 28050.0,
+        "y": 26427.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -366,8 +367,8 @@
       {
         "id": "makeup",
         "type": "Math",
-        "x": 28010.0,
-        "y": 26279.0,
+        "x": 28050.0,
+        "y": 26273.0,
         "properties": {
           "operation": "multiply",
           "b": 2.5
@@ -376,8 +377,8 @@
       {
         "id": "dry",
         "type": "Math",
-        "x": 28010.0,
-        "y": 26128.0,
+        "x": 28050.0,
+        "y": 26078.0,
         "properties": {
           "operation": "multiply",
           "b": 0.0
@@ -386,8 +387,8 @@
       {
         "id": "final",
         "type": "Math",
-        "x": 28250.0,
-        "y": 26215.0,
+        "x": 28290.0,
+        "y": 26217.0,
         "properties": {
           "operation": "add"
         }
@@ -395,8 +396,8 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 28490.0,
-        "y": 26200.0
+        "x": 28530.0,
+        "y": 26205.0
       }
     ],
     "connections": [
@@ -977,7 +978,7 @@
           "id": "carrier",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25569.0,
+          "y": 25606.0,
           "properties": {
             "name": "Carrier",
             "order": 0
@@ -987,7 +988,7 @@
           "id": "voice",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25209.0,
+          "y": 25059.0,
           "properties": {
             "name": "Voice",
             "order": 1
@@ -997,7 +998,7 @@
           "id": "freq",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25324.0,
+          "y": 25241.0,
           "properties": {
             "name": "Frequency",
             "order": 2,
@@ -1008,7 +1009,7 @@
           "id": "q",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25445.0,
+          "y": 25424.0,
           "properties": {
             "name": "Sharpness",
             "order": 3,
@@ -1019,7 +1020,7 @@
           "id": "shift",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25687.0,
+          "y": 25795.0,
           "properties": {
             "name": "Formant",
             "order": 4,
@@ -1030,7 +1031,7 @@
           "id": "smooth",
           "type": "GraphInput",
           "x": 25030.0,
-          "y": 25094.0,
+          "y": 24874.0,
           "properties": {
             "name": "Smooth",
             "order": 5,
@@ -1041,7 +1042,7 @@
           "id": "bpv",
           "type": "Filter",
           "x": 25290.0,
-          "y": 25212.0,
+          "y": 25216.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12
@@ -1050,8 +1051,8 @@
         {
           "id": "sq",
           "type": "Math",
-          "x": 25530.0,
-          "y": 25199.0,
+          "x": 25550.0,
+          "y": 25197.0,
           "properties": {
             "operation": "multiply"
           }
@@ -1059,8 +1060,8 @@
         {
           "id": "follow",
           "type": "Filter",
-          "x": 25770.0,
-          "y": 25105.0,
+          "x": 25810.0,
+          "y": 25125.0,
           "properties": {
             "filtertype": "lowpass",
             "slope": 12,
@@ -1070,8 +1071,8 @@
         {
           "id": "amp",
           "type": "Math",
-          "x": 26010.0,
-          "y": 25327.0,
+          "x": 26070.0,
+          "y": 25319.0,
           "properties": {
             "operation": "power",
             "b": 0.5
@@ -1081,7 +1082,7 @@
           "id": "cfreq",
           "type": "Math",
           "x": 25290.0,
-          "y": 25624.0,
+          "y": 25647.0,
           "properties": {
             "operation": "multiply"
           }
@@ -1089,8 +1090,8 @@
         {
           "id": "bpc",
           "type": "Filter",
-          "x": 25530.0,
-          "y": 25480.0,
+          "x": 25550.0,
+          "y": 25490.0,
           "properties": {
             "filtertype": "bandpass",
             "slope": 12
@@ -1099,8 +1100,8 @@
         {
           "id": "vca",
           "type": "Math",
-          "x": 26250.0,
-          "y": 25410.0,
+          "x": 26310.0,
+          "y": 25402.0,
           "properties": {
             "operation": "multiply"
           }
@@ -1108,8 +1109,8 @@
         {
           "id": "out",
           "type": "GraphOutput",
-          "x": 26490.0,
-          "y": 25322.0,
+          "x": 26550.0,
+          "y": 25391.0,
           "properties": {
             "name": "Out",
             "order": 0

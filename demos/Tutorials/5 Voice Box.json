@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 5,
+  "nodewidth": 240,
   "name": "5 Voice Box",
   "root": {
     "id": "main",
@@ -73,41 +74,41 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26250.0,
+        "x": 26270.0,
         "y": 25000.0
       },
       {
         "id": "n1",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25388.0,
+        "y": 25375.0,
         "properties": {
           "text": "Show values (ticked) gives MIDI In outputs like Pitch. Inside a box, Pitch is each note's own pitch, so it can set an Oscillator's Frequency directly."
         },
-        "editorwidth": 240,
-        "editorheight": 133
+        "editorwidth": 240.0,
+        "editorheight": 133.0
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25960.0,
-        "y": 25288.0,
+        "y": 25226.0,
         "properties": {
           "text": "Play a chord one note at a time: each note opens its own filter, not everyone's."
         },
-        "editorwidth": 215,
-        "editorheight": 101
+        "editorwidth": 240.0,
+        "editorheight": 101.0
       },
       {
         "id": "n3",
         "type": "Comment",
-        "x": 26250.0,
-        "y": 25102.0,
+        "x": 26270.0,
+        "y": 25104.0,
         "properties": {
           "text": "Cables leaving a voice box carry every note added together."
         },
         "editorwidth": 190,
-        "editorheight": 101
+        "editorheight": 101.0
       }
     ],
     "connections": [
@@ -150,8 +151,8 @@
         "id": "voicebox-1",
         "x": 25280.0,
         "y": 24950.0,
-        "w": 920,
-        "h": 690,
+        "w": 940,
+        "h": 632,
         "voices": 12,
         "restrike": true
       }

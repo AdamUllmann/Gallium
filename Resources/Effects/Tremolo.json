@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 2,
+  "nodewidth": 240,
   "name": "Tremolo",
   "root": {
     "id": "main",
@@ -31,7 +32,7 @@
       {
         "id": "out-l",
         "type": "GraphOutput",
-        "x": 26700.0,
+        "x": 26720.0,
         "y": 25000.0,
         "properties": {
           "name": "Left",
@@ -41,7 +42,7 @@
       {
         "id": "out-r",
         "type": "GraphOutput",
-        "x": 26700.0,
+        "x": 26720.0,
         "y": 25600.0,
         "properties": {
           "name": "Right",
@@ -61,7 +62,7 @@
       {
         "id": "halfL",
         "type": "Math",
-        "x": 25480.0,
+        "x": 25500.0,
         "y": 25200.0,
         "properties": {
           "operation": "multiply",
@@ -71,7 +72,7 @@
       {
         "id": "uniL",
         "type": "Math",
-        "x": 25720.0,
+        "x": 25740.0,
         "y": 25200.0,
         "properties": {
           "operation": "add",
@@ -81,7 +82,7 @@
       {
         "id": "depthL",
         "type": "Math",
-        "x": 25960.0,
+        "x": 25980.0,
         "y": 25200.0,
         "properties": {
           "operation": "multiply",
@@ -91,7 +92,7 @@
       {
         "id": "gainL",
         "type": "Math",
-        "x": 26200.0,
+        "x": 26220.0,
         "y": 25200.0,
         "properties": {
           "operation": "subtract",
@@ -101,7 +102,7 @@
       {
         "id": "ampL",
         "type": "Math",
-        "x": 26440.0,
+        "x": 26460.0,
         "y": 25000.0,
         "properties": {
           "operation": "multiply"
@@ -110,7 +111,7 @@
       {
         "id": "stereo",
         "type": "Math",
-        "x": 25240.0,
+        "x": 25260.0,
         "y": 25800.0,
         "properties": {
           "operation": "multiply",
@@ -120,7 +121,7 @@
       {
         "id": "halfR",
         "type": "Math",
-        "x": 25480.0,
+        "x": 25500.0,
         "y": 25800.0,
         "properties": {
           "operation": "multiply",
@@ -130,7 +131,7 @@
       {
         "id": "uniR",
         "type": "Math",
-        "x": 25720.0,
+        "x": 25740.0,
         "y": 25800.0,
         "properties": {
           "operation": "add",
@@ -140,7 +141,7 @@
       {
         "id": "depthR",
         "type": "Math",
-        "x": 25960.0,
+        "x": 25980.0,
         "y": 25800.0,
         "properties": {
           "operation": "multiply",
@@ -150,7 +151,7 @@
       {
         "id": "gainR",
         "type": "Math",
-        "x": 26200.0,
+        "x": 26220.0,
         "y": 25800.0,
         "properties": {
           "operation": "subtract",
@@ -160,7 +161,7 @@
       {
         "id": "ampR",
         "type": "Math",
-        "x": 26440.0,
+        "x": 26460.0,
         "y": 25600.0,
         "properties": {
           "operation": "multiply"

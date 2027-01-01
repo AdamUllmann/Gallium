@@ -135,6 +135,68 @@ namespace
 
     juce::String size (juce::Rectangle<float> r) { return juce::String (juce::roundToInt (r.getWidth())) + " x " + juce::String (juce::roundToInt (r.getHeight())); }
 
+    /** A patch from before 0.1.5 has room made in it for nodes that are wider now, and nothing else. */
+    juce::StringArray problemsWithOlderPatches()
+    {
+        juce::StringArray problems;
+        const auto patch = [] (const juce::String& more, double secondFilter)
+        {
+            return R"({ "format": "gallium-project", "version": 4, )" + more + R"("name": "t", "graphs": {}, "root": { "nodes": [
+                { "id": "midi", "type": "MidiIn", "x": 1000, "y": 1000 }, { "id": "osc", "type": "Oscillator", "x": 1240, "y": 1000 }, { "id": "a", "type": "Filter", "x": 1440, "y": 1010 },
+                { "id": "b", "type": "Filter", "x": )" + juce::String (secondFilter) + R"(, "y": 1000 }, { "id": "low", "type": "Math", "x": 1445, "y": 1400 }, { "id": "note", "type": "Comment", "x": 1000, "y": 700 },
+                { "id": "out", "type": "AudioOutput", "x": 2400, "y": 1000 } ],
+                "connections": [ { "from": "midi.MIDI", "to": "osc.MIDI" }, { "from": "osc.Out", "to": "a.Audio In" }, { "from": "a.Out", "to": "b.Audio In" }, { "from": "b.Out", "to": "out.Left" } ],
+                "voiceboxes": [ { "id": "v", "voices": 4, "x": 1230, "y": 900, "w": 405, "h": 400 } ] } })";
+        };
+        const auto layout = [] (gallium::NodeGraph& graph)
+        {
+            juce::StringArray text;
+            for (auto& n : graph.getNodes())
+                text.add (n->id + " " + n->editorPosition.toString() + " " + size (gallium::roughBounds (*n)));
+            for (auto& box : graph.voiceBoxes)
+            {
+                text.add ("box " + box.bounds.toString() + ":");
+                for (auto* n : graph.nodesInVoiceBox (box))
+                    text.add (n->id);
+            }
+            return text.joinIntoString (", ");
+        };
+
+        auto older = gallium::Project::load (patch ({}, 1640), {});
+        if (! older.success)
+            return { "an older patch doesn't load: " + older.error };
+        auto& graph = *older.root;
+        for (auto& a : graph.getNodes())
+            for (auto& b : graph.getNodes())
+                if (a != b && gallium::roughBounds (*a).intersects (gallium::roughBounds (*b)))
+                    problems.add ("in an older patch, " + a->id + " is over " + b->id);
+        const auto inBox = graph.nodesInVoiceBox (graph.voiceBoxes.front());
+        if (inBox.size() != 2 || inBox[0]->id != "osc" || inBox[1]->id != "a")
+            problems.add ("in an older patch, the voice box doesn't hold what it did: " + layout (graph));
+        if (graph.findNode ("midi")->editorPosition != juce::Point<float> (1000.0f, 1000.0f) || graph.findNode ("low")->editorPosition.y != 1400.0f
+            || graph.findNode ("low")->editorPosition.x - graph.findNode ("a")->editorPosition.x != 5.0f || graph.findNode ("out")->editorPosition.x < 2400.0f)
+            problems.add ("in an older patch, more has moved than had to: " + layout (graph));
+        if (gallium::roughBounds (*graph.findNode ("note")).getWidth() != 260.0f)
+            problems.add ("in an older patch, a Comment isn't as wide as it was");
+
+        // Saved and opened again, it's as it was left, however near to each other its nodes are.
+        graph.findNode ("b")->editorPosition.x = graph.findNode ("a")->editorPosition.x + 200.0f;
+        const auto left = layout (graph);
+        gallium::Project project (graph);
+        project.adopt (older);
+        for (const auto& text : { project.toUndoSnapshotText(), juce::JSON::toString (project.toBundleVar()) })
+            if (auto again = gallium::Project::load (text, {}); ! again.success || layout (*again.root) != left)
+                problems.add ("a patch isn't laid out as it was saved");
+
+        // And one with room in it stays as it is.
+        for (const auto& text : { patch ({}, 1880).replace ("1240", "1300").replace ("1230", "1290").replace ("1440", "1580").replace ("1445", "1585").replace ("405", "560"),
+                                  patch (R"("nodewidth": 240, )", 1640) })
+            if (auto roomy = gallium::Project::load (text, {}); ! roomy.success || ! text.contains (R"("id": "b", "type": "Filter", "x": )" + juce::String (roomy.root->findNode ("b")->editorPosition.x, 0)))
+                problems.add ("a patch with room for its nodes doesn't stay as it is: " + (roomy.success ? layout (*roomy.root) : roomy.error));
+        return problems;
+    }
+
+
     /** Every graph of a patch: the main one, and those inside it. */
     void visitGraphs (gallium::NodeGraph& graph, const std::function<void (gallium::NodeGraph&)>& visit)
     {
@@ -187,6 +249,9 @@ bool checkLayout()
         isFirst = false;
     }
     skins->select (before, false);
+
+    for (const auto& problem : problemsWithOlderPatches())
+        fail (problem);
 
     // The patches, as they're drawn.
     std::vector<std::pair<juce::String, juce::String>> patches;

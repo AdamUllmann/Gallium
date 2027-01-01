@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 2,
+  "nodewidth": 240,
   "name": "Circuit Drums",
   "root": {
     "id": "main",
@@ -10,7 +11,7 @@
         "id": "bar",
         "type": "Oscillator",
         "x": 25030.0,
-        "y": 26523.0,
+        "y": 26434.0,
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
@@ -25,8 +26,8 @@
       {
         "id": "half",
         "type": "Oscillator",
-        "x": 25260.0,
-        "y": 26855.0,
+        "x": 25290.0,
+        "y": 26851.0,
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
@@ -41,8 +42,8 @@
       {
         "id": "beat",
         "type": "Oscillator",
-        "x": 25490.0,
-        "y": 26640.0,
+        "x": 25550.0,
+        "y": 26677.0,
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
@@ -57,8 +58,8 @@
       {
         "id": "eighth",
         "type": "Oscillator",
-        "x": 25720.0,
-        "y": 27346.0,
+        "x": 25810.0,
+        "y": 27330.0,
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
@@ -73,8 +74,8 @@
       {
         "id": "six",
         "type": "Oscillator",
-        "x": 25950.0,
-        "y": 27312.0,
+        "x": 26070.0,
+        "y": 27422.0,
         "properties": {
           "waveform": "square",
           "freqmode": "bpm",
@@ -90,7 +91,7 @@
         "id": "kickg",
         "type": "Math",
         "x": 25030.0,
-        "y": 26886.0,
+        "y": 26883.0,
         "properties": {
           "operation": "add",
           "b": 0.223872
@@ -99,8 +100,8 @@
       {
         "id": "snareg",
         "type": "Math",
-        "x": 25260.0,
-        "y": 26581.0,
+        "x": 25290.0,
+        "y": 26622.0,
         "properties": {
           "operation": "subtract",
           "a": 0.223872
@@ -109,8 +110,8 @@
       {
         "id": "off8",
         "type": "Math",
-        "x": 25490.0,
-        "y": 26980.0,
+        "x": 25550.0,
+        "y": 27003.0,
         "properties": {
           "operation": "subtract",
           "a": 0.223872
@@ -119,8 +120,8 @@
       {
         "id": "off16",
         "type": "Math",
-        "x": 25720.0,
-        "y": 27195.0,
+        "x": 25810.0,
+        "y": 27191.0,
         "properties": {
           "operation": "subtract",
           "a": 0.223872
@@ -129,8 +130,8 @@
       {
         "id": "late",
         "type": "Math",
-        "x": 25950.0,
-        "y": 26477.0,
+        "x": 26070.0,
+        "y": 26444.0,
         "properties": {
           "operation": "subtract",
           "a": 0.223872
@@ -139,8 +140,8 @@
       {
         "id": "chop",
         "type": "Math",
-        "x": 26180.0,
-        "y": 27318.0,
+        "x": 26330.0,
+        "y": 27285.0,
         "properties": {
           "operation": "add",
           "b": 0.223872
@@ -149,8 +150,8 @@
       {
         "id": "first16",
         "type": "Math",
-        "x": 25490.0,
-        "y": 27280.0,
+        "x": 25550.0,
+        "y": 27281.0,
         "properties": {
           "operation": "add",
           "b": 0.223872
@@ -159,8 +160,8 @@
       {
         "id": "and8",
         "type": "Math",
-        "x": 25490.0,
-        "y": 27130.0,
+        "x": 25550.0,
+        "y": 27139.0,
         "properties": {
           "operation": "multiply"
         }
@@ -168,8 +169,8 @@
       {
         "id": "dens",
         "type": "Math",
-        "x": 25720.0,
-        "y": 27043.0,
+        "x": 25810.0,
+        "y": 26856.0,
         "properties": {
           "operation": "multiply",
           "b": 0.0
@@ -178,8 +179,8 @@
       {
         "id": "hats",
         "type": "Math",
-        "x": 25950.0,
-        "y": 27130.0,
+        "x": 26070.0,
+        "y": 27135.0,
         "properties": {
           "operation": "add"
         }
@@ -187,8 +188,8 @@
       {
         "id": "hatg",
         "type": "Math",
-        "x": 26180.0,
-        "y": 27477.0,
+        "x": 26330.0,
+        "y": 27417.0,
         "properties": {
           "operation": "multiply"
         }
@@ -196,8 +197,8 @@
       {
         "id": "o1",
         "type": "Math",
-        "x": 26410.0,
-        "y": 26561.0,
+        "x": 26560.0,
+        "y": 26601.0,
         "properties": {
           "operation": "multiply"
         }
@@ -205,8 +206,8 @@
       {
         "id": "openg",
         "type": "Math",
-        "x": 26640.0,
-        "y": 26440.0,
+        "x": 26790.0,
+        "y": 26466.0,
         "properties": {
           "operation": "multiply"
         }
@@ -215,7 +216,7 @@
         "id": "kp",
         "type": "Math",
         "x": 25030.0,
-        "y": 27456.0,
+        "y": 27457.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -224,8 +225,8 @@
       {
         "id": "sp",
         "type": "Math",
-        "x": 25260.0,
-        "y": 26431.0,
+        "x": 25290.0,
+        "y": 26490.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -234,8 +235,8 @@
       {
         "id": "hp",
         "type": "Math",
-        "x": 26180.0,
-        "y": 27683.0,
+        "x": 26330.0,
+        "y": 27648.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -244,8 +245,8 @@
       {
         "id": "op",
         "type": "Math",
-        "x": 26640.0,
-        "y": 26590.0,
+        "x": 26790.0,
+        "y": 26601.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -255,7 +256,7 @@
         "id": "mk",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 27792.0,
+        "y": 27787.0,
         "properties": {
           "low": 36,
           "high": 36
@@ -264,8 +265,8 @@
       {
         "id": "kenv",
         "type": "Envelope",
-        "x": 25290.0,
-        "y": 27934.0,
+        "x": 25320.0,
+        "y": 27897.0,
         "properties": {
           "attack": 0.5,
           "decay": 320,
@@ -276,8 +277,8 @@
       {
         "id": "kpenv",
         "type": "Envelope",
-        "x": 25290.0,
-        "y": 27430.0,
+        "x": 25320.0,
+        "y": 27539.0,
         "properties": {
           "attack": 0,
           "decay": 40,
@@ -288,8 +289,8 @@
       {
         "id": "kpd",
         "type": "Math",
-        "x": 25590.0,
-        "y": 27700.0,
+        "x": 25650.0,
+        "y": 27694.0,
         "properties": {
           "operation": "multiply",
           "b": 220.0
@@ -298,8 +299,8 @@
       {
         "id": "kf",
         "type": "Math",
-        "x": 25830.0,
-        "y": 27698.0,
+        "x": 25920.0,
+        "y": 27745.0,
         "properties": {
           "operation": "add",
           "b": 45.0
@@ -308,8 +309,8 @@
       {
         "id": "kosc",
         "type": "Oscillator",
-        "x": 25830.0,
-        "y": 27856.0,
+        "x": 25920.0,
+        "y": 27877.0,
         "properties": {
           "waveform": "sine"
         }
@@ -317,7 +318,7 @@
       {
         "id": "kl",
         "type": "Math",
-        "x": 26070.0,
+        "x": 26190.0,
         "y": 27836.0,
         "properties": {
           "operation": "multiply",
@@ -327,14 +328,14 @@
       {
         "id": "noise",
         "type": "Random",
-        "x": 26330.0,
-        "y": 27894.0
+        "x": 26480.0,
+        "y": 27896.0
       },
       {
         "id": "ms",
         "type": "MidiIn",
-        "x": 26330.0,
-        "y": 26864.0,
+        "x": 26480.0,
+        "y": 26859.0,
         "properties": {
           "low": 38,
           "high": 38
@@ -343,8 +344,8 @@
       {
         "id": "senv",
         "type": "Envelope",
-        "x": 26590.0,
-        "y": 26740.0,
+        "x": 26740.0,
+        "y": 26749.0,
         "properties": {
           "attack": 0,
           "decay": 170,
@@ -355,8 +356,8 @@
       {
         "id": "stenv",
         "type": "Envelope",
-        "x": 26590.0,
-        "y": 27244.0,
+        "x": 26740.0,
+        "y": 27156.0,
         "properties": {
           "attack": 0,
           "decay": 70,
@@ -367,8 +368,8 @@
       {
         "id": "sbp",
         "type": "Filter",
-        "x": 26890.0,
-        "y": 27996.0,
+        "x": 27040.0,
+        "y": 27957.0,
         "properties": {
           "filtertype": "bandpass",
           "slope": 12,
@@ -379,8 +380,8 @@
       {
         "id": "snz",
         "type": "Math",
-        "x": 27130.0,
-        "y": 27096.0,
+        "x": 27300.0,
+        "y": 27098.0,
         "properties": {
           "operation": "multiply"
         }
@@ -388,8 +389,8 @@
       {
         "id": "stone",
         "type": "Oscillator",
-        "x": 26890.0,
-        "y": 27176.0,
+        "x": 27040.0,
+        "y": 27204.0,
         "properties": {
           "waveform": "triangle",
           "frequency": 185.0
@@ -398,8 +399,8 @@
       {
         "id": "stl",
         "type": "Math",
-        "x": 27130.0,
-        "y": 27251.0,
+        "x": 27300.0,
+        "y": 27252.0,
         "properties": {
           "operation": "multiply",
           "b": 2.0
@@ -408,8 +409,8 @@
       {
         "id": "snare",
         "type": "Math",
-        "x": 27370.0,
-        "y": 27226.0,
+        "x": 27540.0,
+        "y": 27230.0,
         "properties": {
           "operation": "add"
         }
@@ -417,8 +418,8 @@
       {
         "id": "snl",
         "type": "Math",
-        "x": 27610.0,
-        "y": 27236.0,
+        "x": 27780.0,
+        "y": 27231.0,
         "properties": {
           "operation": "multiply",
           "b": 0.9
@@ -427,8 +428,8 @@
       {
         "id": "mh",
         "type": "MidiIn",
-        "x": 27630.0,
-        "y": 27739.0,
+        "x": 27800.0,
+        "y": 27963.0,
         "properties": {
           "low": 42,
           "high": 42
@@ -437,8 +438,8 @@
       {
         "id": "mo",
         "type": "MidiIn",
-        "x": 27630.0,
-        "y": 26690.0,
+        "x": 27800.0,
+        "y": 26689.0,
         "properties": {
           "low": 46,
           "high": 46
@@ -447,8 +448,8 @@
       {
         "id": "henv",
         "type": "Envelope",
-        "x": 27890.0,
-        "y": 27660.0,
+        "x": 28060.0,
+        "y": 27620.0,
         "properties": {
           "attack": 0,
           "decay": 45,
@@ -459,8 +460,8 @@
       {
         "id": "oenv",
         "type": "Envelope",
-        "x": 27890.0,
-        "y": 26610.0,
+        "x": 28060.0,
+        "y": 26618.0,
         "properties": {
           "attack": 0,
           "decay": 380,
@@ -471,8 +472,8 @@
       {
         "id": "hhp",
         "type": "Filter",
-        "x": 28190.0,
-        "y": 28110.0,
+        "x": 28360.0,
+        "y": 27914.0,
         "properties": {
           "filtertype": "highpass",
           "slope": 24,
@@ -483,8 +484,8 @@
       {
         "id": "ohp",
         "type": "Filter",
-        "x": 28190.0,
-        "y": 27414.0,
+        "x": 28360.0,
+        "y": 27429.0,
         "properties": {
           "filtertype": "highpass",
           "slope": 24,
@@ -495,8 +496,8 @@
       {
         "id": "hat",
         "type": "Math",
-        "x": 28430.0,
-        "y": 27638.0,
+        "x": 28620.0,
+        "y": 27608.0,
         "properties": {
           "operation": "multiply"
         }
@@ -504,8 +505,8 @@
       {
         "id": "open",
         "type": "Math",
-        "x": 28430.0,
-        "y": 27371.0,
+        "x": 28620.0,
+        "y": 27079.0,
         "properties": {
           "operation": "multiply"
         }
@@ -513,8 +514,8 @@
       {
         "id": "hats2",
         "type": "Math",
-        "x": 28670.0,
-        "y": 27372.0,
+        "x": 28860.0,
+        "y": 27351.0,
         "properties": {
           "operation": "add"
         }
@@ -522,8 +523,8 @@
       {
         "id": "hl",
         "type": "Math",
-        "x": 28910.0,
-        "y": 27356.0,
+        "x": 29100.0,
+        "y": 27352.0,
         "properties": {
           "operation": "multiply",
           "b": 0.35
@@ -532,8 +533,8 @@
       {
         "id": "d1",
         "type": "Math",
-        "x": 28430.0,
-        "y": 27216.0,
+        "x": 28620.0,
+        "y": 27220.0,
         "properties": {
           "operation": "add"
         }
@@ -541,8 +542,8 @@
       {
         "id": "d2",
         "type": "Math",
-        "x": 28670.0,
-        "y": 27218.0,
+        "x": 28860.0,
+        "y": 27219.0,
         "properties": {
           "operation": "add"
         }
@@ -550,7 +551,7 @@
       {
         "id": "drv",
         "type": "Math",
-        "x": 29150.0,
+        "x": 29340.0,
         "y": 27216.0,
         "properties": {
           "operation": "multiply",
@@ -560,8 +561,8 @@
       {
         "id": "sq",
         "type": "Math",
-        "x": 29150.0,
-        "y": 27367.0,
+        "x": 29340.0,
+        "y": 27362.0,
         "properties": {
           "operation": "multiply"
         }
@@ -569,8 +570,8 @@
       {
         "id": "absx",
         "type": "Math",
-        "x": 29390.0,
-        "y": 27367.0,
+        "x": 29580.0,
+        "y": 27369.0,
         "properties": {
           "operation": "power",
           "b": 0.5
@@ -579,8 +580,8 @@
       {
         "id": "den",
         "type": "Math",
-        "x": 29630.0,
-        "y": 27369.0,
+        "x": 29820.0,
+        "y": 27367.0,
         "properties": {
           "operation": "add",
           "b": 1.0
@@ -589,8 +590,8 @@
       {
         "id": "clip",
         "type": "Math",
-        "x": 29630.0,
-        "y": 27217.0,
+        "x": 29820.0,
+        "y": 27228.0,
         "properties": {
           "operation": "divide"
         }
@@ -598,8 +599,8 @@
       {
         "id": "vol",
         "type": "Math",
-        "x": 29870.0,
-        "y": 27219.0,
+        "x": 30060.0,
+        "y": 27237.0,
         "properties": {
           "operation": "multiply",
           "b": 0.9
@@ -608,14 +609,14 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 30110.0,
-        "y": 27195.0
+        "x": 30300.0,
+        "y": 27208.0
       },
       {
         "id": "scope",
         "type": "Visualizer",
-        "x": 30110.0,
-        "y": 27310.0,
+        "x": 30300.0,
+        "y": 27309.0,
         "properties": {
           "displaymode": "oscilloscope"
         }

@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 2,
+  "nodewidth": 240,
   "name": "Hyper Supersaw",
   "root": {
     "id": "main",
@@ -10,13 +11,13 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 25482.0
+        "y": 26032.0
       },
       {
         "id": "aenv",
         "type": "Envelope",
         "x": 25310.0,
-        "y": 26478.0,
+        "y": 26726.0,
         "properties": {
           "attack": 8,
           "decay": 400,
@@ -28,7 +29,7 @@
         "id": "fenv",
         "type": "Envelope",
         "x": 25310.0,
-        "y": 26996.0,
+        "y": 27081.0,
         "properties": {
           "attack": 2,
           "decay": 700,
@@ -40,7 +41,7 @@
         "id": "saw0",
         "type": "Oscillator",
         "x": 25650.0,
-        "y": 25178.0,
+        "y": 24950.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -50,8 +51,8 @@
       {
         "id": "saw1",
         "type": "Oscillator",
-        "x": 25890.0,
-        "y": 26639.0,
+        "x": 25910.0,
+        "y": 26501.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -62,7 +63,7 @@
         "id": "saw2",
         "type": "Oscillator",
         "x": 25650.0,
-        "y": 25556.0,
+        "y": 25279.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -72,8 +73,8 @@
       {
         "id": "saw3",
         "type": "Oscillator",
-        "x": 25890.0,
-        "y": 25883.0,
+        "x": 25910.0,
+        "y": 26181.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -84,7 +85,7 @@
         "id": "saw4",
         "type": "Oscillator",
         "x": 25650.0,
-        "y": 27063.0,
+        "y": 27130.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -94,8 +95,8 @@
       {
         "id": "saw5",
         "type": "Oscillator",
-        "x": 25890.0,
-        "y": 25498.0,
+        "x": 25910.0,
+        "y": 25540.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -106,7 +107,7 @@
         "id": "saw6",
         "type": "Oscillator",
         "x": 25650.0,
-        "y": 26684.0,
+        "y": 26762.0,
         "properties": {
           "waveform": "saw",
           "poly": true,
@@ -116,8 +117,8 @@
       {
         "id": "sub",
         "type": "Oscillator",
-        "x": 25890.0,
-        "y": 26261.0,
+        "x": 25910.0,
+        "y": 25860.0,
         "properties": {
           "waveform": "square",
           "poly": true,
@@ -127,8 +128,8 @@
       {
         "id": "subl",
         "type": "Math",
-        "x": 26130.0,
-        "y": 26236.0,
+        "x": 26170.0,
+        "y": 25924.0,
         "properties": {
           "operation": "multiply",
           "b": 0.3
@@ -137,8 +138,8 @@
       {
         "id": "L0",
         "type": "Math",
-        "x": 26150.0,
-        "y": 25188.0,
+        "x": 26190.0,
+        "y": 25201.0,
         "properties": {
           "operation": "add"
         }
@@ -146,8 +147,8 @@
       {
         "id": "L1",
         "type": "Math",
-        "x": 26390.0,
-        "y": 25480.0,
+        "x": 26430.0,
+        "y": 25507.0,
         "properties": {
           "operation": "add"
         }
@@ -155,8 +156,8 @@
       {
         "id": "L2",
         "type": "Math",
-        "x": 26630.0,
-        "y": 25865.0,
+        "x": 26690.0,
+        "y": 26092.0,
         "properties": {
           "operation": "add"
         }
@@ -164,8 +165,8 @@
       {
         "id": "sL",
         "type": "Math",
-        "x": 26870.0,
-        "y": 26054.0,
+        "x": 26930.0,
+        "y": 25887.0,
         "properties": {
           "operation": "add"
         }
@@ -173,8 +174,8 @@
       {
         "id": "fltL",
         "type": "Filter",
-        "x": 27110.0,
-        "y": 26056.0,
+        "x": 27170.0,
+        "y": 26045.0,
         "properties": {
           "filtertype": "lowpass",
           "slope": 24,
@@ -184,8 +185,8 @@
       {
         "id": "R0",
         "type": "Math",
-        "x": 26150.0,
-        "y": 27341.0,
+        "x": 26190.0,
+        "y": 26816.0,
         "properties": {
           "operation": "add"
         }
@@ -193,8 +194,8 @@
       {
         "id": "R1",
         "type": "Math",
-        "x": 26390.0,
-        "y": 26680.0,
+        "x": 26430.0,
+        "y": 26435.0,
         "properties": {
           "operation": "add"
         }
@@ -202,8 +203,8 @@
       {
         "id": "R2",
         "type": "Math",
-        "x": 26630.0,
-        "y": 26296.0,
+        "x": 26690.0,
+        "y": 26230.0,
         "properties": {
           "operation": "add"
         }
@@ -211,8 +212,8 @@
       {
         "id": "sR",
         "type": "Math",
-        "x": 26870.0,
-        "y": 26218.0,
+        "x": 26930.0,
+        "y": 26022.0,
         "properties": {
           "operation": "add"
         }
@@ -220,8 +221,8 @@
       {
         "id": "fltR",
         "type": "Filter",
-        "x": 27110.0,
-        "y": 26360.0,
+        "x": 27170.0,
+        "y": 26366.0,
         "properties": {
           "filtertype": "lowpass",
           "slope": 24,
@@ -231,8 +232,8 @@
       {
         "id": "cut",
         "type": "Range",
-        "x": 26390.0,
-        "y": 26382.0,
+        "x": 26430.0,
+        "y": 26572.0,
         "properties": {
           "min": 150,
           "max": 16000,
@@ -244,8 +245,8 @@
       {
         "id": "famt",
         "type": "Math",
-        "x": 26630.0,
-        "y": 26996.0,
+        "x": 26690.0,
+        "y": 26977.0,
         "properties": {
           "operation": "multiply",
           "b": 1.5
@@ -254,8 +255,8 @@
       {
         "id": "fplus",
         "type": "Math",
-        "x": 26870.0,
-        "y": 26685.0,
+        "x": 26930.0,
+        "y": 26682.0,
         "properties": {
           "operation": "add",
           "b": 1.0
@@ -264,8 +265,8 @@
       {
         "id": "fcut",
         "type": "Math",
-        "x": 26870.0,
-        "y": 26381.0,
+        "x": 26930.0,
+        "y": 26413.0,
         "properties": {
           "operation": "multiply"
         }
@@ -273,8 +274,8 @@
       {
         "id": "echoL",
         "type": "Feedback",
-        "x": 27350.0,
-        "y": 26121.0,
+        "x": 27430.0,
+        "y": 26112.0,
         "properties": {
           "time": 375.0,
           "feedback": 0.35
@@ -283,8 +284,8 @@
       {
         "id": "ewL",
         "type": "Math",
-        "x": 27590.0,
-        "y": 26139.0,
+        "x": 27690.0,
+        "y": 26138.0,
         "properties": {
           "operation": "multiply",
           "b": 0.25
@@ -293,8 +294,8 @@
       {
         "id": "mixL",
         "type": "Math",
-        "x": 27590.0,
-        "y": 25988.0,
+        "x": 27690.0,
+        "y": 26006.0,
         "properties": {
           "operation": "add"
         }
@@ -302,8 +303,8 @@
       {
         "id": "volL",
         "type": "Math",
-        "x": 27830.0,
-        "y": 26046.0,
+        "x": 27930.0,
+        "y": 26056.0,
         "properties": {
           "operation": "multiply",
           "b": 0.17
@@ -312,8 +313,8 @@
       {
         "id": "echoR",
         "type": "Feedback",
-        "x": 27350.0,
-        "y": 26418.0,
+        "x": 27430.0,
+        "y": 26417.0,
         "properties": {
           "time": 250.0,
           "feedback": 0.35
@@ -322,8 +323,8 @@
       {
         "id": "ewR",
         "type": "Math",
-        "x": 27590.0,
-        "y": 26439.0,
+        "x": 27690.0,
+        "y": 26423.0,
         "properties": {
           "operation": "multiply",
           "b": 0.25
@@ -332,8 +333,8 @@
       {
         "id": "mixR",
         "type": "Math",
-        "x": 27590.0,
-        "y": 26289.0,
+        "x": 27690.0,
+        "y": 26288.0,
         "properties": {
           "operation": "add"
         }
@@ -341,8 +342,8 @@
       {
         "id": "volR",
         "type": "Math",
-        "x": 27830.0,
-        "y": 26266.0,
+        "x": 27930.0,
+        "y": 26267.0,
         "properties": {
           "operation": "multiply",
           "b": 0.17
@@ -351,8 +352,8 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 28070.0,
-        "y": 26052.0
+        "x": 28170.0,
+        "y": 26056.0
       }
     ],
     "connections": [

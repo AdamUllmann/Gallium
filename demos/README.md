@@ -39,7 +39,7 @@ footswitches: the drive in front of the amp is for solos.
 | **Echo** | How much of the tape delay you hear |
 | **Reverb** | How much of the reverb you hear |
 
-*Shows:* the board, bypassed effects, an effect built from subgraphs inside a
+*Shows:* the board, effects turned off, an effect built from subgraphs inside a
 subgraph, and Shaper nodes at different settings one after another.
 
 ### Pitch Correction

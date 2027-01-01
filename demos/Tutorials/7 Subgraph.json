@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 4,
+  "nodewidth": 240,
   "name": "7 Subgraph",
   "root": {
     "id": "main",
@@ -48,23 +49,23 @@
         "id": "n1",
         "type": "Comment",
         "x": 25310.0,
-        "y": 25214.0,
+        "y": 25176.0,
         "properties": {
-          "text": "Turn Amount to hear what it does, or click Bypass to hear the drums without it.\n\nClick Open to look inside."
+          "text": "Turn Amount to hear what it does, or click the switch beside its name to hear the drums without it.\n\nClick Open to look inside."
         },
         "editorwidth": 490,
-        "editorheight": 117
+        "editorheight": 117.0
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25428.0,
+        "y": 25372.0,
         "properties": {
           "text": "Make your own: right-click an empty spot, choose Subgraphs \u2192 New graph..., and give it a name. Click Open on it and put your nodes between its Graph Input and Graph Output.\n\nTo use it again, choose Save \u2192 Save graph... while you're inside it. Then you'll find it under Subgraphs \u2192 Existing graph. Each copy has its own knob settings."
         },
         "editorwidth": 830,
-        "editorheight": 133
+        "editorheight": 133.0
       }
     ],
     "connections": [
@@ -145,12 +146,12 @@
           "id": "n1",
           "type": "Comment",
           "x": 25260.0,
-          "y": 25288.0,
+          "y": 25226.0,
           "properties": {
             "text": "Two filters: the first takes away the lows, the second takes away the highs.\n\nThe Amount macro above turns both Cutoffs at once. Outside, it's the knob on the node."
           },
           "editorwidth": 450,
-          "editorheight": 133
+          "editorheight": 133.0
         }
       ],
       "connections": [

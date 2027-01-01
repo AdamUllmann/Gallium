@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 4,
+  "nodewidth": 240,
   "name": "4 Modulation",
   "root": {
     "id": "main",
@@ -78,34 +79,34 @@
         "id": "n1",
         "type": "Comment",
         "x": 25000.0,
-        "y": 25580.0,
+        "y": 25494.0,
         "properties": {
           "text": "Random: a new value from -1 to 1 every 1/16. Turn Smooth up to glide between them."
         },
-        "editorwidth": 260,
-        "editorheight": 101
+        "editorwidth": 240.0,
+        "editorheight": 101.0
       },
       {
         "id": "n2",
         "type": "Comment",
         "x": 25310.0,
-        "y": 25664.0,
+        "y": 25630.0,
         "properties": {
           "text": "Range: maps -1 to 1 onto Min to Max, here 300 to 5000 Hz."
         },
-        "editorwidth": 260,
-        "editorheight": 85
+        "editorwidth": 240.0,
+        "editorheight": 85.0
       },
       {
         "id": "n3",
         "type": "Comment",
         "x": 25620.0,
-        "y": 25288.0,
+        "y": 25226.0,
         "properties": {
           "text": "Filter: the cable turns its Cutoff. Turn Resonance up to make each step ring."
         },
-        "editorwidth": 240,
-        "editorheight": 101
+        "editorwidth": 240.0,
+        "editorheight": 101.0
       }
     ],
     "connections": [

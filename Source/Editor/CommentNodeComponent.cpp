@@ -8,7 +8,6 @@ namespace gallium::editor
 CommentNodeComponent::CommentNodeComponent (gallium::CommentNode& commentNode)
     : NodeComponent (commentNode), comment (commentNode)
 {
-    nodeWidth = 260;
     minHeight = 60; // one line
 
     editor.setMultiLine (true, true);

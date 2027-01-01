@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 7,
+  "nodewidth": 240,
   "name": "10 Audio to MIDI",
   "root": {
     "id": "main",
@@ -43,7 +44,7 @@
       {
         "id": "listen",
         "type": "AudioToMidi",
-        "x": 25530.0,
+        "x": 25540.0,
         "y": 25110.0,
         "properties": {
           "threshold": -24.0,
@@ -53,7 +54,7 @@
       {
         "id": "env",
         "type": "Envelope",
-        "x": 25810.0,
+        "x": 25820.0,
         "y": 25200.0,
         "properties": {
           "attack": 2.0,
@@ -65,7 +66,7 @@
       {
         "id": "bass",
         "type": "Oscillator",
-        "x": 26130.0,
+        "x": 26140.0,
         "y": 25110.0,
         "properties": {
           "waveform": "saw"
@@ -74,7 +75,7 @@
       {
         "id": "mix",
         "type": "Math",
-        "x": 26380.0,
+        "x": 26400.0,
         "y": 25000.0,
         "properties": {
           "operation": "add"
@@ -83,41 +84,41 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 26620.0,
+        "x": 26640.0,
         "y": 25000.0
       },
       {
         "id": "n1",
         "type": "Comment",
         "x": 25280.0,
-        "y": 25398.0,
+        "y": 25336.0,
         "properties": {
           "text": "Filter: lets only the lows through, so Audio to MIDI hears the kick and not the rest. Click HP and set Cutoff to 8 kHz: now the bass follows the hats."
         },
-        "editorwidth": 220,
-        "editorheight": 149
+        "editorwidth": 240.0,
+        "editorheight": 133.0
       },
       {
         "id": "n2",
         "type": "Comment",
-        "x": 25530.0,
-        "y": 25538.0,
+        "x": 25540.0,
+        "y": 25428.0,
         "properties": {
           "text": "Audio to MIDI: the picture is what it hears. A note starts when the sound passes the line (the Threshold) and ends when it drops back under it. The marks along the top are the notes; the long one is two kicks close together. Drag the line and watch them change.\n\nNote is what it plays. With Follow pitch it plays the note it hears instead, so you can sing a line and have a synth play it."
         },
-        "editorwidth": 264,
-        "editorheight": 261
+        "editorwidth": 240.0,
+        "editorheight": 277.0
       },
       {
         "id": "n3",
         "type": "Comment",
-        "x": 25810.0,
-        "y": 25692.0,
+        "x": 25820.0,
+        "y": 25558.0,
         "properties": {
           "text": "Audio to MIDI's MIDI output works just like a MIDI In's: wire it to anything that plays notes, here an Envelope and an Oscillator."
         },
-        "editorwidth": 300,
-        "editorheight": 117
+        "editorwidth": 240.0,
+        "editorheight": 117.0
       }
     ],
     "connections": [

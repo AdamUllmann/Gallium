@@ -43,8 +43,6 @@ SamplerNodeComponent::SamplerNodeComponent (gallium::SamplerNode& samplerNode, M
       speedSlider (sampler.speedInput, linkController),
       volumeSlider (sampler.volumeInput, linkController)
 {
-    nodeWidth = 220; // for the waveform
-
     soundBox.setTextWhenNothingSelected ("Load a sound...");
     soundBox.onOpen = [this] { showLoadMenu(); };
     addAndMakeVisible (soundBox);
@@ -512,7 +510,7 @@ void SamplerNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     {
         const auto line = area.removeFromTop (20);
         left.setBounds (line.withX (5).withWidth (103));
-        right.setBounds (line.withTrimmedLeft (108));
+        right.setBounds (line.withTrimmedLeft (secondTick));
         return line;
     };
     twoTicks (loopToggle, playOnLoadToggle);

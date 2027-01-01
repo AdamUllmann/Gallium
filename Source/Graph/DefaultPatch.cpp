@@ -32,10 +32,10 @@ AudioOutputNode* resetGraphToDefaultPatch (NodeGraph& graph)
     // Volume socket, so every note runs its own copy of it.
     auto* midiIn = place (NodeType::midiIn, "midi-in", c + 30.0f, c + 140.0f);
     auto* env = place (NodeType::envelope, "envelope", c + 310.0f, c + 260.0f);
-    auto* osc = place (NodeType::oscillator, "oscillator", c + 630.0f, c + 60.0f);
+    auto* osc = place (NodeType::oscillator, "oscillator", c + 620.0f, c + 60.0f);
 
     auto out = std::make_shared<AudioOutputNode> ("out-1");
-    out->editorPosition = { c + 900.0f, c + 120.0f };
+    out->editorPosition = { c + 920.0f, c + 120.0f };
     auto* outPtr = out.get();
     graph.addNode (out);
 

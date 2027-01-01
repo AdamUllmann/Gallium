@@ -549,8 +549,6 @@ EnvelopeNodeComponent::EnvelopeNodeComponent (gallium::EnvelopeNode& envelopeNod
       releaseSlider (envelope.releaseInput, linkController),
       display (envelopeNode, attackSlider, decaySlider, sustainSlider, releaseSlider)
 {
-    nodeWidth = 220;
-
     addAndMakeVisible (display);
 
     setUpTimeSlider (attackSlider, envelope.attackInput);

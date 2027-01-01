@@ -256,6 +256,9 @@ protected:
     static constexpr int rowHeight = 20;     // of one without
     static constexpr int settingBoxWidth = 64;
 
+    // Where two ticks share a line, the second starts here.
+    static constexpr int secondTick = 116;
+
     /** Where those lines end, for a node with something else to the right of them. */
     int settingsRight = 0; // 0: at its right edge
 
@@ -300,12 +303,6 @@ protected:
     */
     void setEditorSize (int width, int height);
 
-    // Default starting width for a freshly constructed node of a type that
-    // doesn't otherwise customize it. Not const: a resizable node type can
-    // change its own value (e.g. in its constructor, before the first
-    // updateSize() call) to start out wider than the default.
-    int nodeWidth = 190;
-
     static constexpr int minCustomWidth = 160;
     static constexpr int minCustomHeight = 120;
     int minHeight = minCustomHeight; // a type that can usefully be shorter (a Comment) lowers it
@@ -346,6 +343,9 @@ private:
     static constexpr int deleteButtonSize = 18;
     static constexpr int deleteButtonMargin = 6;
 
+    gallium::Node& node;
+
+    juce::TextButton deleteButton { "x" };
 
     // On the other side from the x, so that missing one doesn't press the other.
     struct SwitchButton : public juce::Button
@@ -361,9 +361,6 @@ private:
     void updateFading(); // of the controls: in the overview, and while it's off
     static constexpr float offAlpha = 0.4f;
 
-    gallium::Node& node;
-
-    juce::TextButton deleteButton { "x" };
     bool selected = false;
     bool overview = false;
     float overviewZoom = 1.0f;

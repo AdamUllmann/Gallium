@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 2,
+  "nodewidth": 240,
   "name": "Jet Flanger",
   "root": {
     "id": "main",
@@ -94,7 +95,7 @@
       {
         "id": "wetL",
         "type": "Math",
-        "x": 26730.0,
+        "x": 26750.0,
         "y": 23434.0,
         "properties": {
           "operation": "multiply",
@@ -104,7 +105,7 @@
       {
         "id": "sumL",
         "type": "Math",
-        "x": 26970.0,
+        "x": 26990.0,
         "y": 23371.0,
         "properties": {
           "operation": "add"
@@ -113,7 +114,7 @@
       {
         "id": "levelL",
         "type": "Math",
-        "x": 27210.0,
+        "x": 27230.0,
         "y": 23386.0,
         "properties": {
           "operation": "multiply",
@@ -172,7 +173,7 @@
       {
         "id": "wetR",
         "type": "Math",
-        "x": 26730.0,
+        "x": 26750.0,
         "y": 23665.0,
         "properties": {
           "operation": "multiply",
@@ -182,7 +183,7 @@
       {
         "id": "sumR",
         "type": "Math",
-        "x": 26970.0,
+        "x": 26990.0,
         "y": 23607.0,
         "properties": {
           "operation": "add"
@@ -191,7 +192,7 @@
       {
         "id": "levelR",
         "type": "Math",
-        "x": 27210.0,
+        "x": 27230.0,
         "y": 23538.0,
         "properties": {
           "operation": "multiply",
@@ -201,13 +202,13 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 27450.0,
+        "x": 27470.0,
         "y": 23395.0
       },
       {
         "id": "scope",
         "type": "Visualizer",
-        "x": 27450.0,
+        "x": 27470.0,
         "y": 23512.0,
         "properties": {
           "displaymode": "spectrum"

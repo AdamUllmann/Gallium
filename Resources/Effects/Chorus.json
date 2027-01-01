@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 2,
+  "nodewidth": 240,
   "name": "Chorus",
   "root": {
     "id": "main",
@@ -10,7 +11,7 @@
         "id": "in-l",
         "type": "GraphInput",
         "x": 25000.0,
-        "y": 29079.0,
+        "y": 29106.0,
         "properties": {
           "name": "Left",
           "order": 0,
@@ -21,7 +22,7 @@
         "id": "in-r",
         "type": "GraphInput",
         "x": 25000.0,
-        "y": 28625.0,
+        "y": 28626.0,
         "properties": {
           "name": "Right",
           "order": 1,
@@ -31,8 +32,8 @@
       {
         "id": "out-l",
         "type": "GraphOutput",
-        "x": 26700.0,
-        "y": 28978.0,
+        "x": 26720.0,
+        "y": 28979.0,
         "properties": {
           "name": "Left",
           "order": 0
@@ -41,8 +42,8 @@
       {
         "id": "out-r",
         "type": "GraphOutput",
-        "x": 26700.0,
-        "y": 28758.0,
+        "x": 26720.0,
+        "y": 28756.0,
         "properties": {
           "name": "Right",
           "order": 1
@@ -52,7 +53,7 @@
         "id": "lfo",
         "type": "Oscillator",
         "x": 25000.0,
-        "y": 28739.0,
+        "y": 28810.0,
         "properties": {
           "waveform": "sine",
           "frequency": 0.8
@@ -61,8 +62,8 @@
       {
         "id": "depthL",
         "type": "Math",
-        "x": 25240.0,
-        "y": 28898.0,
+        "x": 25260.0,
+        "y": 28899.0,
         "properties": {
           "operation": "multiply",
           "b": 3.0
@@ -71,8 +72,8 @@
       {
         "id": "timeL",
         "type": "Math",
-        "x": 25480.0,
-        "y": 28903.0,
+        "x": 25500.0,
+        "y": 28902.0,
         "properties": {
           "operation": "add",
           "b": 12.0
@@ -81,8 +82,8 @@
       {
         "id": "voiceL",
         "type": "Feedback",
-        "x": 25720.0,
-        "y": 29051.0,
+        "x": 25740.0,
+        "y": 28977.0,
         "properties": {
           "feedback": 0.15
         }
@@ -90,8 +91,8 @@
       {
         "id": "dryL",
         "type": "Math",
-        "x": 26200.0,
-        "y": 28924.0,
+        "x": 26220.0,
+        "y": 29105.0,
         "properties": {
           "operation": "multiply",
           "b": 0.0
@@ -100,8 +101,8 @@
       {
         "id": "wetL",
         "type": "Math",
-        "x": 26200.0,
-        "y": 29074.0,
+        "x": 26220.0,
+        "y": 28971.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -110,8 +111,8 @@
       {
         "id": "mixL",
         "type": "Math",
-        "x": 26440.0,
-        "y": 28980.0,
+        "x": 26460.0,
+        "y": 28979.0,
         "properties": {
           "operation": "add"
         }
@@ -119,8 +120,8 @@
       {
         "id": "depthR",
         "type": "Math",
-        "x": 25240.0,
-        "y": 28739.0,
+        "x": 25260.0,
+        "y": 28746.0,
         "properties": {
           "operation": "multiply",
           "b": -3.0
@@ -129,8 +130,8 @@
       {
         "id": "timeR",
         "type": "Math",
-        "x": 25480.0,
-        "y": 28742.0,
+        "x": 25500.0,
+        "y": 28746.0,
         "properties": {
           "operation": "add",
           "b": 12.0
@@ -139,8 +140,8 @@
       {
         "id": "voiceR",
         "type": "Feedback",
-        "x": 25720.0,
-        "y": 28685.0,
+        "x": 25740.0,
+        "y": 28692.0,
         "properties": {
           "feedback": 0.15
         }
@@ -148,8 +149,8 @@
       {
         "id": "dryR",
         "type": "Math",
-        "x": 26200.0,
-        "y": 28624.0,
+        "x": 26220.0,
+        "y": 28620.0,
         "properties": {
           "operation": "multiply",
           "b": 0.0
@@ -158,8 +159,8 @@
       {
         "id": "wetR",
         "type": "Math",
-        "x": 26200.0,
-        "y": 28774.0,
+        "x": 26220.0,
+        "y": 28761.0,
         "properties": {
           "operation": "multiply",
           "b": 1.0
@@ -168,8 +169,8 @@
       {
         "id": "mixR",
         "type": "Math",
-        "x": 26440.0,
-        "y": 28760.0,
+        "x": 26460.0,
+        "y": 28757.0,
         "properties": {
           "operation": "add"
         }

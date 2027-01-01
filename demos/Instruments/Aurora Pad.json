@@ -1,6 +1,7 @@
 {
   "format": "gallium-project",
   "version": 5,
+  "nodewidth": 240,
   "name": "Aurora Pad",
   "root": {
     "id": "main",
@@ -10,13 +11,13 @@
         "id": "midi",
         "type": "MidiIn",
         "x": 25030.0,
-        "y": 25310.0
+        "y": 25953.0
       },
       {
         "id": "glass",
         "type": "Oscillator",
         "x": 25330.0,
-        "y": 25815.0,
+        "y": 26026.0,
         "properties": {
           "waveform": "custom",
           "wave": [
@@ -283,7 +284,7 @@
         "id": "glassup",
         "type": "Oscillator",
         "x": 25330.0,
-        "y": 26193.0,
+        "y": 26329.0,
         "properties": {
           "waveform": "custom",
           "wave": [
@@ -550,8 +551,8 @@
       {
         "id": "saw",
         "type": "Oscillator",
-        "x": 25570.0,
-        "y": 25503.0,
+        "x": 25620.0,
+        "y": 25493.0,
         "properties": {
           "waveform": "saw",
           "detune": 9
@@ -560,8 +561,8 @@
       {
         "id": "subs",
         "type": "Oscillator",
-        "x": 25570.0,
-        "y": 25881.0,
+        "x": 25620.0,
+        "y": 25792.0,
         "properties": {
           "waveform": "sine",
           "detune": -1200
@@ -570,8 +571,8 @@
       {
         "id": "upq",
         "type": "Math",
-        "x": 25810.0,
-        "y": 26194.0,
+        "x": 25910.0,
+        "y": 26178.0,
         "properties": {
           "operation": "multiply",
           "b": 0.45
@@ -580,8 +581,8 @@
       {
         "id": "sawq",
         "type": "Math",
-        "x": 25810.0,
-        "y": 25729.0,
+        "x": 25910.0,
+        "y": 25715.0,
         "properties": {
           "operation": "multiply",
           "b": 0.35
@@ -590,8 +591,8 @@
       {
         "id": "m1",
         "type": "Math",
-        "x": 26050.0,
-        "y": 25818.0,
+        "x": 26150.0,
+        "y": 26020.0,
         "properties": {
           "operation": "add"
         }
@@ -599,8 +600,8 @@
       {
         "id": "m2",
         "type": "Math",
-        "x": 26050.0,
-        "y": 25968.0,
+        "x": 26150.0,
+        "y": 25875.0,
         "properties": {
           "operation": "add"
         }
@@ -608,8 +609,8 @@
       {
         "id": "m3",
         "type": "Math",
-        "x": 26290.0,
-        "y": 25888.0,
+        "x": 26390.0,
+        "y": 25889.0,
         "properties": {
           "operation": "add"
         }
@@ -618,7 +619,7 @@
         "id": "penv",
         "type": "Envelope",
         "x": 25330.0,
-        "y": 26571.0,
+        "y": 26615.0,
         "properties": {
           "attack": 1400,
           "decay": 3000,
@@ -629,8 +630,8 @@
       {
         "id": "pe1",
         "type": "Math",
-        "x": 25810.0,
-        "y": 26354.0,
+        "x": 25910.0,
+        "y": 26356.0,
         "properties": {
           "operation": "multiply",
           "b": 0.65
@@ -639,8 +640,8 @@
       {
         "id": "pe2",
         "type": "Math",
-        "x": 26050.0,
-        "y": 25667.0,
+        "x": 26150.0,
+        "y": 25671.0,
         "properties": {
           "operation": "add",
           "b": 0.35
@@ -649,8 +650,8 @@
       {
         "id": "pcut",
         "type": "Math",
-        "x": 26050.0,
-        "y": 25515.0,
+        "x": 26150.0,
+        "y": 25522.0,
         "properties": {
           "operation": "multiply"
         }
@@ -658,8 +659,8 @@
       {
         "id": "pflt",
         "type": "Filter",
-        "x": 26290.0,
-        "y": 26038.0,
+        "x": 26390.0,
+        "y": 26026.0,
         "properties": {
           "filtertype": "lowpass",
           "slope": 12,
@@ -669,8 +670,8 @@
       {
         "id": "pamp",
         "type": "Math",
-        "x": 26530.0,
-        "y": 26346.0,
+        "x": 26650.0,
+        "y": 26351.0,
         "properties": {
           "operation": "multiply"
         }
@@ -679,7 +680,7 @@
         "id": "bright",
         "type": "Range",
         "x": 25030.0,
-        "y": 25550.0,
+        "y": 25217.0,
         "properties": {
           "min": 300,
           "max": 12000,
@@ -691,7 +692,7 @@
         "id": "lfo",
         "type": "Oscillator",
         "x": 25030.0,
-        "y": 25847.0,
+        "y": 24822.0,
         "properties": {
           "waveform": "sine",
           "frequency": 0.11
@@ -701,7 +702,7 @@
         "id": "lfon",
         "type": "Math",
         "x": 25290.0,
-        "y": 25231.0,
+        "y": 24864.0,
         "properties": {
           "operation": "multiply",
           "b": 4.466838193253288
@@ -710,8 +711,8 @@
       {
         "id": "lfod",
         "type": "Math",
-        "x": 25530.0,
-        "y": 25229.0,
+        "x": 25580.0,
+        "y": 25329.0,
         "properties": {
           "operation": "multiply",
           "b": 0.35
@@ -720,8 +721,8 @@
       {
         "id": "lfo1",
         "type": "Math",
-        "x": 25770.0,
-        "y": 25229.0,
+        "x": 25870.0,
+        "y": 25225.0,
         "properties": {
           "operation": "add",
           "b": 1.0
@@ -730,8 +731,8 @@
       {
         "id": "scut",
         "type": "Math",
-        "x": 26010.0,
-        "y": 25311.0,
+        "x": 26110.0,
+        "y": 25309.0,
         "properties": {
           "operation": "multiply"
         }
@@ -739,8 +740,8 @@
       {
         "id": "clfoL",
         "type": "Oscillator",
-        "x": 26870.0,
-        "y": 26598.0,
+        "x": 26990.0,
+        "y": 26593.0,
         "properties": {
           "waveform": "sine",
           "frequency": 0.31
@@ -749,8 +750,8 @@
       {
         "id": "cdL",
         "type": "Math",
-        "x": 27110.0,
-        "y": 26600.0,
+        "x": 27250.0,
+        "y": 26595.0,
         "properties": {
           "operation": "multiply",
           "b": 8.933676386506576
@@ -759,8 +760,8 @@
       {
         "id": "ctL",
         "type": "Math",
-        "x": 27350.0,
-        "y": 26604.0,
+        "x": 27490.0,
+        "y": 26214.0,
         "properties": {
           "operation": "add",
           "b": 11.0
@@ -769,14 +770,14 @@
       {
         "id": "chL",
         "type": "Delay",
-        "x": 27350.0,
-        "y": 26415.0
+        "x": 27490.0,
+        "y": 26351.0
       },
       {
         "id": "cwL",
         "type": "Math",
-        "x": 27590.0,
-        "y": 26416.0,
+        "x": 27750.0,
+        "y": 26358.0,
         "properties": {
           "operation": "multiply",
           "b": 0.7
@@ -785,8 +786,8 @@
       {
         "id": "cmL",
         "type": "Math",
-        "x": 27830.0,
-        "y": 26203.0,
+        "x": 27990.0,
+        "y": 26275.0,
         "properties": {
           "operation": "add"
         }
@@ -794,8 +795,8 @@
       {
         "id": "spL",
         "type": "Feedback",
-        "x": 28070.0,
-        "y": 25972.0,
+        "x": 28230.0,
+        "y": 26026.0,
         "properties": {
           "time": 470.0,
           "feedback": 0.55
@@ -804,8 +805,8 @@
       {
         "id": "spfL",
         "type": "Filter",
-        "x": 28310.0,
-        "y": 25964.0,
+        "x": 28490.0,
+        "y": 26016.0,
         "properties": {
           "filtertype": "lowpass",
           "slope": 12,
@@ -815,7 +816,7 @@
       {
         "id": "swL",
         "type": "Math",
-        "x": 28550.0,
+        "x": 28750.0,
         "y": 26028.0,
         "properties": {
           "operation": "multiply",
@@ -825,8 +826,8 @@
       {
         "id": "smL",
         "type": "Math",
-        "x": 28550.0,
-        "y": 26201.0,
+        "x": 28750.0,
+        "y": 26213.0,
         "properties": {
           "operation": "add"
         }
@@ -834,8 +835,8 @@
       {
         "id": "volL",
         "type": "Math",
-        "x": 28790.0,
-        "y": 26202.0,
+        "x": 28990.0,
+        "y": 26214.0,
         "properties": {
           "operation": "multiply",
           "b": 0.3
@@ -844,8 +845,8 @@
       {
         "id": "clfoR",
         "type": "Oscillator",
-        "x": 26870.0,
-        "y": 25920.0,
+        "x": 26990.0,
+        "y": 25937.0,
         "properties": {
           "waveform": "sine",
           "frequency": 0.43
@@ -854,8 +855,8 @@
       {
         "id": "cdR",
         "type": "Math",
-        "x": 27110.0,
-        "y": 25920.0,
+        "x": 27250.0,
+        "y": 25938.0,
         "properties": {
           "operation": "multiply",
           "b": 8.933676386506576
@@ -864,8 +865,8 @@
       {
         "id": "ctR",
         "type": "Math",
-        "x": 27350.0,
-        "y": 25925.0,
+        "x": 27490.0,
+        "y": 25952.0,
         "properties": {
           "operation": "add",
           "b": 17.0
@@ -874,14 +875,14 @@
       {
         "id": "chR",
         "type": "Delay",
-        "x": 27350.0,
-        "y": 26097.0
+        "x": 27490.0,
+        "y": 26095.0
       },
       {
         "id": "cwR",
         "type": "Math",
-        "x": 27590.0,
-        "y": 26099.0,
+        "x": 27750.0,
+        "y": 26096.0,
         "properties": {
           "operation": "multiply",
           "b": 0.7
@@ -890,8 +891,8 @@
       {
         "id": "cmR",
         "type": "Math",
-        "x": 27830.0,
-        "y": 26356.0,
+        "x": 27990.0,
+        "y": 26442.0,
         "properties": {
           "operation": "add"
         }
@@ -899,8 +900,8 @@
       {
         "id": "spR",
         "type": "Feedback",
-        "x": 28070.0,
-        "y": 26446.0,
+        "x": 28230.0,
+        "y": 26510.0,
         "properties": {
           "time": 630.0,
           "feedback": 0.55
@@ -909,8 +910,8 @@
       {
         "id": "spfR",
         "type": "Filter",
-        "x": 28310.0,
-        "y": 26497.0,
+        "x": 28490.0,
+        "y": 26499.0,
         "properties": {
           "filtertype": "lowpass",
           "slope": 12,
@@ -920,8 +921,8 @@
       {
         "id": "swR",
         "type": "Math",
-        "x": 28550.0,
-        "y": 26503.0,
+        "x": 28750.0,
+        "y": 26494.0,
         "properties": {
           "operation": "multiply",
           "b": 0.35
@@ -930,8 +931,8 @@
       {
         "id": "smR",
         "type": "Math",
-        "x": 28550.0,
-        "y": 26353.0,
+        "x": 28750.0,
+        "y": 26355.0,
         "properties": {
           "operation": "add"
         }
@@ -939,8 +940,8 @@
       {
         "id": "volR",
         "type": "Math",
-        "x": 28790.0,
-        "y": 26352.0,
+        "x": 28990.0,
+        "y": 26350.0,
         "properties": {
           "operation": "multiply",
           "b": 0.3
@@ -949,8 +950,8 @@
       {
         "id": "out",
         "type": "AudioOutput",
-        "x": 29030.0,
-        "y": 26316.0
+        "x": 29230.0,
+        "y": 26307.0
       }
     ],
     "connections": [
@@ -1304,7 +1305,7 @@
         "id": "voicebox-1",
         "x": 25290.0,
         "y": 25443.0,
-        "w": 1470.0,
+        "w": 1590.0,
         "h": 1644.0,
         "voices": 16,
         "restrike": true

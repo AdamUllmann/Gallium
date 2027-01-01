@@ -437,9 +437,9 @@ void RangeNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
     display.setBounds (area.removeFromTop (displayHeight).reduced (8, 0));
     area.removeFromTop (4);
 
-    auto row = area.removeFromTop (20).withTrimmedLeft (5);
-    logToggle.setBounds (row.removeFromLeft (90));
-    zeroToggle.setBounds (row);
+    const auto row = area.removeFromTop (20);
+    logToggle.setBounds (row.withX (5).withWidth (90));
+    zeroToggle.setBounds (row.withTrimmedLeft (secondTick));
 }
 
 } // namespace gallium::editor

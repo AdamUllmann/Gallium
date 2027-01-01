@@ -201,8 +201,6 @@ void MidiKeys::paint (juce::Graphics& g)
 MidiInNodeComponent::MidiInNodeComponent (gallium::MidiInNode& midiInNode)
     : NodeComponent (midiInNode), midiIn (midiInNode)
 {
-    nodeWidth = 220;
-
     channelBox.addItem ("All channels", 1);
     for (int ch = 1; ch <= 16; ++ch)
         channelBox.addItem ("Channel " + juce::String (ch), ch + 1);
@@ -412,7 +410,7 @@ void MidiInNodeComponent::layoutExtraContent (juce::Rectangle<int> area)
 
     row = area.removeFromTop (20);
     valuesToggle.setBounds (row.withX (5).withWidth (110));
-    holdToggle.setBounds (row.withX (126).withWidth (70));
+    holdToggle.setBounds (row.withX (secondTick).withWidth (70));
 }
 
 } // namespace gallium::editor

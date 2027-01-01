@@ -518,7 +518,7 @@ void NodeGraphCanvas::midiSocketClicked (NodeComponent& source, int inputPortInd
                 // A new MIDI In just to the left of the node, level with the socket.
                 sourceId = self.graph.generateUniqueId ("midi-in");
                 auto midiIn = gallium::createNode (gallium::NodeType::midiIn, sourceId);
-                midiIn->editorPosition = dst->editorPosition - juce::Point<float> (250.0f, 0.0f);
+                midiIn->editorPosition = dst->editorPosition - juce::Point<float> (290.0f, 0.0f);
                 self.graph.addNode (midiIn);
             }
             else if (juce::isPositiveAndBelow (result - 1, (int) midiIns.size()))

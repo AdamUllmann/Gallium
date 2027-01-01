@@ -50,8 +50,6 @@ void VisualizerNodeComponent::KnobControl::resized()
 VisualizerNodeComponent::VisualizerNodeComponent (gallium::VisualizerNode& visualizerNode)
     : NodeComponent (visualizerNode), viz (visualizerNode), display (visualizerNode)
 {
-    nodeWidth = 260; // wider default than other nodes -- a tiny visualizer isn't very useful
-
     modeTabs.setSelectedIndex ((int) viz.getDisplayMode());
     modeTabs.onChange = [this] (int newIndex)
     {

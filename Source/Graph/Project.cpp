@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "Arrange.h"
 #include "GraphState.h"
 #include "PackLibrary.h"
 #include "Recordings.h"
@@ -204,6 +205,14 @@ namespace
     // to decide anything.
     const juce::String savedBy = juce::String ("Gallium ") + GALLIUM_VERSION;
 
+    /** Says which Gallium wrote it, and how wide its nodes are: a patch that
+        doesn't say was laid out for narrower ones (makeRoomForWidths()). */
+    void stamp (juce::DynamicObject& file)
+    {
+        file.setProperty ("savedby", savedBy);
+        file.setProperty ("nodewidth", (int) standardNodeWidth);
+    }
+
     /** A file from a newer Gallium than this one: say so, rather than half-load it. */
     bool isFromNewerVersion (const juce::var& v, juce::String& error)
     {
@@ -312,6 +321,8 @@ namespace
                 continue; // reported clearly later, by instantiateSubgraph(), as "uses graph X, which isn't in this project"
 
             useNewSocketNames (gv);
+            if (! gv.hasProperty ("nodewidth"))
+                makeRoomForWidths (gv);
             library.add (definitionFromVar (id, gv));
             for (auto& ref : subgraphRefsIn (gv))
                 pending.addIfNotAlreadyThere (ref);
@@ -814,7 +825,7 @@ juce::var Project::makeGraphFileVar (const GraphDefinition& def) const
     juce::DynamicObject::Ptr obj = new juce::DynamicObject();
     obj->setProperty ("format", "gallium-graph");
     obj->setProperty ("version", versionFor (def.content));
-    obj->setProperty ("savedby", savedBy);
+    stamp (*obj);
     obj->setProperty ("id", def.id);
     obj->setProperty ("name", def.name);
     obj->setProperty ("draft", def.draft);
@@ -848,7 +859,7 @@ juce::var Project::toBundleVar()
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
     bundle->setProperty ("version", versionFor (rootVar, graphs.get()));
-    bundle->setProperty ("savedby", savedBy);
+    stamp (*bundle);
     bundle->setProperty ("name", rootName);
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
@@ -885,7 +896,7 @@ juce::String Project::toUndoSnapshotText() const
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
     bundle->setProperty ("version", versionFor (rootVar, graphs.get()));
-    bundle->setProperty ("savedby", savedBy);
+    stamp (*bundle);
     bundle->setProperty ("name", rootName);
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
@@ -993,7 +1004,7 @@ bool Project::saveProject (const juce::File& bundleFile, juce::String& error, ju
     juce::DynamicObject::Ptr manifest = new juce::DynamicObject();
     manifest->setProperty ("format", "gallium-project");
     manifest->setProperty ("version", bundle.getProperty ("version", projectFormatVersion));
-    manifest->setProperty ("savedby", savedBy);
+    stamp (*manifest);
     manifest->setProperty ("name", rootName);
     manifest->setProperty ("root", bundle.getProperty ("root", juce::var()));
     manifest->setProperty ("graphs", juce::var (refs.get()));
@@ -1035,7 +1046,7 @@ bool Project::exportGraph (const GraphPath& path, const juce::File& file, juce::
     juce::DynamicObject::Ptr bundle = new juce::DynamicObject();
     bundle->setProperty ("format", "gallium-project");
     bundle->setProperty ("version", versionFor (rootVar, graphs.get()));
-    bundle->setProperty ("savedby", savedBy);
+    stamp (*bundle);
     bundle->setProperty ("name", name);
     bundle->setProperty ("root", rootVar);
     bundle->setProperty ("graphs", juce::var (graphs.get()));
@@ -1142,6 +1153,8 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
                 }
 
                 useNewSocketNames (gv, version);
+                if (! v.hasProperty ("nodewidth") && ! gv.hasProperty ("nodewidth"))
+                    makeRoomForWidths (gv);
                 r.library.add (definitionFromVar (entry.name.toString(), gv));
             }
         }
@@ -1168,6 +1181,8 @@ Project::LoadResult Project::load (const juce::String& text, const juce::File& b
         return r;
     }
     useNewSocketNames (rootVar, version);
+    if (! v.hasProperty ("nodewidth"))
+        makeRoomForWidths (rootVar);
 
     GraphParseContext ctx;
     ctx.library = &r.library;

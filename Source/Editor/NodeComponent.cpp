@@ -4,6 +4,7 @@
 #include "UnitBox.h"
 #include "../Nodes/AudioOutputNode.h"
 #include "../Nodes/MathNode.h"
+#include "../Graph/Arrange.h"
 #include "../Graph/NodeTypes.h"
 #include "Skin.h"
 
@@ -28,21 +29,21 @@ NodeComponent::NodeComponent (gallium::Node& nodeToDisplay) : node (nodeToDispla
     setWantsKeyboardFocus (true);
 
     deleteButton.getProperties().set ("skinRole", "delete");
-    deleteButton.setTooltip ("Delete this node");
     if (gallium::skin::get().style.deleteButton == gallium::skin::DeleteStyle::plain)
         deleteButton.getProperties().set ("onTitle", true); // and not on a box of its own
+    deleteButton.setTooltip ("Delete this node");
     deleteButton.onClick = [this]
     {
         if (listener != nullptr)
             listener->deleteNodeRequested (*this);
     };
     addAndMakeVisible (deleteButton);
-    addChildComponent (overviewCover);
 
     switchButton.onClick = [this] { setOff (! node.off.load()); };
     switchButton.setTitle ("On or off");
     addChildComponent (switchButton);
     switchButton.setVisible (hasSwitch());
+    addChildComponent (overviewCover);
 
     updateSize();
 }
@@ -185,7 +186,7 @@ void NodeComponent::updateSize()
     if (node.editorWidth > 0.0f && node.editorHeight > 0.0f)
         setSize ((int) node.editorWidth, (int) node.editorHeight);
     else
-        setSize (nodeWidth, portAreaHeight() + getExtraContentHeight());
+        setSize ((int) gallium::widthOf (gallium::identifyNodeType (node)), portAreaHeight() + getExtraContentHeight());
     node.drawnWidth = (float) getWidth();
     node.drawnHeight = (float) getHeight();
 
@@ -239,8 +240,8 @@ void NodeComponent::resized()
     deleteButton.setBounds (getWidth() - deleteButtonSize - deleteButtonMargin,
                              (titleHeight - deleteButtonSize) / 2,
                              deleteButtonSize, deleteButtonSize);
-
     switchButton.setBounds (6, (titleHeight - switchSize) / 2, switchSize, switchSize);
+
     overviewCover.setBounds (getLocalBounds());
 
     // Each input's knob goes where its socket is, and comes and goes with it.
@@ -260,7 +261,6 @@ void NodeComponent::resized()
     area.removeFromTop (portAreaHeight());
     lineNames.clear();
     layoutExtraContent (area);
-}
     showSwitch();
 }
 
@@ -336,6 +336,7 @@ void NodeComponent::SwitchButton::paintButton (juce::Graphics& g, bool isMouseOv
     sign.lineTo (centre.x, centre.y - 0.4f);
     g.setColour (colour);
     g.strokePath (sign, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
 
 void NodeComponent::OverviewCover::pass (const juce::MouseEvent& e, void (NodeComponent::*handler) (const juce::MouseEvent&))
 {
@@ -568,13 +569,13 @@ void NodeComponent::paint (juce::Graphics& g)
     g.drawText (getTitleText(), titleTextArea, juce::Justification::centredLeft);
 
     g.setFont (juce::Font (12.5f));
-
     if (shownOff)
         g.beginTransparencyLayer (offAlpha);
 
     auto midiName = c.portMidi.interpolatedWith (c.textSecondary, 0.35f);
     if (gallium::skin::contrast (midiName, c.nodeBody) < 2.0f)
         midiName = c.textSecondary;
+
     // While a cable is being dragged, ports it can't plug into fade back,
     // and MIDI sockets that can take a MIDI cable glow.
     const auto fits = [this] (bool isMidi) { return dragKind == DragKind::none || isMidi == (dragKind == DragKind::midi); };
@@ -642,9 +643,9 @@ void NodeComponent::paint (juce::Graphics& g)
         }
         g.drawText (out.name, portLabelBounds (false, i), juce::Justification::centredRight);
     }
-
     if (shownOff)
         g.endTransparencyLayer();
+
     if (selected)
     {
         g.setColour (c.selection.withMultipliedAlpha (0.25f));
